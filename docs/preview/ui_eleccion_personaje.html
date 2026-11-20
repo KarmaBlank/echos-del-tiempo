@@ -1,0 +1,120 @@
+<title>Elección de mundo y personaje</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--title:#FFFFFF;--sub:#9EE6FF;--body:#FFF2D9;--detail:#D4C4FF;--key:#FF9AD5;--dis:#9A9A9A;--gold:#FFE600;--ok:#9CFF2E;--bad:#FF648B;--line:#BDBDBD;--panel:#0d0d14}
+body{margin:0;background:#000;color:var(--body);font:20px/1.15 VT323,monospace;padding:12px max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px))}
+h1{font:16px/1.6 'Press Start 2P',monospace;margin:18px 0 4px;color:var(--title)}
+p{margin:0 0 10px;color:var(--detail);max-width:80ch}
+.fit{width:100%;max-width:1280px;overflow:hidden}
+.screen{width:1280px;height:720px;position:relative;transform-origin:0 0;background:#000;border:2px solid var(--line);box-sizing:border-box;padding:14px 20px;display:flex;flex-direction:column;gap:10px}
+.pf{font-family:'Press Start 2P',monospace}
+.top{display:flex;justify-content:space-between;align-items:center}
+.crumb{font:12px/1.6 'Press Start 2P',monospace;color:var(--detail)}
+.crumb b{color:var(--title);font-weight:normal}
+.main{flex:1;display:grid;grid-template-columns:1fr 420px;gap:14px;min-height:0}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr);gap:10px}
+.slot{border:2px solid #555;padding:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;position:relative}
+.slot.on{border-color:var(--gold)}
+.slot.empty{border-style:dashed;color:var(--dis)}
+.spr{width:96px;height:96px;border:2px solid currentColor;box-sizing:border-box}
+.slot .n{color:var(--title)}.slot.on .n{color:var(--gold)}
+.slot .c{color:var(--detail);font-size:18px}
+.box{border:2px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:8px}
+.big{width:160px;height:160px;border:2px solid var(--gold);align-self:center}
+.row{display:flex;justify-content:space-between}
+.k{color:var(--detail)}.v{color:var(--title)}
+.btn{border:2px solid currentColor;padding:4px 10px;display:inline-flex;gap:6px;align-items:center}
+.ic{width:16px;height:16px;border:2px solid currentColor;box-sizing:border-box;display:inline-block}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:auto}
+.foot{display:flex;justify-content:space-between}
+.worlds{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;max-width:1280px;margin-top:10px}
+.legend div{border:1px solid #555;padding:8px;line-height:1.2}
+.legend b{color:var(--gold);font-weight:normal}
+</style>
+
+<h1>1 · Elegir personaje</h1>
+<p>Hoy: una fila de texto en el medio con flechas y mucho negro alrededor. Propuesta: grilla de 8 lugares con el sprite de cada personaje y el detalle a la derecha. Los cuadrados son marcadores de sprites.</p>
+<div class="fit"><div class="screen">
+ <div class="top"><span class="crumb">SOLITARIO › MUNDO <b>Test World</b> › PERSONAJE</span><span style="color:var(--detail)">6 de 8 lugares</span></div>
+ <div class="main">
+  <div class="grid">
+   <div class="slot"><span class="spr"></span><span class="n">Héroe</span><span class="c">Tirador · Nv 12</span></div>
+   <div class="slot"><span class="spr"></span><span class="n">Héroe</span><span class="c">Guerrero · Nv 6</span></div>
+   <div class="slot on"><span class="spr" style="color:var(--gold)"></span><span class="n">KarmonaPal</span><span class="c">Paladín · Nv 50</span></div>
+   <div class="slot"><span class="spr"></span><span class="n">PalFuerte</span><span class="c">Paladín · Nv 6</span></div>
+   <div class="slot"><span class="spr"></span><span class="n">Travesanio</span><span class="c">Guerrero · Nv 13</span></div>
+   <div class="slot"><span class="spr"></span><span class="n">Mago</span><span class="c">Mago · Nv 3</span></div>
+   <div class="slot empty"><span class="ic" style="width:32px;height:32px"></span><span>NUEVO PERSONAJE</span></div>
+   <div class="slot empty"><span class="ic" style="width:32px;height:32px"></span><span>NUEVO PERSONAJE</span></div>
+  </div>
+  <div class="box">
+   <span class="big"></span>
+   <div style="text-align:center"><div class="pf" style="font-size:14px;color:var(--title)">KARMONAPAL</div><div style="color:var(--sub)">Guardián · Paladín Nv 50</div></div>
+   <div class="row"><span class="k">Build</span><span class="v">Muro sagrado</span></div>
+   <div class="row"><span class="k">Llegó hasta</span><span class="v">Zona 8 · Fortaleza Caída</span></div>
+   <div class="row"><span class="k">Arma</span><span class="v">Martillo épico +6</span></div>
+   <div class="row"><span class="k">Tiempo jugado</span><span class="v">31 h</span></div>
+   <div class="row"><span class="k">Última vez</span><span class="v">07/12/26</span></div>
+   <div class="acts"><span class="btn"><span class="ic"></span>BUILD</span><span class="btn"><span class="ic"></span>ALIJO</span><span class="btn"><span class="ic"></span>RENOMBRAR</span><span class="btn" style="color:var(--bad)"><span class="ic"></span>BORRAR</span></div>
+  </div>
+ </div>
+ <div class="foot"><span class="btn">VOLVER</span><span class="btn" style="color:var(--gold)">JUGAR CON KARMONAPAL</span></div>
+</div></div>
+
+<h1>2 · Elegir mundo</h1>
+<p>Hoy: tres botones chicos en el centro. Propuesta: la misma plantilla, una tarjeta por mundo con lo que importa para decidir.</p>
+<div class="fit"><div class="screen">
+ <div class="top"><span class="crumb">SOLITARIO › <b>MUNDO</b></span><span style="color:var(--detail)">3 mundos</span></div>
+ <div class="main">
+  <div class="worlds" style="align-content:start">
+   <div class="slot on" style="height:220px"><span class="spr" style="width:160px;height:96px;color:var(--gold)"></span><span class="n">Test World</span><span class="c">Pueblo · 6 personajes</span></div>
+   <div class="slot" style="height:220px"><span class="spr" style="width:160px;height:96px"></span><span class="n">Mundo 2</span><span class="c">Aldea · 1 personaje</span></div>
+   <div class="slot" style="height:220px"><span class="spr" style="width:160px;height:96px"></span><span class="n">Test2</span><span class="c">Aldea · 0 personajes</span></div>
+   <div class="slot empty" style="height:220px"><span class="ic" style="width:32px;height:32px"></span><span>CREAR MUNDO</span></div>
+  </div>
+  <div class="box">
+   <span class="big" style="width:100%;height:180px"></span>
+   <div class="pf" style="font-size:14px;color:var(--title);text-align:center">TEST WORLD</div>
+   <div class="row"><span class="k">Pueblo</span><span class="v">Pueblo · 14 habitantes</span></div>
+   <div class="row"><span class="k">Jefes vencidos</span><span class="v">6 de 10</span></div>
+   <div class="row"><span class="k">Personajes</span><span class="v">6</span></div>
+   <div class="row"><span class="k">Última vez</span><span class="v">07/12/26</span></div>
+   <div class="acts"><span class="btn"><span class="ic"></span>RENOMBRAR</span><span class="btn" style="color:var(--bad)"><span class="ic"></span>BORRAR</span></div>
+  </div>
+ </div>
+ <div class="foot"><span class="btn">VOLVER</span><span class="btn" style="color:var(--gold)">CONTINUAR</span></div>
+</div></div>
+
+<h1>3 · Colores del personaje</h1>
+<p>Botón COLORES en el detalle del personaje (y en PERSONAJE dentro del juego). Siete partes, cada una con una fila de colores; el sprite se ve a la izquierda en grande y en las tres poses de ascensión.</p>
+<div class="fit"><div class="screen">
+ <div class="top"><span class="crumb">PERSONAJE › <b>KarmonaPal</b> › COLORES</span><span style="color:var(--detail)">Se ve igual para todo el grupo</span></div>
+ <div class="main" style="grid-template-columns:380px 1fr">
+  <div class="box" style="align-items:center">
+   <span class="big" style="width:224px;height:288px"></span>
+   <div style="display:flex;gap:10px"><span class="spr" style="width:64px;height:82px"></span><span class="spr" style="width:64px;height:82px;color:var(--gold)"></span><span class="spr" style="width:64px;height:82px"></span></div>
+   <div style="color:var(--detail)">Base · <span style="color:var(--gold)">Guardián</span> · Templario</div>
+  </div>
+  <div class="box" style="gap:10px">
+   <div class="pf" style="font-size:12px;color:var(--gold)">PARTES</div>
+   <div id="parts"></div>
+   <div style="margin-top:auto;display:flex;gap:8px"><span class="btn"><span class="ic"></span>AL AZAR</span><span class="btn"><span class="ic"></span>ORIGINAL</span></div>
+  </div>
+ </div>
+ <div class="foot"><span class="btn">CANCELAR</span><span class="btn" style="color:var(--ok)">GUARDAR</span></div>
+</div></div>
+<script>
+(function(){var parts=['Pelo','Piel','Ojos','Camisa','Brazos','Pantalón','Zapatos'],cols=['#2b1a10','#6b3a1e','#c8a060','#f0e0b0','#c03030','#3050c0','#30a050','#d0d0d0','#202020','#8040a0'];
+var h='';parts.forEach(function(p,i){h+='<div style="display:grid;grid-template-columns:110px 1fr;align-items:center;gap:8px;margin:4px 0"><span class="v">'+p+'</span><span style="display:flex;gap:6px">';cols.forEach(function(c,j){h+='<span style="width:28px;height:28px;background:'+c+';border:2px solid '+(j==(i*3)%10?'var(--gold)':'#555')+'"></span>'});h+='</span></div>'});document.getElementById('parts').innerHTML=h})();
+</script>
+
+<div class="legend">
+ <div><b>Colores</b>: el sprite de cada clase tiene 7 a 12 colores; cada uno se asigna a una parte (pelo, piel, ojos, camisa, brazos, pantalón, zapatos) en el manifiesto, y el juego los cambia al dibujar. Vale para la base y las ascensiones; los otros jugadores ven tus colores.</div>
+ <div><b>Una sola plantilla</b>: grilla a la izquierda, detalle a la derecha, migas arriba y botones abajo. Sirve para mundo y personaje (y para la sala cooperativa).</div>
+ <div><b>Personajes</b>: los 8 lugares siempre visibles, sin flechas. Los vacíos son el botón de nuevo personaje.</div>
+ <div><b>Acciones</b>: BUILD, ALIJO, RENOMBRAR y BORRAR pasan al detalle, con su ícono; BORRAR pide confirmación.</div>
+ <div><b>Menú principal</b>: la etiqueta NUEVO se superpone en la esquina del botón y ya no lo corre a la izquierda.</div>
+</div>
+<script>function f(){document.querySelectorAll('.fit').forEach(function(d){var s=Math.min(1,d.clientWidth/1280),e=d.firstElementChild;e.style.transform='scale('+s+')';d.style.height=(720*s)+'px'})}addEventListener('resize',f);f()</script>

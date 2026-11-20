@@ -1,0 +1,111 @@
+<title>Ayudantes: panel nuevo</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--title:#FFFFFF;--sub:#9EE6FF;--body:#FFF2D9;--detail:#D4C4FF;--key:#FF9AD5;--dis:#9A9A9A;--gold:#FFE600;--ok:#9CFF2E;--bad:#FF648B;--line:#BDBDBD;--panel:#0d0d14;--bar:#333}
+body{margin:0;background:#000;color:var(--body);font:20px/1.15 VT323,monospace;padding:12px max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px))}
+h1{font:16px/1.6 'Press Start 2P',monospace;margin:18px 0 4px;color:var(--title)}
+p{margin:0 0 10px;color:var(--detail);max-width:80ch}
+.fit{width:100%;max-width:1280px;overflow:hidden}
+.screen{width:1280px;height:720px;position:relative;transform-origin:0 0;background:var(--panel);border:2px solid var(--line);box-sizing:border-box;padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+.pf{font-family:'Press Start 2P',monospace}
+.head{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center}
+.ic{width:32px;height:32px;border:2px solid currentColor;box-sizing:border-box;display:inline-block;flex:none}
+.sm{width:16px;height:16px}
+.bar{height:8px;background:var(--bar)}.bar i{display:block;height:100%;background:var(--sub)}
+.warn{border:2px solid var(--gold);color:var(--gold);padding:4px 8px;display:flex;gap:8px;align-items:center}
+.tabs{display:flex;gap:22px;border-bottom:2px solid #444}
+.tab{padding:3px 2px 5px}.tab.on{color:var(--gold);border-bottom:3px solid var(--gold);margin-bottom:-2px}
+.main{flex:1;display:grid;gap:10px;min-height:0}
+.box{border:2px solid var(--line);padding:8px;min-height:0;display:flex;flex-direction:column;gap:6px}
+.bt{font:12px/1.6 'Press Start 2P',monospace;color:var(--gold);display:flex;justify-content:space-between}
+.grid{display:grid;grid-template-columns:repeat(6,48px);gap:4px}
+.cell{width:48px;height:48px;border:2px solid #555;box-sizing:border-box;position:relative}
+.cell.on{border-color:var(--gold)}
+.cell b{position:absolute;right:2px;bottom:0;font-weight:normal;font-size:16px;color:var(--title)}
+.btn{border:2px solid currentColor;padding:2px 10px;display:inline-flex;gap:6px;align-items:center}
+.btn.off{color:var(--dis);border-style:dashed}
+.foot{display:flex;justify-content:space-between;align-items:center}
+.flow{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.step{border:2px solid var(--line);padding:8px;display:flex;flex-direction:column;gap:6px}
+.step.on{border-color:var(--ok)}
+.tg{border:2px solid currentColor;padding:0 6px;align-self:flex-start}
+.tree{position:relative;height:100%}
+.node{position:absolute;width:150px;border:2px solid var(--line);padding:6px;text-align:center;background:var(--panel)}
+.node.on{border-color:var(--gold)}
+.node.lock{color:var(--dis);border-style:dashed}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;max-width:1280px;margin-top:10px}
+.legend div{border:1px solid #555;padding:8px;line-height:1.2}
+.legend b{color:var(--gold);font-weight:normal}
+</style>
+
+<h1>Cabecera común de todo ayudante</h1>
+<p>Una fila: retrato, nombre y nivel con barra, qué está haciendo ahora y el aviso si falta algo. Igual para granjero, pescador, ranchero y los demás. Los cuadraditos son marcadores de sprites pixel art.</p>
+
+<h1>1 · SEMILLAS: pasar de tu bolsa a la huerta</h1>
+<div class="fit"><div class="screen">
+ <div class="head"><span class="ic" style="width:48px;height:48px;color:var(--ok)"></span>
+  <div><div><span class="pf" style="font-size:13px;color:var(--title)">GRANJERO 1</span> · <span style="color:var(--sub)">Nivel 3</span> · <span style="color:var(--detail)">1 de 2 granjeros · atiende 12 parcelas</span></div>
+   <div style="display:grid;grid-template-columns:260px auto;gap:8px;align-items:center;margin-top:4px"><div class="bar"><i style="width:35%"></i></div><span style="color:var(--detail)">XP 49/140 · gana trabajando</span></div></div>
+  <div class="warn"><span class="ic sm"></span>Sin semillas: está parado</div></div>
+ <div class="tabs"><span class="tab on">SEMILLAS</span><span class="tab">TAREAS</span><span class="tab">MEJORAS</span><span class="tab">COFRE</span></div>
+ <div class="main" style="grid-template-columns:1fr 1fr 340px">
+  <div class="box"><div class="bt"><span>TU BOLSA</span><span style="color:var(--detail)">0</span></div>
+   <div class="grid"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></div>
+   <div style="color:var(--detail)">No tenés semillas.</div>
+   <div style="margin-top:auto"><span class="btn" style="color:var(--gold)"><span class="ic sm"></span>IR AL AGROPECUARIO</span></div></div>
+  <div class="box"><div class="bt"><span>HUERTA (lo que planta)</span><span style="color:var(--detail)">0</span></div>
+   <div class="grid"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></div>
+   <div style="color:var(--detail)">Arrastrá semillas acá, o clic en una de tu bolsa.</div></div>
+  <div class="box"><div class="bt"><span>DETALLE</span></div>
+   <div style="color:var(--detail)">Elegí una semilla para ver qué da, cuánto tarda y cuántas pasar.</div>
+   <div style="margin-top:auto;display:flex;gap:6px;flex-wrap:wrap"><span class="btn off">PASAR 1 →</span><span class="btn off">PASAR TODO →</span><span class="btn off">← DEVOLVER</span></div></div>
+ </div>
+ <div class="foot"><span style="color:var(--detail)">Buscar y filtrar por rareza aparecen cuando tenés más de 12 semillas.</span><span class="btn">CERRAR</span></div>
+</div></div>
+
+<h1>2 · TAREAS: la rutina como un ciclo</h1>
+<div class="fit"><div class="screen">
+ <div class="head"><span class="ic" style="width:48px;height:48px;color:var(--ok)"></span><div><span class="pf" style="font-size:13px;color:var(--title)">GRANJERO 1</span> · <span style="color:var(--sub)">Nivel 3</span></div><div class="warn"><span class="ic sm"></span>Sin semillas: está parado</div></div>
+ <div class="tabs"><span class="tab">SEMILLAS</span><span class="tab on">TAREAS</span><span class="tab">MEJORAS</span><span class="tab">COFRE</span></div>
+ <div style="color:var(--detail)">Cada vuelta hace la primera tarea prendida que tenga algo para hacer. Arrastrá para cambiar el orden.</div>
+ <div class="main" style="grid-template-rows:auto 1fr">
+  <div class="flow">
+   <div class="step on"><div style="display:flex;gap:8px;align-items:center"><span class="ic"></span><span class="pf" style="font-size:12px;color:var(--title)">1 PLANTAR</span></div><div>Parcelas vacías: <span style="color:var(--title)">8</span></div><div style="color:var(--bad)">Sin semillas</div><span class="tg" style="color:var(--ok)">PRENDIDA</span></div>
+   <div class="step on"><div style="display:flex;gap:8px;align-items:center"><span class="ic"></span><span class="pf" style="font-size:12px;color:var(--title)">2 REGAR</span></div><div>Secas: <span style="color:var(--title)">0</span></div><div style="color:var(--detail)">Nada que regar</div><span class="tg" style="color:var(--ok)">PRENDIDA</span></div>
+   <div class="step"><div style="display:flex;gap:8px;align-items:center"><span class="ic"></span><span class="pf" style="font-size:12px;color:var(--title)">3 COSECHAR</span></div><div>Listas: <span style="color:var(--title)">4</span></div><div style="color:var(--detail)">Apagada: vos cosechás</div><span class="tg" style="color:var(--dis)">APAGADA</span></div>
+  </div>
+  <div class="box"><div class="bt"><span>AHORA</span></div>
+   <div>Descansa · próxima vuelta en <span style="color:var(--title)">35 s</span></div>
+   <div style="color:var(--detail)">Para que trabaje: pasale semillas o prendé COSECHAR.</div></div>
+ </div>
+ <div class="foot"><span></span><span class="btn">CERRAR</span></div>
+</div></div>
+
+<h1>3 · MEJORAS: un árbol chico por ayudante</h1>
+<div class="fit"><div class="screen">
+ <div class="head"><span class="ic" style="width:48px;height:48px;color:var(--ok)"></span><div><span class="pf" style="font-size:13px;color:var(--title)">GRANJERO 1</span> · <span style="color:var(--sub)">Nivel 3</span></div><div style="color:var(--detail)">Tenés: 1 fibra · 4 tablas · 130 782 oro</div></div>
+ <div class="tabs"><span class="tab">SEMILLAS</span><span class="tab">TAREAS</span><span class="tab on">MEJORAS</span><span class="tab">COFRE</span></div>
+ <div class="main" style="grid-template-columns:1fr 380px">
+  <div class="box"><div class="tree">
+   <div class="node on" style="left:40px;top:130px"><span class="ic"></span><div>Calidad</div><div style="color:var(--detail)">0/4</div></div>
+   <div class="node" style="left:260px;top:40px"><span class="ic"></span><div>Rapidez</div><div style="color:var(--detail)">0/4</div></div>
+   <div class="node" style="left:260px;top:220px"><span class="ic"></span><div>Bolsa grande</div><div style="color:var(--detail)">0/3</div></div>
+   <div class="node lock" style="left:480px;top:130px"><span class="ic"></span><div>Doble cosecha</div><div>Nivel 8</div></div>
+  </div></div>
+  <div class="box"><div class="bt"><span>CALIDAD</span><span style="color:var(--detail)">RANGO 0/4</span></div>
+   <div>Cada rango: <span style="color:var(--title)">+10 %</span> de chance de subir la calidad de lo cosechado.</div>
+   <div>Siguiente rango: <span style="color:var(--gold)">200 oro</span> · <span style="color:var(--bad)">2 fibra (tenés 1)</span> · 1 tabla</div>
+   <div style="color:var(--detail)">La fibra se hace en el TALLER DE OFICIOS.</div>
+   <div style="margin-top:auto"><span class="btn off">MEJORAR · falta 1 fibra</span></div></div>
+ </div>
+ <div class="foot"><span></span><span class="btn">CERRAR</span></div>
+</div></div>
+
+<div class="legend">
+ <div><b>Semillas</b>: dos grillas (tu bolsa y la huerta) con el detalle a la derecha; los botones de pasar van en el detalle, sin columna de flechas en el medio. Si no tenés nada, un botón te lleva a comprar.</div>
+ <div><b>Tareas</b>: tres tarjetas en fila con su ícono, qué hay pendiente y si está prendida. Abajo, qué está haciendo ahora y qué le falta para trabajar.</div>
+ <div><b>Mejoras</b>: un árbol chico con un ícono distinto por mejora (hoy todas usan el mismo martillo) y el detalle que dice qué te falta.</div>
+ <div><b>Para todos</b>: es una sola plantilla de ayudante, así que el cambio llega a granjero, pescador, ranchero y los demás.</div>
+</div>
+<script>function f(){document.querySelectorAll('.fit').forEach(function(d){var s=Math.min(1,d.clientWidth/1280),e=d.firstElementChild;e.style.transform='scale('+s+')';d.style.height=(720*s)+'px'})}addEventListener('resize',f);f()</script>

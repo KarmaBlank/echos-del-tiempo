@@ -1,0 +1,76 @@
+<title>Final: héroes de la era</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--title:#FFFFFF;--sub:#9EE6FF;--body:#FFF2D9;--detail:#D4C4FF;--dis:#9A9A9A;--gold:#FFE600;--ok:#9CFF2E;--bad:#FF648B;--line:#BDBDBD;--panel:#0d0d14}
+body{margin:0;background:#000;color:var(--body);font:20px/1.15 VT323,monospace;padding:12px max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px))}
+h1{font:16px/1.6 'Press Start 2P',monospace;margin:18px 0 4px;color:var(--title)}
+p{margin:0 0 10px;color:var(--detail);max-width:80ch}
+.fit{width:100%;max-width:1280px;overflow:hidden}
+.screen{width:1280px;height:720px;position:relative;transform-origin:0 0;background:var(--panel);border:2px solid var(--line);box-sizing:border-box;padding:16px;display:flex;flex-direction:column;gap:10px}
+.pf{font-family:'Press Start 2P',monospace}
+.ic{width:32px;height:32px;border:2px solid currentColor;box-sizing:border-box;display:inline-block;flex:none}
+.sm{width:16px;height:16px}
+.box{border:2px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:6px}
+.btn{border:2px solid currentColor;padding:2px 10px;display:inline-flex;gap:6px;align-items:center}
+.grid{display:grid;gap:10px}
+.hero{display:flex;flex-direction:column;align-items:center;gap:4px;border:2px solid var(--gold);padding:10px}
+.spr{width:64px;height:64px;border:2px solid var(--ok);box-sizing:border-box}
+.map{flex:1;background:repeating-linear-gradient(90deg,#1c3a1c 0 32px,#1f401f 32px 64px);border:2px solid var(--line);position:relative}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;max-width:1280px;margin-top:10px}
+.legend div{border:1px solid #555;padding:8px;line-height:1.2}.legend b{color:var(--gold);font-weight:normal}
+</style>
+
+<h1>1 · Cae el Devorador de Eras</h1>
+<p>Después de su última fase, en vez de volver directo al pueblo, la pantalla se aclara: el cielo del Corazón del Tiempo deja de ser rojo. Un cartel nombra a la party, como héroes de la era, con lo que hizo cada uno.</p>
+<div class="fit"><div class="screen" style="align-items:center;justify-content:center;background:radial-gradient(circle at 50% 35%,#2a2a50,#0d0d14 70%)">
+ <div class="pf" style="font-size:12px;color:var(--detail)">EL DEVORADOR DE ERAS CAYÓ</div>
+ <div class="pf" style="font-size:28px;color:var(--gold);margin:6px 0 18px">HÉROES DE LA ERA</div>
+ <div class="grid" style="grid-template-columns:repeat(4,200px)">
+  <div class="hero"><span class="spr"></span><span class="pf" style="font-size:11px;color:var(--title)">LUCIA</span><span style="color:var(--sub)">Maga · Nv 50</span><span style="color:var(--detail)">Más daño: 41 230</span></div>
+  <div class="hero"><span class="spr"></span><span class="pf" style="font-size:11px;color:var(--title)">TOMAS</span><span style="color:var(--sub)">Guerrero · Nv 50</span><span style="color:var(--detail)">Golpe final</span></div>
+  <div class="hero"><span class="spr"></span><span class="pf" style="font-size:11px;color:var(--title)">MARTIN</span><span style="color:var(--sub)">Paladín · Nv 50</span><span style="color:var(--detail)">Más curación</span></div>
+  <div class="hero" style="border-style:dashed;border-color:#555"><span class="spr" style="border-color:#555"></span><span style="color:var(--dis)">(lugar libre)</span></div>
+ </div>
+ <div style="margin-top:18px;color:var(--detail)">Días jugados: 164 · Jefes vencidos: 10/10 · Tiempo: 38 h 12 min</div>
+ <div style="margin-top:14px;display:flex;gap:10px"><span class="btn" style="color:var(--gold)">VER CRÉDITOS</span><span class="btn">VOLVER AL PUEBLO</span></div>
+</div></div>
+
+<h1>2 · Créditos</h1>
+<p>Los créditos suben despacio sobre el pueblo del jugador, que se ve de fondo de día con sus casas, ayudantes y animales. Se pueden saltear con un botón en una esquina.</p>
+<div class="fit"><div class="screen" style="padding:0">
+ <div class="map" style="display:flex;justify-content:center;align-items:center">
+  <div style="background:#000c;padding:20px 40px;text-align:center;display:flex;flex-direction:column;gap:10px">
+   <div class="pf" style="font-size:14px;color:var(--gold)">ECHOES OF THE UNWRITTEN</div>
+   <div style="color:var(--sub)">Diseño y desarrollo</div><div style="color:var(--title)">KarmaBlank</div>
+   <div style="color:var(--sub)">Gracias por jugar</div>
+  </div>
+  <span class="btn" style="position:absolute;right:16px;bottom:16px">SALTEAR</span>
+ </div>
+</div></div>
+
+<h1>3 · El mundo después</h1>
+<p>De vuelta en el pueblo: en la plaza está la estatua de la party, con sus sprites en piedra y una placa con los nombres y el día. Un aviso corto cuenta qué cambió, y el diario sigue con eventos.</p>
+<div class="fit"><div class="screen" style="padding:0">
+ <div class="map">
+  <div style="position:absolute;left:560px;top:200px;display:flex;flex-direction:column;align-items:center;gap:4px">
+   <div style="display:flex;gap:4px"><span class="spr" style="border-color:#aaa;width:40px;height:56px"></span><span class="spr" style="border-color:#aaa;width:40px;height:56px"></span><span class="spr" style="border-color:#aaa;width:40px;height:56px"></span></div>
+   <div style="background:#555;width:150px;height:16px"></div>
+   <div style="background:#000a;padding:2px 6px;color:var(--title)">ESTATUA DE LOS HÉROES</div>
+  </div>
+  <div class="box" style="position:absolute;left:300px;top:420px;width:680px;background:var(--panel)">
+   <div class="pf" style="font-size:12px;color:var(--gold)">LA ERA CAMBIÓ</div>
+   <div>El Devorador ya no está, pero el mundo sigue vivo:</div>
+   <div style="color:var(--detail)">· Ya no aparecen ecos del punto de inflexión: ese momento quedó atrás.<br>· Siguen los monstruos, los élites errantes, los encargos y los eventos al azar.<br>· Podés seguir completando colecciones: pesca, cultivos, oficios.</div>
+   <div style="align-self:flex-end"><span class="btn" style="color:var(--gold)">SEGUIR</span></div>
+  </div>
+ </div>
+</div></div>
+
+<div class="legend">
+ <div><b>Una sola vez:</b> la secuencia sale la primera vez que la party vence al Devorador. Después se puede volver a ver desde el diario (COLECCIÓN).</div>
+ <div><b>Estatua:</b> es un objeto nuevo del pueblo, que aparece solo en la plaza. Se puede mover con EDITAR PUEBLO, pero no se puede borrar. Lleva los sprites de los héroes en gris piedra.</div>
+ <div><b>Mundo que sigue:</b> la partida no termina ni hay que borrarla. Siguen los monstruos, los élites errantes, los encargos, la pesca, la granja y las colecciones para completar. Lo único que deja de aparecer son los ecos del punto de inflexión, porque ese momento ya pasó. No hay selector de dificultad ni modo historia: la historia es vencer al Devorador.</div>
+ <div><b>Co-op:</b> los héroes son la party que estaba en la pelea. En co-op, la estatua se arma con quienes participaron.</div>
+</div>
+<script>function f(){document.querySelectorAll('.fit').forEach(function(d){var s=Math.min(1,d.clientWidth/1280),e=d.firstElementChild;e.style.transform='scale('+s+')';d.style.height=(720*s)+'px'})}addEventListener('resize',f);f()</script>

@@ -1,0 +1,57 @@
+<title>Alto contraste: colores, tamaños y tooltips</title>
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--title:#FFFFFF;--sub:#9EE6FF;--body:#FFF2D9;--detail:#D4C4FF;--key:#FF9AD5;--dis:#9A9A9A;--gold:#FFE600}
+body{margin:0;background:#000;color:var(--body);font:20px/1.15 VT323,monospace;padding:16px max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px))}
+/* tamaños reales del juego a 720p: títulos Press Start 2P 16 px, lectura VT323 20 px, etiquetas 16 px */
+h1{font:16px/1.6 'Press Start 2P',monospace;margin:0 0 6px;color:var(--title)}
+p{margin:0 0 14px;max-width:72ch;color:var(--detail)}
+.lbl{font:16px/1.6 'Press Start 2P',monospace;color:var(--gold);margin:0 0 8px}
+.cols{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+.tip{border:2px solid #BDBDBD;background:#000;padding:8px 10px;box-sizing:border-box}
+.tip .t{font:16px/1.5 'Press Start 2P',monospace;color:var(--title);margin:0 0 4px}
+.sub{color:var(--sub)}.det{color:var(--detail)}.key{color:var(--key)}.dis{color:var(--dis)}
+.sep{border-top:1px solid #333;margin:6px 0}
+.row{display:flex;justify-content:space-between;gap:10px}
+.btn{display:inline-block;border:2px solid currentColor;padding:1px 10px;margin:8px 6px 0 0}
+.btn.off{border-style:dashed}
+.w220{width:220px}.w440{width:440px;max-width:100%}
+table{border-collapse:collapse;margin-top:18px}
+td,th{border:1px solid #333;padding:3px 8px;text-align:left;vertical-align:top}
+th{color:var(--title);font-weight:normal}
+.wrap{overflow-x:auto}
+</style>
+<h1>Tooltips: tamaños reales, prioridad y ancho</h1>
+<p>Todo está con los tamaños reales del juego a 720p: títulos en fuente pixel de 16 px y lectura en 20 px. La izquierda es como se ven hoy los tooltips angostos (220 px). La derecha es la propuesta: 440 px de ancho, menos texto, y lo importante primero y con su color.</p>
+<div class="cols">
+ <div><div class="lbl">HOY · 220 px</div>
+  <div class="tip w220">
+   <div class="t">ESPADA DE HIERRO</div>
+   <div class="sub">Arma · Una mano · Común</div>
+   <div>Una espada sencilla de hierro forjado, equilibrada y fiable, que corta con golpes rápidos.</div>
+   <div class="det">Nivel 12 · Peso 1,2 · Ataque 14–18 · Velocidad normal · Valor 300 oro · Durabilidad 40/40</div>
+   <div class="key">Requiere Fuerza 14 o más para usarla sin penalización</div>
+   <div class="dis">Fusión: no disponible</div>
+  </div></div>
+ <div><div class="lbl">PROPUESTA · 440 px</div>
+  <div class="tip w440">
+   <div class="row"><div class="t">ESPADA DE HIERRO</div><div class="sub">Nv 12</div></div>
+   <div class="sub">Arma · Una mano · Común</div>
+   <div class="sep"></div>
+   <div class="row"><span>Ataque <b style="font-weight:normal;color:var(--title)">14–18</b></span><span>Velocidad normal</span></div>
+   <div class="key">Requiere Fuerza 14</div>
+   <div class="sep"></div>
+   <div class="det">Peso 1,2 · Durabilidad 40/40 · 300 oro</div>
+   <div><span class="btn" style="color:var(--body)">USAR</span><span class="btn off dis">FUSIONAR</span></div>
+  </div></div>
+</div>
+<div class="wrap"><table>
+<tr><th>Prioridad</th><th>Qué va</th><th>Cómo se ve</th></tr>
+<tr><td>1 · Qué es</td><td>Nombre y nivel</td><td style="color:var(--title)">Título, fuente pixel de 16 px, blanco</td></tr>
+<tr><td>2 · Qué tipo</td><td>Tipo y rareza</td><td style="color:var(--sub)">Subtítulo, 20 px, celeste</td></tr>
+<tr><td>3 · Para qué sirve</td><td>Las 1 o 2 cifras que deciden (ataque, curación)</td><td style="color:var(--body)">Cuerpo, 20 px, crema; la cifra en blanco</td></tr>
+<tr><td>4 · Lo que no puedes pasar por alto</td><td>Requisitos, reglas especiales</td><td style="color:var(--key)">Clave, 20 px, rosa</td></tr>
+<tr><td>5 · Datos de consulta</td><td>Peso, durabilidad, valor</td><td style="color:var(--detail)">Detalle, 20 px, lavanda, en una sola línea</td></tr>
+<tr><td>Fuera</td><td>La descripción narrativa</td><td style="color:var(--detail)">Pasa a la ficha completa (doble clic). No va en el tooltip.</td></tr>
+</table></div>
+<p style="margin-top:14px">Reglas: el ancho del tooltip va de 280 a 440 px (×1,5 en 1080p), con unos 40 a 45 caracteres por línea, que es lo más cómodo para leer. Tiene un máximo de 7 líneas; si hay más, sobra texto. El tamaño de letra mínimo es 16 px en la fuente pixel y 20 px en la de lectura.</p>

@@ -413,8 +413,8 @@ class DsListRow extends StatelessWidget {
                 child: Row(children: [
               Flexible(
                 child: Text(title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    maxLines: wrap ? null : 1,
+                    overflow: wrap ? null : TextOverflow.ellipsis,
                     style: DsText.body(!enabled
                         ? DsColors.textDisabled
                         : selected

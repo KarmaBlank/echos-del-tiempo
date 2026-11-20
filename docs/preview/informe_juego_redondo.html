@@ -1,0 +1,67 @@
+<title>Qué falta para un juego redondo</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;--bg:#0d0d14;--fg:#FFF2D9;--sub:#9EE6FF;--det:#D4C4FF;--gold:#FFE600;--ok:#9CFF2E;--bad:#FF648B;--line:#3a3a4a}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif;padding:16px max(16px,env(safe-area-inset-right,0px)) 32px max(16px,env(safe-area-inset-left,0px))}
+main{max-width:900px;margin:auto}
+h1{color:var(--gold);font-size:24px;text-wrap:balance}h2{color:var(--sub);font-size:19px;margin-top:28px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.v{border:2px solid var(--gold);padding:10px 14px;margin:12px 0}
+.p{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.p div{border:1px solid var(--line);padding:10px}.p b{color:var(--gold)}
+li{margin:4px 0}.bad{color:var(--bad)}.ok{color:var(--ok)}small{color:var(--det)}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid var(--line);padding:6px;text-align:left;vertical-align:top}th{color:var(--sub)}
+.tw{overflow-x:auto}
+</style>
+<main>
+<h1>Echoes of the Unwritten: qué falta para un juego redondo</h1>
+<small>Prueba del 09/12/2026 con la v0.49.93. Tres personas jugadoras en un mundo y un personaje nuevos, más una lectura de specs y catálogos. Dejé fuera las cinemáticas y los diálogos.</small>
+
+<div class="v"><b>Veredicto corto:</b> el núcleo divierte y hay contenido para 40 a 60 horas: combate por turnos con ULT, pesca y granja, forja, oficios, 10 zonas con 10 jefes y un endgame largo. Lo que pone en riesgo las primeras 2 horas no es el contenido, sino <b>el arranque, el balance temprano y algunos fallos de interfaz</b>. Con eso arreglado, sí está para salir.</div>
+
+<h2>Las tres personas</h2>
+<div class="p">
+<div><b>Lucía · casual tranquila</b><br>Viene de juegos de granja y lee todo.<ul>
+<li class="ok">El pueblo es lindo, la pesca relaja y la autopesca es un acierto.</li>
+<li class="bad">Al empezar no sabe qué hacer. El diario dice "marcá SEGUIR en uno activo", pero no hay ninguno, y el único evento del día 1 es un "Élite errante".</li>
+<li class="bad">Con 2 peces pasó del nivel 1 al 6, y llegó al nivel 8 en unos 5 minutos sin pelear. La primera zona (niveles 1 a 5) queda trivial.</li>
+<li class="bad">El pedido de pesca subió de 9 a 10 cm mientras lo estaba cumpliendo.</li>
+<li>Con la caña en la mano, hacer clic en la NPC vuelve a pescar en vez de hablarle.</li></ul>
+<i>¿Se queda?</i> Probablemente sí, por la parte tranquila, aunque sin saber cuál es su meta.</div>
+<div><b>Tomás · acción impaciente</b><br>No lee y quiere pelear.<ul>
+<li class="ok">El primer golpe se siente bien (la pausa y el cartel "¡PRIMER GOLPE!"), y la ULT Meteoro con números grandes y lluvia de botín es muy satisfactoria.</li>
+<li class="bad">De noche y con lluvia, la Pradera es un laberinto oscuro de árboles: no se distingue por dónde se pasa. Tardó minutos en no encontrar la escalera.</li>
+<li class="bad">Un élite alertado quedó trabado detrás de una fila de árboles, sin poder llegar a él.</li>
+<li class="bad">El Enter que confirma la acción en combate abre el chat al terminar la pelea.</li>
+<li>Al nivel 8 contra enemigos de nivel 1 a 5, las peleas no tienen desafío.</li></ul>
+<i>¿Se queda?</i> En riesgo: se perdió antes de llegar al Rey Limo.</div>
+<div><b>Martín · optimizador</b><br>Va directo a la build.<ul>
+<li class="ok">BUILD es una joya: plantillas con dificultad y una lista de "QUÉ HACER AHORA" paso a paso. Es la guía que le falta al arranque del juego.</li>
+<li class="bad">ATRIBUTOS: un recuadro fijo tapa todos los atributos menos VIT, y los encabezados se pisan ("BASEQUOTOT E IPOAL"). Las estadísticas se cortan en dos líneas ("CRÍ / T", "REGE / N").</li>
+<li class="bad">"IR A ATRIBUTOS" abre EQUIPAMIENTO.</li>
+<li>La lista de plantillas es vertical; según la regla, tendría que ser una cuadrícula con detalle.</li></ul>
+<i>¿Se queda?</i> Sí, si ATRIBUTOS funciona.</div>
+</div>
+
+<h2>Qué falta, por prioridad</h2>
+<div class="tw"><table>
+<tr><th>Prioridad</th><th>Qué</th><th>Por qué</th></tr>
+<tr><td class="bad">P0</td><td>Primer objetivo guiado: al entrar por primera vez, seguir automáticamente "Vencé al Rey Limo" con un rastro hasta la Pradera. Reusar el "QUÉ HACER AHORA" de BUILD.</td><td>Las tres personas arrancan sin meta. Es la causa número uno de reembolsos en las primeras 2 horas.</td></tr>
+<tr><td class="bad">P0</td><td>Balance de XP de personaje por pesca y pedidos al principio.</td><td>Del nivel 1 al 8 sin pelear rompe la curva de la primera zona y del primer jefe.</td></tr>
+<tr><td class="bad">P0</td><td>Arreglar ATRIBUTOS: el recuadro fijo, los encabezados y el corte de las estadísticas.</td><td>Una pantalla central que hoy no se puede usar.</td></tr>
+<tr><td class="bad">P0</td><td>Mazmorras de noche: más luz o un contorno en los caminos, y que los enemigos no queden atrapados detrás de los árboles.</td><td>Perderse es la peor sensación en la primera mazmorra.</td></tr>
+<tr><td class="bad">P0</td><td>Soporte de mando.</td><td>No está. Bloquea Steam Deck y el co-op en el sillón.</td></tr>
+<tr><td class="bad">P0</td><td>Final explícito tras el Devorador de Eras: victoria, créditos y un cambio visible en el pueblo.</td><td>El jefe final existe, pero no hay cierre.</td></tr>
+<tr><td>P1</td><td>Bugs chicos: Enter abre el chat, "IR A ATRIBUTOS", el pedido que cambia la meta, la caña que pesca al hacer clic en una NPC, LISTO tapado por los FPS, la pestaña AGUA cortada y las barras de atributos al crear personaje que se salen del recuadro.</td><td>Pulido.</td></tr>
+<tr><td>P1</td><td>Ocultar los nodos "Próximamente" del Atlas, y guardar o advertir que la run de la Travesía se pierde al cerrar.</td><td>Dan sensación de juego sin terminar.</td></tr>
+<tr><td>P1</td><td>Opciones de dificultad o modo historia, y una meta final para los oficios.</td><td>No hay selector de dificultad. Los oficios no tienen cierre.</td></tr>
+<tr><td>P1</td><td>Título con arte o música. Hoy es una pantalla negra con texto.</td><td>Es la primera impresión en Steam.</td></tr>
+<tr><td>P2</td><td>Más variedad de enemigos en las zonas 6 a 10 (hay unos 69 en total), más clases (son 4) e integración de logros con la plataforma.</td><td>Para la rejugabilidad a largo plazo.</td></tr>
+</table></div>
+
+<h2>Qué ya está redondo</h2>
+<ul><li>El combate: Pulso, encadenar acciones, debilidades y ULT, todo bien explicado en la línea de arriba.</li>
+<li>El pueblo vivo, con clima, día y noche, NPCs con horario y pedidos diarios.</li>
+<li>El planificador de BUILD.</li>
+<li>Contenido para 40 a 60 horas y un endgame largo: Ecos, Atlas, Abismo y Ascensiones.</li></ul>
+<small>Lo que no cubrí: no llegué al Rey Limo y no probé el co-op ni más allá del nivel 8 con un personaje nuevo.</small>
+</main>

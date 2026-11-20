@@ -238,7 +238,7 @@ class FullMapState extends State<FullMap> {
                   ],
                 ),
               Text(retroText('Rueda / + -: zoom · Arrastrar / flechas: mover'),
-                  style: const TextStyle(color: ProtoColors.dim)),
+                  style: DsText.body(ProtoColors.dim)),
             ],
           ),
         ],

@@ -1,0 +1,95 @@
+<title>OFICIOS: árbol por ramas</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--title:#FFFFFF;--sub:#9EE6FF;--body:#FFF2D9;--detail:#D4C4FF;--key:#FF9AD5;--dis:#9A9A9A;--gold:#FFE600;--ok:#9CFF2E;--bad:#FF648B;--line:#BDBDBD;--panel:#0d0d14;--bar:#333}
+body{margin:0;background:#000;color:var(--body);font:20px/1.15 VT323,monospace;padding:12px max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px))}
+h1{font:16px/1.6 'Press Start 2P',monospace;margin:18px 0 4px;color:var(--title)}
+p{margin:0 0 10px;color:var(--detail);max-width:80ch}
+.fit{width:100%;max-width:1280px;overflow:hidden}
+.screen{width:1280px;height:720px;position:relative;transform-origin:0 0;background:var(--panel);border:2px solid var(--line);box-sizing:border-box;padding:10px 14px;display:flex;flex-direction:column;gap:8px}
+.pf{font-family:'Press Start 2P',monospace}
+.ic{width:16px;height:16px;border:2px solid currentColor;box-sizing:border-box;display:inline-block;flex:none}
+.tabs{display:flex;gap:6px}
+.tab{border:2px solid #555;padding:4px 8px;display:flex;gap:6px;align-items:center;min-width:120px}
+.tab.on{border-color:var(--gold);color:var(--gold)}
+.tab small{color:var(--detail);font-size:16px;margin-left:auto}
+.head{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center}
+.bar{height:8px;background:var(--bar)}.bar i{display:block;height:100%;background:var(--sub)}
+.main{flex:1;display:grid;grid-template-columns:1fr 360px;gap:10px;min-height:0}
+.box{border:2px solid var(--line);padding:8px;display:flex;flex-direction:column;gap:6px;min-height:0}
+.lanes{display:grid;grid-template-columns:44px repeat(5,1fr);gap:4px;flex:1}
+.lh{text-align:center;font-size:17px;line-height:1}
+.lh b{display:block;font:10px/1.5 'Press Start 2P',monospace;color:var(--gold);font-weight:normal}
+.lv{color:var(--detail);font-size:16px;display:flex;align-items:center}
+.lv.cur{color:var(--title)}
+.cell{display:flex;justify-content:center;align-items:center;gap:4px}
+.n{width:26px;height:26px;border:2px solid #556;box-sizing:border-box;display:grid;place-items:center}
+.n.got{border-color:var(--ok);background:#1d3a1d}
+.n.av{border-color:var(--sub)}
+.n.lock{border-style:dashed;color:var(--dis)}
+.n.cap{width:34px;height:34px;border-color:var(--gold)}
+.n.sel{outline:2px solid var(--gold);outline-offset:2px}
+.n i{width:12px;height:12px;border:2px solid currentColor;box-sizing:border-box}
+.gate{grid-column:1/-1;border-top:1px dashed #444;height:0}
+.btn{border:2px solid currentColor;padding:3px 10px;display:inline-flex;gap:6px;align-items:center}
+.btn.off{color:var(--dis);border-style:dashed}
+.row{display:flex;justify-content:space-between}
+.k{color:var(--detail)}.v{color:var(--title)}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;max-width:1280px;margin-top:10px}
+.legend div{border:1px solid #555;padding:8px;line-height:1.2}
+.legend b{color:var(--gold);font-weight:normal}
+</style>
+
+<h1>OFICIOS: cinco caminos que se leen de abajo hacia arriba</h1>
+<p>Hoy: una copa de 71 puntos sin nombres, que hay que encuadrar con zoom y que no dice qué da cada nodo. Propuesta: el mismo árbol (5 ramas de 10 escalones, misma lógica), dibujado como 5 columnas con nombre, cada nodo con el ícono de lo que entrega. Los cuadraditos son marcadores de sprites.</p>
+<div class="fit"><div class="screen">
+ <div class="tabs" id="tabs"></div>
+ <div class="head"><span class="ic" style="width:40px;height:40px;color:var(--gold)"></span>
+  <div><div><span class="pf" style="font-size:13px;color:var(--title)">HERRERÍA</span> · <span style="color:var(--sub)">Nivel 14</span> · <span style="color:var(--detail)">Puntos libres: <span style="color:var(--gold)">3</span> de 13</span></div>
+   <div style="display:grid;grid-template-columns:300px auto;gap:8px;align-items:center;margin-top:4px"><div class="bar"><i style="width:55%"></i></div><span style="color:var(--detail)">XP 820/1500 · forjá y fundí para subir</span></div></div>
+  <span class="btn">REINICIAR GRATIS</span></div>
+ <div class="main">
+  <div class="box"><div class="lanes" id="lanes"></div></div>
+  <div class="box">
+   <div class="row"><span class="pf" style="font-size:12px;color:var(--gold)">MARTILLO PACIENTE</span><span class="k">Escalón 5</span></div>
+   <div class="k">Rama <span class="v">Maestro forjador</span> · cuesta <span class="v">1 punto</span> · pide <span class="v">Nv 13</span></div>
+   <div style="border-top:1px solid #444;padding-top:6px">Las armas que forjás salen con <span class="v">+1 nivel de mejora</span>.</div>
+   <div>Te da una vez: <span class="ic" style="color:var(--sub)"></span> <span class="v">3 lingotes de acero</span></div>
+   <div style="border-top:1px solid #444;padding-top:6px" class="k">Lo que llevás en esta rama</div>
+   <div>+10 % calidad al forjar · +1 mejora · 1 martillo de tu clase (recibido)</div>
+   <div class="k" style="margin-top:6px">Remate de la rama (Nv 28): <span style="color:var(--gold)">Obra maestra</span>: 1 de cada 10 forjas sale épica.</div>
+   <div style="margin-top:auto;display:flex;gap:6px"><span class="btn" style="color:var(--ok)">TOMAR · 1 PUNTO</span></div>
+  </div>
+ </div>
+</div></div>
+<script>
+(function(){
+var of=[['HERRERÍA','14'],['MINERÍA','9'],['PESCA','21'],['GRANJA','6'],['COCINA','3'],['TALLER','11']];
+document.getElementById('tabs').innerHTML=of.map(function(o,i){return '<span class="tab'+(i==0?' on':'')+'"><span class="ic"></span>'+o[0]+'<small>Nv '+o[1]+'</small></span>'}).join('');
+var br=[['Maestro forjador','Mejores forjas'],['Fundidor','Más lingotes'],['Armero','Armas de clase'],['Reparador','Durabilidad'],['Comerciante','Más oro']];
+var h='<span></span>'+br.map(function(b){return '<span class="lh"><b>'+b[0].toUpperCase()+'</b>'+b[1]+'</span>'}).join('');
+var got=[[1,2,3,4],[1,2],[1,2,3],[],[1]];
+for(var t=10;t>=1;t--){
+ var lvl=3*(t-1)+1,cur=lvl<=14;
+ h+='<span class="lv'+(cur?' cur':'')+'">Nv '+lvl+'</span>';
+ for(var b=0;b<5;b++){
+  var g=got[b].indexOf(t)>=0,av=!g&&t==got[b].length+1&&cur,two=(t>=4&&t<=7);
+  var cls=t==10?'n cap':'n',st=g?' got':(av?' av':(cur?'':' lock'));
+  var sel=(b==0&&t==5)?' sel':'';
+  var one='<span class="'+cls+st+sel+'"><i></i></span>';
+  h+='<span class="cell">'+one+(two?'<span class="n'+(cur?'':' lock')+'"><i></i></span>':'')+'</span>';
+ }
+ if(t==5)h+='<span class="gate"></span>';
+}
+document.getElementById('lanes').innerHTML=h;
+})();
+function f(){document.querySelectorAll('.fit').forEach(function(d){var s=Math.min(1,d.clientWidth/1280),e=d.firstElementChild;e.style.transform='scale('+s+')';d.style.height=(720*s)+'px'})}addEventListener('resize',f);f()
+</script>
+<div class="legend">
+ <div><b>Oficios arriba</b>: una pestaña por oficio con su nivel, en vez de tarjetas apiladas a la izquierda. El árbol usa todo el ancho.</div>
+ <div><b>Cinco columnas con nombre</b>: cada rama dice qué estilo es ("Fundidor: más lingotes"). Se lee de abajo (Nv 1) hacia arriba (remate, Nv 28). Las filas de nivel que todavía no alcanzás quedan en gris punteado; la línea marca tu nivel actual.</div>
+ <div><b>Íconos de lo que da</b>: cada nodo muestra el sprite de lo que entrega o mejora (lingote, arma, caña, comida, oro). Ya no hace falta zoom ni arrastrar.</div>
+ <div><b>Detalle a la derecha</b>: qué hace, qué te da una vez, lo que ya llevás en esa rama y el remate al que lleva. TOMAR dice el costo; deshabilitado en gris con el motivo.</div>
+ <div><b>Misma lógica</b>: 5 ramas × 10 escalones, bifurcación en 4–7, un solo remate por árbol, reinicio gratis. Cambia solo el dibujo.</div>
+</div>

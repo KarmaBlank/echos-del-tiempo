@@ -1,0 +1,110 @@
+<title>Combate — propuesta</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#000;--line:#BDBDBD;--title:#FFFFFF;--sub:#9EE6FF;--body:#FFF2D9;--detail:#D4C4FF;--key:#FF9AD5;--dis:#9A9A9A;--gold:#FFE600;--hp:#4ADB85;--mp:#8CC6FF;--bar:#333;--burn:#FF7B29;--wet:#3FA9F5;--boss:#FF4757}
+body{margin:0;background:#000;color:var(--body);font:20px/1.15 VT323,monospace;padding:12px max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px))}
+h1{font:16px/1.6 'Press Start 2P',monospace;margin:0 0 4px;color:var(--title)}
+p{margin:0 0 10px;color:var(--detail);max-width:80ch}
+#fit{width:100%;max-width:1280px;overflow:hidden}
+.screen{width:1280px;height:720px;position:relative;transform-origin:0 0;background:#000;font-size:20px;line-height:1}
+.pf{font-family:'Press Start 2P',monospace}
+.top{position:absolute;left:0;top:0;width:1280px;height:28px;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:10px;padding:0 8px;box-sizing:border-box}
+.turn{display:flex;gap:4px;align-items:center}
+.tk{width:22px;height:22px;border:1px solid var(--line);font-size:14px;display:grid;place-items:center}
+.tk.now{border:2px solid var(--gold)}
+.tk.e{border-color:var(--boss);color:var(--boss)}
+.bossbar{margin-left:auto;display:flex;align-items:center;gap:6px;width:420px}
+.bar{height:6px;background:var(--bar);flex:1}.bar i{display:block;height:100%}
+.scene{position:absolute;left:0;top:30px;width:1280px;height:474px;background:linear-gradient(#1c2430,#2b3340 60%,#3a3f47);overflow:hidden}
+.fig{position:absolute;text-align:center;font-size:16px;color:var(--title)}
+.fig .sp{width:48px;height:56px;margin:0 auto 4px;border:2px solid var(--line);background:#26303c}
+.fig.en .sp{border-color:var(--boss);background:#3a2222}
+.fig.me .sp{border-color:var(--gold)}
+.chips{display:flex;gap:2px;justify-content:center;margin-top:2px}
+.chip{font-size:14px;border:1px solid currentColor;padding:0 3px}
+.float{position:absolute;color:var(--gold);font-size:28px;text-shadow:2px 2px #000}
+.bottom{position:absolute;left:0;top:506px;width:1280px;height:214px;border-top:2px solid var(--line);display:grid;grid-template-columns:300px 170px 1fr 360px;box-sizing:border-box}
+.col{border-right:2px solid #444;padding:6px 8px;min-width:0;overflow:hidden}
+.lbl{font:12px/1.6 'Press Start 2P',monospace;color:var(--gold);margin-bottom:4px}
+.pr{display:grid;grid-template-columns:1fr 70px 52px;gap:6px;align-items:center;height:22px;font-size:18px}
+.pr .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr.me .n{color:var(--gold)}
+.pr .v{text-align:right;color:var(--detail);font-size:16px}
+.cat{padding:3px 6px;border:2px solid transparent;margin-bottom:3px}
+.cat.on{border-color:var(--gold);color:var(--title)}
+.act{display:grid;grid-template-columns:1fr auto auto;gap:10px;padding:2px 6px;border:2px solid transparent;align-items:center}
+.act.on{border-color:var(--gold)}
+.act span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.act .c{color:var(--mp);font-size:18px}
+.act .d{color:var(--sub);font-size:18px}
+.act.ready>span:first-child{color:#9CFF2E}
+.rt{font:20px/1 VT323,monospace;color:#000;background:#9CFF2E;padding:0 4px;margin-right:6px}
+.it{color:#81ECEC;margin-left:6px}
+@keyframes pulse{50%{border-color:#fff}}
+@media (prefers-reduced-motion:reduce){.act.ready{animation:none}}
+.act.off{color:var(--dis);border:2px dashed var(--dis)}
+.det .t{font:16px/1.5 'Press Start 2P',monospace;color:var(--title)}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;max-width:1280px;margin-top:10px}
+.legend div{border:1px solid #555;padding:8px;line-height:1.2}
+.legend b{color:var(--gold);font-weight:normal}
+</style>
+<h1>Combate — propuesta</h1>
+<p>Lienzo real de 1280×720, con el tema por defecto (alto contraste) y un color por rol. La escena ocupa el 66 % de la pantalla. El combate necesita más interfaz que el mundo, por eso el mínimo de escena aquí es 65 % y no 75 %.</p>
+<div id="fit"><div class="screen" id="s">
+ <div class="top">
+  <span class="pf" style="font-size:12px;color:var(--gold)">TURNO 4</span>
+  <div class="turn"><span class="tk now">K</span><span class="tk e">E</span><span class="tk">L</span><span class="tk">T</span><span class="tk e">E</span><span class="tk">N</span><span class="tk e">J</span><span class="tk">S</span></div>
+  <div class="bossbar"><span style="color:var(--boss)">Escorpión del Ocaso</span><div class="bar"><i style="width:62%;background:var(--boss)"></i></div><span style="color:var(--detail);font-size:16px">Fase 2</span></div>
+ </div>
+ <div class="scene">
+  <div class="fig me" style="left:140px;top:60px"><div class="sp"></div>KarmonaPal<div class="chips"><span class="chip" style="color:var(--wet)">Mojado</span></div></div>
+  <div class="fig" style="left:90px;top:170px"><div class="sp"></div>Lira</div>
+  <div class="fig" style="left:190px;top:270px"><div class="sp"></div>Toro<div class="chips"><span class="chip" style="color:var(--burn)">Quema 2</span></div></div>
+  <div class="fig" style="left:100px;top:360px"><div class="sp"></div>Nebli</div>
+  <div class="fig en" style="left:960px;top:70px"><div class="sp" style="width:96px;height:80px"></div>Escorpión del Ocaso<div class="chips"><span class="chip" style="color:var(--key)">Carga golpe ×2</span></div></div>
+  <div class="fig en" style="left:1010px;top:240px"><div class="sp"></div>Limo</div>
+  <div class="fig en" style="left:900px;top:330px"><div class="sp"></div>Hongo</div>
+  <div class="float" style="left:1060px;top:40px">-182</div>
+ </div>
+ <div class="bottom">
+  <div class="col"><div class="lbl">GRUPO 8/8</div>
+   <div class="pr me"><span class="n">KarmonaPal</span><div class="bar"><i style="width:80%;background:var(--hp)"></i></div><span class="v">80/100</span></div>
+   <div class="pr"><span class="n">Lira</span><div class="bar"><i style="width:95%;background:var(--hp)"></i></div><span class="v">95/100</span></div>
+   <div class="pr"><span class="n">Toro</span><div class="bar"><i style="width:40%;background:var(--hp)"></i></div><span class="v">48/120</span></div>
+   <div class="pr"><span class="n">Nebli</span><div class="bar"><i style="width:70%;background:var(--hp)"></i></div><span class="v">63/90</span></div>
+   <div class="pr"><span class="n">Sauce</span><div class="bar"><i style="width:100%;background:var(--hp)"></i></div><span class="v">88/88</span></div>
+   <div class="pr"><span class="n">Ruda</span><div class="bar"><i style="width:30%;background:var(--hp)"></i></div><span class="v">29/95</span></div>
+   <div class="pr"><span class="n">Pix</span><div class="bar"><i style="width:88%;background:var(--hp)"></i></div><span class="v">70/80</span></div>
+   <div class="pr"><span class="n">Oro</span><div class="bar"><i style="width:62%;background:var(--hp)"></i></div><span class="v">74/120</span></div>
+  </div>
+  <div class="col"><div class="lbl">ACCIÓN</div>
+   <div class="cat">ARMA</div><div class="cat on">TÉCNICAS <span style="color:#9CFF2E">●</span></div><div class="cat">DÚO</div><div class="cat">OBJETOS</div><div class="cat">ULT</div><div class="cat" style="color:var(--detail)">PASAR</div>
+  </div>
+  <div class="col"><div class="lbl">TÉCNICAS</div>
+   <div class="act ready"><span>Detonación Cruzada</span><span class="d">~130 reacción</span><span class="c">5 MP</span></div>
+   <div class="act on"><span>Ascua Fugaz<span class="it">⚡</span></span><span class="d">~42 + Quema</span><span class="c">2 MP</span></div>
+   <div class="act"><span>Invocar Elemental de Fuego</span><span class="d">3 turnos</span><span class="c">6 MP</span></div>
+   <div class="act"><span>Invocar Gólem</span><span class="d">recibe golpes</span><span class="c">8 MP</span></div>
+   <div class="act"><span>Sacrificio</span><span class="d">~96 a todos</span><span class="c">4 MP</span></div>
+   <div class="act off"><span>Comandar</span><span>sin invocaciones</span><span>5 MP</span></div>
+  </div>
+  <div class="col det"><div class="lbl">DETALLE</div>
+   <div class="t">ASCUA FUGAZ</div>
+   <div style="color:var(--sub)">Fuego · 1 objetivo · <span style="color:#81ECEC">⚡ Instante</span></div>
+   <div style="margin-top:6px">Daño <span style="color:var(--title)">~42</span> y deja <span style="color:var(--burn)">Quema</span> 2 turnos.</div>
+   <div style="color:#81ECEC;margin-top:4px">⚡ No termina tu turno: puedes actuar otra vez.</div>
+   <div style="color:var(--detail);margin-top:6px">Objetivo: Escorpión del Ocaso · Costo 2 MP</div>
+  </div>
+ </div>
+</div></div>
+<div class="legend">
+ <div><b>Banda superior (28 px)</b>: orden de turnos (el tuyo en dorado, enemigos en rojo) y barra del jefe con su fase.</div>
+ <div><b>Escena (66 %)</b>: estados en fichas cortas bajo cada figura, y lo que va a hacer el jefe en rosa (clave). El daño aparece flotando.</div>
+ <div><b>Grupo</b>: 8 filas fijas con nombre, barra y números. Tú vas en dorado. Pasar el mouse muestra el tooltip con estados y buffs.</div>
+ <div><b>Acción → Técnicas → Detalle</b>: la ventana de comandos de hoy, con 3 columnas y una línea por acción con la cifra clave y el costo. Lo que no se puede usar va en gris con borde punteado.</div>
+ <div><b>Técnica con requisito cumplido</b>: su nombre se pone verde (el verde de "requisito cumplido") y sube primera en la lista. Su categoría lleva un punto verde. El detalle dice qué se cumplió, por ejemplo "Lista: el enemigo está Mojado". Sin insignias ni parpadeo.</div>
+ <div><b>Instante</b>: un ⚡ turquesa siempre en el mismo lugar, justo después del nombre. Los íconos que agregan información sobre la técnica van todos ahí, después del nombre. El color del nombre dice si está lista; el ícono dice cómo funciona. El detalle lo escribe completo: "⚡ Instante: no termina tu turno".</div>
+ <div><b>Teclado y mando</b>: flechas o números para navegar, igual que hoy. Todo sigue editable en el editor de layouts de batalla.</div>
+</div>
+<script>function f(){var w=document.getElementById('fit').clientWidth,s=Math.min(1,w/1280);document.getElementById('s').style.transform='scale('+s+')';document.getElementById('fit').style.height=(720*s)+'px'}addEventListener('resize',f);f()</script>

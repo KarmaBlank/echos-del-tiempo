@@ -1,0 +1,107 @@
+<title>Atributos — pestaña propia (v2)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--title:#FFFFFF;--sub:#9EE6FF;--body:#FFF2D9;--detail:#D4C4FF;--key:#FF9AD5;--dis:#9A9A9A;--gold:#FFE600;--ok:#9CFF2E;--bad:#FF648B;--line:#BDBDBD;--panel:#0d0d14;--cell:#1a1a26;--bar:#333;--hp:#4ADB85;--mp:#8CC6FF}
+body{margin:0;background:#000;color:var(--body);font:20px/1.15 VT323,monospace;padding:12px max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px))}
+h1{font:16px/1.6 'Press Start 2P',monospace;margin:0 0 4px;color:var(--title)}
+p{margin:0 0 10px;color:var(--detail);max-width:80ch}
+#fit{width:100%;max-width:1280px;overflow:hidden}
+.screen{width:1280px;height:720px;position:relative;transform-origin:0 0;background:#000;border:2px solid var(--line);box-sizing:border-box;padding:10px 14px}
+.pf{font-family:'Press Start 2P',monospace}
+.head{display:flex;justify-content:space-between;align-items:baseline}
+.tabs{display:flex;gap:22px;margin:10px 0 10px;border-bottom:2px solid #444}
+.tab{padding:3px 2px 5px}
+.tab.on{color:var(--gold);border-bottom:3px solid var(--gold);margin-bottom:-2px}
+.badge{background:var(--gold);color:#000;padding:0 5px;margin-left:5px}
+.panel{background:var(--panel);border:2px solid var(--line);padding:8px}
+.ptitle{font:12px/1.6 'Press Start 2P',monospace;color:var(--gold);margin-bottom:6px;display:flex;justify-content:space-between}
+.main{display:grid;grid-template-columns:400px 1fr 380px;gap:10px;height:590px}
+/* tabla compacta de atributos */
+.at{display:grid;grid-template-columns:22px 44px 1fr 46px 46px 52px 26px 26px;gap:4px;align-items:center;height:34px;padding:0 4px;border:2px solid transparent}
+.at.on{border-color:var(--gold)}
+.at.hd{height:22px;font-size:16px;color:var(--detail)}
+.ic{width:16px;height:16px;border:2px solid currentColor;box-sizing:border-box}
+.k{font:12px/1 'Press Start 2P',monospace;color:var(--title)}
+.num{text-align:right}
+.eq{color:var(--sub);text-align:right}
+.tot{color:var(--title);text-align:right;font-size:22px}
+.pend{color:var(--ok)}
+.sb{width:22px;height:22px;border:2px solid currentColor;display:grid;place-items:center;font-size:18px;line-height:1}
+.sb.off{color:var(--dis);border-style:dashed}
+.capbar{height:3px;background:var(--bar);grid-column:2/7}.capbar i{display:block;height:100%;background:var(--sub)}
+.pts{display:flex;justify-content:space-between;border:2px solid var(--gold);padding:4px 8px;margin-bottom:8px}
+.pts b{color:var(--gold);font-weight:normal}
+.btnrow{display:flex;gap:6px;margin-top:8px}
+.btn{border:2px solid currentColor;padding:1px 8px;font-size:18px}
+/* derivadas */
+.bars{display:grid;grid-template-columns:30px 1fr 110px;gap:6px;align-items:center;margin-bottom:4px}
+.bar{height:8px;background:var(--bar)}.bar i{display:block;height:100%}
+.dv{display:grid;grid-template-columns:repeat(2,1fr);gap:2px 14px}
+.dr{display:grid;grid-template-columns:1fr auto auto;gap:8px;height:26px;align-items:center;border-bottom:1px solid #222}
+.dr .b{color:var(--title);text-align:right}
+.dr .n{color:var(--ok);min-width:46px;text-align:right}
+.det .t{font:14px/1.5 'Press Start 2P',monospace;color:var(--title)}
+.sep{border-top:1px solid #333;margin:6px 0}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;max-width:1280px;margin-top:10px}
+.legend div{border:1px solid #555;padding:8px;line-height:1.2}
+.legend b{color:var(--gold);font-weight:normal}
+</style>
+<h1>Atributos — pestaña propia (v2, compacta)</h1>
+<p>Lienzo real de 1280×720, tema por defecto. Más denso: una tabla corta de atributos con base, equipo y total, las estadísticas derivadas en dos columnas y el detalle a la derecha. Los cuadraditos son marcadores de los sprites pixel art.</p>
+<div id="fit"><div class="screen" id="s">
+ <div class="head"><span class="pf" style="font-size:14px;color:var(--title)">PERSONAJE</span><span>KarmonaPal · <span style="color:var(--sub)">Paladín Lv50</span> · <span style="color:var(--detail)">XP 18354/21000</span></span></div>
+ <div class="tabs"><span class="tab">EQUIPAMIENTO</span><span class="tab on">ATRIBUTOS<span class="badge">3</span></span><span class="tab">ÁRBOL<span class="badge">2</span></span><span class="tab">OFICIOS</span><span class="tab">BUILD</span></div>
+ <div class="main">
+  <div class="panel">
+   <div class="ptitle"><span>ATRIBUTOS</span><span style="color:var(--detail)">+3 c/punto</span></div>
+   <div class="pts"><span>Puntos: <b>3</b></span><span>Pendientes: <span class="pend">2</span></span></div>
+   <div class="at hd"><span></span><span></span><span></span><span class="num">BASE</span><span class="num">EQUIPO</span><span class="num">TOTAL</span><span></span><span></span></div>
+   <div class="at on" style="color:#FF7B29"><span class="ic"></span><span class="k">FUE</span><span></span><span class="num">42<span class="pend"> +6</span></span><span class="eq">+8</span><span class="tot">56</span><span class="sb" style="color:var(--body)">−</span><span class="sb" style="color:var(--ok)">+</span></div>
+   <div class="at" style="color:#4ADB85"><span class="ic"></span><span class="k">VIT</span><span></span><span class="num">38</span><span class="eq">+12</span><span class="tot">50</span><span class="sb off">−</span><span class="sb" style="color:var(--ok)">+</span></div>
+   <div class="at" style="color:#8CC6FF"><span class="ic"></span><span class="k">ESP</span><span></span><span class="num">21</span><span class="eq">+0</span><span class="tot">21</span><span class="sb off">−</span><span class="sb" style="color:var(--ok)">+</span></div>
+   <div class="at" style="color:#FFE600"><span class="ic"></span><span class="k">AGI</span><span></span><span class="num">24</span><span class="eq">+4</span><span class="tot">28</span><span class="sb off">−</span><span class="sb" style="color:var(--ok)">+</span></div>
+   <div class="at" style="color:#D4C4FF"><span class="ic"></span><span class="k">DES</span><span></span><span class="num">30</span><span class="eq">+2</span><span class="tot">32</span><span class="sb off">−</span><span class="sb" style="color:var(--ok)">+</span></div>
+   <div class="btnrow"><span class="btn" style="color:var(--ok)">CONFIRMAR</span><span class="btn">DESHACER</span><span class="btn" style="color:var(--detail)">REINICIAR</span></div>
+   <div class="sep"></div>
+   <div style="font-size:18px;color:var(--detail)">Tu build (Paladín) prioriza <span style="color:var(--title)">VIT</span> y <span style="color:var(--title)">FUE</span>.</div>
+  </div>
+  <div class="panel">
+   <div class="ptitle"><span>ESTADÍSTICAS</span><span style="color:var(--detail)">verde = con lo pendiente</span></div>
+   <div class="bars"><span style="color:var(--hp)">HP</span><div class="bar"><i style="width:100%;background:var(--hp)"></i></div><span class="num">670 → <span class="pend">670</span></span></div>
+   <div class="bars"><span style="color:var(--mp)">MP</span><div class="bar"><i style="width:100%;background:var(--mp)"></i></div><span class="num">131</span></div>
+   <div class="sep"></div>
+   <div class="dv">
+    <div class="dr"><span>Ataque</span><span class="b">212</span><span class="n">226</span></div>
+    <div class="dr"><span>Magia</span><span class="b">88</span><span class="n"></span></div>
+    <div class="dr"><span>Defensa</span><span class="b">164</span><span class="n"></span></div>
+    <div class="dr"><span>Res. mágica</span><span class="b">97</span><span class="n"></span></div>
+    <div class="dr"><span>Crítico</span><span class="b">12 %</span><span class="n"></span></div>
+    <div class="dr"><span>Evasión</span><span class="b">8 %</span><span class="n"></span></div>
+    <div class="dr"><span>Velocidad</span><span class="b">31</span><span class="n"></span></div>
+    <div class="dr"><span>Carga</span><span class="b">40</span><span class="n">43</span></div>
+    <div class="dr"><span>Bloqueo</span><span class="b">18 %</span><span class="n"></span></div>
+    <div class="dr"><span>Regen. HP</span><span class="b">4/t</span><span class="n"></span></div>
+   </div>
+  </div>
+  <div class="panel det">
+   <div class="ptitle"><span>DETALLE</span></div>
+   <div class="t">FUERZA</div>
+   <div style="color:var(--sub)">Ataque físico · armas pesadas · carga</div>
+   <div class="sep"></div>
+   <div>Cada punto: <span style="color:var(--title)">+3 FUE</span> ≈ <span style="color:var(--title)">+7 ataque</span></div>
+   <div>Espada actual: ~148 → <span class="pend">~158</span> por golpe</div>
+   <div class="sep"></div>
+   <div style="color:var(--key)">Tope blando 60: pasado el tope, cada punto rinde la mitad.</div>
+   <div style="color:var(--detail);margin-top:6px">Base 42 + equipo 8 = 56 (te faltan 4 para el tope)</div>
+  </div>
+ </div>
+</div></div>
+<div class="legend">
+ <div><b>Pestaña propia</b>: ATRIBUTOS vuelve entre EQUIPAMIENTO y ÁRBOL, con el número amarillo de puntos sin repartir.</div>
+ <div><b>Tabla compacta</b>: una fila de 34 px por atributo, con ícono, sigla, BASE, EQUIPO (celeste) y TOTAL (blanco), más los botones − y +. Lo pendiente se ve en verde junto a la base. Una línea fina bajo cada fila marca el tope blando.</div>
+ <div><b>Estadísticas</b>: barras de HP y MP y las derivadas en dos columnas. Al dejar puntos pendientes se ve el valor nuevo en verde, así ves el efecto antes de confirmar.</div>
+ <div><b>Detalle</b>: lo que rinde un punto en el atributo elegido, el golpe con tu arma, el tope y la suma base + equipo.</div>
+ <div><b>Sin puntos</b>: la tira de puntos se va; + y − quedan grises con borde punteado; CONFIRMAR y DESHACER se ocultan.</div>
+</div>
+<script>function f(){var w=document.getElementById('fit').clientWidth,s=Math.min(1,w/1280);document.getElementById('s').style.transform='scale('+s+')';document.getElementById('fit').style.height=(720*s)+'px'}addEventListener('resize',f);f()</script>

@@ -1,0 +1,81 @@
+<title>Build al empezar y Fuente Rúnica</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--title:#FFFFFF;--sub:#9EE6FF;--body:#FFF2D9;--detail:#D4C4FF;--key:#FF9AD5;--dis:#9A9A9A;--gold:#FFE600;--ok:#9CFF2E;--line:#BDBDBD;--panel:#0d0d14;--bar:#333}
+body{margin:0;background:#000;color:var(--body);font:20px/1.15 VT323,monospace;padding:12px max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px))}
+h1{font:16px/1.6 'Press Start 2P',monospace;margin:18px 0 4px;color:var(--title)}
+p{margin:0 0 10px;color:var(--detail);max-width:80ch}
+.fit{width:100%;max-width:1280px;overflow:hidden}
+.screen{width:1280px;height:720px;position:relative;transform-origin:0 0;background:#1d3a1d;border:2px solid var(--line);box-sizing:border-box}
+.modal{position:absolute;background:var(--panel);border:2px solid var(--line);padding:14px 18px;box-sizing:border-box}
+.pf{font-family:'Press Start 2P',monospace}
+.t{font:14px/1.6 'Press Start 2P',monospace;color:var(--title)}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+.card{border:2px solid var(--line);padding:10px;min-height:250px;display:flex;flex-direction:column;gap:6px}
+.card.on{border-color:var(--gold)}
+.card .h{font:12px/1.6 'Press Start 2P',monospace;color:var(--gold)}
+.ic{width:32px;height:32px;border:2px solid currentColor;box-sizing:border-box;display:inline-block;vertical-align:middle}
+.list{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.opt{border:2px solid #444;padding:3px 6px}
+.opt.on{border-color:var(--gold);color:var(--title)}
+.btn{border:2px solid currentColor;padding:2px 10px;display:inline-block}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+.chip{border:2px solid currentColor;padding:6px 10px;display:flex;gap:10px;align-items:center}
+.bar{height:10px;background:var(--bar);flex:1}.bar i{display:block;height:100%;background:var(--gold)}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;max-width:1280px;margin-top:10px}
+.legend div{border:1px solid #555;padding:8px;line-height:1.2}
+.legend b{color:var(--gold);font-weight:normal}
+</style>
+<h1>1 · Build al crear un personaje</h1>
+<p>Aparece una sola vez, al entrar al mundo con un personaje nuevo. Después se cambia desde PERSONAJE › BUILD. Los cuadraditos son marcadores de sprites pixel art.</p>
+<div class="fit"><div class="screen s">
+ <div class="modal" style="left:110px;top:70px;width:1060px;height:580px">
+  <div class="t">¿CÓMO QUERÉS ARMAR A TU PALADÍN?</div>
+  <div style="color:var(--detail)">Podés cambiarlo cuando quieras en PERSONAJE › BUILD.</div>
+  <div class="g3">
+   <div class="card on"><div class="h">SEGUIR UNA BUILD</div>
+    <div>El juego reparte tus puntos del árbol y de atributos solo, cada vez que subís de nivel.</div>
+    <div class="list"><span class="opt on">Muro sagrado</span><span class="opt">Martillo de luz</span><span class="opt">Sanador</span><span class="opt">Equilibrado</span></div>
+    <div style="color:var(--sub)">Muro sagrado: mucha VIT, bloqueo y curas al grupo.</div>
+   </div>
+   <div class="card"><div class="h">SOLO RECOMENDACIONES</div>
+    <div>Vos repartís los puntos. El juego marca con <span class="ic" style="width:16px;height:16px;color:var(--gold)"></span> qué nodo, atributo o arma conviene.</div>
+   </div>
+   <div class="card"><div class="h">LIBRE</div>
+    <div>Sin ayudas. Armás tu personaje como quieras desde el árbol.</div>
+   </div>
+  </div>
+  <div class="row"><span class="btn" style="color:var(--ok)">EMPEZAR CON MURO SAGRADO</span></div>
+ </div>
+</div></div>
+<div class="legend">
+ <div><b>Seguir una build</b>: cada punto nuevo se gasta solo según la plantilla. Si querés tocar algo, vas al árbol y lo cambiás; los puntos que la build no usó quedan libres.</div>
+ <div><b>Pausar</b>: en BUILD, un interruptor "Repartir solo" permite apagarlo sin perder la plantilla.</div>
+ <div><b>Aviso</b>: al subir de nivel, una línea corta dice qué se compró ("Muro sagrado: +1 Égida, +3 VIT").</div>
+</div>
+
+<h1>2 · Fuente Rúnica: cabecera clara</h1>
+<p>Cada dato con su ícono, su nombre explicado y su barra. El ánimo usa una carita en sprite, no un emoji.</p>
+<div class="fit"><div class="screen s">
+ <div class="modal" style="left:110px;top:120px;width:1060px;height:480px">
+  <div class="t">FUENTE RÚNICA</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:10px">
+   <div class="chip" style="color:var(--gold)"><span class="ic"></span><div style="color:var(--body)"><div style="color:var(--title)">ALDEA → PUEBLO</div><div style="display:flex;gap:6px;align-items:center"><div class="bar"><i style="width:10%"></i></div>10 %</div><div style="color:var(--detail)">Construí y atraé habitantes</div></div></div>
+   <div class="chip" style="color:var(--sub)"><span class="ic"></span><div style="color:var(--body)"><div style="color:var(--title)">FAMA 32/90</div><div style="color:var(--detail)">"Conocidos en la zona"</div><div style="color:var(--detail)">Sube con encargos y jefes</div></div></div>
+   <div class="chip" style="color:var(--ok)"><span class="ic"></span><div style="color:var(--body)"><div style="color:var(--title)">ÁNIMO: TRANQUILO</div><div style="color:var(--detail)">Feliz da +5 % de ventas</div><div style="color:var(--detail)">Sube con casas y decoración</div></div></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
+   <div class="chip" style="color:var(--gold)"><span class="ic"></span><div><div class="h pf" style="font-size:12px">EDITAR PUEBLO</div><div style="color:var(--body)">Ampliá, poné y mové lagos y huertas.</div></div></div>
+   <div class="chip" style="color:var(--gold)"><span class="ic"></span><div><div class="pf" style="font-size:12px">CASAS Y HABITANTES</div><div style="color:var(--body)">Quién vive dónde y quién se muda.</div></div></div>
+   <div class="chip" style="color:var(--gold)"><span class="ic"></span><div><div class="pf" style="font-size:12px">CONTRATAR</div><div style="color:var(--body)">Granjero, pescador o ranchero.</div></div></div>
+   <div class="chip" style="color:var(--gold)"><span class="ic"></span><div><div class="pf" style="font-size:12px">MAPA DE VIAJE</div><div style="color:var(--body)">Viajá con el grupo a otros lugares.</div></div></div>
+  </div>
+ </div>
+</div></div>
+<div class="legend">
+ <div><b>Tres fichas arriba</b>: nivel del pueblo, fama y ánimo, cada una con ícono, barra o valor en blanco, y una línea de "cómo sube". El tooltip de cada una explica el resto.</div>
+ <div><b>Ánimo</b>: la palabra "Normal" pasa a "Tranquilo" y lleva su carita sprite (triste, tranquilo, contento, feliz) con su color.</div>
+ <div><b>Botones</b>: los cuatro accesos con su ícono, así se reconocen sin leer.</div>
+</div>
+<script>function f(){document.querySelectorAll('.fit').forEach(function(d){var s=Math.min(1,d.clientWidth/1280),e=d.firstElementChild;e.style.transform='scale('+s+')';d.style.height=(720*s)+'px'})}addEventListener('resize',f);f()</script>

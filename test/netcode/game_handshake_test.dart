@@ -1,0 +1,304 @@
+import 'dart:convert';
+
+import '../../game_engine/data/game_catalog.dart';
+import '../../game_engine/models/game_session.dart';
+import '../../game_engine/models/player_profile.dart';
+import '../../game_engine/models/session_action.dart';
+import '../../game_engine/models/session_event.dart';
+import '../../game_engine/models/tutorial.dart' show kTutorialVersion;
+import '../../game_engine/serialization/action_json.dart';
+import '../../game_engine/serialization/event_json.dart';
+import '../../game_engine/serialization/json_read.dart';
+import '../../game_engine/serialization/session_json.dart';
+
+/// Versión del protocolo (`v` del `hello` / `welcome`). 10 desde v0.8.1
+/// (Invocador: batalla `sum`, combatiente `smO` `smK` `smT` `smN`;
+/// docs/specs/summoner.md § 6). 9 desde v0.8.0
+/// (Jefes del Abismo: acciones `abyss` y `devAbyss`, evento `abyssDone`,
+/// sesión `abyss` `abyssBy`, perfil `aby`, combatiente `abT` `abE` `abS`
+/// `abSN` `abA` `abK` `abF` `abC`, materiales `mat:frag*` y
+/// `mat:esencia`, operación de forja `essence`;
+/// docs/specs/abyss_bosses.md § 5). 8 desde v0.7.0
+/// (elementos y reacciones: estados `wet` / `charged`, eventos de
+/// batalla `react` e `ice`, combatiente `fam` `brit` `frzR`;
+/// docs/specs/elemental_reactions.md). 7 desde v0.6.0
+/// (exploración: acción `poi`, eventos `poi` y `quest`, campos de misión
+/// `pu` `ps` `qd` `qf` `bl` `wind` y de cofre `tr` `gd` `sc`;
+/// docs/specs/worldgen.md § 11.6). 6 desde v0.5.1:
+/// acción `wants` (resumen del plan de build para la condición `Build`
+/// del filtro de loot; docs/specs/netcode.md § "Build y filtro").
+/// 11 desde v0.8.5: el `state` lleva los perfiles aparte (`pp`) y solo
+/// cuando cambian (netcode.md § "Perfiles solo cuando cambian").
+/// 12 desde v0.8.6: el `state` lleva su número (`q`) y el cliente lo
+/// confirma con `ack`; el host no manda más si hay muchos sin confirmar
+/// (netcode.md § "Control de flujo").
+/// 13 desde v0.9: combatiente `lv` (nivel del enemigo, para el tope por
+/// golpe sin debilidad; combo_balance.md § 3.2).
+/// 14 desde v0.9: `hello` con `tv` (`tutV` de la cuenta) y sesión con
+/// `tut` / `tutN`, jugador `tv`, combatiente `prac`, acciones `tut`,
+/// `tutOk`, `tutCtl` y evento `tutDone` (combat_tutorial.md § 6).
+/// 15 desde v0.9.1: armas con `nq` (Quebrar reemplazado, loot.md
+/// § 16.3), afijo `quebrantador` y habilidades con "Puede quebrar".
+/// 16 desde v0.9.2: TUTORIAL con votación SIGUIENTE (`tutOk` = voto de
+/// cada humano); `tut` lleva `v` (votos), `la` (último cartel) y `sd`
+/// (conceptos explicados), sin `cl` (combat_tutorial.md § 4.1).
+/// 17 desde v0.9.6: TUTORIAL rehecho: `tut` lleva `ph` (fase), `pk`
+/// (votos de la votación abierta), `as` (roles elegidos), `nr`
+/// (narrador de ENTRENAR) y `pr`; cartel con `h`; acción `tutPick`; sin
+/// `f` (combat_tutorial.md § 4.4).
+/// 18 desde v0.9.7: TUTORIAL sin roles: `tut` sin `as`; voto `repeat`
+/// en vez de `roles`/`role:*` (combat_tutorial.md § 4.3).
+/// 19 desde v0.9.8: perfil v4 con `nw` (marca NUEVO del inventario) y
+/// acción `seen` (loot.md § 17.4).
+/// 21 desde v0.12: acción `untake` (quitar un nodo del árbol;
+/// progression_v2.md § 6.1).
+
+/// 22 desde v0.12.1: acciones `stashPut` / `stashTake` y confirmaciones
+/// `sk` del jugador en el snapshot (alijo en partida, characters.md § 3.2).
+/// 23 desde v0.13: máximo de jugadores configurable (8 por defecto),
+/// `mx` en `welcome` / `reject`, y balance de grupo para n > 4 con
+/// topes (combo_balance.md § 3.3).
+
+/// También en 23: acción `useItem` (pociones fuera de pelea, loot.md § 17.5).
+const kProtocolVersion = 23;
+
+/// Un mensaje del protocolo (docs/specs/netcode.md § "Protocolo").
+sealed class WireMessage {
+  const WireMessage();
+}
+
+/// cliente → host: `{"t":"hello","v":1,"p":<perfil>,"b":<hash>}`.
+class HelloMessage extends WireMessage {
+  const HelloMessage(this.profile,
+      {this.version = kProtocolVersion,
+      this.balance,
+      this.tutorialVersion = kTutorialVersion});
+  final PlayerProfile profile;
+  final int version;
+
+  /// Hash del parche de balance del cliente (`GameCatalog.balanceHash`,
+  /// docs/specs/balance_admin.md § 4). `null` = cliente anterior al
+  /// balance por archivo (equivale a sin parche).
+  final String? balance;
+
+  /// `tv`: la `tutV` de la cuenta (docs/specs/combat_tutorial.md § 2).
+  final int tutorialVersion;
+}
+
+/// host → cliente: `{"t":"welcome","v":1,"id":"p1","code":"ABCDE"}`.
+class WelcomeMessage extends WireMessage {
+  const WelcomeMessage(this.id, this.code,
+      {this.version = kProtocolVersion, this.max});
+  final String id;
+
+  /// `mx`: máximo de jugadores de la sala (v0.13, protocolo 23).
+  final int? max;
+  final String code;
+  final int version;
+}
+
+/// Por qué el host rechaza a un cliente.
+enum RejectReason {
+  full('La sala está llena.'),
+  version('El host usa otra versión del juego.'),
+  balance('El host tiene otro parche de balance: actualizá el juego.');
+
+  const RejectReason(this.message);
+  final String message;
+}
+
+/// Si el host rechaza a un cliente por el parche de balance (§ 4 de
+/// docs/specs/balance_admin.md). Un cliente sin hash ([client] `null`,
+/// versión anterior) cuenta como sin parche y se le contesta `version`
+/// (no conoce el motivo `balance`).
+RejectReason? balanceReject(String? client, String host) {
+  final mine = client ?? GameCatalog.baseBalanceHash;
+  if (mine == host) return null;
+  return client == null ? RejectReason.version : RejectReason.balance;
+}
+
+/// host → cliente: `{"t":"reject","why":"full"}` (y cierra).
+class RejectMessage extends WireMessage {
+  const RejectMessage(this.reason, {this.max});
+  final RejectReason reason;
+
+  /// `mx`: máximo de la sala (v0.13), para el texto de sala llena.
+  final int? max;
+
+  /// Lo que ve el jugador rechazado.
+  String get text => reason == RejectReason.full && max != null
+      ? 'La sala está llena (máx. $max jugadores).'
+      : reason.message;
+}
+
+/// cliente → host: cualquier `SessionAction` (`{"t":"pos",...}`...).
+class ActionMessage extends WireMessage {
+  const ActionMessage(this.action);
+  final SessionAction action;
+}
+
+/// host → cliente: `{"t":"state","s":<GameSession>,"ev":[...]}`.
+class StateMessage extends WireMessage {
+  const StateMessage(this.session, this.events, {this.seq});
+  final GameSession session;
+  final List<SessionEvent> events;
+
+  /// Número del `state` (`q`); el cliente lo devuelve en un [AckMessage].
+  final int? seq;
+}
+
+/// cliente → host: `{"t":"ack","q":12}`: llegó el `state` número [seq]
+/// (control de flujo, netcode.md § "Control de flujo"). No es una acción.
+class AckMessage extends WireMessage {
+  const AckMessage(this.seq);
+  final int seq;
+}
+
+/// Cualquiera de los dos lados: `{"t":"ping","ts":123456}`. [ts] son
+/// microsegundos del reloj de quien lo manda; el otro lo devuelve igual
+/// en un [PongMessage] (docs/specs/netcode.md § "Ping"). No es una
+/// acción: nunca toca el estado de la sala.
+class PingMessage extends WireMessage {
+  const PingMessage(this.ts);
+  final int ts;
+}
+
+/// Respuesta a un [PingMessage]: `{"t":"pong","ts":123456}`.
+class PongMessage extends WireMessage {
+  const PongMessage(this.ts);
+  final int ts;
+}
+
+/// Codifica / decodifica mensajes del protocolo como texto JSON.
+class WireCodec {
+  WireCodec([GameCatalog catalog = GameCatalog.standard])
+      : session = SessionJson(catalog),
+        events = EventJson(SessionJson(catalog));
+
+  final SessionJson session;
+  final EventJson events;
+
+  String encode(WireMessage m) => jsonEncode(switch (m) {
+        HelloMessage() => {
+            't': 'hello',
+            'v': m.version,
+            'p': m.profile.toJson(),
+            if (m.balance != null) 'b': m.balance,
+            'tv': m.tutorialVersion,
+          },
+        WelcomeMessage() => {
+            't': 'welcome',
+            'v': m.version,
+            'id': m.id,
+            'code': m.code,
+            if (m.max != null) 'mx': m.max,
+          },
+        RejectMessage() => {
+            't': 'reject',
+            'why': m.reason.name,
+            if (m.max != null) 'mx': m.max,
+          },
+        PingMessage() => {'t': 'ping', 'ts': m.ts},
+        PongMessage() => {'t': 'pong', 'ts': m.ts},
+        AckMessage() => {'t': 'ack', 'q': m.seq},
+        ActionMessage() => ActionJson.toJson(m.action),
+        StateMessage() => {
+            't': 'state',
+            if (m.seq != null) 'q': m.seq,
+            's': session.toJson(m.session),
+            'ev': [for (final e in m.events) events.toJson(e)],
+          },
+      });
+
+  /// El `state` que manda el host desde el protocolo 11: los jugadores
+  /// sin su perfil y, aparte en `pp`, solo los perfiles de [profiles]
+  /// (id → perfil ya en JSON) que este cliente todavía no tiene. [body] y
+  /// [events] se codifican una vez con [stateBody] / [stateEvents] y se
+  /// reusan para todos los clientes.
+  static String stateText(
+      String body, String events, Map<String, String> profiles,
+      {int? seq}) {
+    final b = StringBuffer('{"t":"state",')
+      ..write(seq == null ? '' : '"q":$seq,')
+      ..write('"s":')
+      ..write(body)
+      ..write(',"ev":')
+      ..write(events);
+    if (profiles.isNotEmpty) {
+      b.write(',"pp":{');
+      var first = true;
+      for (final e in profiles.entries) {
+        if (!first) b.write(',');
+        first = false;
+        b
+          ..write(jsonEncode(e.key))
+          ..write(':')
+          ..write(e.value);
+      }
+      b.write('}');
+    }
+    b.write('}');
+    return b.toString();
+  }
+
+  /// La sesión sin los perfiles de los jugadores, ya en texto.
+  String stateBody(GameSession s) => jsonEncode(session.toJson(s, profiles: false));
+
+  /// Los eventos del `state`, ya en texto.
+  String stateEvents(List<SessionEvent> ev) =>
+      jsonEncode([for (final e in ev) events.toJson(e)]);
+
+  /// `null` si el texto no es un mensaje válido (se ignora, como hace el
+  /// `switch` de `onMsg` con un `t` desconocido).
+  ///
+  /// [profiles]: el cache de perfiles del cliente (id → perfil en JSON).
+  /// Un `state` suma ahí los de su `pp`, y un jugador que viene sin `p`
+  /// toma el del cache; si no está, el mensaje es inválido (`null`).
+  WireMessage? decode(String text, {Map<String, Object?>? profiles}) {
+    try {
+      final j = asJson(jsonDecode(text));
+      switch (j.str('t')) {
+        case 'hello':
+          return HelloMessage(PlayerProfile.fromJson(j.obj('p')),
+              version: j.integer('v'),
+              balance: j.strOrNull('b'),
+              tutorialVersion: j.intOrNull('tv') ?? 0);
+        case 'welcome':
+          return WelcomeMessage(j.str('id'), j.str('code'),
+              version: j.integer('v'), max: j.intOrNull('mx'));
+        case 'reject':
+          return RejectMessage(j.enumByName('why', RejectReason.values),
+              max: j.intOrNull('mx'));
+        case 'ping':
+          return PingMessage(j.integer('ts'));
+        case 'pong':
+          return PongMessage(j.integer('ts'));
+        case 'ack':
+          return AckMessage(j.integer('q'));
+        case 'state':
+          final s = j.obj('s');
+          final known = profiles ?? <String, Object?>{};
+          final pp = j.objOrNull('pp');
+          if (pp != null) known.addAll(pp);
+          for (final raw in s.list('players')) {
+            final p = asJson(raw);
+            if (p['p'] != null) continue;
+            final cached = known[p.str('id')];
+            if (cached == null) return null;
+            p['p'] = cached;
+          }
+          return StateMessage(
+            session.fromJson(s),
+            List.unmodifiable([
+              for (final raw in j.list('ev')) events.fromJson(asJson(raw)),
+            ]),
+            seq: j.intOrNull('q'),
+          );
+        default:
+          return ActionMessage(ActionJson.fromJson(j));
+      }
+    } on Object {
+      return null;
+    }
+  }
+}
