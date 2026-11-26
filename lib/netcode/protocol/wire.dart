@@ -306,7 +306,11 @@ import '../../game_engine/serialization/session_json.dart';
 /// pieces as decorations and cleared loose trees.
 /// 121: the town mood: the group accepts requests and orders
 /// (town_mood.md).
-const kProtocolVersion = 121;
+/// 122: quiet loot (loot.md § 4c / 4d): `LootDropEvent` and
+/// `LootPickedEvent` carry `q` (host flag: log line only, no loot-filter
+/// toast) for everything obtained in the town and everything farming
+/// yields; harvests go straight into the bags instead of the floor.
+const kProtocolVersion = 122;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en
 /// el snapshot, acciones `runStart` / `runVote` / `runReward` /
