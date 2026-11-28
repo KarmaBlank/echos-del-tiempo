@@ -4,6 +4,8 @@ import '../models/game_map.dart';
 import '../data/town_layout.dart';
 import '../data/tuning_catalog.dart';
 import 'map_generator.dart';
+import '../data/home_furniture_catalog.dart';
+import 'home_interior_rules.dart';
 import 'shop_interior_rules.dart';
 
 /// Colisión y movimiento en el mapa — puerto de `solidT`, `hit`,
@@ -25,6 +27,7 @@ abstract final class WorldRules {
   static bool isSolid(GameMap map, int tx, int ty,
       {bool gateOpen = false, bool blockVoid = false}) {
     if (!map.contains(tx, ty)) return true;
+    if (map.blocked.contains((tx, ty))) return true;
     final c = map.tileAt(tx, ty);
     return Tile.solidTiles.contains(c) ||
         Tile.entranceZone(c) != null ||
@@ -65,6 +68,20 @@ abstract final class WorldRules {
   static bool overVoid(GameMap map, double x, double y) =>
       isVoid(map, (x / tileSize).floor(), (y / tileSize).floor());
 
+  /// The character box at (x, y) px touches a fence cell
+  /// ([GameMap.blocked]; town_editor.md § 5.1). The host checks moves
+  /// with it.
+  static bool hitsFence(GameMap map, double x, double y) {
+    if (map.blocked.isEmpty) return false;
+    for (final (ox, oy) in _probes) {
+      if (map.blocked.contains((((x + ox) / tileSize).floor(),
+          ((y + oy) / tileSize).floor()))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /// `hit`: la caja del personaje en (x, y) toca algo sólido.
   static bool collides(GameMap map, double x, double y,
       {bool gateOpen = false, bool blockVoid = false}) {
@@ -98,6 +115,11 @@ abstract final class WorldRules {
     final l = math.sqrt(ix * ix + iy * iy);
     if (l == 0) return WorldPoint(x, y);
     final v = playerSpeed * speedMult * dt;
+    // Already inside something solid (a fence placed on top of the
+    // player): walk out freely instead of freezing.
+    if (collides(map, x, y, gateOpen: gateOpen)) {
+      return WorldPoint(x + ix / l * v, y + iy / l * v);
+    }
     return move(map, x, y, ix / l * v, iy / l * v,
         gateOpen: gateOpen);
   }
@@ -134,6 +156,19 @@ abstract final class WorldRules {
           ? null
           : TownSpot.stall;
     }
+    // Inside the player house (player_house.md § 3): beds and the door.
+    if (HomeInteriorRules.isHome(map?.place)) {
+      if (HomeInteriorRules.nearDoor(x, y)) return TownSpot.home;
+      final l = HomeInteriorRules.layoutOfMap(map);
+      return switch (furniture(
+          HomeInteriorRules.pieceNear(l, x, y)?.id ?? '')?.kind) {
+        FurnitureKind.bed => TownSpot.bed,
+        FurnitureKind.chest => TownSpot.homeStash,
+        FurnitureKind.kitchen => TownSpot.homeKitchen,
+        FurnitureKind.rack => TownSpot.homeRack,
+        _ => null,
+      };
+    }
     // Exterior de bioma: sin los lugares del pueblo.
     if (map?.place == null) {
       for (final l in map?.townMarks ?? TownLayout.landmarks) {
@@ -169,6 +204,7 @@ abstract final class WorldRules {
           Tile.sign => TownSpot.sign,
           Tile.forage || Tile.forageUsed => TownSpot.forage,
           Tile.mineEntrance => TownSpot.mine,
+          Tile.homeDoor => TownSpot.home,
           Tile.stairsUp when map.lobby => TownSpot.mine,
           Tile.ore || Tile.oreUsed => TownSpot.ore,
           _ => null,

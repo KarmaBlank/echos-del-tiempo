@@ -19,6 +19,13 @@ void main() {
     }
   });
 
+  test('the player house is roofed', () {
+    for (final th in SkyRules.indoorThemes) {
+      expect(SkyRules.roofed('home', theme: th), isTrue, reason: th);
+      expect(SkyRules.skyOpen(th, 'home', town: true), isFalse, reason: th);
+    }
+  });
+
   test('the town and open biomes keep their sky', () {
     expect(SkyRules.roofed(null, theme: 'pueblo'), isFalse);
     expect(SkyRules.skyOpen('pueblo', null, town: true), isTrue);

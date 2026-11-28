@@ -30,8 +30,12 @@ abstract final class SkyRules {
     'mina_abismo',
   };
 
+  /// Interiors (player_house.md § 2): no sky, clouds, rain or night.
+  static const indoorThemes = {'interior'};
+
   static bool outdoor(String theme, {bool town = false}) =>
       !undergroundThemes.contains(theme) &&
+      !indoorThemes.contains(theme) &&
       (town || outdoorThemes.contains(theme));
 
   /// Place ids that are roofed rooms even on a town-themed lobby map:
@@ -45,7 +49,8 @@ abstract final class SkyRules {
   /// (`BiomeLayout.isIndoor`), not a whole place.
   static bool roofed(String? place, {String? theme}) =>
       roofedPlaces.contains(place) ||
-      (theme != null && undergroundThemes.contains(theme));
+      (theme != null &&
+          (undergroundThemes.contains(theme) || indoorThemes.contains(theme)));
 
   /// The sky (clouds, weather, wind) shows on this map.
   static bool skyOpen(String theme, String? place, {bool town = false}) =>

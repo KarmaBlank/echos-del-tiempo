@@ -28,8 +28,9 @@ con luz).
 
 Una sola regla pura, `SkyRules.roofed(place, theme:)`, dice si un lugar
 está bajo techo: el interior de la TIENDA (`SkyRules.roofedPlaces`,
-player_shop.md § 6.5) y los temas sin cielo (`undergroundThemes`: minas,
-`cavernas_ext`). `SkyRules.skyOpen` = al aire libre y no bajo techo.
+player_shop.md § 6.5), los interiores (`indoorThemes`: la casa del
+jugador, player_house.md § 2) y los temas sin cielo (`undergroundThemes`:
+minas, `cavernas_ext`). `SkyRules.skyOpen` = al aire libre y no bajo techo.
 
 Bajo techo **no** hay: sombras de nubes, lluvia ni nieve, relámpagos
 (destello ni rayo), viento en la vegetación, marcas de clima en el
