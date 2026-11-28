@@ -23,10 +23,6 @@ class ActorPainter {
   final GameSprites sprites;
 
   final _fill = Paint()..isAntiAlias = false;
-  final _stroke = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = 1
-    ..isAntiAlias = false;
   final _sprite = SpriteCatalog.pixelPaint();
 
   /// Px the body drops when seated.

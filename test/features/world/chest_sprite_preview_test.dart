@@ -13,7 +13,6 @@ import 'package:echos_del_tiempo/features/world/presentation/map/actor_painter.d
 import 'package:echos_del_tiempo/features/world/presentation/map/tile_painter.dart';
 import 'package:echos_del_tiempo/game_engine/data/biomes_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/mine_catalog.dart';
-import 'package:echos_del_tiempo/game_engine/models/exploration.dart';
 import 'package:echos_del_tiempo/game_engine/models/game_map.dart';
 import 'package:echos_del_tiempo/game_engine/models/game_session.dart';
 import 'package:echos_del_tiempo/game_engine/models/session_action.dart';
