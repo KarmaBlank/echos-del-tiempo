@@ -75,6 +75,11 @@ discretos.
   textura de la orilla se dibuja detrás (`dstOver`), así no queda un
   rectángulo de agua más clara alrededor del actor. El borde de la
   orilla lisa es de `reflBankLip` = 2 px.
+- Solo refleja el agua abierta (`Tile.water`). El muelle de pesca es
+  madera sobre el agua: nada se refleja encima de él. Muelles y puentes
+  tampoco se espejan como props (`ReflectionRules.mirrorsAsProp`). Quien
+  está parado en un muelle se refleja desde la primera fila de agua
+  abierta que hay debajo, sin la madera (v0.49.44).
 
 ## 2. Tipos de agua
 

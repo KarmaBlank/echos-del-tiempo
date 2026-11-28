@@ -164,7 +164,8 @@ class WaterReflectionLayer {
       final row = map.rows[y];
       for (var x = x0; x < x1; x++) {
         final ch = row[x];
-        if (ch != Tile.water && ch != Tile.fishing) continue;
+        // Only open water: a fishing dock is solid planks (§ 1.6).
+        if (ch != Tile.water) continue;
         final k = ReflectionRules.kindOf(ch, map.theme, roofed: roofed(x, y));
         _kind[(y - y0) * _ww + x - x0] = k.index;
         any = true;
@@ -214,7 +215,7 @@ class WaterReflectionLayer {
         // Only the first water tile of a column run has a shore above.
         if (!map.contains(x, y - 1)) continue;
         final above = map.tileAt(x, y - 1);
-        if (above == Tile.water || above == Tile.fishing) continue;
+        if (above == Tile.water) continue;
         final line = y * ts;
         c
           ..save()
@@ -238,12 +239,7 @@ class WaterReflectionLayer {
             final sx = x + dx, sy = y - row;
             if (!map.contains(sx, sy)) continue;
             final ch = map.tileAt(sx, sy);
-            if (ch == Tile.water ||
-                ch == Tile.fishing ||
-                ch == Tile.lava ||
-                _plain.contains(ch)) {
-              continue;
-            }
+            if (!ReflectionRules.mirrorsAsProp(ch, _plain)) continue;
             if (sy == y - 1) debugShoreProps.add((sx, sy));
             tiles.tiles.noGround = true;
             tiles.drawTileAt(c, map, sx, sy);
