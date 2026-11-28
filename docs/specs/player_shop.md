@@ -143,6 +143,13 @@ Capturas: `docs/preview/shop_exterior.png` y
   al centro del tile libre más cercano (`WorldRules.safeLanding`).
 - El frente de la puerta nunca tiene árboles (town_editor.md § 4.5).
 
+### 6.5 Bajo techo (v0.49.44)
+
+El interior usa el tema del pueblo pero está bajo techo
+(`SkyRules.roofed('shop')`, day_night_weather.md § 1.4): sin sombras de
+nubes, lluvia, nieve, rayos, viento ni tinte de clima. Las lámparas de
+pared y la luz del día/noche por las ventanas siguen.
+
 ### 6.1 Arte del interior (v0.49.26)
 
 Lo pinta `tool/export_shop_interior_sprites.dart`; el juego solo nombra

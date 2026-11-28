@@ -137,9 +137,12 @@ class RegionLightLayer {
   /// Soft cloud shadows drifting over an outdoor map by day.
   /// [cover] from `LightShaftRules.cloudCover`; [t] in seconds. Cells
   /// over water ([onWater]) are skipped: the water reflects them instead.
+  /// Cells under a roof ([roofed], e.g. a region's caves) are skipped
+  /// too: clouds never shade a roofed floor (day_night_weather.md § 1.4).
   void drawClouds(Canvas c, Rect view, double t, double cover,
       double fieldW, double fieldH,
-      {bool Function(double x, double y)? onWater}) {
+      {bool Function(double x, double y)? onWater,
+      bool Function(double x, double y)? roofed}) {
     final k = _q(cover);
     if (k == 0) return;
     for (final b in _cloudPts) {
@@ -147,6 +150,7 @@ class RegionLightLayer {
     }
     cloudCells(view, t, cover, fieldW, fieldH, (x, y, step) {
       if (onWater != null && onWater(x, y)) return;
+      if (roofed != null && roofed(x, y)) return;
       _cloudPts[step - 1]
         ..add(x)
         ..add(y);

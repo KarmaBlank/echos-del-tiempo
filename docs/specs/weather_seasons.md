@@ -52,6 +52,8 @@ definitivos; **en y zh-Hans son borradores** (revisar con quien traduce).
 - Tormenta: tinte más oscuro (overcast). Niebla: velo (overcast .35).
   Nieve: overcast .25.
 - Solo donde `climateOf(place).showsPrecipitation`.
+- Nunca bajo techo (`SkyRules.roofed`, day_night_weather.md § 1.4): ni
+  partículas, ni nubes, ni rayos, ni viento, ni marcas, ni tinte.
 
 ## 4. Pesca y cultivos
 

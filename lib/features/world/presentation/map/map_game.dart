@@ -1079,7 +1079,8 @@ class MapGame extends Game {
         density: particleDensity,
         pulse: pulse);
     // Wind in the vegetation (biome_regions.md § 7.2.2).
-    if (map.lobby && !controller.editingTown) {
+    final underRoof = SkyRules.roofed(map.place, theme: map.theme);
+    if (map.lobby && !underRoof && !controller.editingTown) {
       sway.draw(c, map, x0, y0, x1, y1, t / 1000,
           motion: !reduceMotion, themeId: map.theme);
       // Searchable trees rustle and drop leaves (cozy_life.md § 3).
@@ -1092,7 +1093,10 @@ class MapGame extends Game {
       }
     }
     // Season and weather marks on the ground (weather_seasons.md § 6.3).
-    if (map.lobby && s.town.sky.started && !controller.editingTown) {
+    if (map.lobby &&
+        !underRoof &&
+        s.town.sky.started &&
+        !controller.editingTown) {
       ground.draw(
           c,
           map,
@@ -1389,6 +1393,9 @@ class MapGame extends Game {
         ents.add((y, ents.length, draw));
     // Faros del pueblo (day_night_weather.md § 5): prendidos de noche.
     final outdoor = SkyRules.outdoor(map.theme, town: map.lobby);
+    // Under a roof (day_night_weather.md § 1.4): day / night still shows
+    // through the windows, but no clouds, weather, wind or bolts.
+    final skyOpen = SkyRules.skyOpen(map.theme, map.place, town: map.lobby);
     final night = outdoor && SkyRules.darkness(s.town.sky) > 0.25;
     final lights = <Offset>[];
     // Mazmorra oscura (lighting.md § 5): solo con misión en curso. Las
@@ -1720,7 +1727,7 @@ class MapGame extends Game {
     if (reflOn) {
       final rlay = map.lobby ? biomeLayout(map.place) : null;
       final rdark = outdoor ? SkyRules.darkness(s.town.sky) : 1.0;
-      final rsky = outdoor && !darkMap;
+      final rsky = skyOpen && !darkMap;
       final (ox, oy) = map.townOrigin;
       final lamps = map.lobby && map.place == null
           ? [for (final (fx, fy) in s.town.lights) (fx + ox, fy + oy)]
@@ -1735,7 +1742,7 @@ class MapGame extends Game {
           field: Size(map.width * ts, map.height * ts),
           actors: _refl,
           roofed: (x, y) =>
-              !outdoor || darkMap || (rlay?.isIndoor(x, y) ?? false),
+              !skyOpen || darkMap || (rlay?.isIndoor(x, y) ?? false),
           sky: rsky,
           lamps: lamps,
           lampsKey: map.place == null ? s.town.lights : null);
@@ -1850,7 +1857,7 @@ class MapGame extends Game {
         life.draw(c, worldView, secs, region.base.style.critter,
             density: particleDensity, night: dayDark > 0.5);
       }
-      if (outdoor && WeatherRules.hasSky(map.place)) {
+      if (skyOpen && WeatherRules.hasSky(map.place)) {
         final cover = LightShaftRules.cloudCover(
             SkyRules.nowIn(s.town.sky, s.place).name, dayDark);
         // Over water the same cloud shows as its reflection instead
@@ -1859,7 +1866,10 @@ class MapGame extends Game {
             c, worldView, secs, cover, map.width * ts, map.height * ts,
             onWater: reflections.level == ReflectionLevel.off
                 ? null
-                : (x, y) => reflections.reflectsSky(x, y));
+                : (x, y) => reflections.reflectsSky(x, y),
+            roofed: region == null
+                ? null
+                : (x, y) => region.isIndoor((x / ts).floor(), (y / ts).floor()));
       }
       if (region != null) {
         regionLight
@@ -1882,7 +1892,7 @@ class MapGame extends Game {
       // Luz por tile multiplicada sobre el mapa (lighting.md § 4).
       final dk = outdoor ? SkyRules.darkness(s.town.sky) : 1.0;
       final w = SkyRules.nowIn(s.town.sky, s.place);
-      final overcast = !outdoor
+      final overcast = !skyOpen
           ? 0.0
           : switch (w) {
               Weather.tormenta => 1.0,
@@ -1894,9 +1904,10 @@ class MapGame extends Game {
       final ambient = darkMap
           ? (inMine ? MapLightLayer.mineAmbient : MapLightLayer.dungeonAmbient)
           : MapLightLayer.outdoorAmbient(dk,
-              overcast: overcast, bolt: sky.boltLight(t) * flashFactor);
+              overcast: overcast,
+              bolt: skyOpen ? sky.boltLight(t) * flashFactor : 0.0);
       final lit = darkMap || dk > 0.05;
-      if (lit && outdoor) {
+      if (lit && skyOpen) {
         for (final (o, b) in sky.fireflies(worldView, t, particleDensity)) {
           movingLights.add(LightSource(
               o.dx / ts, o.dy / ts, kLightDefs[LightId.luciernaga]!,
@@ -1956,7 +1967,7 @@ class MapGame extends Game {
       } else {
         controller.fog.reset();
       }
-      if (outdoor) {
+      if (skyOpen) {
         sky.draw(c, s.town.sky, worldView, t,
             lights: lights,
             density: particleDensity,
@@ -2085,7 +2096,7 @@ class MapGame extends Game {
           worldSize: labelPx(p.loot.style.size)));
     }
     c.restore();
-    if (outdoor && !controller.editingTown) {
+    if (skyOpen && !controller.editingTown) {
       _drawSkyNotice(c, s.town.sky, SkyRules.nowIn(s.town.sky, s.place));
     }
     if (showingFallToast) {
