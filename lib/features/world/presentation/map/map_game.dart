@@ -987,16 +987,10 @@ class MapGame extends Game {
         c.drawImageRect(
             im, Rect.fromLTWH(0, 0, w, h), dst, SpriteCatalog.pixelPaint());
       }
-      _placeText(c, d.title.text.toUpperCase(), x, bottom - 20,
-          TownPalette.label, 6, 899);
-      // Same mark and place as residents (world_events.md § 3.6).
-      drawNpcMark(
-          (txt, mx, my, col, size) =>
-              _rankedText(c, txt, mx, my, col, size, 901),
+      // Same overhead stack as residents (world_events.md § 3.6).
+      _overhead(c, d.title.text.toUpperCase(),
           WorldEventRules.mark(s.town.events, a, d, controller.localId),
-          x,
-          bottom - 23,
-          t);
+          x, bottom - 20);
     }
   }
 
@@ -1019,6 +1013,32 @@ class MapGame extends Game {
     if (a <= 0) return;
     _rankedText(
         c, s, x, y, color.withValues(alpha: color.a * a), size, priority);
+  }
+
+  /// An actor's overhead stack (exploration.md § "Etiquetas sobre la
+  /// cabeza"): [name] with its baseline at ([x], [y]) and [mark] one line
+  /// above it, both at the same snapped anchor and never ranked, so the
+  /// layout pass cannot move them away from their owner.
+  void _overhead(Canvas c, String name, NpcMark mark, double x, double y) {
+    final at = overheadAnchor(x, y);
+    final stack = overheadLabels(
+        c.getTransform(),
+        name,
+        switch (mark) {
+          NpcMark.none => null,
+          NpcMark.news => '!',
+          NpcMark.ready => '?',
+        },
+        x,
+        y,
+        nameColor: TownPalette.label,
+        markColor: TownPalette.request,
+        nameAlpha: _placeAlpha(at.dx, at.dy));
+    if (screenLabels) return labels.addAll(stack);
+    for (final l in stack) {
+      final lift = l.stackedOn == null ? 0.0 : l.stackedOn! + 1;
+      actors.text(c, l.text, l.x, l.y - lift, l.color, l.worldSize);
+    }
   }
 
   /// Etiqueta del mundo con prioridad. Todas van un paso más chicas que
@@ -1234,6 +1254,7 @@ class MapGame extends Game {
             selectedNpc: controller.selectedOf('npc:'),
             selectedChest: controller.selectedOf('chest:'),
             markOf: _npcMark,
+            overhead: (name, mark, x, y) => _overhead(c, name, mark, x, y),
             period: controller.helperPeriod);
         animals.draw(c, s.town, s.time, reduceMotion ? 0.0 : t,
             (id) => sprites.lifeIcon(id, 'herramienta'),
@@ -1280,14 +1301,8 @@ class MapGame extends Game {
           ));
         }
         if (at.busy) _drawSparks(c, lay.npc, cx, bottom, t);
-        _placeText(c, lay.npc.name.toUpperCase(), cx, bottom - ts - 4,
-            TownPalette.label, 6, 899);
-        drawNpcMark(
-            (txt, x, y, col, size) => _rankedText(c, txt, x, y, col, size, 901),
-            _npcMark(lay.npc),
-            cx,
-            bottom - ts - 7,
-            t);
+        _overhead(c, lay.npc.name.toUpperCase(), _npcMark(lay.npc), cx,
+            bottom - ts - 4);
       } else if (biomeLayout(map.place) case final lay?) {
         // Se está mudando (§ 10.1): baja por el camino del sur y se
         // desvanece en el borde. Sale del reloj de la sala: todos lo ven.
@@ -1326,8 +1341,7 @@ class MapGame extends Game {
             _refl.add(
                 (x: fx, y: fy + 8, moving: true, onWater: false, draw: draw));
           }
-          _placeText(
-              c, f.name.toUpperCase(), fx, fy - 12, TownPalette.label, 6, 898);
+          _overhead(c, f.name.toUpperCase(), NpcMark.none, fx, fy - 12);
         }
       }
       // World event actors (world_events.md § 3): visitors, wanderers,
@@ -1352,8 +1366,8 @@ class MapGame extends Game {
           _refl.add(
               (x: n.x, y: bottom, moving: false, onWater: false, draw: draw));
         }
-        _placeText(c, n.def.name.text.toUpperCase(), n.x, bottom - ts - 6,
-            TownPalette.label, 6, 897);
+        _overhead(c, n.def.name.text.toUpperCase(), NpcMark.none, n.x,
+            bottom - ts - 6);
       }
       // PNJ de la mina (mining_smithing.md § 1.2): quieto, con su nombre.
       if (controller.mineLevel?.npc case (final id, final nx, final ny)?) {
@@ -1368,14 +1382,12 @@ class MapGame extends Game {
           c.drawImageRect(
               im, Rect.fromLTWH(0, 0, w, h), dst, SpriteCatalog.pixelPaint());
         }
-        _placeText(
+        _overhead(
             c,
             controller.strings.t('ui.world.mine.npc.$id.name').toUpperCase(),
+            NpcMark.none,
             cx,
-            bottom - ts - 6,
-            TownPalette.label,
-            6,
-            897);
+            bottom - ts - 6);
       }
       // Objetivo del próximo E / clic (solo el jugador local).
       if (controller.farmTarget case final ft? when controller.toolCursor) {
