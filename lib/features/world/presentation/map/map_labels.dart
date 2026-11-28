@@ -46,9 +46,19 @@ sealed class MapLabel {
 class MapTextLabel extends MapLabel {
   const MapTextLabel(
       super.transform, this.text, this.x, this.y, this.color, this.worldSize,
-      {this.priority});
+      {this.priority, this.stackedOn, this.overhead = false});
 
   final String text;
+
+  /// Overhead stack (exploration.md § "Etiquetas sobre la cabeza"): when
+  /// set, this label shares its anchor ([x], [y]) with the name below it
+  /// (of that world size) and is drawn one line above it, in screen px.
+  /// Overhead labels are never ranked, so the layout pass cannot move them.
+  final double? stackedOn;
+
+  /// Part of an actor's overhead stack ([overheadLabels]): only
+  /// [staggerOverheads] may lift it, as a whole, with a leader line.
+  final bool overhead;
   final double x, y;
   final Color color;
 
@@ -61,6 +71,74 @@ class MapTextLabel extends MapLabel {
   /// siempre se dibuja donde se pidió (nombres, avisos).
   final int? priority;
 }
+
+/// Shared overhead anchor of an actor (exploration.md § "Etiquetas sobre
+/// la cabeza"): its drawn position ([x], [headY] = above the head)
+/// snapped to whole world px. Name and quest mark both use it.
+Offset overheadAnchor(double x, double headY) =>
+    Offset(x.roundToDouble(), headY.roundToDouble());
+
+/// Screen px between the name baseline and the mark baseline above it:
+/// one line of the name ([belowWorldSize]) plus one pixel unit, at the
+/// label scale [k]. Whole px at every zoom.
+double overheadStackGap(double belowWorldSize, double k) =>
+    PixelLabelPen.screenSize(belowWorldSize, k) + PixelLabelPen.unitFor(k);
+
+/// Labels of one actor's overhead stack: [name] (alpha [nameAlpha], hidden
+/// at 0 or when empty) with its baseline at the snapped anchor of ([x],
+/// [y]) and [mark] ("!" / "?", or `null`) one line above it at the SAME
+/// anchor. Unranked: the layout pass never moves them. [transform]: the
+/// canvas transform when requested.
+List<MapTextLabel> overheadLabels(Float64List transform, String name,
+    String? mark, double x, double y,
+    {required Color nameColor,
+    required Color markColor,
+    double nameAlpha = 1,
+    double nameSize = kOverheadNameSize,
+    double markSize = kOverheadMarkSize}) {
+  final at = overheadAnchor(x, y);
+  final hasName = name.isNotEmpty && nameAlpha > 0;
+  return [
+    if (hasName)
+      MapTextLabel(transform, name, at.dx, at.dy,
+          nameColor.withValues(alpha: nameColor.a * nameAlpha), nameSize,
+          overhead: true),
+    if (mark != null)
+      MapTextLabel(transform, mark, at.dx, at.dy, markColor, markSize,
+          stackedOn: hasName ? nameSize : null, overhead: true),
+  ];
+}
+
+/// Small vertical stagger for overhead stacks whose boxes ([boxes], screen
+/// px) overlap: the stack lowest on screen keeps its place and each other
+/// one rises by whole [step]s (at most [maxSteps]) until it is clear. It
+/// never moves sideways, so a stack stays over its owner; a lifted one
+/// gets a leader line. Returns each stack's lift (≥ 0). Pure.
+List<double> staggerOverheads(List<Rect> boxes, double step,
+    {int maxSteps = 2}) {
+  final order = List.generate(boxes.length, (i) => i)
+    ..sort((a, b) {
+      final c = boxes[b].bottom.compareTo(boxes[a].bottom);
+      return c != 0 ? c : boxes[a].left.compareTo(boxes[b].left);
+    });
+  final out = List<double>.filled(boxes.length, 0);
+  final placed = <Rect>[];
+  for (final i in order) {
+    var lift = 0.0;
+    for (var s = 0; s <= maxSteps; s++) {
+      lift = s * step;
+      final r = boxes[i].shift(Offset(0, -lift));
+      if (!placed.any((p) => p.overlaps(r))) break;
+    }
+    out[i] = lift;
+    placed.add(boxes[i].shift(Offset(0, -lift)));
+  }
+  return out;
+}
+
+/// World sizes of the overhead name and mark (one step under the 6 / 7
+/// asked before v0.37.3, like every world label).
+const kOverheadNameSize = 5.0, kOverheadMarkSize = 6.0;
 
 /// Ubica cajas de etiquetas sin que se pisen (ui_style.md § "Etiquetas
 /// en el mundo", town_editor.md § 1.4). [boxes] en px de pantalla y
@@ -171,6 +249,64 @@ void paintMapLabels(Canvas canvas, List<MapLabel> labels, Rect dst,
       shifts[ranked[j]] = dy[j];
     }
   }
+  // Overhead stacks (name + mark at one anchor): only a whole-stack
+  // vertical stagger when two overlap, with a leader line to the owner.
+  final stacks = <List<int>>[];
+  final stackBoxes = <Rect>[];
+  for (var i = 0; i < labels.length; i++) {
+    final l = labels[i];
+    if (l is! MapTextLabel || !l.overhead) continue;
+    final prev = stacks.isEmpty ? null : labels[stacks.last.first];
+    if (l.stackedOn != null &&
+        prev is MapTextLabel &&
+        prev.x == l.x &&
+        prev.y == l.y &&
+        stacks.last.length == 1) {
+      stacks.last.add(i);
+    } else {
+      stacks.add([i]);
+    }
+  }
+  final lifts = <int, double>{};
+  final leaders = <(Offset, double, Color)>[];
+  if (stacks.length > 1) {
+    for (final s in stacks) {
+      Rect? box;
+      for (final i in s) {
+        final l = labels[i] as MapTextLabel;
+        final size = PixelLabelPen.screenSize(l.worldSize, k);
+        var p = screen(l.toVirtual(Offset(l.x, l.y)));
+        if (l.stackedOn case final below?) {
+          p = p.translate(0, -overheadStackGap(below, k));
+        }
+        final r =
+            mapLabelBackdropRect(p.dx, p.dy, pen.width(l.text, size), size, u);
+        box = box?.expandToInclude(r) ?? r;
+      }
+      stackBoxes.add(box!);
+    }
+    final step = PixelLabelPen.screenSize(kOverheadNameSize, k) + 4 * u;
+    final up = staggerOverheads(stackBoxes, step);
+    for (var j = 0; j < stacks.length; j++) {
+      if (up[j] == 0) continue;
+      for (final i in stacks[j]) {
+        lifts[i] = up[j];
+      }
+      final first = labels[stacks[j].first] as MapTextLabel;
+      leaders.add((
+        screen(first.toVirtual(Offset(first.x, first.y))),
+        up[j],
+        first.color
+      ));
+    }
+  }
+  for (final (base, lift, color) in leaders) {
+    // From just under the lifted name down to the owner's anchor.
+    canvas.drawRect(
+        Rect.fromLTWH(base.dx - (u / 2).floorToDouble(), base.dy - lift + 2 * u,
+            u, lift - 2 * u),
+        fill..color = color.withValues(alpha: color.a * 0.7));
+  }
   for (var i = 0; i < labels.length; i++) {
     final l = labels[i];
     switch (l) {
@@ -182,6 +318,10 @@ void paintMapLabels(Canvas canvas, List<MapLabel> labels, Rect dst,
           final c = clampX[i] ?? Offset.zero;
           p = p.translate(c.dx, c.dy + dy);
         }
+        if (l.stackedOn case final below?) {
+          p = p.translate(0, -overheadStackGap(below, k));
+        }
+        if (lifts[i] case final up?) p = p.translate(0, -up);
         final size = PixelLabelPen.screenSize(l.worldSize, k);
         if (backdrop != MapLabelBackdrop.none) {
           final r = mapLabelBackdropRect(

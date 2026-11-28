@@ -442,6 +442,30 @@ murciélagos y espectros, aura élite). La flotación se lee del manifest
 (`enemies.<tipo>.float`, `SpriteCatalog.enemyFloats`), no de una lista
 en código.
 
+#### Etiquetas sobre la cabeza (nombre + marca)
+
+Todo actor con nombre (habitantes, PNJ del bioma, de la mina, de datos,
+pescadores, actores de eventos) usa UN ancla sobre la cabeza:
+
+- El ancla es la posición DIBUJADA del actor (la interpolada al caminar),
+  redondeada a px enteros del mundo (`overheadAnchor`), a un desplazamiento
+  fijo sobre la cabeza. El nombre tiene la línea base en el ancla.
+- La marca de pedido ("!" algo nuevo, "?" listo para entregar, roles.md
+  § 8.4) usa la MISMA ancla y se dibuja un renglón arriba del nombre en px
+  de pantalla (`overheadStackGap`: alto del nombre + 1 unidad), así queda
+  pegada al nombre en todo zoom (exploration.md § Cámara, zoom del mundo).
+  Sin nombre visible (lejos del jugador) la marca queda en el ancla.
+- Sin rebote propio: la pila se mueve rígida con el actor. (El bob de
+  1 px del sprite al caminar no la mueve.)
+- Nunca entran en el reparto de etiquetas con prioridad (carteles,
+  lugares): ese reparto las corría renglones arriba/abajo y las empujaba
+  hacia adentro de la pantalla, separándolas de su dueño y saltando de
+  cuadro en cuadro (v0.49.36). Si dos pilas se pisan, la más alta en
+  pantalla sube de a un renglón entero (`staggerOverheads`, máx. 2), solo
+  en vertical, con una línea guía de 1 unidad hasta su dueño.
+- Los nombres de los jugadores siguen la misma regla (ancla en su
+  posición dibujada, sin reparto).
+
 ### Objetos (campo y subida de nivel)
 
 - **Fragmento** (sin recoger): sombra 4×1.5; rombo `#48dbfb`
