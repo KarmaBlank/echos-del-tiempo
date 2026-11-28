@@ -1788,7 +1788,7 @@ desde Raro) y un Épico con elemento rueda 1 mod menos. Es una pasiva
 fija: no se quita ni se cambia. `sanitize` migra los legendarios viejos
 y descarta el elemento en Común/Mágico.
 
-### 23.9 Un solo arte de cofre (v0.49.44)
+### 23.4 Un solo arte de cofre (v0.49.44)
 
 Todos los cofres (mazmorra, exteriores, mina y cofre de oficio del
 pueblo) usan el mismo diseño: `chest_<wood|silver|gold>[_open]` del

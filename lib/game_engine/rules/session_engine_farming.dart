@@ -121,6 +121,21 @@ extension _FarmingOp on _Op {
       _fa.lastRound = k;
       if (due) _helperRound();
     }
+    if (humans.firstOrNull case final owner?) _fishChestsToBag(owner);
+  }
+
+  /// Fish only ever live in the life bag (fishing.md § 2.4): what the
+  /// lake fishers catch goes straight into the town owner's bag, with
+  /// the usual `helperXpShare`. It also empties fish left in a lake chest
+  /// by an older save (idempotent: an empty chest is skipped).
+  void _fishChestsToBag(SessionPlayer owner) {
+    for (final b in s.town.builds) {
+      if (b.kind != BuildKind.lago || b.chest.isEmpty) continue;
+      final r = TownRules.collectChest(owner.profile, s.town, b.id);
+      if (r == null) continue;
+      s.town = r.$2;
+      _profileChange(owner, r.$1, gain: true);
+    }
   }
 
   /// El reloj del mundo y los rayos de la tormenta (day_night_weather.md
@@ -1052,12 +1067,28 @@ extension _FarmingOp on _Op {
         if (!_mayEdit(p) || id == null || x == null || y == null) return false;
         final casa = id == kCasaId;
         final ranch = animalHomeById(id) != null;
+        final kitchen = id == kKitchenId;
+        // Player house (player_house.md § 1): gold, one per town.
+        if (id == kPlayerHouseId) {
+          if (HomeInteriorRules.cannotBuild(p.profile, s.town) != null) {
+            return false;
+          }
+          final r = TownRules.place(s.town, id, x, y);
+          if (r.town == null) return false;
+          s.town = r.town!;
+          _profileChange(p, p.profile.copyWith(
+              credits: p.profile.credits - HomeInteriorRules.price));
+          say('${p.name} construyó su casa.');
+          return true;
+        }
         final paid = casa
             ? HelperRules.pay(p.profile, ResidentRules.placeCost())
             : ranch
                 ? AnimalRules.payBuild(p.profile, id)
-                : null;
-        if ((casa || ranch) && paid == null) return false;
+                : kitchen
+                    ? TownRules.payKitchen(p.profile)
+                    : null;
+        if ((casa || ranch || kitchen) && paid == null) return false;
         final r = TownRules.place(s.town, id, x, y);
         if (r.town == null) return false;
         s.town = r.town!;
@@ -1089,6 +1120,8 @@ extension _FarmingOp on _Op {
           BuildKind.casa => 'una casa',
           BuildKind.gallinero => 'un gallinero',
           BuildKind.establo => 'un establo',
+          BuildKind.cocina => 'la cocina',
+          BuildKind.home => 'la casa propia',
         }}.');
         return true;
       case TownOp.track:

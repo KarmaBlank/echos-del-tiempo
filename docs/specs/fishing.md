@@ -71,6 +71,28 @@ Carpa del Mañana (eco del futuro), Esturión de la Era Antigua (del
 pasado avanzado) y Pez del Reloj Quieto. Nombres propuestos; esperan el
 OK del dueño (lore.md).
 
+### 2.4 Un solo lugar: la bolsa de oficios (v0.49.44)
+Los peces viven **siempre** en la bolsa PESCA de la bolsa de oficios
+(`LifeSkills.bag`, `life.addFish`). Nunca hay un segundo lugar: ni
+inventario, ni alijo, ni cofres de construcciones.
+- Toda entrada suma a la bolsa: pesca manual, auto-pesca, red de la
+  balsa, dos de una (Calma), regalos de NPC, encargos y lo que pescan los
+  pescadores del pueblo.
+- Pescadores del lago (farming.md § 8.3): lo que sacan va directo a la
+  bolsa del dueño del pueblo (el anfitrión) con el `helperXpShare` de
+  siempre; el cofre del lago ya no guarda peces. Un save viejo con peces
+  en un cofre de lago los pasa a esa bolsa en el primer tick de la sala
+  (idempotente: un cofre vacío no hace nada). Sin cambio de formato ni
+  de protocolo.
+- No hay peces como objetos (`LootDrop.goods` no tiene tipo `fish`), así
+  que inventario y alijo no tienen nada que migrar.
+- Salidas de la bolsa (a propósito): vender, canjear legendario, soltar
+  en un lago (AGREGAR ESPECIES), cocinar, encargos, crafteo de cebo y
+  mejoras de equipo de oficio. Registrar en el bestiario no saca nada.
+- EDITAR PUEBLO → lago → AGREGAR ESPECIES lista la bolsa
+  (`life.count`); test: `test/features/world/lake_stock_bag_test.dart`,
+  `test/game_engine/fish_in_bag_test.dart`.
+
 ## 3. Pesca del personaje
 
 `PlayerProfile.life` (`LifeSkills`, JSON `life`): `fx` XP total de
@@ -247,6 +269,22 @@ Se fue en v0.25.5 (la reemplazó el PESCADOR de cada lago, farming.md
   manda `fAuto {r}` (motivo) al cortarla; el anfitrión manda
   `fAutoOff {id, r, n}` siempre (también cuando la corta él: pelea,
   caminar, `fLn` vacío). Cada uno de la sala tiene la suya.
+- **Salas (v0.49.42, protocolo 109).** El estado de la auto-pesca guarda
+  la sala (instancia) donde se prendió y solo el tick de esa sala la
+  tira o la corta. Antes el tick de cualquier otra sala (el pueblo
+  mientras pescabas en un bioma, o un interior / bioma / mazmorra
+  abierto mientras pescabas en el pueblo) no encontraba al jugador y
+  borraba su auto-pesca sin avisar: el HUD seguía en AUTO y no picaba
+  nada.
+- **Rechazo con motivo (v0.49.42).** Si el anfitrión no puede prenderla
+  (sin `fl`, lejos del agua, fuera del pueblo / bioma, sin caña) manda
+  `fAutoOff` con motivo `refused` (0 peces) y el cliente apaga AUTO y
+  lo dice en el registro; nunca queda prendida en silencio.
+- **Clima (v0.49.42).** La chance de picada del clima
+  (`SkyRules.biteChance`) ya no tira ciclos enteros: alarga la espera
+  (`espera / max(autoBiteFloor, chance)`, `autoBiteFloor` 0.25 en
+  Editor → Balance → Pueblo) y cada tirada da pez. El peor clima, como
+  mucho, cuadruplica la espera y nunca la bloquea.
 - Estado no persistido (`FishingHostState.auto`).
 
 ## 7. Red (protocolo 43; auto-pesca en 67)
