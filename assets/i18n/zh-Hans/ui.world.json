@@ -182,13 +182,14 @@
   "ui.world.ctl.caught": "",
   "ui.world.ctl.caught_cm": "",
   "ui.world.ctl.fish.auto": "自动钓鱼：站着不动时自己钓 · [R] 停止",
-  "ui.world.ctl.autofish.tag": "",
-  "ui.world.ctl.autofish.label": "",
-  "ui.world.ctl.autofish.stop.key": "",
-  "ui.world.ctl.autofish.stop.moved": "",
-  "ui.world.ctl.autofish.stop.menu": "",
-  "ui.world.ctl.autofish.stop.battle": "",
-  "ui.world.ctl.autofish.stop.left": "",
+  "ui.world.ctl.autofish.tag": "自动钓鱼 · {n}",
+  "ui.world.ctl.autofish.label": "自动钓鱼",
+  "ui.world.ctl.autofish.stop.key": "自动钓鱼已关闭（{n} 条鱼）。",
+  "ui.world.ctl.autofish.stop.moved": "自动钓鱼已停止：你移动了（{n} 条鱼）。",
+  "ui.world.ctl.autofish.stop.menu": "自动钓鱼已停止：你打开了菜单（{n} 条鱼）。",
+  "ui.world.ctl.autofish.stop.battle": "自动钓鱼已停止：你进入了战斗（{n} 条鱼）。",
+  "ui.world.ctl.autofish.stop.left": "自动钓鱼已停止：你离开了水边（{n} 条鱼）。",
+  "ui.world.ctl.autofish.stop.refused": "这里无法开始自动钓鱼：请在岸边拿出鱼竿再试。",
   "ui.world.ctl.achievement": "",
   "ui.world.ctl.save_failed": "",
   "ui.world.ctl.prompt_travel": "",
@@ -201,6 +202,10 @@
   "ui.world.prompt.armory": "",
   "ui.world.prompt.forge": "",
   "ui.world.prompt.workshop": "",
+  "ui.world.prompt.kitchen": "[E] 厨房",
+  "ui.world.kitchen.title": "厨房",
+  "ui.world.kitchen.help": "<b>城镇厨房</b><br>食谱：选择菜肴和作物品质；由房主校验并烹饪。餐点：食用或赠送做好的菜。收藏：你尝过的菜肴。队伍里任何人都能免费使用。",
+  "ui.world.kitchen.close": "关闭",
   "ui.world.prompt.seal": "",
   "ui.world.prompt.merchant": "",
   "ui.world.prompt.ecoPortal": "",
@@ -447,7 +452,7 @@
     "status": "draft"
   },
   "ui.world.mine.prompt_miners": {
-    "text": "[G] 雇佣矿工（{n}/{max}，{gold} 金币）· [Shift+G] 解雇",
+    "text": "[G] 雇佣矿工（{n}/{max}，₵{gold}）· [Shift+G] 解雇",
     "status": "draft"
   },
   "ui.world.mine.prompt_mushroom": {
@@ -539,7 +544,7 @@
     "status": "draft"
   },
   "ui.world.mine.prompt_miner_up": {
-    "text": "[U] 将矿工的镐升级到等级 {tier}（{gold} 金币，{n} × {ingot}）",
+    "text": "[U] 将矿工的镐升级到等级 {tier}（₵{gold}，{n} × {ingot}）",
     "status": "draft"
   },
   "ui.world.mine.prompt_open_miners": {
@@ -670,8 +675,16 @@
     "status": "draft"
   },
   "ui.world.loot.gold": {
-    "text": "{n} 金币",
+    "text": "₵{n}",
     "status": "draft"
   },
-  "ui.world.ctl.no_ranch": "城镇里没有鸡舍或畜棚"
+  "ui.world.ctl.no_ranch": "城镇里没有鸡舍或畜棚",
+  "ui.world.home.prompt_enter": "[E] 进入你的家",
+  "ui.world.home.prompt_exit": "[E] 返回城镇",
+  "ui.world.home.prompt_sleep_morning": "[E] 睡到早上",
+  "ui.world.home.prompt_sleep_night": "[E] 睡到天黑",
+  "ui.world.home.prompt_wake": "[E] 起床",
+  "ui.world.home.waiting": "等待其他人（{x}/{n}）",
+  "ui.world.home.slept_morning": "你睡得很沉。天亮了。",
+  "ui.world.home.slept_night": "好好睡了一觉。夜幕已降临。"
 }
