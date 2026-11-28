@@ -333,3 +333,10 @@ espectros chicos encapuchados), Centinela (coloso de obsidiana con ojo
 del vacío), Devorador fase 2 (fauces, cuernos, núcleo carmesí). Escalas:
 Hechicera 1.7, su eco 1.4, Heraldo 1.2, Bestia 1.9, Espectro 1.8, Centinela 1.9, Devorador
 fase 2 2.8.
+
+## Solo el jefe real cuenta
+
+Jefe vencido (Ofrenda activa, barrera, `missionEnd`, desbloqueo de
+zona) sale solo de un `FieldEnemy` con `boss: true` de la misión de la
+zona. Un élite errante (world_events.md § 3.6) pelea como élite
+(`elite: true`, `boss: false`) aunque use el mapa de la zona del jefe.

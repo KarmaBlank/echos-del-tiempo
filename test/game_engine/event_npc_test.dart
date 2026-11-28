@@ -2,10 +2,13 @@ import 'dart:convert';
 
 import 'package:echos_del_tiempo/game_engine/data/biomes_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/world_events_catalog.dart';
+import 'package:echos_del_tiempo/game_engine/models/battle_state.dart';
 import 'package:echos_del_tiempo/game_engine/models/game_session.dart';
 import 'package:echos_del_tiempo/game_engine/models/localized_text.dart';
 import 'package:echos_del_tiempo/game_engine/models/session_action.dart';
+import 'package:echos_del_tiempo/game_engine/models/session_event.dart';
 import 'package:echos_del_tiempo/game_engine/rules/battle_engine.dart';
+import 'package:echos_del_tiempo/game_engine/rules/dungeon_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/quest_track_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/session_engine.dart';
 import 'package:echos_del_tiempo/game_engine/rules/world_event_rules.dart';
@@ -129,23 +132,48 @@ void main() {
   });
 
   group('duelo', () {
-    test('empieza, se gana, paga y suma renombre', () {
-      final e = _engine();
-      var s = _setup(e, [_auto], _auto);
-      final r = WorldEventRules.riftOf(s.town.events, _auto.uid)!.$2;
-      expect(r.bossId, 'guardianReloj');
-      s = act(e, s, 'p0', ProposeRiftAction(_auto.uid));
+    // A roaming foe's duel is an elite victory, never a mission end
+    // (world_events.md § 3.6, bosses.md, missions.md).
+    GameSession duelStart(SessionEngine e, GameSession s, String uid) {
+      s = act(e, s, 'p0', ProposeRiftAction(uid));
       s = e.tick(s, 0.05).state;
       expect(s.mode, SessionMode.prep);
       s = act(e, s, 'p0', const ReadyAction(true));
       s = e.tick(s, 0.05).state;
       expect(s.mode, SessionMode.battle);
+      return s;
+    }
+
+    test('empieza, se gana, paga y suma renombre; vuelve al mismo lugar', () {
+      final e = _engine();
+      var s = _setup(e, [_auto], _auto);
+      final r = WorldEventRules.riftOf(s.town.events, _auto.uid)!.$2;
+      expect(r.bossId, 'guardianReloj');
+      expect(r.duel, isTrue);
+      final (x0, y0) = (s.players['p0']!.x, s.players['p0']!.y);
+      final zone0 = s.players['p0']!.profile.unlockedZone;
+      final dungeons0 = s.town.dungeons.length;
+      s = duelStart(e, s, _auto.uid);
       expect(s.battle!.state.enemies.map((x) => x.enemyType),
           contains('guardianReloj'));
+      expect(s.battle!.boss, isFalse);
+      expect(s.battle!.elite, isTrue);
       final gold0 = s.players['p0']!.profile.credits;
       final rifts0 = s.town.renown.rifts;
-      s = winBattle(e, s, until: (x) => x.result != null);
-      expect(s.result!.success, isTrue);
+      final log = <SessionEvent>[];
+      s = winBattle(e, s, log: log, until: (x) => x.mode == SessionMode.lobby);
+      // No mission end, no results, no boss state.
+      expect(log.whereType<MissionEndedEvent>(), isEmpty);
+      expect(s.result, isNull);
+      expect(s.mission, isNull);
+      expect(s.rift, isNull);
+      // Back in the biome, at the same spot.
+      expect(s.place, kRuinas);
+      expect(s.players['p0']!.x, x0);
+      expect(s.players['p0']!.y, y0);
+      // Nothing about the zone changed.
+      expect(s.players['p0']!.profile.unlockedZone, zone0);
+      expect(s.town.dungeons.length, dungeons0);
       expect(s.players['p0']!.profile.credits - gold0,
           greaterThanOrEqualTo(WorldEventRules.riftGold(r)));
       expect(s.town.renown.rifts, rifts0 + 1);
@@ -155,13 +183,53 @@ void main() {
               _idx(_auto.def, EventActionKind.duel), 'p0'),
           isTrue);
       // Won: cannot duel again.
-      s = backToLobby(e, s);
-      s.place = kRuinas;
-      final (x, y) = WorldEventRules.spot(s.town, _auto)!;
-      s.players['p0']!
-        ..x = x
-        ..y = y;
       expect(e.apply(s, 'p0', ProposeRiftAction(_auto.uid)), isNull);
+    });
+
+    test('élite errante: no es el jefe, ni barrera, ni Ofrenda', () {
+      const elite = ActiveWorldEvent('explore_elite',
+          biome: kBosque, start: 10, end: 13);
+      final e = _engine();
+      var s = _setup(e, [elite], elite);
+      final r = WorldEventRules.riftOf(s.town.events, elite.uid);
+      expect(r, isNotNull);
+      expect(r!.$2.duel, isTrue);
+      final (x0, y0) = (s.players['p0']!.x, s.players['p0']!.y);
+      s = duelStart(e, s, elite.uid);
+      final m = s.mission!;
+      // The roaming elite is an elite field enemy, never the boss.
+      expect(m.enemies.single.boss, isFalse);
+      expect(m.enemies.single.elite, isTrue);
+      expect(DungeonRules.boss(m), isNull);
+      expect(DungeonRules.altarActive(m), isFalse);
+      expect(DungeonRules.persistent(s, zone: m.zone), isFalse);
+      final log = <SessionEvent>[];
+      s = winBattle(e, s, log: log, until: (x) => x.mode == SessionMode.lobby);
+      expect(log.whereType<MissionEndedEvent>(), isEmpty);
+      expect(log.whereType<ZoneUnlockedEvent>(), isEmpty);
+      expect(s.result, isNull);
+      expect(s.place, kBosque);
+      expect(s.players['p0']!.x, x0);
+      expect(s.players['p0']!.y, y0);
+    });
+
+    test('perder el duelo tampoco termina una misión', () {
+      final e = _engine();
+      var s = _setup(e, [_auto], _auto);
+      s = duelStart(e, s, _auto.uid);
+      for (final c in s.battle!.state.party) {
+        c.hp = 0;
+      }
+      s.battle!.state.outcome = const BattleOutcome(victory: false);
+      final log = <SessionEvent>[];
+      for (var i = 0; i < 400 && s.mode != SessionMode.lobby; i++) {
+        final st = e.tick(s, 0.1);
+        log.addAll(st.events);
+        s = st.state;
+      }
+      expect(log.whereType<MissionEndedEvent>(), isEmpty);
+      expect(s.result, isNull);
+      expect(s.place, kRuinas);
     });
   });
 
