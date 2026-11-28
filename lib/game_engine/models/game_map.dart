@@ -101,6 +101,10 @@ abstract final class Tile {
   /// dibuja pasto y el sprite de la casa va encima.
   static const house = 'z';
 
+  /// Door of the player house in town (player_house.md § 1): solid; E
+  /// enters the interior.
+  static const homeDoor = 'D';
+
   /// TALLER DE OFICIOS (sólido; town_loop.md § 2.1, v0.32.3): se dibuja
   /// pasto y el sprite del taller va encima (`items.vida_taller_oficios`).
   static const workshop = 'O';
@@ -182,6 +186,7 @@ abstract final class Tile {
     portal, statue, lostTower, fountain, fishing, sign, cracked, secretFloor, shrine, shrineUsed, waystone,
     waystoneOn, wind,
     shortcut, brazier, brazierLit, lantern, lanternLit, forage, forageUsed, house,
+    homeDoor,
     workshop, shop, mineEntrance, ore, oreUsed, glowPlant,
     ...MineTile.solid,
   };
@@ -441,6 +446,7 @@ class GameMap {
     this.townOrigin = (0, 0),
     this.place,
     this.townMarks,
+    this.blocked = const {},
   })  : rows = List.unmodifiable(rows),
         floors = List.unmodifiable(floors),
         entrances = List.unmodifiable(entrances);
@@ -459,6 +465,10 @@ class GameMap {
   /// Pueblo: los lugares en su posición de este mundo (coordenadas del
   /// pueblo base; town_editor.md § 3.3). `null` = los de siempre.
   final List<TownLandmark>? townMarks;
+
+  /// Extra solid cells (map coordinates) that are not tiles: the town's
+  /// fences (town_editor.md § 5.1). The tile under them is drawn as is.
+  final Set<(int, int)> blocked;
 
   /// Una fila por `y`, un carácter por `x` (ver [Tile]).
   final List<String> rows;
