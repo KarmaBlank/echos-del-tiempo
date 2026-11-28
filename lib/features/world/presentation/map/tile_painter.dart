@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import '../../../../core/procedural/chest_sprites.dart';
 import '../../../../core/procedural/vegetation_atlas.dart';
 import '../../../../core/settings/graphics.dart';
 import '../../../../game_engine/data/biomes_catalog.dart' show kBiomeLayouts;
@@ -87,6 +88,18 @@ class TilePainter {
     c.drawCircle(Offset(x, y), r, _paint);
   }
 
+  final _chestPaint = Paint()
+    ..filterQuality = FilterQuality.none
+    ..isAntiAlias = false;
+
+  /// The one chest sprite (loot.md § 23) on the tile at [px], [py]; only
+  /// the floor while the sprite is not loaded.
+  void _chest(Canvas c, ChestKind kind, double px, double py,
+      {bool open = false}) {
+    final im = ChestSprites.of(kind, open: open);
+    if (im != null) c.drawImage(im, Offset(px, py), _chestPaint);
+  }
+
   void draw(
     Canvas c,
     String ch,
@@ -160,16 +173,14 @@ class TilePainter {
       return;
     }
     // A chest of the wilds (biome_exploration.md § 3.3): on the cave
-    // floor or the grass, the mine chest on top.
+    // floor or the grass, the one chest sprite on top (loot.md § 23).
     if (ch == MineTile.chest && !themeId.startsWith('mina_')) {
       if (cave) {
         _caveFloor(c, CavePalette.of(themeId), px, py, tx, ty, h, at);
       } else {
         floor();
       }
-      _rect(c, MinePalette.chestWood, px + 2, py + 6, 12, 8);
-      _rect(c, MinePalette.chestBand, px + 2, py + 9, 12, 1);
-      _rect(c, MinePalette.chestBand, px + 7, py + 8, 2, 3);
+      _chest(c, ChestKind.wilds, px, py);
       return;
     }
     // Mines v2 (mining_smithing.md § 1.2): natural rock, auto-tiled edges.

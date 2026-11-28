@@ -128,19 +128,14 @@ extension _MineTiles on TilePainter {
         _rect(c, MinePalette.timber, px + 7, py + 8, 2, 6);
         _rect(c, MinePalette.flame, px + 6, py + 5, 4, 4);
         _rect(c, MinePalette.spark, px + 7, py + 6, 2, 2);
-      case MineTile.chest || MineTile.relic || MineTile.chestOpen:
+      case MineTile.chest || MineTile.chestOpen:
         _caveFloor(px, py, h, at, tx, ty, c);
-        final relic = ch == MineTile.relic;
-        _rect(c, relic ? MinePalette.lore : MinePalette.chestWood, px + 2,
-            py + 6, 12, 8);
-        _rect(c, relic ? MinePalette.relic : MinePalette.chestBand, px + 2,
-            py + 9, 12, 1);
-        if (ch == MineTile.chestOpen) {
-          _rect(c, MinePalette.cartDark, px + 3, py + 4, 10, 3);
-        } else {
-          _rect(c, relic ? MinePalette.relic : MinePalette.chestBand, px + 7,
-              py + 8, 2, 3);
-        }
+        _chest(c, ChestKind.mine, px, py, open: ch == MineTile.chestOpen);
+      case MineTile.relic:
+        _caveFloor(px, py, h, at, tx, ty, c);
+        _rect(c, MinePalette.lore, px + 2, py + 6, 12, 8);
+        _rect(c, MinePalette.relic, px + 2, py + 9, 12, 1);
+        _rect(c, MinePalette.relic, px + 7, py + 8, 2, 3);
       case MineTile.mushroom:
         _caveFloor(px, py, h, at, tx, ty, c);
         for (final (mx, my) in const [(3, 8), (9, 6), (7, 11)]) {
