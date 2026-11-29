@@ -10,8 +10,8 @@ import '../game_engine/session_test_helpers.dart';
 /// Un protocolo por juego (docs/specs/netcode.md § "Un protocolo por
 /// juego"): Mundo y Travesía no comparten salas.
 void main() {
-  test('Mundo en 110 (93 equipo de oficios v2, 94 plano de bioma v4, 95 mapa de mazmorra, 96 botín en el suelo, 97 sin convocatoria, 98 interior de la tienda, 99 aviso de la fuente, 100 animales de granja, 101 reforma del Granjero, 105 casa propia, 107 mineros con reservas e interpolación, 108 cocina del pueblo, 109 auto-pesca por sala, 110 entradas sin arbustos) y Travesía arranca su secuencia en 1', () {
-    expect(WireGame.mundo.protocol, 110);
+  test('Mundo en 111 (93 equipo de oficios v2, 94 plano de bioma v4, 95 mapa de mazmorra, 96 botín en el suelo, 97 sin convocatoria, 98 interior de la tienda, 99 aviso de la fuente, 100 animales de granja, 101 reforma del Granjero, 105 casa propia, 107 mineros con reservas e interpolación, 108 cocina del pueblo, 109 auto-pesca por sala, 110 entradas sin arbustos, 111 hacha y marcas de rumores) y Travesía arranca su secuencia en 1', () {
+    expect(WireGame.mundo.protocol, 111);
     expect(kProtocolVersion, 111);
     expect(WireGame.travesia.protocol, 6);
     expect(WireGame.mundo.id, isNot(WireGame.travesia.id));

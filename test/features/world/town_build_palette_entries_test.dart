@@ -11,6 +11,7 @@ import 'package:echos_del_tiempo/features/world/presentation/panels/town_build_p
 import 'package:echos_del_tiempo/features/world/presentation/world_strings.dart';
 import 'package:echos_del_tiempo/game_engine/data/animals_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/construction_catalog.dart';
+import 'package:echos_del_tiempo/app/design/ds_sprite_icon.dart';
 import 'package:echos_del_tiempo/game_engine/data/cozy_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/models/player_profile.dart';
 import 'package:echos_del_tiempo/game_engine/models/town_build.dart';
@@ -70,6 +71,20 @@ void main() {
       final painted = p.id == kFaroId ||
           def?.kind == BuildKind.huerta ||
           def?.kind == BuildKind.lago;
+      final tree = kFarmDecos[p.id]?.treeBiome;
+      if (tree != null) {
+        // Town trees (cozy_life.md § 3.1): their biome's own art.
+        expect(
+            tester
+                .widget<DsSpriteIcon>(find.descendant(
+                    of: preview.first, matching: find.byType(DsSpriteIcon)))
+                .image,
+            isNotNull,
+            reason: p.id);
+        expect(p.cost, isNot(contains('oro')), reason: p.id);
+        expect(p.enabled, isFalse, reason: '${p.id}: no seeds');
+        continue;
+      }
       if (painted) {
         // Drawn with the map painters (farm soil only for farms).
         expect(icons, findsNothing, reason: p.id);
