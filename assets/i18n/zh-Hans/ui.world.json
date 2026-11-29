@@ -669,6 +669,8 @@
     "text": "今天已经搜索过这棵树",
     "status": "draft"
   },
+  "ui.world.cozy.chop_bloom": "回响之花无法砍伐",
+  "ui.world.cozy.chop_border": "这棵树是世界的边界，无法砍伐",
   "ui.world.cozy.chop_prompt": "[按住E/点击] 砍伐",
   "ui.world.prompt.spent": {
     "text": "已经用过了",

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import '../data/biomes_catalog.dart';
 import '../data/cozy_catalog.dart';
 import '../data/tuning_catalog.dart';
+import '../models/game_map.dart';
 import '../models/player_profile.dart';
 import '../models/world_save.dart';
 
@@ -55,7 +56,8 @@ abstract final class TreeRules {
       felled(s, biome).contains(index(x, y));
 
   /// What the axe can cut at ([x], [y]): the forage spot's index, -1 for
-  /// a loose tree, or `null` (a boundary tree, the echo bloom, nothing).
+  /// a tree inside the frame, or `null` (the frame, the echo bloom,
+  /// nothing).
   static int? choppable(TownState s, BiomeLayout lay, int x, int y) {
     if (x < 0 ||
         y < 0 ||
@@ -71,6 +73,18 @@ abstract final class TreeRules {
       return null;
     }
     return i;
+  }
+
+  /// Why the axe cannot cut the tree or bush at ([x], [y]) of [map]: an
+  /// i18n key, or `null` (it can, or nothing stands there).
+  static String? chopBlock(
+      TownState s, BiomeLayout lay, GameMap map, int x, int y) {
+    if (!map.contains(x, y) || choppable(s, lay, x, y) != null) return null;
+    return switch (map.tileAt(x, y)) {
+      Tile.tree => 'ui.world.cozy.chop_border',
+      Tile.forage || Tile.forageUsed => 'ui.world.cozy.chop_bloom',
+      _ => null,
+    };
   }
 
   static TownState fell(TownState s, String biome, int x, int y) =>

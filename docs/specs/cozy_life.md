@@ -112,12 +112,16 @@ escritorio, tienda, jefes e invocaciones.
   queda en el perfil (`farm.ax`). En un exterior, **R** la saca o la
   guarda (cerca del agua R sigue siendo la pesca). Se guarda sola al
   salir del exterior. Con el hacha en la mano, mantener E / clic tala en
-  vez de recolectar o buscar; el cursor solo marca lo que se puede talar.
+  vez de recolectar o buscar. Todo árbol o mata al alcance tiene cursor y
+  aviso: verde si se tala; naranja y con el motivo si no (árbol del
+  borde o flor del eco, protocolo 112).
 - **Qué se tala:** las matas y los **árboles sueltos**
-  (`BiomeLayout.looseTrees`): los que el generador pone como decoración
-  sobre pasto. El borde, el claro de la flor del eco, los
-  bosquecillos y los huecos rellenos delimitan el mundo: no se talan. La
-  flor del eco tampoco. La lista no cambia el azar ni el plano: los
+  (`BiomeLayout.looseTrees`): todos los que están dentro del marco del
+  mapa, también los bosquecillos, el claro de la flor del eco y los
+  huecos rellenos (protocolo 112; se ven iguales que los demás). Solo
+  el marco (2 tiles a los lados y arriba, 1 abajo:
+  `BiomeLayout.isFrame`) delimita el mundo: no se tala. La flor del
+  eco tampoco. La lista no cambia el azar ni el plano: los
   índices de matas y piedras guardados siguen valiendo.
 - **Host:** `cozy` con `op: chop` y el tile. Valida el hacha, el alcance
   y que siga en pie. Lo talado queda en `TownState.felled` (JSON `fl`:

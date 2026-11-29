@@ -438,6 +438,8 @@
   "ui.world.raft.prompt_fish": "[E] Fish from the raft",
   "ui.world.cozy.search_prompt": "[Hold E/Click] Search the tree",
   "ui.world.cozy.searched": "You already searched this tree today",
+  "ui.world.cozy.chop_bloom": "The echo bloom can't be chopped",
+  "ui.world.cozy.chop_border": "This tree is the edge of the world: it can't be chopped",
   "ui.world.cozy.chop_prompt": "[Hold E/Click] Chop",
   "ui.world.prompt.spent": "Already used",
   "ui.world.loot.gold": "₵{n}",

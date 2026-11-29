@@ -134,9 +134,13 @@ class BiomeLayout {
   /// Free ground deep in the wilds for exploration actors (§ 6).
   final List<(int, int)> exploreSpots;
 
-  /// Decoration trees (`y × width + x`) the axe can cut (cozy_life.md
-  /// § 3.1); every other tree bounds the world.
+  /// Trees (`y × width + x`) the axe can cut (cozy_life.md § 3.1): all
+  /// but the frame ([isFrame]), which bounds the world.
   final Set<int> looseTrees;
+
+  /// The solid frame around the map.
+  static bool isFrame(int x, int y) =>
+      x < 2 || x >= width - 2 || y < 2 || y >= height - 1;
 
   final BiomeBase base;
   final int seed;
@@ -408,7 +412,6 @@ class _Gen {
   final reserved = <(int, int)>{};
 
   /// Decoration trees (cozy_life.md § 3.1).
-  final loose = <(int, int)>{};
   final IndoorMask indoor;
   final sidePaths = <List<(int, int)>>[];
   final lakeRoutes = <List<(int, int)>>[];
@@ -689,7 +692,6 @@ class _Gen {
         if (_nearReserved(x, y, 1)) continue;
         if (r.d() < dens) {
           g[y][x] = Tile.tree;
-          loose.add((x, y));
         }
       }
     }
@@ -730,7 +732,6 @@ class _Gen {
       indoor: indoor,
       reserved: reserved,
       mainTiles: mainTiles,
-      loose: loose,
     );
   }
 
