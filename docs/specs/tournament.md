@@ -1,6 +1,6 @@
 # Spec: Torneo entre jugadores
 
-Estado: **diseño, sin implementar.** Al publicarse reemplaza el torneo
+Estado: **en desarrollo (etapa A), sin publicar.** Al publicarse reemplaza el torneo
 cooperativo de `renown_town_growth.md` § 6.2. Hasta entonces, ese sigue
 siendo el comportamiento real.
 
@@ -15,6 +15,14 @@ Aprobado el 2026-11-29:
 - Poder parejo: el equipo no decide la pelea.
 - Siguen los requisitos de Kael, visibles en el DIARIO.
 - Espera de 10 días, contada desde que termina el torneo.
+
+Con el pedido de construirlo (2026-11-29) se suman:
+
+- Siempre 8 lugares, completados con NPC (§ 4).
+- NPC contra NPC no se mira: se simula y se revela de a una (§ 4.1).
+- Entre peleas, la llave avanza y se presenta la siguiente (§ 4.1).
+- Se invita a todos a mirar las peleas con humanos (§ 6.1).
+- Un modo de prueba para jugar sin esperar (§ 4.2).
 
 Los números de esta spec son valores iniciales: van a `kTuning` (grupo
 `tourney`) y a `balance_codecs`. Los del evento (requisitos, espera,
@@ -72,7 +80,8 @@ días de inscripción) siguen en `TownEventDef`.
 
 ## 4. Llave
 
-- 1 a 4 inscriptos: 4 lugares. 5 a 8: 8 lugares.
+- Siempre 8 lugares y 7 peleas. Con 4 inscriptos, entran 4 NPC, y según
+  el sorteo entre 4 y 7 peleas tienen humanos.
 - El anfitrión completa con NPC, guarda una semilla y **sortea todos los
   lugares**. No separa ni junta a los compañeros a propósito. Todos ven
   la llave antes de la primera pelea.
@@ -89,6 +98,25 @@ días de inscripción) siguen en `TownEventDef`.
 - Si eliminan a todos los humanos, lo que queda se resuelve entre NPC.
 - Cada resultado se guarda una sola vez, con el id de su pelea. Un
   mensaje repetido o atrasado no cambia nada.
+
+### 4.1 Ritmo
+
+- Las peleas entre NPC no abren la arena ni se miran. Cada ganador se
+  revela de a uno en la llave (`revealSec`, 2 s). El resultado ya está
+  guardado: lo que se ve no lo cambia.
+- Antes de cada pelea con humanos, la llave avanza y aparece **SIGUIENTE
+  PELEA** con los dos luchadores (`introSec`, 4 s). El turno no corre
+  mientras tanto.
+
+### 4.2 Modo de prueba
+
+- El dueño del mundo lo abre desde DIARIO > TORNEO y se juega con las
+  mismas reglas, llave y arena.
+- No pide requisitos ni los 2 días. No da oro, título, trofeo ni
+  renombre, y no toca `renown.held` ni empieza la espera.
+- Vive aparte, en `TownState.tournamentTest`, para no pisar el torneo
+  real. No pueden estar los dos en `running` a la vez. La llave dice
+  PRUEBA en todas sus pantallas.
 
 ## 5. Duelo
 
@@ -178,6 +206,8 @@ días de inscripción) siguen en `TownEventDef`.
   `DungeonRules.park` no la guarda. El reloj del mundo sigue solo en el
   pueblo. La llave vive en `TownState`, así que cerrar la sala no la
   pierde.
+- Antes de cada pelea con humanos, todos reciben una invitación a mirar
+  que no interrumpe lo que hacen.
 - Van los dos luchadores y quien quiera mirar. Nadie está obligado, y el
   resto del mundo sigue con lo suyo. Al salir, cada uno vuelve a la
   entrada de la arena en el pueblo.
@@ -336,7 +366,7 @@ jugadores, con `breakMult`. Nunca la de los enemigos.
   permisos en todas. Las que se refieren a una pelea llevan su id, y se
   ignoran si ya terminó.
 - **Protocolo:** un solo cambio al publicar, con el primer número libre
-  (112 o más). Todos tienen que actualizar.
+  (115 o más). Todos tienen que actualizar.
 - **Mundos guardados:**
   - Un torneo ya aceptado con el sistema viejo pasa a `signup` y conserva
     su día. Si ese día ya pasó, se puede empezar apenas haya inscriptos.
@@ -377,7 +407,9 @@ frena y se consulta al dueño.**
   cada desempate. Todos los duelos terminan.
 - **Sin consecuencias:** el perfil y los datos del jugador son iguales
   antes y después, salvo los premios. Se prueba también con abandono.
-- **Llave:** de 1 a 9 inscriptos, con ausentes, reemplazos, NPC, lista de
+- **Modo de prueba:** no cambia perfiles, renombre, espera ni el torneo
+  real.
+- **Llave:** de 1 a 9 inscriptos, siempre con 8 lugares, con ausentes, reemplazos, NPC, lista de
   espera y cancelación. La misma semilla da la misma llave.
 - **Permisos:** se rechazan las acciones de espectadores, del rival fuera
   de su turno, de quien no se inscribió, repetidas o de otra pelea.
