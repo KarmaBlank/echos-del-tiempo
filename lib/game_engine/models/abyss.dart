@@ -32,6 +32,7 @@ class AbyssMoveDef {
   const AbyssMoveDef(
     this.kind, {
     this.name,
+    this.labelKey,
     this.power = 1,
     this.element,
     this.status,
@@ -49,6 +50,9 @@ class AbyssMoveDef {
 
   /// Nombre propio (golpes a todos); si no, el del tipo.
   final String? name;
+
+  /// Text key of its name (`assets/i18n`), or `null` to show [label].
+  final String? labelKey;
 
   /// Multiplicador del ATQ (golpes a todos, reflejo).
   final double power;

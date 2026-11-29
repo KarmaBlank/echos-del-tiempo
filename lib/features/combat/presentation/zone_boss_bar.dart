@@ -3,24 +3,25 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/design/design.dart';
 import '../../../core/i18n/strings.dart';
 import '../../../game_engine/data/zone_bosses_catalog.dart';
+import '../../../game_engine/models/abyss.dart';
 import '../../../game_engine/models/battle_state.dart';
 import '../../../game_engine/rules/abyss_rules.dart';
 
-/// Text key of each phase / move label of the zone bosses.
+/// Text key of each phase label of the zone bosses.
 const _labelKeys = {
   'Corte de Gel': 'corte_gel',
   'División': 'division',
   'Marea Real': 'marea_real',
-  'Ola Ácida': 'ola_acida',
-  'Marea Envolvente': 'marea_envolvente',
-  'Baba Corrosiva': 'baba_corrosiva',
-  'Rebote de Gel': 'rebote_gel',
 };
 
 String _label(Strings s, String label) {
   final k = _labelKeys[label];
   return k == null ? label : s.t('ui.combat.boss_bar.label.$k');
 }
+
+/// Name of a boss move, translated when it has a key.
+String bossMoveLabel(Strings s, AbyssMoveDef m) =>
+    m.labelKey == null ? m.label : s.t(m.labelKey!);
 
 /// The boss bar of [b] (bosses.md § v0.50 § 3): only with a living phased
 /// zone boss; `null` otherwise.
@@ -45,12 +46,12 @@ Widget? zoneBossBar(Strings s, BattleState b, {bool eco = false}) {
       nextText: next.kind.telegraphed
           ? switch (b.byId(e.reactFocus ?? '')) {
               final p? when next.single => s.t('ui.combat.boss_bar.next_at',
-                  {'move': _label(s, next.label), 'name': p.name}),
+                  {'move': bossMoveLabel(s, next), 'name': p.name}),
               _ when next.ignoresGuard => s.t(
                   'ui.combat.boss_bar.next_no_guard',
-                  {'move': _label(s, next.label)}),
+                  {'move': bossMoveLabel(s, next)}),
               _ => s.t(
-                  'ui.combat.boss_bar.next', {'move': _label(s, next.label)}),
+                  'ui.combat.boss_bar.next', {'move': bossMoveLabel(s, next)}),
             }
           : null,
       tag: eco ? s.t('ui.combat.boss_bar.eco') : null,

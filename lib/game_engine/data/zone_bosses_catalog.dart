@@ -49,31 +49,33 @@ AbyssBossDef _reyLimo() {
   final t = tuning(TuningId.bosses);
   final wave = AbyssMoveDef(AbyssMoveKind.strike,
       name: 'Ola Ácida',
+      labelKey: 'ui.combat.boss_bar.label.ola_acida',
       power: t.d('wavePower'),
       element: GameElement.veneno,
       status: StatusApplication(StatusKind.poison, t.i('wavePoison')));
   final tide = AbyssMoveDef(AbyssMoveKind.strike,
       name: 'Marea Real',
+      labelKey: 'ui.combat.boss_bar.label.marea_real',
       power: t.d('tidePower'),
       element: GameElement.agua,
       status: const StatusApplication(StatusKind.wet, 1),
       delay: t.d('tideDelay'));
   const attack = AbyssMoveDef(AbyssMoveKind.attack);
-  const split = AbyssMoveDef(AbyssMoveKind.summon, name: 'División');
+  const split = AbyssMoveDef(AbyssMoveKind.summon, name: 'División', labelKey: 'ui.combat.boss_bar.label.division');
   // By BossReaction: guard, heal, repeat (bosses.md § 2.1).
   final reactions = [
     AbyssMoveDef(AbyssMoveKind.strike,
-        name: 'Marea Envolvente',
+        labelKey: 'ui.combat.boss_bar.label.marea_envolvente',
         power: t.d('engulfPower'),
         element: GameElement.fisico,
         ignoresGuard: true),
     AbyssMoveDef(AbyssMoveKind.strike,
-        name: 'Baba Corrosiva',
+        labelKey: 'ui.combat.boss_bar.label.baba_corrosiva',
         power: t.d('slimePower'),
         element: GameElement.veneno,
         status: StatusApplication(StatusKind.poison, t.i('slimePoison'))),
     AbyssMoveDef(AbyssMoveKind.strike,
-        name: 'Rebote de Gel',
+        labelKey: 'ui.combat.boss_bar.label.rebote_gel',
         power: t.d('reboundPower'),
         element: GameElement.fisico,
         single: true),

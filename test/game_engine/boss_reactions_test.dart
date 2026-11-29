@@ -110,7 +110,7 @@ void main() {
     step = _boss(e, step.state, guarding: all);
     s = step.state;
     expect(s.enemies.first.react, BossReaction.guard.index + 1);
-    expect(AbyssRules.nextMove(d, s.enemies.first).label, 'Marea Envolvente');
+    expect(AbyssRules.nextMove(d, s.enemies.first).labelKey, endsWith('marea_envolvente'));
     expect(
         step.events
             .whereType<BossMechanicEvent>()
@@ -235,7 +235,7 @@ void main() {
       final s = _pending(
           _start(e, 2, rule: mode), BossReaction.repeat, focus: 'p2')
         ..groupPhase = false;
-      expect(AbyssRules.nextMove(d, s.enemies.first).label, 'Rebote de Gel');
+      expect(AbyssRules.nextMove(d, s.enemies.first).labelKey, endsWith('rebote_gel'));
       final hit = _boss(e, s);
       expect(_damageTo(hit, 'p2'), greaterThan(0), reason: mode.name);
       expect(_damageTo(hit, 'p1'), 0, reason: mode.name);
@@ -256,7 +256,7 @@ void main() {
     expect(_json.combatantToJson(back), _json.combatantToJson(b));
     expect(_json.combatantToJson(b.copy()), _json.combatantToJson(b));
     expect(back.reactFocus, 'p1');
-    expect(AbyssRules.nextMove(d, back).label, 'Rebote de Gel');
+    expect(AbyssRules.nextMove(d, back).labelKey, endsWith('rebote_gel'));
     final p = live.party.first;
     expect(_json.combatantToJson(_json.combatantFromJson(_json.combatantToJson(p))),
         _json.combatantToJson(p));

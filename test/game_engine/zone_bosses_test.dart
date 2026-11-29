@@ -184,7 +184,7 @@ void main() {
       final b = s.enemies.first;
       expect(b.phase, 2);
       expect(b.hp, (b.maxHp * t.d('p2Gate')).ceil());
-      expect(b.attack, greaterThan(atk0));
+      expect(b.attack, (atk0 * t.d('p2Atk')).round());
       expect(_mech(st, BossMechanicPhase.phaseShift).single.value, 2);
       final slimes =
           s.enemies.where((c) => c.alive && c.enemyType == 'slime').length;

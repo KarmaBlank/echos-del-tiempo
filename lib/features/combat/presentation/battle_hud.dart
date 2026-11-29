@@ -14,6 +14,7 @@ import '../../../app/theme/proto_colors.dart';
 import '../../../app/theme/proto_markup.dart';
 import '../../../app/theme/retro_bar.dart';
 import '../../../app/theme/retro_text.dart';
+import 'zone_boss_bar.dart';
 import '../../../app/theme/retro_theme.dart';
 import '../../../app/theme/vision_palette.dart';
 import '../../../game_engine/data/abyss_catalog.dart';
@@ -497,8 +498,8 @@ List<StatusChip> abyssChips(
       StatusChip(s.t('ui.combat.abyss.fury_short'),
           s.t('ui.combat.abyss.fury_long'), ProtoColors.crimson, tip),
     if (!e.abyssEnraged && next.kind.telegraphed)
-      StatusChip(s.t('ui.combat.abyss.next_short', {'move': next.label}),
-          s.t('ui.combat.abyss.next_long', {'move': next.label}), violet, tip),
+      StatusChip(s.t('ui.combat.abyss.next_short', {'move': bossMoveLabel(s, next)}),
+          s.t('ui.combat.abyss.next_long', {'move': bossMoveLabel(s, next)}), violet, tip),
     if (e.abyssSeal > 0)
       () {
         final r = ReactionKind

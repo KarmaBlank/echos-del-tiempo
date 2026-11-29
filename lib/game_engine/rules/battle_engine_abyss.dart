@@ -18,6 +18,12 @@ const kAbyssEnrageStrike = 1.0;
 /// Adelanto del próximo turno del jefe pedido en este paso (Distorsión).
 final _abyssHaste = Expando<double>('abyssHaste');
 
+/// The move's name for the log: a text key if it has one.
+Object _moveName(AbyssMoveDef m) => switch (m.labelKey) {
+      final k? => LogLine.named(k, m.label),
+      _ => m.label,
+    };
+
 /// What a boss saw of the party right before it acted (bosses.md § 2.1).
 class _ReactWatch {
   const _ReactWatch({required this.plain, required this.guarding});
@@ -186,7 +192,7 @@ extension _AbyssTurn on _Turn {
             _basicAttack(e, m, alive);
           } else {
             state.logLine =
-                _l('abyss_summons', {'a': e.name, 'm': mv.label, 'n': k});
+                _l('abyss_summons', {'a': e.name, 'm': _moveName(mv), 'n': k});
           }
         case AbyssMoveKind.devour:
           _abyssDevour(e, mv);
@@ -199,7 +205,7 @@ extension _AbyssTurn on _Turn {
     if (next.kind.telegraphed) {
       events.add(BossMechanicEvent(e.id, BossMechanicPhase.abyssTelegraph,
           value: next.kind.index.toDouble()));
-      _notes.add(_l('abyss_next', {'m': next.label}));
+      _notes.add(_l('abyss_next', {'m': _moveName(next)}));
     }
   }
 
@@ -290,7 +296,7 @@ extension _AbyssTurn on _Turn {
     }
     state.logLine = _l('boss_rebound', {
       'a': e.name,
-      'm': mv.label,
+      'm': _moveName(mv),
       'b': p.name,
       'd': h.damage,
       'n': atk,
@@ -339,7 +345,7 @@ extension _AbyssTurn on _Turn {
     }
     state.logLine = _l('abyss_strike', {
       'a': e.name,
-      'm': mv.label,
+      'm': _moveName(mv),
       'n': atk,
       'x': fm(mv.power),
       'el': el != GameElement.fisico ? 'yes' : 'no',
@@ -363,7 +369,7 @@ extension _AbyssTurn on _Turn {
     events.add(
         BossMechanicEvent(e.id, BossMechanicPhase.rewind, value: h.toDouble()));
     state.logLine =
-        _l('abyss_rewind', {'a': e.name, 'm': mv.label, 'h': h, 'p': _pct(f)});
+        _l('abyss_rewind', {'a': e.name, 'm': _moveName(mv), 'h': h, 'p': _pct(f)});
   }
 
   void _abyssTimeWarp(Combatant e, AbyssMoveDef mv, List<Combatant> alive) {
@@ -375,7 +381,7 @@ extension _AbyssTurn on _Turn {
     _abyssHaste[this] = kAbyssHaste;
     events.add(BossMechanicEvent(e.id, BossMechanicPhase.timeWarp, value: f));
     state.logLine =
-        _l('abyss_time_warp', {'a': e.name, 'm': mv.label, 'p': _pct(f)});
+        _l('abyss_time_warp', {'a': e.name, 'm': _moveName(mv), 'p': _pct(f)});
   }
 
   /// Cada eco vivo (o el jefe, sin ecos) copia la última habilidad del
@@ -438,7 +444,7 @@ extension _AbyssTurn on _Turn {
     final block = _abyssSolo ? mv.soloValue : mv.value;
     state.logLine = _l('abyss_seal', {
       'a': e.name,
-      'm': mv.label,
+      'm': _moveName(mv),
       'p': _pct(block),
       'n': mv.turns,
       'solo': _abyssSolo ? 'yes' : 'no',
@@ -479,10 +485,10 @@ extension _AbyssTurn on _Turn {
     events.add(
         BossMechanicEvent(e.id, BossMechanicPhase.devour, value: n.toDouble()));
     state.logLine = n == 0
-        ? _l('abyss_devour_none', {'a': e.name, 'm': mv.label})
+        ? _l('abyss_devour_none', {'a': e.name, 'm': _moveName(mv)})
         : _l('abyss_devour', {
             'a': e.name,
-            'm': mv.label,
+            'm': _moveName(mv),
             'n': n,
             'p': _pct(after),
             'c': _pct(cap),

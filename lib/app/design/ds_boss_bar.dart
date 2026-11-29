@@ -19,7 +19,7 @@ class DsBossHealthBar extends StatelessWidget {
     this.gates = const [],
     this.tag,
     this.nextText,
-    this.width = 360,
+    this.width = 480,
     this.danger = false,
   });
 
@@ -101,9 +101,14 @@ class DsBossHealthBar extends StatelessWidget {
               ),
               if (nextText != null) ...[
                 SizedBox(width: DsSpace.sm),
-                const Spacer(),
-                Text(retroText(nextText!),
-                    maxLines: 1, style: DsText.detail(DsColors.warning)),
+                Expanded(
+                  flex: 2,
+                  child: Text(retroText(nextText!),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: DsText.detail(DsColors.warning)),
+                ),
               ],
             ]),
           ],

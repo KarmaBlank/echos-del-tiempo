@@ -13,6 +13,7 @@ import 'package:echos_del_tiempo/features/combat/presentation/sprite_catalog.dar
 import 'package:echos_del_tiempo/features/missions/domain/mission_text.dart';
 import 'package:echos_del_tiempo/features/missions/presentation/results_panel.dart';
 import 'package:echos_del_tiempo/game_engine/data/tuning_catalog.dart';
+import 'package:echos_del_tiempo/game_engine/models/abyss.dart';
 import 'package:echos_del_tiempo/game_engine/models/attributes.dart';
 import 'package:echos_del_tiempo/game_engine/models/battle_state.dart';
 import 'package:echos_del_tiempo/game_engine/models/game_session.dart';
@@ -123,6 +124,13 @@ void main() {
           'PRÓX: Ola Ácida'),
       ('phase3', _at(b, 3, t.d('p3Gate') - 0.05, 0), false, 'FASE 3/3',
           'PRÓX: Marea Real'),
+      ('reaction', _at(b, 1, 0.8, 1)
+        ..enemies.first.react = BossReaction.repeat.index + 1
+        ..enemies.first.reactFocus = 'p1', false, 'FASE 1/3',
+          'PRÓX: Rebote de Gel → Beto'),
+      ('reaction_guard', _at(b, 1, 0.8, 1)
+        ..enemies.first.react = BossReaction.guard.index + 1, false,
+          'FASE 1/3', 'PRÓX: Marea Envolvente (Defender no sirve)'),
       ('phase3_eco', _at(b, 3, 0.2, 0), true, 'FASE 3/3', 'ECO'),
     ];
     for (final (name, state, eco, phase, extra) in shots) {
@@ -141,8 +149,22 @@ void main() {
           find.byKey(const ValueKey('zone-boss-bar')));
       expect(bar.phaseText, startsWith(phase), reason: name);
       expect('${bar.nextText} ${bar.tag}', contains(extra), reason: name);
+      expect(tester.takeException(), isNull);
       await _shot(tester, name);
     }
+
+    // A long player name is cut, it never overflows.
+    await _pump(
+        tester,
+        Center(
+            child: Builder(
+                builder: (context) => DsBossHealthBar(
+                    name: 'Rey Limo',
+                    hp: 1,
+                    maxHp: 2,
+                    phaseText: 'FASE 1/3 · Corte de Gel',
+                    nextText: 'PRÓX: Rebote de Gel → ${'Beto' * 20}'))));
+    expect(tester.takeException(), isNull);
 
     // ---- victory: zone 2 opens ----
     final won = runBattle(e, s, until: (x) => x.result != null);

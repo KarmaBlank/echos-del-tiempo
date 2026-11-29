@@ -386,17 +386,17 @@ Mecánica `mareaReal` (tipo `abyss`, invoca `slime`). Nivel de zona 5.
 | Fase | Umbral | ATQ | Rotación (una por acción) |
 |---|---|---|---|
 | 1 «Corte de Gel» | 100 % | ×1 | ataque · ataque · **Ola Ácida** · ataque |
-| 2 «División» | `p2Gate` 66 % | × `p2Atk` 1.1 | ataque · **Ola Ácida** · ataque · **invoca** |
-| 3 «Marea Real» | `p3Gate` 33 % | × `p3Atk` 1.15 (sobre la 2) | **Marea Real** · ataque · **Ola Ácida** · ataque |
+| 2 «División» | `p2Gate` 66 % | × `p2Atk` 1 | ataque · **Ola Ácida** · ataque · **invoca** |
+| 3 «Marea Real» | `p3Gate` 33 % | × `p3Atk` 1 (sobre la 2) | **Marea Real** · ataque · **Ola Ácida** · ataque |
 
-- **Ola Ácida**: golpe a todos ATQ × `wavePower` (0.8) + `wavePoison` (2)
-  Veneno. **Marea Real**: ATQ × `tidePower` (1.1) a todos + Mojado y
-  retrasa al grupo `tideDelay` (0.3) de turno.
+- **Ola Ácida**: golpe a todos ATQ × `wavePower` (0.4) + `wavePoison` (1)
+  Veneno. **Marea Real**: ATQ × `tidePower` (0.6) a todos + Mojado y
+  retrasa al grupo `tideDelay` (0.15) de turno.
 - **Aviso**: cada golpe especial se anuncia en su turno anterior (chip
   `PRÓX: Ola Ácida` y la barra del jefe). Contrarrestar: **Defender**
   (½ daño, el golpe llega físico, no reacciona).
 - **División** (al entrar a la fase 2 y con su movimiento `invoca`):
-  completa sus limos hasta `adds` 3 (`soloAdds` 2 en solo). Los limos
+  completa sus limos hasta `adds` 2 (`soloAdds` 1 en solo). Los limos
   normales del grupo inicial cuentan.
 - El golpe que cruza un umbral deja la vida justo en él (como el
   Devorador): cada fase se ve entera.
@@ -466,12 +466,12 @@ y veces).
 | Clave | Valor | Qué |
 |---|---|---|
 | `p2Gate` / `p3Gate` | 0.66 / 0.33 | umbrales de fase |
-| `p2Atk` / `p3Atk` | 1.1 / 1.15 | ATQ al entrar a cada fase |
-| `wavePower` / `wavePoison` | 0.8 / 2 | Ola Ácida |
-| `tidePower` / `tideDelay` | 1.1 / 0.3 | Marea Real |
-| `adds` / `soloAdds` | 3 / 2 | limos de la División |
+| `p2Atk` / `p3Atk` | 1 / 1 | ATQ al entrar a cada fase |
+| `wavePower` / `wavePoison` | 0.4 / 1 | Ola Ácida |
+| `tidePower` / `tideDelay` | 0.6 / 0.15 | Marea Real |
+| `adds` / `soloAdds` | 2 / 1 | limos de la División |
 | `enrageTurns` / `enragePower` | 0 / 1.5 | furia (0 = no) |
-| `partyHpPer` | 0.1 | vida y quiebre extra por jugador después del primero |
+| `partyHpPer` | 0.05 | vida y quiebre extra por jugador después del primero |
 | `ecoHp` / `ecoAtk` | 1.6 / 1.3 | re-pelea Eco |
 | `ecoCostMult` | 2 | × costo de la Ofrenda |
 | `ecoLootRolls` | 1 | tiradas extra de botín de jefe |
@@ -484,6 +484,21 @@ y veces).
 | `slimePower` / `slimePoison` | 0.5 / 3 | Baba Corrosiva |
 | `reboundPower` | 1.2 | Rebote de Gel |
 | `bossMat` / `ecoMat` | 1 / 3 | material de jefe por jugador |
+
+### 5.1 Balance medido (nivel 5, arma rara +2, 64 peleas por fila)
+
+Guerrero, Maga, Tirador y Paladín, en grupos de 1, 2 y 4 de la misma
+clase, con la IA simple del simulador. Los primeros números (Ola 0.8,
+Marea 1.1, ATQ ×1.1 y ×1.15) frenaban al primer jefe del juego: Paladín
+solo 0/64 y Maga sola 19/64, contra 64/64 del Rey Limo simple. Las
+respuestas casi no movían eso; eran las fases. Con los de § 5:
+
+- Sin defender: 61/64 o más en las 12 filas.
+- Defendiendo cada aviso: 61/64 o más, salvo Paladín en grupos de 1
+  (30/64) y de 2 (33/64), que así alargan demasiado la pelea.
+
+Es una IA simple y sin armadura ni árbol: compara versiones, no dice
+cuánto gana una persona. La Eco no se midió.
 
 ### 6. Pendiente (zonas 2–10)
 
