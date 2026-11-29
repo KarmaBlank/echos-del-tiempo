@@ -68,19 +68,16 @@ Future<int> _pixel(ui.Image img, int x, int y) async {
 void main() {
   final map = dressingTestMap();
 
-  test('each tier renders differently and paths change material', () async {
+  test('each tier renders differently', () async {
     final seen = <int>{};
     for (var i = 0; i < kTownTierDressing.length; i++) {
       final layer = TownDressingLayer();
       final img = await _render(layer, map, TownDressingRules.of(i, null));
-      // A path tile away from props: dirt keeps the base colour.
-      final px = await _pixel(img, 2 * 16 + 3, 7 * 16 + 3);
-      seen.add(px);
       final bytes = (await img.toByteData())!.buffer.asUint8List();
       seen.add(Object.hashAll(bytes));
       await _maybeWrite(img, 'town_tier_$i');
     }
-    expect(seen.length, greaterThanOrEqualTo(6));
+    expect(seen.length, kTownTierDressing.length);
   });
 
   test('festival and tournament dress the town; sky lanterns only at night',

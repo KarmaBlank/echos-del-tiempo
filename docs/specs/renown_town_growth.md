@@ -141,18 +141,20 @@ Datos en `kTownTierDressing` (`game_engine/data/town_dressing_catalog.dart`),
 una entrada por nivel de `townTiers`. Solo decoración: no cambia el mapa
 jugable ni es sólida; va sobre pasto, nunca sobre camino.
 
-| Nivel | Camino | Cercas | Faroles | Pozo / tablón | Plaza | Techos | Estandartes |
-|---|---|---|---|---|---|---|---|
-| Caserío | tierra | no | 0 | no | no | lisos | 0 |
-| Aldea | grava | sí | 2 | no | no | lisos (la chimenea la trae el sprite de la casa de nivel 2-3) | 2 |
-| Pueblo | grava | sí | 4 | sí | no | + cumbrera | 2 |
-| Ciudad | empedrado | sí | 6 | sí | empedrada (radio 2 de la fuente) | + veleta | 4 |
+| Nivel | Cercas | Faroles | Pozo / tablón | Plaza | Techos | Estandartes |
+|---|---|---|---|---|---|---|
+| Caserío | no | 0 | no | no | lisos | 0 |
+| Aldea | sí | 2 | no | no | lisos (la chimenea la trae el sprite de la casa de nivel 2-3) | 2 |
+| Pueblo | sí | 4 | sí | no | + cumbrera | 2 |
+| Ciudad | sí | 6 | sí | empedrada (radio 2 de la fuente) | + veleta | 4 |
 
 - `TownDressingRules.select(town, día)` = nivel del pueblo (§ 5.1) +
   evento de hoy (§ 6.4). `layout(map, dressing)` elige los lugares en el
   rectángulo del pueblo base (26 × 14 desde `townOrigin`): faroles en
-  pasto junto al camino, repartidos; cercas en el borde (con huecos junto
-  a los caminos); estandartes junto a los caminos que salen; pozo y tablón
+  pasto junto a las puertas de los lugares, repartidos (pintar caminos no
+  los mueve); cercas en el borde (con huecos junto
+  a los caminos); estandartes junto a los caminos que salen o, si
+  no hay, a la salida sur; pozo y tablón
   lo más cerca posible de la fuente; techos sobre cada grupo de tiles de
   casa.
 - `TownDressingLayer` graba la parte fija en dos `Picture` (suelo y por

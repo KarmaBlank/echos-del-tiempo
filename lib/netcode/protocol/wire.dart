@@ -283,6 +283,10 @@ import '../../game_engine/serialization/session_json.dart';
 /// § 19.4). Coop and barn gates look for a free side (animals.md § 3.1:
 /// every peer works out the same collisions). `farm` op `clear`
 /// (farming.md § 2.7).
+/// Town paths (town_editor.md § 4.6): the town no longer lays any (the
+/// south exit is a gap in the trees), `town.pth` are the painted ones,
+/// `TownOp.paintPath` / `erasePath`; the old `stone_path` decoration
+/// became a stone path tile.
 const kProtocolVersion = 113;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en

@@ -1277,7 +1277,7 @@ abstract final class ResidentRules {
   }
 
   /// Paseo de quien todavía no tiene casa: un círculo alrededor de la
-  /// fuente rúnica (sobre el anillo de camino de la plaza).
+  /// fuente rúnica (dentro de la plaza, siempre despejada).
   static (double, double) _plaza(TownState s, String npc, double time) {
     final f = TownPlan.landmarkOf(s, TownSpot.fountain);
     final (ox, oy) = s.origin;

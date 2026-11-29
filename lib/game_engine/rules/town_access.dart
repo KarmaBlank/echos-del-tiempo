@@ -1,5 +1,3 @@
-import '../data/town_layout.dart';
-import '../models/game_map.dart' show Tile;
 import '../models/world_save.dart';
 import 'animal_rules.dart';
 import 'town_plan.dart';
@@ -23,38 +21,9 @@ abstract final class TownAccess {
       };
 
   /// Base-town tiles one can walk to from the plaza, over anything that
-  /// is not solid. Every coop / barn counts as closed, so this never
-  /// depends on where the gates are.
-  static Set<(int, int)> reach(TownState s) {
-    final plan = TownPlan.of(s);
-    final solid = decorSolids(s);
-    final ranches = [
-      for (final b in s.builds)
-        if (b.kind.ranch) b,
-    ];
-    bool open((int, int) c) {
-      final mx = c.$1 + plan.ox, my = c.$2 + plan.oy;
-      return mx >= 0 &&
-          my >= 0 &&
-          mx < plan.width &&
-          my < plan.height &&
-          Tile.isWalkable(plan.at(mx, my)) &&
-          !solid.contains(c) &&
-          !ranches.any((b) => b.contains(c.$1, c.$2));
-    }
-
-    final f = TownPlan.landmarkOf(s, TownSpot.fountain);
-    final out = <(int, int)>{};
-    final stack = [(f.x, f.y + 4), (f.x + 1, f.y + 4)];
-    while (stack.isNotEmpty) {
-      final c = stack.removeLast();
-      if (out.contains(c) || !open(c)) continue;
-      out.add(c);
-      final (x, y) = c;
-      stack.addAll([(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]);
-    }
-    return out;
-  }
+  /// is not solid, fences and town trees included.
+  static Set<(int, int)> reach(TownState s) =>
+      TownPlan.of(s).walkable(s, decorSolids(s));
 
   /// The gate of every coop / barn of [s] (`null`: closed in on every
   /// side).
@@ -73,7 +42,7 @@ abstract final class TownAccess {
     final busy = {
       ...s.lights,
       for (final d in s.decor)
-        if (d.$1 != 'fence_gate' && d.$1 != 'stone_path') (d.$2, d.$3),
+        if (d.$1 != 'fence_gate') (d.$2, d.$3),
       for (final b in s.builds)
         if (!b.kind.house) TownRules.chestOf(s, b),
     };
@@ -101,6 +70,17 @@ abstract final class TownAccess {
   /// Solid fence tiles of [b] (base-town coordinates).
   static Set<(int, int)> fenceTiles(TownState s, TownBuild b) =>
       AnimalRules.fenceTiles(b, gateOf(s, b));
+
+  /// Why going from [s] to [next] is refused: something can no longer be
+  /// walked to (what already couldn't doesn't count, unless it is [id]).
+  static String? cutsOff(TownState s, TownState next, String id) {
+    final now = TownPlan.of(next).unreached;
+    if (now.isEmpty) return null;
+    final before = TownPlan.of(s).unreached;
+    return now.any((u) => u == id || !before.contains(u))
+        ? 'Así no se puede llegar a algo del pueblo'
+        : null;
+  }
 
   /// Why going from [s] to [next] is refused: a coop / barn would end up
   /// with no way in (one that already had none doesn't count, unless it

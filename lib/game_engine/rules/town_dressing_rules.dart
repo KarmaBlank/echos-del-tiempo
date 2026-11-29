@@ -1,5 +1,6 @@
 import '../data/renown_catalog.dart';
 import '../data/town_dressing_catalog.dart';
+import '../data/town_layout.dart' show TownLandmark;
 import '../models/game_map.dart';
 import '../models/world_save.dart';
 import 'renown_rules.dart';
@@ -158,11 +159,20 @@ abstract final class TownDressingRules {
       }
     }
 
-    // Lamp posts: grass next to a path, spread along it.
+    // Lamp posts at both sides of the places' doors: painting paths never
+    // moves them. Maps without places: grass next to a path.
     final lamps = <(int, int)>[];
     if (d.tier.lampPosts > 0) {
+      final (mx, my) = map.townOrigin;
+      final doors = {
+        for (final l in map.townMarks ?? const <TownLandmark>[])
+          for (final x in [l.x - 1, l.x + l.w])
+            if (free(x + mx, l.y + l.h + my)) (x + mx, l.y + l.h + my),
+      }.toList();
       final cand = <(int, int)>[
-        for (var y = y0; y < y1; y++)
+        ...doors,
+        if (doors.isEmpty)
+         for (var y = y0; y < y1; y++)
           for (var x = x0; x < x1; x++)
             if (free(x, y) && nearPath(x, y)) (x, y)
       ];
@@ -209,6 +219,13 @@ abstract final class TownDressingRules {
             }
           }
         }
+      }
+    }
+
+    if (d.tier.banners > 0 && banners.isEmpty) {
+      // No path goes out: at both sides of the way south.
+      for (final x in [mid.$1 - 1, mid.$1 + 2].take(d.tier.banners)) {
+        if (take((x, y1 - 1), 2) case final p?) banners.add(p);
       }
     }
 

@@ -235,14 +235,10 @@ abstract final class WorldRules {
         if (d < bd) (bd, best) = (d, l.spot);
       }
     }
-    // Camino del borde sur: mapa de viaje (overworld_biomes.md § 1).
-    if (map != null && map.lobby) {
-      final tx = (x / tileSize).floor(), ty = (y / tileSize).floor();
-      if (ty >= map.height - 2 &&
-          map.contains(tx, ty) &&
-          map.tileAt(tx, ty) == Tile.path) {
-        return TownSpot.travel;
-      }
+    // Salida del borde sur: mapa de viaje (overworld_biomes.md § 1).
+    if (map != null &&
+        isTravelTile(map, (x / tileSize).floor(), (y / tileSize).floor())) {
+      return TownSpot.travel;
     }
     if (map == null) {
       for (final (fx, fy) in TownLayout.fishingSpots) {
@@ -274,6 +270,18 @@ abstract final class WorldRules {
       }
     }
     return best;
+  }
+
+  /// Whether map tile ([tx], [ty]) is the south exit of a lobby map, where
+  /// E opens the travel map: in a biome, its path; in the town, the gap
+  /// in the trees (there may be no path).
+  static bool isTravelTile(GameMap map, int tx, int ty) {
+    if (!map.lobby || ty < map.height - 2 || !map.contains(tx, ty)) {
+      return false;
+    }
+    if (map.place != null) return map.tileAt(tx, ty) == Tile.path;
+    return Tile.isWalkable(map.tileAt(tx, ty)) &&
+        Tile.isWalkable(map.tileAt(tx, map.height - 1));
   }
 
   /// Distancia a la que la UI ofrece activar un sello (`nearSeal`). El

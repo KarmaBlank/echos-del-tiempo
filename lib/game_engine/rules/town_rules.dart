@@ -214,8 +214,8 @@ abstract final class TownRules {
   }
 
   /// Por qué [next] no es un pueblo válido tras cambiar [id] (o `null`):
-  /// dentro del pueblo, sin pisar caminos fijos, lugares, otras
-  /// construcciones ni carteles, y con camino a todo (§ 3.2).
+  /// dentro del pueblo, sin pisar la plaza, la salida, lugares, otras
+  /// construcciones ni carteles (§ 3.2).
   static String? _invalid(TownState next, String id) {
     final b = next.build(id);
     if (b == null) return 'No existe';
@@ -236,7 +236,7 @@ abstract final class TownRules {
     final sign = TownRect(sx, sy, 1, 1);
     for (final r in TownPlan.reserved(next)) {
       if (b.parts.any((p) => p.overlaps(r)) || sign.overlaps(r)) {
-        return 'Ahí hay un camino o un lugar del pueblo';
+        return 'Ahí está la plaza, la salida o un lugar del pueblo';
       }
     }
     for (final o in next.builds) {
@@ -248,9 +248,6 @@ abstract final class TownRules {
       if (o.contains(sx, sy) || b.contains(os.$1, os.$2) || os == (sx, sy)) {
         return 'Se pisa con un cartel';
       }
-    }
-    if (TownPlan.of(next).unreached.isNotEmpty) {
-      return 'Así queda algo sin camino';
     }
     return null;
   }
@@ -298,6 +295,7 @@ abstract final class TownRules {
         [TownRect(mx - ox, my - oy, def.w, def.h)]);
     final (next, id) = _put(s, b);
     final err = _invalid(next, id) ??
+        TownAccess.cutsOff(s, next, id) ??
         _coversTree(s, next) ??
         TownAccess.closesGate(s, next, id);
     return err == null
@@ -315,6 +313,7 @@ abstract final class TownRules {
     final (ox, oy) = s.origin;
     final (next, nid) = _put(s, b.movedTo(mx - ox, my - oy));
     final err = _invalid(next, nid) ??
+        TownAccess.cutsOff(s, next, nid) ??
         _coversTree(s, next) ??
         TownAccess.closesGate(s, next, nid);
     return err == null
@@ -375,6 +374,8 @@ abstract final class TownRules {
     if (s.lights.any((l) => l != ignore && l == (x, y))) {
       return 'Ya hay un faro';
     }
+    // Nothing goes over a hand-drawn path (town_editor.md § 4.6).
+    if (s.paths.containsKey((x, y))) return 'Ahí hay un camino dibujado';
     if (ignore == null && s.decor.any((d) => d.$2 == x && d.$3 == y)) {
       return 'Ya hay una decoración';
     }
@@ -435,6 +436,7 @@ abstract final class TownRules {
     if ((x, y) != (def.x, def.y)) marks[id] = (x, y);
     final next = s.copyWith(marks: marks);
     final err = _invalidLandmarks(next, id) ??
+        TownAccess.cutsOff(s, next, id) ??
         _coversTree(s, next) ??
         TownAccess.closesGate(s, next);
     return err == null
@@ -443,7 +445,7 @@ abstract final class TownRules {
   }
 
   /// Por qué [next] no es válido tras mover el lugar [id] (o `null`).
-  /// Revisa todo el pueblo: al mover un lugar cambian los caminos fijos.
+  /// Revisa todo el pueblo: la plaza y la salida siguen a la fuente.
   static String? _invalidLandmarks(TownState next, String id) {
     final w = TownPlan.widthOf(next), h = TownPlan.heightOf(next);
     final (ox, oy) = next.origin;
@@ -456,11 +458,12 @@ abstract final class TownRules {
     final l = marks.firstWhere((m) => m.id == id);
     final lr = TownRect(l.x, l.y, l.w, l.h);
     if (!inside(lr)) return 'Fuera del pueblo: ampliá hacia ese lado';
-    final fixed = TownPlan.fixedPaths(next);
+    final fixed = TownPlan.plaza(next);
     if (l.spot == TownSpot.fountain) {
       // El anillo y el tile de aparición al sur tienen que entrar.
       if (!inside(fixed.first) ||
-          !inside(TownRect(l.x, l.y + 4, 2, 1))) {
+          !inside(fixed[1]) ||
+          fixed[1].overlaps(fixed[2])) {
         return 'La plaza de la fuente no entra ahí';
       }
     }
@@ -484,9 +487,6 @@ abstract final class TownRules {
           return 'Se pisa con una construcción o su cartel';
         }
       }
-    }
-    if (TownPlan.of(next).unreached.isNotEmpty) {
-      return 'Así queda algo sin camino';
     }
     return null;
   }
@@ -892,9 +892,9 @@ abstract final class TownRules {
   /// El tile del cofre de [b] (coordenadas del pueblo base): siempre al
   /// lado del cartel, en la misma fila (nunca arriba ni abajo; v0.32.2).
   /// Primero del lado que no mira a la construcción; si ese lado sale del
-  /// pueblo, pisa otra construcción, otro cartel o un camino fijo, el
+  /// pueblo, pisa otra construcción, otro cartel o `signKeepOut`, el
   /// otro. Si los dos están tomados, el primero libre de construcciones y
-  /// carteles (aunque sea camino) y, en último caso, el de afuera.
+  /// carteles y, en último caso, el de afuera.
   static (int, int) chestOf(TownState s, TownBuild b) {
     final (sx, sy) = TownPlan.signOf(s, b);
     final bb = b.bounds;
@@ -909,7 +909,7 @@ abstract final class TownRules {
         inside(x, y) &&
         !s.builds.any((o) => o.contains(x, y)) &&
         !s.builds.any((o) => TownPlan.signOf(s, o) == (x, y));
-    final res = TownPlan.reserved(s);
+    final res = TownPlan.signKeepOut(s);
     for (final (x, y) in sides) {
       if (!free(x, y)) continue;
       final r = TownRect(x, y, 1, 1);

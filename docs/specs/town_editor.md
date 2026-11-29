@@ -1,4 +1,4 @@
-# Spec: Edición del pueblo (v0.24.0)
+# Spec: Edición del pueblo (v0.24.0; herramientas: protocolo 103; caminos: protocolo 113)
 
 El dueño del mundo arma su pueblo a mano: amplía hacia cualquier lado,
 pone lagos y huertas donde quiere, los mueve, funde lagos y suelta
@@ -37,9 +37,10 @@ HUERTA de v0.23 (`farming.md` § 6). Código: `TownState` (modelo),
   nada). La cámara queda libre: WASD / flechas, arrastrar con el mouse,
   rueda para zoom (1×, 1,5×, 2×). Puede salirse del mapa hasta una
   franja por lado para ver las ampliaciones fantasma.
-- Esc vuelve un paso, en este orden: suelta la pieza elegida (queda el
-  cursor libre y el panel CONSTRUIR abierto), cierra el menú o cancela
-  lo que se mueve; después cierra el panel CONSTRUIR; después sale. LISTO [ESC] sale siempre.
+- Esc vuelve un paso, en este orden: suelta la pieza elegida, cierra el
+  menú o cancela lo que se mueve; en MOVER, BORRAR o CAMINOS vuelve a
+  CONSTRUIR (§ 1.7); en CONSTRUIR cierra el panel y después sale.
+  LISTO [ESC] sale siempre.
 - Los demás siguen jugando. Cada cambio es una acción al anfitrión, que
   lo valida y lo manda en el estado: todos ven el pueblo nuevo al toque.
 
@@ -88,7 +89,11 @@ revés: clic en un tile libre y después la lista).
   INVENTARIO arriba a la izquierda, solo con la miniatura (sin nombre ni
   etiqueta de tamaño; nombre, tamaño, costo con `₵` y motivo van en la
   ficha de tamaño fijo del mouse) y el detalle (`DsDetailPane`)
-  ocupando todo el ancho que sobra. Flechas: ±1 y ±6. COLOCAR gris con
+  ocupando todo el ancho que sobra. Siempre hay una pieza elegida (la
+  primera visible al abrir y al cambiar de filtro): el detalle nunca es
+  un bloque vacío. Con ancho de sobra, el detalle pone la miniatura
+  grande a la izquierda (40 % del ancho, entre 128 y 280 px, como se ve
+  en el mapa) y los datos a la derecha. Flechas: ±1 y ±6. COLOCAR gris con
   el motivo (`TownPiece.why`) en el tooltip. El
   detalle usa la tipografía del sistema: nombre en Título, tamaño y costo
   en Detalle, descripción en Cuerpo; entra sin scroll desde 1280×720 a
@@ -243,6 +248,33 @@ Orden de motivos al contratar: otro edita el pueblo → nivel de oficio →
 no hay huertas / lagos. Editar pueblo solo se bloquea por el candado
 (§ 1.3). Tablero, viaje, casas y encargos no tienen requisitos.
 
+### 1.7 Herramientas
+
+Antes había que cerrar la ventana CONSTRUIR para hacer clic en algo y
+moverlo o borrarlo, y nadie lo entendía. Ahora, debajo de la barra de
+arriba y siempre a la vista (también con la ventana abierta), una fila de
+cuatro botones con su tecla (`TownEditMode`, la elegida en primario):
+
+| Botón | Tecla | Clic en el mapa | Cursor |
+|---|---|---|---|
+| CONSTRUIR [1] | 1 | lo de siempre (§ 1.2): abre la ventana; con una pieza elegida la pone; sin pieza, opciones de lo puesto | fantasma verde / rojo |
+| MOVER [2] | 2 | levanta lo que está bajo el mouse (construcción, cartel, lugar, faro, decoración); otro clic lo deja | contorno dorado sobre lo que se levantaría; levantado, el fantasma verde / rojo |
+| BORRAR [3] | 3 | decoraciones, faros y caminos dibujados se borran al toque, sin confirmar; una construcción pide la confirmación chica de siempre (devuelve lo de § 5.3); los lugares no se borran | relleno y borde en el color de peligro (`DsColors.danger`) |
+| CAMINOS [4] | 4 | pinta caminos (§ 4.6) arrastrando; Shift o el botón derecho borran | el tile del pincel en verde (se puede) o rojo (no, con el motivo en la barra) |
+
+- Cada herramienta tiene su línea de ayuda en la barra (`ui.town.mode.hint_*`)
+  y el panel de info de la derecha dice qué hace el clic con esa
+  herramienta ("Clic para levantarlo", "Clic para borrarlo", "Los lugares
+  del pueblo no se borran").
+- Las teclas 1–4 (fila de números o teclado numérico) cambian de
+  herramienta en cualquier paso; cambiar suelta lo que estaba en curso.
+  CONSTRUIR abre su ventana; las otras la cierran.
+- Esc: dentro de un paso (levantado, confirmación) vuelve al paso base
+  de la herramienta; en el paso base de MOVER / BORRAR / CAMINOS vuelve a
+  CONSTRUIR (con la ventana cerrada) y en CONSTRUIR sale.
+- Contratar y elegir la casa de un habitante (§ 1.1) no muestran la
+  fila: ahí solo se elige.
+
 ## 2. Ampliaciones por lado
 - Cada ampliación suma una franja de `kTownStrip` (8) tiles al norte,
   sur, este u oeste. Tope total `maxExpansions` (6) y por lado
@@ -270,12 +302,13 @@ se dibuja en `TownPlan`. Poner es gratis: lo que se paga es el terreno.
 ### 3.2 Validación (anfitrión, `TownRules.place` / `move`)
 - Dentro del pueblo (sin tocar los dos tiles de bosque del borde), con
   su cartel adentro.
-- Sin pisar los caminos fijos (frente de los edificios, eje norte-sur
-  hasta el borde sur, anillo de la fuente, ramal del lago y la torre)
-  ni los lugares con un tile de margen.
+- Sin pisar los lugares con un tile de margen ni lo siempre despejado
+  (`TownPlan.plaza`): la plaza (6 × 6 alrededor de la fuente), donde
+  aparecen todos (2 × 2 debajo) y la salida sur (§ 4.1).
 - Sin pisar otra construcción ni un cartel. Huertas pegadas sí. Un lago
   que toca o pisa otro lago se funde (§ 4.2).
-- Alcanzable: después del cambio, toda construcción tiene camino (§ 4.1).
+- Alcanzable: el cambio no deja nada sin llegada a pie (§ 4.1). No hace
+  falta ningún camino.
 - Los árboles sueltos debajo de una construcción desaparecen.
 
 ### 3.3 Lugares fijos (v0.25.2)
@@ -291,27 +324,22 @@ verde / rojo; la esquina va en el tile del mouse.
   (`TownLayout.lateSpots`, en ese orden; también VAGONETAS, la
   estación chica de 2 × 1 en (14, 19), pegada al oeste de la salida
   sur, mining_smithing.md § 1.8; la TIENDA en (20, 13)); si ahí ya hay algo (una
-  construcción a menos de 2 tiles, un faro, un árbol, un camino fijo u
+  construcción a menos de 2 tiles, un faro, un árbol, el trazado viejo u
   otro lugar movido a menos de 1), va al hueco libre más cercano
   (distancia Manhattan) sin guardar marca, hasta que el dueño lo mueva. De ahí salen el dibujo, las
   etiquetas, los E (`WorldRules.townSpot` con `GameMap.townMarks`), los
   lugares reservados para construir y la aparición. El minimapa sale de
   los tiles, así que acompaña solo.
-- Centro de la red: la FUENTE (la plaza). Mientras todos están en su
-  lugar, los caminos fijos son los de siempre. Si alguno se movió,
-  quedan fijos solo el anillo de la fuente (6 × 6 alrededor) y su eje al
-  sur hasta el borde; cada otro lugar, en el orden de la lista, se
-  conecta con un camino procedural (§ 4.1) a la red, y después las
-  construcciones.
-- Aparición: en el eje, 4,5 tiles debajo de la esquina de la fuente
+- La FUENTE es la plaza: la aparición y la salida sur van con ella.
+- Aparición: 4,5 tiles debajo de la esquina de la fuente
   (`TownLayout.spawnFor`; la de siempre es (17, 14,5)). Quien queda
   dentro de algo sólido tras mover un lugar vuelve ahí.
-- Validación (`TownRules.moveLandmark`, revisa todo el pueblo porque los
-  caminos fijos cambian): dentro del pueblo (sin la fila de árboles);
-  sin pisar otro lugar con un tile de margen; ningún lugar sobre el
-  anillo o el eje de la fuente; la fuente necesita su anillo y el tile
-  de aparición adentro; ninguna construcción ni cartel sobre un lugar o
-  un camino fijo; todo alcanzable (lugares y construcciones). Lo que
+- Validación (`TownRules.moveLandmark`, revisa todo el pueblo porque la
+  plaza y la salida se mueven con la fuente): dentro del pueblo (sin la fila de árboles);
+  sin pisar otro lugar con un tile de margen; ningún lugar sobre
+  la plaza, la aparición o la salida; la fuente necesita su plaza y el
+  tile de aparición adentro; ninguna construcción ni cartel sobre un
+  lugar ni sobre lo despejado; todo alcanzable (lugares y construcciones). Lo que
   deja el propio lugar no lo bloquea (se valida el pueblo ya movido).
 - Volver un lugar a su posición de siempre lo saca de `marks`; con
   todos en su lugar el plano vuelve a ser el de siempre.
@@ -352,14 +380,29 @@ verde / rojo; la esquina va en el tile del mouse.
   (`shop_interior_art_test.dart` con `PREVIEW=1`).
 
 ## 4. Mapa (`TownPlan`, determinista)
-### 4.1 Caminos procedurales
-Con lugares movidos, primero cada lugar (§ 3.3) y después cada
-construcción (en orden): Dijkstra desde los tiles de pasto al
-lado de su huella hasta el camino más cercano (fijo o ya generado),
-con costo 4 + ruido por tile (0–2) para que serpenteen. Se pinta el
-recorrido. Si un lado ya toca un camino, no se agrega nada. Se regenera
-con cada cambio; el plano se cachea por la clave de lados y huellas
-(las parcelas y los peces no lo rehacen).
+### 4.1 Sin caminos del pueblo (protocolo 113)
+- El pueblo no traza ningún camino, ni fijo ni automático, y poner o
+  mover nunca crea uno. Los únicos son los que pintan los jugadores
+  (§ 4.6). En un mundo guardado, los del pueblo desaparecen al cargarlo
+  y los pintados quedan como estaban.
+- **Llegar es a pie, también por el pasto** (`TownPlan.walkable`, desde
+  donde aparecen todos). Un lugar o casa con libre el tile de su puerta
+  (`TownPlan.doorOf`) necesita que se llegue a ese tile; lo demás,
+  cualquier tile a su lado. Los cercos no cuentan. Lo que no llega queda
+  en `TownPlan.unreached` (la salida es `@exit`).
+- `TownAccess.cutsOff`: no se puede poner ni mover algo que deje sin
+  llegada a un lugar, una construcción o la salida ("Así no se puede
+  llegar a algo del pueblo"). Lo que una partida vieja ya tenía cortado
+  no traba la edición, salvo que sea lo que se pone o mueve.
+- **Salida sur** (`TownPlan.exitOf`): un claro de 2 × 3 entre los árboles
+  del borde, en la columna de la fuente. Se viaja desde ahí con o sin
+  camino pintado (`WorldRules.isTravelTile`); en los biomas sigue siendo
+  el tile de camino.
+- El trazado viejo (`TownPlan._lanes`) no se dibuja ni reserva: solo
+  evita que carteles, cofres, árboles sueltos y lugares tardíos cambien
+  de lugar en los mundos guardados.
+- El plano se cachea por lados, lugares, construcciones y caminos
+  pintados.
 
 ### 4.2 Lagos que se funden
 Un lago puede tener varias partes (rectángulos). Al poner o mover un
@@ -380,13 +423,13 @@ lago base dan los mismos tres de antes.
 ### 4.3 Carteles
 Cada construcción tiene un cartel con su nombre (LAGO / HUERTA) encima,
 que se mueve con ella (`TownPlan.signOf`). Huerta: 2 tiles a la
-izquierda de su esquina superior izquierda; si ahí hay un camino fijo,
-un lugar u otra construcción, prueba una fila más abajo, después 1 tile
+izquierda de su esquina superior izquierda; si ahí está el
+trazado viejo (§ 4.1), un lugar u otra construcción, prueba una fila más abajo, después 1 tile
 a la izquierda (dos filas) y por último a la derecha. Lago: dos tiles a
 la derecha de su borde, en la segunda fila (alternativas: pegado a la
 derecha, una fila más abajo, a la izquierda). El del lago base queda en
 (12, 15) como antes; el de la huerta base, en (18, 18) (los dos tiles a
-la izquierda son el eje de caminos).
+la izquierda son del trazado viejo).
 
 ### 4.5 Puertas despejadas (v0.49.31)
 Ningún árbol suelto (`TownLayout.trees`) se pinta en la fila justo al
@@ -396,6 +439,73 @@ llegada debajo de su centro (los dos del medio si el ancho es par):
 los pueblos guardados con un lugar movido o reubicado (la TIENDA, un
 lugar tardío) quedan arreglados sin migrar nada. El borde de bosque del
 mapa no es decorado y no cambia.
+
+### 4.6 Caminos dibujados (protocolo 113)
+
+La herramienta CAMINOS (§ 1.7) pinta caminos a mano, de a un tile.
+
+- Panel a la derecha (`TownPathPicker`): PINTAR / BORRAR, los materiales
+  como casillas de INVENTARIO (miniatura del arte) y debajo el detalle del
+  elegido (nombre en Título, costo y nivel en Detalle, descripción en
+  Cuerpo). Un material bloqueado va gris y no se elige; su tooltip (ancho
+  y letra fijos del DS) dice el costo y el motivo. Al entrar se elige el
+  mejor material que el nivel del pueblo ya habilita.
+- Pintar: clic y arrastrar (sin huecos aunque el mouse vaya rápido).
+  Borrar: el modo BORRAR del panel, Shift o el botón derecho. Arrastrar
+  no mueve la cámara en CAMINOS (queda WASD / flechas).
+- Nada va encima de otra cosa. Un camino va dentro del pueblo (sin la
+  fila de árboles), sobre pasto o camino, nunca sobre un lugar, una
+  construcción (huerta = parcelas, lago = agua), su cartel o cofre, un
+  faro ni una decoración (`PathRules.tileError`). Ahí el pincel sale rojo
+  y una ficha al lado del mouse dice el motivo ("Ahí ya hay algo").
+  Al revés tampoco: faros y decoraciones no van sobre un camino dibujado
+  ("Ahí hay un camino dibujado").
+- Construcción sobre caminos dibujados: se permite y esos tiles se
+  BORRAN y se DEVUELVEN (oro y material, al costo de hoy) a quien pone o
+  mueve (`PathRules.dropCovered` + `refund`, en el anfitrión después de
+  `place` / `move`, también al mover un lugar). Antes de confirmar, el
+  fantasma marca esos tiles en el color de peligro.
+- Saves viejos: al cargar (`TownState.fromJson`) se descartan los tiles
+  dibujados (o el viejo `stone_path`) que quedaron debajo de algo, sin
+  devolver nada.
+- Orden de dibujo: los caminos son suelo. `PathLayer` se dibuja en la
+  pasada de suelo, antes que parcelas, carteles, casas, lugares, adornos
+  y personajes, y solo en tiles que el plano deja como camino.
+- También se pinta en la plaza y en la salida. Se borra cualquier camino
+  (todos son pintados). Borrar no devuelve nada (como las decoraciones).
+- Materiales (`kTownPaths`, `game_engine/data/path_catalog.dart`), costo
+  POR TILE pintado; números en `kTuning[TuningId.town]` (Editor → Balance
+  → Pueblo):
+
+| id | es-AR | en | oro (`*Gold`) | material (`*Ore`) | nivel del pueblo (`*Level`) |
+|---|---|---|---|---|---|
+| `dirt` | Tierra | Dirt | 2 | — | 1 (Caserío) |
+| `stone` | Piedra | Stone | 6 | mena de cobre × 0 | 2 (Aldea) |
+| `rune` | Adoquín rúnico | Runic cobble | 15 | mena de bronce rúnico × 1 | 3 (Pueblo) |
+
+  El nivel del pueblo es el de renown_town_growth.md § 5.1 (índice de
+  `townTiers` + 1). Orden de los motivos (`PathRules.lock`): nivel
+  ("Necesitás pueblo nivel 3 (ahora: nivel 1)") → oro ("Te falta oro
+  (2/6)") → material ("Te falta mena de bronce rúnico (0/1)").
+- Autotile por material: cada tile mira a sus vecinos N / E / S / O que
+  son camino DEL MISMO material (`PathRules.mask`, `Autotile.mask4`; los
+  fijos y automáticos cuentan como Tierra) y elige una de 16 piezas:
+  borde oscuro + claro en los lados abiertos, esquinas redondeadas.
+- Arte: `items.vida_path_<id>_<0..15>` y `vida_path_<id>_icon` (paleta),
+  pixel art 16×16 de `tool/export_path_sprites.dart` (tierra apisonada
+  con huellas; Piedra: adoquines grises en hilera trabada, juntas de 1 px
+  y luz arriba, con las hileras atravesadas al sentido del camino;
+  adoquines de pizarra con borde de bronce y alguna runa celeste). Se cambian en el manifest sin tocar Dart. Se
+  dibujan sobre el tile de camino y el vestido del pueblo
+  (`PathLayer`).
+- Red: `town {o: paintPath, id: <material>, x, y}` y
+  `town {o: erasePath, x, y}` (tile del mapa), uno por tile. El anfitrión
+  valida candado (§ 1.3), nivel, costo y tile (`PathRules.paint` /
+  `erase`) y cobra a quien pinta.
+- Guardado: `TownState.paths` (tile del pueblo base → material), JSON
+  `pth: [[id, x, y], …]` ordenado por fila. El viejo `stone_path` de las
+  decoraciones (cozy_life.md § 2) se migra al cargar a un camino de
+  Piedra en el mismo tile, y ya no está en la paleta.
 
 ## 5. Lagos y huertas
 - 5.1 Capacidad de un lago: `max(lakeMin, tiles × lakePerTile)` (2;
@@ -419,8 +529,8 @@ mapa no es decorado y no cambia.
 - Opciones de una huerta o un lago: GRANJEROS / PESCADORES con CONTRATAR
   AYUDANTE y DESPEDIR (farming.md § 8.1). Cada construcción tiene un cofre
   al lado del cartel, en la misma fila (nunca arriba ni abajo): del lado
-  de afuera y, si ahí no entra (borde, construcción, cartel o camino
-  fijo), del otro (`TownRules.chestOf`, v0.32.2). AGREGAR ESPECIES es una grilla: elegís el pez, ves
+  de afuera y, si ahí no entra (borde, construcción, cartel o
+  trazado viejo), del otro (`TownRules.chestOf`, v0.32.2). AGREGAR ESPECIES es una grilla: elegís el pez, ves
   el detalle y SOLTAR EN EL LAGO.
 
 ### 5.1 Cercos (autotile)
@@ -473,7 +583,7 @@ base; solo los que no están en su lugar de siempre.
 
 JSON: `sides {n,s,e,o}`, `builds [{id, k, p: [[x,y,w,h]], st?, pl?}]`,
 `marks? {"@forge": [x, y]}` (sin `marks`, todo en su lugar: los saves
-viejos no cambian).
+viejos no cambian), `pth? [[material, x, y]]` (caminos dibujados, § 4.6).
 
 ### 7.2 Migración de v0.23
 Sin `builds`: `exp` pasa a ser ampliaciones al ESTE; cada zona i de
@@ -492,7 +602,7 @@ viaja en el estado.
 ## 8.1 Faros (v0.27.0)
 
 CONSTRUIR suma FARO: 1×1, `faroCost` de oro, en pasto o camino, no es
-sólido ni corta caminos; MOVER y BORRAR como lo demás
+sólido; MOVER y BORRAR como lo demás
 (day_night_weather.md § 5). `TownState.lights` (`lt`).
 
 ## 9. Pendiente

@@ -13,9 +13,10 @@ Bosque, peces y semillas), `lib/game_engine/rules/biome_rules.dart`
 
 ## 1. Mapa de viaje
 
-- Se abre con E en el **camino del borde sur** (las dos últimas filas,
-  sobre tile de camino) del pueblo y de cada exterior, o con MAPA DE
-  VIAJE en la fuente rúnica (por si una ampliación tapa el camino).
+- Se abre con E en la **salida del borde sur** (las dos últimas filas):
+  en el pueblo, el claro entre los árboles, sin camino (town_editor.md
+  § 4.1); en cada exterior, el tile de camino. También con MAPA DE VIAJE
+  en la fuente rúnica.
 - Lista los lugares de `kBiomes`, en orden: PUEBLO, BOSQUE, RUINAS,
   CAVERNAS, GRIETA y ABISMO (v0.29.0). Un bioma todavía cerrado muestra el
   botón gris "ZONA N" con el tooltip "Se abre al llegar a la zona N".
@@ -445,7 +446,7 @@ ver roles.md § 9.
   `resHouseMat` × nivel tablas y `resHouseLoot` × nivel del primer
   producto silvestre de su bioma. Cumple el pedido de casa. Sprite por
   nivel (`items.vida_casa_<n>`).
-- Los demás pedidos (camino: la casa tiene camino a la plaza; faro,
+- Los demás pedidos (camino: se llega a pie de la plaza a la casa; faro,
   huerta, lago: a menos de `resNearTiles` de la casa) se marcan con
   CUMPLIDO cuando ya están.
 - Tienda: la semilla común siempre; la rara en su bioma o desde el nivel

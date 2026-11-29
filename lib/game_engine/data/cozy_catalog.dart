@@ -60,7 +60,6 @@ const kFarmDecos = <String, FarmDecoDef>{
   // `lightningRodRadius` hit it instead.
   'lightning_rod': FarmDecoDef('lightning_rod', 'decorLightningRodCost'),
   'pot': FarmDecoDef('pot', 'decorPotCost'),
-  'stone_path': FarmDecoDef('stone_path', 'decorPathCost'),
   'lamp': FarmDecoDef('lamp', 'decorLampCost'),
   'tree_bosque': FarmDecoDef.tree('tree_bosque', kBosque),
   'tree_ruinas': FarmDecoDef.tree('tree_ruinas', kRuinas),

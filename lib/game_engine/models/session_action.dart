@@ -1003,7 +1003,13 @@ enum TownOp {
   animalFeed,
   animalPet,
   animalCollect,
-  depositHay
+  depositHay,
+
+  /// Protocol 113 (town_editor.md § 4.6): paint one tile of hand-drawn
+  /// path of material [TownAction.id] on map tile ([TownAction.x],
+  /// [TownAction.y]) / erase the hand-drawn path there.
+  paintPath,
+  erasePath
 }
 
 /// `town` (town_editor.md § 8): [id] = lado al ampliar (`n`/`s`/`e`/`o`),
