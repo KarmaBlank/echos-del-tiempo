@@ -46,7 +46,7 @@ class RunSimResult {
 RunSimResult simulateRun(String classId, int seed,
     {int difficulty = 0,
     void Function(String line)? log,
-    void Function(GameSession s)? onSession,
+    void Function(SessionStep step)? onStep,
     bool trace = false}) {
   var lastLog = '';
   final e = SessionEngine(
@@ -64,15 +64,26 @@ RunSimResult simulateRun(String classId, int seed,
   const dt = 0.05;
   final out = RunSimResult();
   var s = e.create();
+  SessionStep? apply(GameSession s, String id, SessionAction a) {
+    final step = e.apply(s, id, a);
+    if (step != null) onStep?.call(step);
+    return step;
+  }
+
+  SessionStep tick(GameSession s, double dt) {
+    final step = e.tick(s, dt);
+    onStep?.call(step);
+    return step;
+  }
+
   s = e.addPlayer(s, 'p0', newProfile('Sim', classId))!.state;
-  s = e.apply(s, 'p0', RunStartAction(difficulty: difficulty))!.state;
-  GameSession tryAct(SessionAction a) => e.apply(s, 'p0', a)?.state ?? s;
+  s = apply(s, 'p0', RunStartAction(difficulty: difficulty))!.state;
+  GameSession tryAct(SessionAction a) => apply(s, 'p0', a)?.state ?? s;
   var gold = s.players['p0']!.profile.credits;
   out.goldAtFloor[1] = gold;
   int? bossFloor;
 
   for (var i = 0; i < 400000; i++) {
-    onSession?.call(s);
     final now = s.players['p0']!.profile.credits;
     if (now > gold) out.goldEarned += now - gold;
     gold = now;
@@ -129,14 +140,14 @@ RunSimResult simulateRun(String classId, int seed,
           }
           if (best != null) cmd = SkillCommand(best.id);
         }
-        final step = e.apply(s, 'p0', BattleAction(cmd)) ??
-            e.apply(s, 'p0', const BattleAction(AttackCommand()));
+        final step = apply(s, 'p0', BattleAction(cmd)) ??
+            apply(s, 'p0', const BattleAction(AttackCommand()));
         if (step != null) {
           s = step.state;
           continue;
         }
       }
-      s = e.tick(s, dt).state;
+      s = tick(s, dt).state;
       out.battleSeconds += dt;
       continue;
     }
@@ -156,7 +167,7 @@ RunSimResult simulateRun(String classId, int seed,
           }
         }
         s = tryAct(RunVoteAction(pick));
-        s = e.tick(s, dt).state;
+        s = tick(s, dt).state;
         if (s.mode == SessionMode.battle) {
           out.fights++;
           out._lastFight = f.node(pick).type;
@@ -193,7 +204,7 @@ RunSimResult simulateRun(String classId, int seed,
         final best = [...prof.items]
           ..sort((a, b) => power(b.baseId).compareTo(power(a.baseId)));
         if (best.isNotEmpty) s = tryAct(EquipAction(best.first.uid));
-        s = e.tick(s, dt).state;
+        s = tick(s, dt).state;
       case RunPhase.stop:
         if (RunRules.floorOf(r).node(r.node!).type == RunNodeType.tienda) {
           for (var k = 0; k < 3; k++) {
@@ -201,10 +212,10 @@ RunSimResult simulateRun(String classId, int seed,
           }
         }
         s = tryAct(const RunReadyAction());
-        s = e.tick(s, dt).state;
+        s = tick(s, dt).state;
       case RunPhase.battle:
       case RunPhase.over:
-        s = e.tick(s, dt).state;
+        s = tick(s, dt).state;
     }
   }
   return out;

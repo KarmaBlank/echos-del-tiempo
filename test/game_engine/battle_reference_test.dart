@@ -21,7 +21,6 @@ import 'package:echos_del_tiempo/game_engine/models/attributes.dart';
 import 'package:echos_del_tiempo/game_engine/models/battle_command.dart';
 import 'package:echos_del_tiempo/game_engine/models/battle_event.dart';
 import 'package:echos_del_tiempo/game_engine/models/battle_state.dart';
-import 'package:echos_del_tiempo/game_engine/models/game_session.dart';
 import 'package:echos_del_tiempo/game_engine/models/item.dart';
 import 'package:echos_del_tiempo/game_engine/models/passive_tree.dart';
 import 'package:echos_del_tiempo/game_engine/models/player_state.dart';
@@ -31,6 +30,8 @@ import 'package:echos_del_tiempo/game_engine/rules/battle_engine.dart';
 import 'package:echos_del_tiempo/game_engine/rules/boss_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/loot_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/mulberry32.dart';
+import 'package:echos_del_tiempo/game_engine/rules/session_engine.dart';
+import 'package:echos_del_tiempo/game_engine/models/session_event.dart';
 import 'package:echos_del_tiempo/game_engine/rules/zone_rules.dart';
 import 'package:echos_del_tiempo/game_engine/serialization/event_json.dart';
 import 'package:echos_del_tiempo/game_engine/serialization/session_json.dart';
@@ -85,6 +86,30 @@ class _Trace {
     _last = _digest('$_last$text');
     if (count++ % _every == 0) steps.add(_last);
     if (_dump == name) lines.add(text);
+  }
+}
+
+/// Adds every session step that moved a battle: its state and all its
+/// battle events, even when one tick resolves several actions.
+class _SessionTrace {
+  _SessionTrace(String name) : trace = _Trace(name);
+  final _Trace trace;
+  BattleState? _last;
+  var events = 0;
+
+  void add(SessionStep step) {
+    final evs = [
+      for (final e in step.events)
+        if (e is BattleStepEvent) ...e.events
+    ];
+    final b = step.state.battle?.state;
+    final s = b ?? _last;
+    if (s == null || (evs.isEmpty && (b == null || identical(b, _last)))) {
+      return;
+    }
+    events += evs.length;
+    trace.add(s, evs);
+    _last = b;
   }
 }
 
@@ -265,7 +290,7 @@ _Trace _fight(int n, TurnRule rule, _Coverage cov) {
 
 /// The tutorial script as its players would follow it.
 _Trace _tutorial(int humans) {
-  final t = _Trace('tutorial.$humans');
+  final t = _SessionTrace('tutorial.$humans');
   final e = sessionEngine();
   final rules = e.tutorials;
   const classes = ['guerrero', 'maga', 'tirador', 'paladin'];
@@ -276,24 +301,23 @@ _Trace _tutorial(int humans) {
             tutorialVersion: 0)!
         .state;
   }
-  s = act(e, s, 'h', const StartTutorialAction(companions: false));
-  BattleState? last;
-  void note(GameSession x) {
-    final b = x.battle?.state;
-    if (b != null && !identical(b, last)) t.add(last = b);
+  void note(SessionStep? step) {
+    if (step == null) return;
+    t.add(step);
+    s = step.state;
   }
 
+  note(e.apply(s, 'h', const StartTutorialAction(companions: false)));
+
   for (var i = 0; i < 40000 && s.tutorial != null; i++) {
-    note(s);
     if (s.tutorial!.phase == TutorialPhase.menu) break;
-    s = e.tick(s, 0.05).state;
-    note(s);
+    note(e.tick(s, 0.05));
     final tut = s.tutorial;
     final b = s.battle;
     if (tut == null || b == null) break;
     if (tut.card != null) {
       for (final p in rules.waiting(s)) {
-        s = e.apply(s, p.id, const TutorialAckAction())?.state ?? s;
+        note(e.apply(s, p.id, const TutorialAckAction()));
       }
       continue;
     }
@@ -303,22 +327,19 @@ _Trace _tutorial(int humans) {
     if (st is! TutorialPlayerStep || !tut.prepared) continue;
     final cmd = rules.scripted(st, cur);
     if (cmd == null) continue;
-    s = e.apply(s, cur.id, BattleAction(cmd))?.state ?? s;
+    note(e.apply(s, cur.id, BattleAction(cmd)));
   }
-  note(s);
   expect(s.tutorial?.phase, TutorialPhase.menu, reason: 'script finished');
-  return t;
+  expect(t.events, greaterThan(0));
+  return t.trace;
 }
 
 /// A whole Travesía run.
 _Trace _travesia(String classId, int seed) {
-  final t = _Trace('travesia.$classId.$seed');
-  BattleState? last;
-  simulateRun(classId, seed, onSession: (s) {
-    final b = s.battle?.state;
-    if (b != null && !identical(b, last)) t.add(last = b);
-  });
-  return t;
+  final t = _SessionTrace('travesia.$classId.$seed');
+  simulateRun(classId, seed, onStep: t.add);
+  expect(t.events, greaterThan(0));
+  return t.trace;
 }
 
 void main() {
