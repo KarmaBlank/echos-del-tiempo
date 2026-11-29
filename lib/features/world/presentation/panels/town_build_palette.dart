@@ -191,9 +191,10 @@ class TownBuildPalette extends StatefulWidget {
           name: s.t('ui.town.decor.${d.id}.name'),
           w: 1,
           h: 1,
-          detail: s.t(d.treeBiome == null
-              ? 'ui.town.decor.${d.id}.info'
-              : 'ui.town.decor.tree.info'),
+          detail: d.treeBiome == null
+              ? s.t('ui.town.decor.${d.id}.info',
+                  {'radius': CozyRules.lightningRodRadius})
+              : s.t('ui.town.decor.tree.info'),
           cost: d.treeBiome == null
               ? gold(CozyRules.decorCost(d.id))
               : s.t('ui.town.edit.tree_seed_cost', {
@@ -201,7 +202,12 @@ class TownBuildPalette extends StatefulWidget {
                 }),
           flags: decorFlags(d.id),
           why: d.treeBiome == null
-              ? cantPay(CozyRules.decorCost(d.id))
+              ? p != null && CozyRules.decorLocked(p, d.id) != null
+                  ? (CozyRules.t.i('lightningRodBuyable') == 0
+                      ? s.t('ui.town.decor.${d.id}.not_sold')
+                      : s.t('ui.town.decor.${d.id}.needs_level',
+                          {'n': CozyRules.lightningRodLevel}))
+                  : cantPay(CozyRules.decorCost(d.id))
               : (p?.life.farm.treeSeedCount(d.treeBiome!) ?? 0) > 0
                   ? null
                   : s.t('ui.town.edit.missing_tree_seed'),

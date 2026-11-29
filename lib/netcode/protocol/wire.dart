@@ -247,8 +247,7 @@ import '../../game_engine/serialization/session_json.dart';
 /// (`farm_f*`), the machines in `at` (`quesera`, `mayonesera`) and the
 /// processed products in `ag`, `FarmShopOp.processGoods` and
 /// `SmithOp.animalForge`; a 100 peer would drop them.
-/// 102–104, 106: taken by other branches (lightning rod, town paths,
-/// town drops).
+/// 102–104, 106: never released.
 /// 105: player house (player_house.md): `player_house` builds (`home`
 /// kind), the `home` place, `SleepAction` (`sleep`), the player's `bd`
 /// (in bed), the room's `slp` wait count, `SleptEvent` (`slept`), the
@@ -278,6 +277,8 @@ import '../../game_engine/serialization/session_json.dart';
 /// 112: the axe cuts every tree inside the map frame (cozy_life.md § 3.1).
 /// 113: the ore in a mine cart can be taken at its station
 /// (mining_smithing.md § 1.8).
+/// Also the lightning rod (cozy_life.md § 2.1): the `bolt` event carries
+/// `f` (the plot it was aimed at) when a rod caught it.
 const kProtocolVersion = 113;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en
