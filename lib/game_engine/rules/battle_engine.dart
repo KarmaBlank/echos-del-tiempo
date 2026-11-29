@@ -307,7 +307,9 @@ class BattleEngine {
     final k = turnsPerSlowest;
     if (k <= 0) return iv;
     final side =
-        a.isPlayer || a.isSummon ? [...s.party, ...s.summons] : s.enemies;
+        a.isPlayer || a.isSummon
+            ? [...s.alliesOf(a), ...s.summonsWith(a)]
+            : s.enemies;
     var slowest = 0.0;
     for (final c in side) {
       if (!c.alive ||
@@ -1157,6 +1159,32 @@ class _Turn {
   double _iv(Combatant c) => engine.cappedInterval(state, c);
   Iterable<Combatant> get _aliveParty => state.party.where((p) => p.alive);
 
+  // Sides (docs/specs/tournament.md § 7.1). Player kits ask with these;
+  // enemy code keeps using `party` / `enemies` (it never runs in a duel).
+
+  /// Living fighters on [c]'s side, [c] included.
+  Iterable<Combatant> _aliveAllies(Combatant c) =>
+      state.alliesOf(c).where((q) => q.alive);
+
+  /// Living fighters against [c].
+  Iterable<Combatant> _aliveFoes(Combatant c) =>
+      state.foesOf(c).where((q) => q.alive);
+
+  /// What a player kit does to foes can land on [t]: the enemies, or
+  /// anyone in a duel (its callers already aim at the other side).
+  bool _asFoe(Combatant t) => state.isDuel || !t.isPlayer;
+
+  /// [by] has a player kit and [t] is its foe.
+  bool _playerOn(Combatant? by, Combatant t) =>
+      by != null &&
+      by.isPlayer &&
+      (state.isDuel ? state.areFoes(by, t) : !t.isPlayer);
+
+  /// [from] hits [t] as a foe: an enemy, or the other side in a duel.
+  bool _foeOn(Combatant? from, Combatant t) =>
+      from != null &&
+      (state.isDuel ? state.areFoes(from, t) : !from.isPlayer);
+
   /// Agrega los efectos disparados a la línea del log.
   void _flush() {
     if (_notes.isEmpty) return;
@@ -1412,9 +1440,9 @@ class _Turn {
     }
     var (skip, text) = _statusTick(best);
     // Trampas del Trampero: saltan al empezar el turno del enemigo.
-    if (!best.isPlayer && best.alive) _springTraps(best);
+    if (_asFoe(best) && best.alive) _springTraps(best);
     // Lo Que Será (ULT v2): la marca baja y, en 0, cae.
-    if (!best.isPlayer && best.alive) _tickDoom(best);
+    if (_asFoe(best) && best.alive) _tickDoom(best);
     // Disparo cargado (variantes): cae al empezar el turno del tirador.
     if (best.isPlayer && best.alive) _fireCharge(best);
     final cleared = state.enemies.every((e) => !e.alive);
@@ -1542,9 +1570,12 @@ class _Turn {
 
   // ---------------- estados ----------------
 
-  /// Alma de Hielo: algún jugador en pie con la keystone.
-  bool get _almaHielo =>
-      state.party.any((p) => p.alive && p.keystones.contains('almaHielo'));
+  /// Alma de Hielo: algún rival de [a] en pie con la keystone.
+  bool _almaHieloOn(Combatant a) =>
+      _asFoe(a) &&
+      state
+          .foesOf(a)
+          .any((p) => p.alive && p.keystones.contains('almaHielo'));
 
   /// `statusTick`: devuelve (pierde el turno, texto para el log).
   (bool, LogLine?) _statusTick(Combatant a) {
@@ -1589,7 +1620,7 @@ class _Turn {
       // Simétrico (§ 5.3): la familia / raza vale también para jugadores.
       final d = jsRound(5 *
           holy *
-          (a.isPlayer ? 1 : 1 + _aura(BuffStat.holyPower)) *
+          (_asFoe(a) ? 1 + _auraAgainst(a, BuffStat.holyPower) : 1) *
           (_fam(a)?.holyTick ?? 1));
       total += d;
       parts.add(_l('tick_part', {'s': _st(StatusKind.holy), 'd': d}));
@@ -1661,11 +1692,11 @@ class _Turn {
       events.add(IceEvent(a.id, IcePhase.brittle));
     } else if (brittleAtStart && a.alive) {
       // Nadie lo rompió: se descongela solo (salvo Alma de Hielo).
-      if (a.isPlayer || !_almaHielo) {
+      if (!_almaHieloOn(a)) {
         _thawFreeze(a);
         _notes.add(_l('thaws', {'a': a.name}));
       }
-    } else if (a.stacks(StatusKind.freeze) > 0 && (a.isPlayer || !_almaHielo)) {
+    } else if (a.stacks(StatusKind.freeze) > 0 && !_almaHieloOn(a)) {
       a.statuses[StatusKind.freeze] = a.stacks(StatusKind.freeze) - 1;
     }
 
@@ -1693,7 +1724,7 @@ class _Turn {
   double _duoStun(Combatant? s) => s != null &&
           s.isPlayer &&
           s.duoStunBonus > 0 &&
-          _aliveParty.any((q) => q.id != s.id)
+          _aliveAllies(s).any((q) => q.id != s.id)
       ? s.duoStunBonus
       : 0;
 
@@ -1783,14 +1814,12 @@ class _Turn {
     if (st.kind == StatusKind.holy) a.holyTurns = 3;
     if (st.kind == StatusKind.regen) a.statuses[StatusKind.regen] = 3;
     // Quién preparó la reacción (árbol v5: onPrimedReaction).
-    if (source != null &&
-        source.isPlayer &&
-        !a.isPlayer &&
+    if (_playerOn(source, a) &&
         kReactionTable.any((r) => r.primer == st.kind)) {
-      a.primedBy[st.kind] = source.id;
+      a.primedBy[st.kind] = source!.id;
     }
     events.add(StatusAppliedEvent(a.id, st.kind, n, weakness: weak > 0));
-    if (source != null && source.isPlayer && !a.isPlayer) {
+    if (source != null && _playerOn(source, a)) {
       if (st.kind == StatusKind.stun || st.kind == StatusKind.freeze) {
         _addBreak(a, engine.catalog.combo.breakStatus);
       }
@@ -1872,7 +1901,7 @@ class _Turn {
     final guard = math.min(
         BattleEngine.maxGuard,
         p.effectTotal(BuffStat.guard) +
-            _aura(BuffStat.guard) +
+            _aura(p, BuffStat.guard) +
             // Guarda propia por condición (árbol v3: Voto de Hierro, Inamovible).
             _conditionBonus(p, BuffStat.guard));
     var dmg = math.max(
@@ -1920,7 +1949,7 @@ class _Turn {
     } else if (react != 1) {
       _shatter(p);
     }
-    if (from != null && !from.isPlayer && p.alive) _addPlayerBreak(p, dmg);
+    if (_foeOn(from, p) && p.alive) _addPlayerBreak(p, dmg);
     if (from != null && p.alive) {
       _fire(ProcTrigger.onHitTaken, p, target: from, amount: dmg);
     }
@@ -1971,7 +2000,10 @@ class _Turn {
     }
     for (final (o, sk, use) in reflects) {
       final owner = state.byId(o);
-      if (from == null || !from.alive || from.isPlayer || owner == null) {
+      if (from == null ||
+          !from.alive ||
+          !_foeOn(from, p) ||
+          owner == null) {
         continue;
       }
       events.add(ProcEvent(owner.id, sk.id, targetId: from.id));
@@ -1982,7 +2014,7 @@ class _Turn {
     for (final (o, sk) in bursts) {
       final owner = state.byId(o);
       if (owner == null) continue;
-      final foes = state.enemies.where((e) => e.alive).toList();
+      final foes = _aliveFoes(owner).toList();
       if (foes.isEmpty) break;
       final d = math.max(1, jsRound(_atk(owner) * sk.shieldBurst));
       events.add(ProcEvent(owner.id, sk.id, targetId: p.id));
@@ -1991,7 +2023,7 @@ class _Turn {
       }
       _notes.add(_l('shield_burst', {'s': _sk(sk), 'd': d}));
     }
-    if (from != null && from.alive && !from.isPlayer) {
+    if (from != null && from.alive && _foeOn(from, p)) {
       for (final e in byOwner.entries) {
         final owner = state.byId(e.key);
         if (owner == null || !owner.alive) continue;
@@ -2010,10 +2042,16 @@ class _Turn {
   // ---------------- ascensión (docs/specs/ascension.md § 3.1) ----------
 
   /// Suma de los `statBonus` de [stat] de las auras de grupo
-  /// (`partyAura`) de los jugadores en pie.
-  double _aura(BuffStat stat) {
+  /// (`partyAura`) de los aliados de [c] en pie.
+  double _aura(Combatant c, BuffStat stat) => _auraOf(state.alliesOf(c), stat);
+
+  /// Igual, de los rivales de [c].
+  double _auraAgainst(Combatant c, BuffStat stat) =>
+      _auraOf(state.foesOf(c), stat);
+
+  double _auraOf(List<Combatant> side, BuffStat stat) {
     var t = 0.0;
-    for (final q in state.party) {
+    for (final q in side) {
       if (!q.alive) continue;
       for (final m in _mechanicsOf(q)) {
         if (m.trigger != ProcTrigger.partyAura) continue;
@@ -2042,7 +2080,7 @@ class _Turn {
   /// [dmg]. Devuelve cuánto se llevó.
   int _shareDamage(Combatant p, int dmg) {
     if (!p.isPlayer || dmg <= 1) return 0;
-    for (final g in state.party) {
+    for (final g in state.alliesOf(p)) {
       if (g == p || !g.alive) continue;
       for (final m in _mechanicsOf(g)) {
         if (m.trigger != ProcTrigger.partyAura) continue;
@@ -2078,7 +2116,7 @@ class _Turn {
     if (p.practice) return math.max(0, p.hp - 1);
     // Primero la propia (Inmortal), después el aura de un aliado (Mártir).
     for (final pass in [false, true]) {
-      for (final owner in pass ? state.party : [p]) {
+      for (final owner in pass ? state.alliesOf(p) : [p]) {
         if (!owner.alive) continue;
         for (final m in _mechanicsOf(owner)) {
           final ok = pass
@@ -2101,7 +2139,7 @@ class _Turn {
 
   /// Cayó el jugador [p]: `onAllyDown` de los demás en pie.
   void _allyDown(Combatant p) {
-    for (final q in state.party) {
+    for (final q in state.alliesOf(p)) {
       if (q != p && q.alive) _fire(ProcTrigger.onAllyDown, q, target: p);
     }
   }
@@ -2126,7 +2164,7 @@ class _Turn {
   /// Pone una trampa de [owner] en [target] (ATQ × [power]).
   void _plantTrap(Combatant owner, Combatant target, String sourceId,
       double power, int turns) {
-    if (!target.alive || target.isPlayer) return;
+    if (!target.alive || !_asFoe(target)) return;
     final dmg = math.max(
         1,
         jsRound(_atk(owner) *
@@ -2181,7 +2219,7 @@ class _Turn {
         trigger: ProcTrigger.onSkill,
         effects: const [],
         description: '');
-    for (final q in _aliveParty) {
+    for (final q in _aliveAllies(owner)) {
       _giveEffect(q, owner, m, stat, v, n);
       events.add(BuffAppliedEvent(q.id, sourceId, stat, v, n));
     }
@@ -2199,7 +2237,7 @@ class _Turn {
     final amount = jsRound(owner.maxHp *
         frac *
         (1 + _conditionBonus(owner, BuffStat.shieldPower)));
-    for (final q in only ?? _aliveParty.toList()) {
+    for (final q in only ?? _aliveAllies(owner).toList()) {
       _shield(q, owner, m, amount, turns);
     }
   }
@@ -2244,7 +2282,7 @@ class _Turn {
   /// Debuffs y Silencio de una variante sobre el enemigo [e]
   /// (combat.md § "Variantes de habilidades").
   void _variantOnHit(Combatant p, Combatant e, SkillDef tk) {
-    if (!e.alive || e.isPlayer) return;
+    if (!e.alive || !_asFoe(e)) return;
     if (tk.debuffs.isNotEmpty) {
       final m = _skillMech(tk);
       for (final d in tk.debuffs) {
@@ -2674,7 +2712,7 @@ class _Turn {
         mods.add(_mod(1 + buff, _l('mod.buff')));
       }
       // Aura Sagrada (Templario): todo el grupo hace más daño.
-      final aura = a.isPlayer ? _aura(BuffStat.damage) : 0.0;
+      final aura = a.isPlayer ? _aura(a, BuffStat.damage) : 0.0;
       if (dmgBonus != 0) {
         mult *= 1 + dmgBonus;
         final seen = <String>{};

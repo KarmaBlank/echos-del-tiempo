@@ -719,6 +719,11 @@ enum TurnRule {
   porFases,
 }
 
+/// Side of a fight (docs/specs/tournament.md § 7.1). It comes from the
+/// list a combatant is in, never from `Combatant.isPlayer` (which only
+/// says it has a player kit).
+enum BattleSide { a, b }
+
 /// Estado completo de una batalla (`S.battle` del prototipo, sin la
 /// parte visual: posiciones, efectos y tiempos de animación son de la UI).
 class BattleState {
@@ -732,6 +737,7 @@ class BattleState {
     this.outcome,
     this.boss = false,
     this.elite = false,
+    this.isDuel = false,
     this.turnRule = TurnRule.velocidad,
     this.groupPhase = false,
     Set<String>? acted,
@@ -764,7 +770,33 @@ class BattleState {
   final bool boss;
   final bool elite;
 
+  /// Player kits on both sides: the second fighter is in [enemies].
+  final bool isDuel;
+
   bool get ended => outcome != null;
+
+  /// [party] is side A and [enemies] side B; a summon is on its owner's.
+  /// Anyone else (a summon whose owner left) counts as side A.
+  BattleSide sideOf(Combatant c) {
+    final id = c.summonOwner ?? c.id;
+    return enemies.any((e) => e.id == id) ? BattleSide.b : BattleSide.a;
+  }
+
+  /// The fighters on [c]'s side, [c] included (no summons).
+  List<Combatant> alliesOf(Combatant c) =>
+      sideOf(c) == BattleSide.a ? party : enemies;
+
+  /// The fighters against [c] (no summons).
+  List<Combatant> foesOf(Combatant c) =>
+      sideOf(c) == BattleSide.a ? enemies : party;
+
+  /// The summons on [c]'s side.
+  Iterable<Combatant> summonsWith(Combatant c) {
+    final side = sideOf(c);
+    return summons.where((s) => sideOf(s) == side);
+  }
+
+  bool areFoes(Combatant x, Combatant y) => sideOf(x) != sideOf(y);
 
   final TurnRule turnRule;
 
@@ -859,6 +891,7 @@ class BattleState {
         outcome: outcome,
         boss: boss,
         elite: elite,
+        isDuel: isDuel,
         turnRule: turnRule,
         groupPhase: groupPhase,
         acted: {...acted},
