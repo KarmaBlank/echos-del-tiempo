@@ -13,6 +13,7 @@ import '../../../../game_engine/rules/resident_rules.dart';
 import '../../../../game_engine/rules/town_rules.dart';
 import '../session_controller.dart';
 import 'fishing_widgets.dart' show fishRarityColor;
+import 'item_source_text.dart' show itemCostGrid;
 import 'life_icon.dart';
 import 'life_item_grid.dart';
 import 'town_build_palette.dart';
@@ -54,7 +55,7 @@ class TownEditOverlay extends StatelessWidget {
     final e = c.townEdit;
     if (e == null) return const SizedBox.shrink();
     final s = worldStrings(context);
-    final menu = _menu(s, c, e);
+    final menu = _menu(context, s, c, e);
     final info = _info(s, c, e);
     // Barra de arriba a todo el ancho y, debajo a la derecha, una sola
     // columna: el menú del paso y el panel de info de lo que está bajo
@@ -301,7 +302,42 @@ class TownEditOverlay extends StatelessWidget {
         _ => s.t('ui.town.edit.hint_browse'),
       };
 
-  Widget? _menu(Strings s, SessionController c, TownEdit e) {
+  /// Cost and SUBIR NIVEL of [npc]'s house: the same action and rules as
+  /// the resident's CASA card (overworld_biomes.md § 10.4).
+  List<Widget> _houseUpgrade(BuildContext context, String npc) {
+    final s = worldStrings(context);
+    final c = controller;
+    final p = c.view?.me?.profile;
+    final n = biomeNpc(npc);
+    final h = c.town.houseOf(npc);
+    if (p == null || n == null || h == null) return const [];
+    if (h.level >= ResidentRules.t.i('resMaxHouse')) {
+      return [Text(s.t('ui.town.edit.house_max'), style: DsText.detail())];
+    }
+    final cost = ResidentRules.investCost(n, h.level + 1);
+    final why = ResidentRules.cannotInvest(p, c.town, npc);
+    return [
+      SizedBox(height: DsSpace.xs),
+      DsGold(cost.cost.gold,
+          style: DsText.body(p.credits >= cost.cost.gold
+              ? DsColors.reward
+              : DsColors.danger)),
+      SizedBox(height: DsSpace.xs),
+      itemCostGrid(context, p, {...cost.cost.mats, cost.loot: cost.lootN},
+          key: ValueKey('town-edit-house-cost-$npc')),
+      SizedBox(height: DsSpace.xs),
+      DsButton(s.t('ui.town.npc.invest'),
+          key: ValueKey('town-edit-house-up-$npc'),
+          size: DsButtonSize.compact,
+          kind: DsButtonKind.primary,
+          tooltip: why,
+          onPressed: why == null
+              ? () => c.residentOp(TownOp.invest, npc)
+              : null),
+    ];
+  }
+
+  Widget? _menu(BuildContext context, Strings s, SessionController c, TownEdit e) {
     final town = c.town;
     final b = c.editSelected;
     Widget cancel() => DsButton(s.t('ui.town.edit.cancel'),
@@ -421,6 +457,7 @@ class TownEditOverlay extends StatelessWidget {
                     : s.t('ui.town.edit.house_lives', {'name': biomeNpcName(b.resident!)}),
                 key: const ValueKey('town-edit-info'),
                 style: DsText.detail()),
+            if (b.resident != null) ..._houseUpgrade(context, b.resident!),
             SizedBox(height: DsSpace.xs),
             Wrap(spacing: DsSpace.xs, runSpacing: DsSpace.xs, children: [
               for (final n in living)

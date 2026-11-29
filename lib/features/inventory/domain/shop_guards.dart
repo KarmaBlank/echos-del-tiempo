@@ -54,14 +54,14 @@ class ShopGuards {
     return null;
   }
 
-  /// `BuyItemAction`.
-  String? buyItem(PlayerProfile p, BattleItem item) {
+  /// [qty] × `BuyItemAction`.
+  String? buyItem(PlayerProfile p, BattleItem item, [int qty = 1]) {
     if (!canShop) return notShopping;
     final have = p.itemCount(item);
-    if (have >= ProgressionRules.maxItems) {
+    if (have + qty > ProgressionRules.maxItems) {
       return 'Máximo ${ProgressionRules.maxItems}';
     }
-    final price = kItems[item]!.price;
+    final price = kItems[item]!.price * qty;
     if (p.credits < price) return _missing(price, p.credits);
     return null;
   }

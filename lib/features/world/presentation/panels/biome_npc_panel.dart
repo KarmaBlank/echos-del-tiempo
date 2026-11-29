@@ -47,6 +47,7 @@ import 'npc_talk.dart';
 import 'quest_entries.dart' show residentEntries;
 import 'resident_milestone_row.dart';
 import 'seed_text.dart';
+import 'buy_qty_buttons.dart';
 import '../world_strings.dart';
 
 /// Player-facing name of an item a resident asks for (quest step or
@@ -1038,6 +1039,17 @@ class _BiomeNpcPanelState extends State<BiomeNpcPanel> {
                         : DsColors.danger)),
               ),
             ]),
+            SizedBox(height: DsSpace.xs),
+            // Quick amounts; the − N + above fine-tunes them.
+            Wrap(spacing: DsSpace.xs, runSpacing: DsSpace.xs, children: [
+              for (final q in kBuyQtys)
+                DsButton(_s.t('ui.town.npc.qty', {'n': q}),
+                    key: ValueKey('npc-shop-qty-$q'),
+                    size: DsButtonSize.compact,
+                    selected: qty == q,
+                    onPressed:
+                        q <= maxQ ? () => setState(() => _qty = q) : null),
+            ]),
             SizedBox(height: DsSpace.sm),
             DsButton(_s.t('ui.town.npc.buy'),
                 key: ValueKey('npc-seed-buy-${s.id}'),
@@ -1423,6 +1435,7 @@ class _BiomeNpcPanelState extends State<BiomeNpcPanel> {
               DsButton(_s.t('ui.town.npc.invest'),
                   key: ValueKey('house-invest-${n.id}'),
                   size: DsButtonSize.compact,
+                  tooltip: why,
                   onPressed: home && why == null
                       ? () => c.residentOp(TownOp.invest, n.id)
                       : null),

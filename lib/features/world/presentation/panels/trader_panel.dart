@@ -24,6 +24,7 @@ import 'ranch_shop_rows.dart';
 import 'world_event_cells.dart' show eventSaleText;
 import 'seed_text.dart';
 import 'fishing_widgets.dart' show fishRarityColor;
+import 'buy_qty_buttons.dart';
 import '../world_strings.dart';
 
 /// Puesto del AGROPECUARIO (fishing.md § 5, v0.23.2): solo consumibles e
@@ -370,15 +371,11 @@ class _TraderPanelState extends State<TraderPanel> {
                       {'n': BaitRules.price(b.id)}),
                 ],
                 actions: [
-                  for (final q in const [1, 5])
-                    DsButton(
-                        context.t('ui.town.trader.buy_qty',
-                            {'qty': q, 'n': BaitRules.price(b.id) * q}),
-                        key: ValueKey('trade-bait-buy$q-${b.id}'),
-                        size: DsButtonSize.compact,
-                        onPressed: (p?.credits ?? 0) >= BaitRules.price(b.id) * q
-                            ? () => c.buyBait(b.id, q)
-                            : null),
+                  ...buyQtyButtons(context,
+                      keyOf: (q) => 'trade-bait-buy$q-${b.id}',
+                      price: BaitRules.price(b.id),
+                      gold: p?.credits ?? 0,
+                      onBuy: (q) => c.buyBait(b.id, q)),
                 ],
               ),
             )),
@@ -474,17 +471,11 @@ class _TraderPanelState extends State<TraderPanel> {
                   context.t('ui.town.trader.price_each', {'n': s.seedPrice}),
                 ],
                 actions: [
-                  DsButton(context.t('ui.town.trader.buy_qty', {'qty': 1, 'n': s.seedPrice}),
-                      key: ValueKey('trade-seed-buy-${s.id}'),
-                      size: DsButtonSize.compact,
-                      onPressed:
-                          gold >= s.seedPrice ? () => c.buySeed(s.id) : null),
-                  DsButton(context.t('ui.town.trader.buy_qty', {'qty': 5, 'n': s.seedPrice * 5}),
-                      key: ValueKey('trade-seed-buy5-${s.id}'),
-                      size: DsButtonSize.compact,
-                      onPressed: gold >= s.seedPrice * 5
-                          ? () => c.buySeed(s.id, 5)
-                          : null),
+                  ...buyQtyButtons(context,
+                      keyOf: (q) => 'trade-seed-buy${q == 1 ? '' : q}-${s.id}',
+                      price: s.seedPrice,
+                      gold: gold,
+                      onBuy: (q) => c.buySeed(s.id, q)),
                 ],
               ),
             )),
@@ -514,11 +505,11 @@ class _TraderPanelState extends State<TraderPanel> {
                 ],
                 description: context.t('ui.town.trader.fert_desc'),
                 actions: [
-                  DsButton(context.t('ui.town.trader.buy_price', {'n': d.price}),
-                      key: ValueKey('trade-fert-buy-${d.id}'),
-                      size: DsButtonSize.compact,
-                      onPressed:
-                          gold >= d.price ? () => c.buyFert(d.id) : null),
+                  ...buyQtyButtons(context,
+                      keyOf: (q) => 'trade-fert-buy$q-${d.id}',
+                      price: d.price,
+                      gold: gold,
+                      onBuy: (q) => c.buyFert(d.id, q)),
                 ],
               ),
             )),
@@ -607,15 +598,12 @@ class _TraderPanelState extends State<TraderPanel> {
                   context.t('ui.town.trader.price', {'n': MiningRules.price(id)}),
                 ],
                 actions: [
-                  DsButton(
-                      context.t('ui.town.trader.buy_price',
-                          {'n': MiningRules.price(id)}),
-                      key: ValueKey('trade-mine-buy-$id'),
-                      size: DsButtonSize.compact,
-                      onPressed: gold >= MiningRules.price(id) &&
-                              !(mineTool(id) != null && have(id) > 0)
-                          ? () => c.buyMine(id)
-                          : null),
+                  ...buyQtyButtons(context,
+                      keyOf: (q) => 'trade-mine-buy$q-$id',
+                      price: MiningRules.price(id),
+                      gold: gold,
+                      room: MiningRules.t.i('stackCap') - have(id),
+                      onBuy: (q) => c.buyMine(id, q)),
                 ],
               ),
             )),

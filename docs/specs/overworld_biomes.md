@@ -189,6 +189,12 @@ beneficio que daría en el pueblo y sus semillas en la grilla de oficios
   anfitrión acepta una semilla que el agropecuario no vende solo si el
   grupo está en el bioma de quien la vende (`BiomeRules.vendorPrice`).
   Sin cambio de red.
+- **Compra rápida**: en AGROPECUARIO, los insumos (semillas, cebos,
+  abonos, antorchas, bombas y aceite) se compran de a ×1, ×5 y ×10,
+  cada botón con su total; gris si no alcanza el oro o el lugar. En la
+  tienda del habitante, ×1/×5/×10 eligen la cantidad. Las pociones
+  (tope 9) van de a ×1 y ×5. El anfitrión rechaza, sin cobrar, los
+  insumos de mina que pasarían `stackCap`.
 
 #### 9.1.1 Mercancía según el oficio
 
@@ -432,7 +438,10 @@ ver roles.md § 9.
   `resRequestRep` (2) de relación y se le pasa el descontento.
 - Ignorado `resUnhappyDays` (4) días: "descontento", el beneficio baja un
   nivel (nunca debajo de la base). Nunca se va.
-- Subir la casa (CASA → INVERTIR): `resHouseGold` × nivel de oro,
+- Subir la casa, en dos lugares con la misma acción y las mismas
+  reglas: la ficha del habitante (CASA → SUBIR NIVEL) y EDITAR PUEBLO
+  (clic en cualquier casa habitada: costo y SUBIR NIVEL). El botón
+  gris muestra en el tooltip qué falta. Costo: `resHouseGold` × nivel de oro,
   `resHouseMat` × nivel tablas y `resHouseLoot` × nivel del primer
   producto silvestre de su bioma. Cumple el pedido de casa. Sprite por
   nivel (`items.vida_casa_<n>`).

@@ -302,7 +302,8 @@ verde / rojo; la esquina va en el tile del mouse.
   nivel). Se pone, mueve y borra como lagos y huertas, con el candado de
   § 1.3; no se funde con otras ni tiene cofre. Sus opciones: ASIGNAR A
   <habitante> (los invitados), MOVER, BORRAR (quien vivía queda sin
-  casa). Subir de nivel la casa (desde la pantalla del habitante) es el
+  casa). Subir de nivel la casa (con clic en ella o desde la
+  pantalla del habitante) es el
   pedido más común del habitante y abre mejores servicios.
   JSON de la construcción: `k: casa`, `lv`, `rs` (habitante).
 - v0.42.6: también se asigna desde el diálogo del habitante sin casa

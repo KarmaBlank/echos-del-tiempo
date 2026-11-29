@@ -496,6 +496,25 @@ void main() {
   });
 
   group('minas v2: herramientas y comercio', () {
+    test('supplies are bought by 10 and never charged past the cap', () {
+      final e = sessionEngine(zones: true);
+      var s = e.addPlayer(e.create(), 'p0', smith(1))!.state;
+      final cap = MiningRules.t.i('stackCap');
+      final price = MiningRules.price(kMineTorch);
+      final have = s.players['p0']!.profile.life.ore(kMineTorch);
+      s.players['p0']!.profile =
+          s.players['p0']!.profile.copyWith(credits: price * 100);
+      const buy10 = MineAction(MineOp.buy, id: kMineTorch, n: 10);
+      s = act(e, s, 'p0', buy10);
+      expect(s.players['p0']!.profile.life.ore(kMineTorch), have + 10);
+      expect(s.players['p0']!.profile.credits, price * 90);
+      s.players['p0']!.profile = MiningRules.give(
+          s.players['p0']!.profile, {kMineTorch: cap - 5 - have - 10});
+      expect(e.apply(s, 'p0', buy10), isNull);
+      s = act(e, s, 'p0', const MineAction(MineOp.buy, id: kMineTorch, n: 5));
+      expect(s.players['p0']!.profile.life.ore(kMineTorch), cap);
+    });
+
     test('herramientas: compra, fabricación y el mejor pico', () {
       final e = sessionEngine(zones: true);
       var s = e.addPlayer(e.create(), 'p0', smith(1))!.state;

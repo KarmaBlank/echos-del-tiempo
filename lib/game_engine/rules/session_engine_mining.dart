@@ -299,6 +299,10 @@ extension _MiningOp on _Op {
     }
     if (tool != null && p.profile.life.ore(id) > 0) return false;
     if (p.profile.credits < price * n) return false;
+    // Never charge for what the stack cap would throw away.
+    if (p.profile.life.ore(id) + n > math.max(1, _mt.i('stackCap'))) {
+      return false;
+    }
     _profileChange(
         p,
         MiningRules.give(p.profile, {id: n})

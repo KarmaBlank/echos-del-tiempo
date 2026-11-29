@@ -376,6 +376,7 @@
   "ui.inventory.shop.forge_tab.upgrade.label": "UPGRADE",
   "ui.inventory.shop.help": "<b>Armory</b><br><span class=\"k\">BUY</span>: Common bases of any class; search by name or filter by class.<br><span class=\"k\">SELL</span>: your weapons for credits (the equipped one cannot be sold).<br>To upgrade, condense or fuse: the <b>FORGE</b>.<br>Pick a cell; the action button is in the detail on the right.",
   "ui.inventory.shop.items.buy": "BUY · {price}",
+  "ui.inventory.shop.items.buy_qty": "BUY ×{qty} · {price}",
   "ui.inventory.shop.items.have": "you have {n}/{max}",
   "ui.inventory.shop.keys.choose": "Choose",
   "ui.inventory.shop.keys.close": "Close",
