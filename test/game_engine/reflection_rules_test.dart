@@ -16,9 +16,9 @@ void main() {
         WaterKind.clear);
     expect(ReflectionRules.kindOf(Tile.water, 'bosque', roofed: false),
         WaterKind.murky);
-    // A fishing dock is planks over the water: solid, never a mirror.
+    // Dock water is lake water; the layer clips out its planks.
     expect(ReflectionRules.kindOf(Tile.fishing, 'bosque', roofed: false),
-        WaterKind.none);
+        WaterKind.murky);
     expect(ReflectionRules.kindOf(Tile.water, 'pradera', roofed: true),
         WaterKind.cave);
     expect(ReflectionRules.alphaOf(WaterKind.cave), greaterThan(0));

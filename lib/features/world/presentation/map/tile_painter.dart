@@ -257,7 +257,7 @@ class TilePainter {
                 _paint);
             _rect(c, const Color(0x55FFFFFF), px + 7, py + 4, 1, 6);
         }
-      case Tile.water:
+      case Tile.water || Tile.fishing:
         if (!lobby && terrainDetailTheme(themeId)) {
           _waterDetail(c, th, px, py, tx, ty, h, at);
         } else {
@@ -271,6 +271,8 @@ class TilePainter {
           _rect(c, const Color(0x55DFF9FF), px + jsShiftMod(h, 5, 9).abs() + 1,
               py + jsShiftMod(h, 9, 9).abs() + 1, 5, 3);
         }
+        // The same water as the lake, then the planks on top.
+        if (ch == Tile.fishing) _fishingSpot(c, px, py, t);
       case Tile.gate:
         if (gateOpen) {
           _rect(c, th.path, px, py, ts, ts);
@@ -351,9 +353,6 @@ class TilePainter {
       case Tile.fountain:
         _grass(c, th, px, py, h);
         _fountain(c, px, py, tx, ty, t);
-      case Tile.fishing:
-        _rect(c, th.water, px, py, ts, ts);
-        _fishingSpot(c, px, py, t);
       case Tile.sign:
         _grass(c, th, px, py, h);
         _sign(c, px, py);
@@ -877,9 +876,14 @@ class TilePainter {
         left ? cx + 1 : cx, top ? cy + 1 : cy, 2, 2);
   }
 
+  /// The wood of a fishing dock inside its tile (px): drawn here and
+  /// left out of the water reflections (water_reflections.md § 1.6).
+  static const dockPlanks = Rect.fromLTWH(2, 3, 12, 8);
+
   /// Punto de pesca: muellecito de tablas sobre el agua y una boya.
   void _fishingSpot(Canvas c, double px, double py, double t) {
-    _rect(c, TownPalette.plankDark, px + 2, py + 3, 12, 8);
+    _rect(c, TownPalette.plankDark, px + dockPlanks.left, py + dockPlanks.top,
+        dockPlanks.width, dockPlanks.height);
     for (var i = 0; i < 3; i++) {
       _rect(c, TownPalette.plank, px + 3 + i * 4, py + 4, 3, 6);
     }

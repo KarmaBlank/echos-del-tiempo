@@ -38,14 +38,17 @@ abstract final class ReflectionRules {
 
   /// Kind of tile [ch] on a map of [theme]; [roofed] = under a cave roof,
   /// a mine or a dark dungeon.
-  /// Only open water ([Tile.water]) reflects: a fishing dock
-  /// ([Tile.fishing]) is planks over the water, solid like the shore, so
-  /// no reflection is ever drawn over it (§ 1.6).
+  /// The water around the planks of a fishing dock ([Tile.fishing])
+  /// reflects like the rest of the lake; the layer clips the planks
+  /// themselves out (§ 1.6).
   static WaterKind kindOf(String ch, String theme, {required bool roofed}) {
-    if (ch != Tile.water) return WaterKind.none;
+    if (!isWater(ch)) return WaterKind.none;
     if (roofed) return WaterKind.cave;
     return murkyThemes.contains(theme) ? WaterKind.murky : WaterKind.clear;
   }
+
+  /// Whether tile [ch] has a water surface (open or around a dock).
+  static bool isWater(String ch) => ch == Tile.water || ch == Tile.fishing;
 
   /// Flat ground and decor lying on (or over) the water: never mirrored
   /// as a shore prop (§ 1.6). Plain ground only leaves the short bank lip;

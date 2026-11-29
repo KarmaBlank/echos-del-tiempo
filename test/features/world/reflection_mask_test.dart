@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:echos_del_tiempo/core/settings/graphics.dart';
 import 'package:echos_del_tiempo/features/world/presentation/map/tile_painter.dart';
 import 'package:echos_del_tiempo/features/world/presentation/map/water_reflection_layer.dart';
 import 'package:echos_del_tiempo/game_engine/models/game_map.dart';
@@ -10,8 +11,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'reflection_scene.dart';
 
-/// docs/specs/water_reflections.md § 1.6: reflections only on open water;
-/// docks and flat ground are never mirrored.
+/// docs/specs/water_reflections.md § 1.6: dock water reflects like the
+/// lake, its planks never do; docks and flat ground are never mirrored.
 void main() {
   // 12 × 10: land rows 0-3 (a tree and a lamp on the shore), a fishing
   // dock at (5, 4) on the first water row, water rows 4-9.
@@ -58,19 +59,49 @@ void main() {
     rec.endRecording().dispose();
   }
 
+  /// Whether pixel (x, y) is dock wood.
+  bool wood(GameMap map, int x, int y) =>
+      map.tileAt(x ~/ 16, y ~/ 16) == Tile.fishing &&
+      TilePainter.dockPlanks.contains(Offset(x % 16 + 0.5, y % 16 + 0.5));
+
+  /// The same lake with open water instead of the dock.
+  GameMap openLake() {
+    final m = dockLake();
+    return GameMap(
+        width: m.width,
+        height: m.height,
+        rows: [for (final r in m.rows) r.replaceAll(Tile.fishing, Tile.water)],
+        theme: m.theme,
+        spawn: m.spawn,
+        lobby: true);
+  }
+
   /// Draws the reflection pass only (no tiles, no sky) and returns its
   /// RGBA bytes.
   Future<ByteData> pass(WidgetTester tester, GameMap map,
-      List<ReflectedActor> actors, WaterReflectionLayer layer) async {
+      List<ReflectedActor> actors, WaterReflectionLayer layer,
+      {bool sky = false,
+      double t = 0,
+      double darkness = 0,
+      bool lights = false}) async {
     final rec = ui.PictureRecorder();
-    layer.draw(Canvas(rec), map, view,
-        t: 0,
-        darkness: 0,
-        cover: 0,
+    final c = Canvas(rec);
+    layer.draw(c, map, view,
+        t: t,
+        darkness: darkness,
+        cover: sky ? 0.8 : 0,
         field: const Size(192, 160),
         actors: actors,
         roofed: (_, __) => false,
-        sky: false);
+        sky: sky);
+    if (lights) {
+      layer.drawLights(c, view,
+          lights: const [
+            (x: 5 * 16 + 8.0, y: 4 * 16 - 2.0, color: Color(0xFFFFD9A0)),
+          ],
+          t: t,
+          darkness: darkness);
+    }
     final pic = rec.endRecording();
     final img = pic.toImageSync(192, 160);
     pic.dispose();
@@ -92,19 +123,19 @@ void main() {
             Rect.fromLTWH(x - 6, y - 24, 12, 24), Paint()..color = magenta),
       );
 
-  test('the mask is open water only: a fishing dock is not water', () {
+  test('the water of a dock tile is the same water as the lake', () {
     final map = dockLake();
     final layer = reflectionLayer(TilePainter());
     build(layer, map);
-    expect(layer.kindAt(5, 4), WaterKind.none);
+    expect(layer.kindAt(5, 4), WaterKind.clear);
     expect(layer.kindAt(4, 4), WaterKind.clear);
     expect(layer.kindAt(5, 5), WaterKind.clear);
     expect(layer.kindAt(5, 3), WaterKind.none);
-    expect(layer.reflectsSky(5 * 16 + 8, 4 * 16 + 8), isFalse);
+    expect(layer.reflectsSky(5 * 16 + 8, 4 * 16 + 8), isTrue);
     layer.dispose();
   });
 
-  testWidgets('no reflection pixel lands on the dock or the shore',
+  testWidgets('no reflection pixel lands on the wood or the shore',
       (tester) async {
     final map = dockLake();
     final layer = reflectionLayer(TilePainter());
@@ -116,7 +147,7 @@ void main() {
       for (var x = 0; x < 192; x++) {
         final a = alphaAt(d, x, y);
         final ch = map.tileAt(x ~/ 16, y ~/ 16);
-        if (ch != Tile.water) {
+        if (!ReflectionRules.isWater(ch) || wood(map, x, y)) {
           expect(a, 0, reason: 'reflection at ($x, $y) on $ch');
         } else if (a > 0) {
           water++;
@@ -126,6 +157,71 @@ void main() {
     expect(water, greaterThan(0));
     expect(layer.lastActors, 2);
     layer.dispose();
+  });
+
+  for (final level in [ReflectionLevel.high, ReflectionLevel.low]) {
+    for (final dark in [0.0, 0.5, 1.0]) {
+      testWidgets(
+          'dock water matches open water, the wood stays clean '
+          '(${level.name}, darkness $dark)', (tester) async {
+        final actors = [
+          block(5 * 16 + 8, 4 * 16 - 1),
+          block(5 * 16 + 8, 4 * 16 + 10),
+        ];
+        Future<ByteData> shot(GameMap map) async {
+          final layer = reflectionLayer(TilePainter())..level = level;
+          final d = await pass(tester, map, actors, layer,
+              sky: true, t: 1.7, darkness: dark, lights: true);
+          layer.dispose();
+          return d;
+        }
+
+        final map = dockLake();
+        final dock = await shot(map), open = await shot(openLake());
+        for (var y = 0; y < 160; y++) {
+          for (var x = 0; x < 192; x++) {
+            final o = (y * 192 + x) * 4;
+            if (wood(map, x, y)) {
+              expect(dock.getUint32(o), 0, reason: 'wood ($x, $y)');
+            } else {
+              expect(dock.getUint32(o), open.getUint32(o),
+                  reason: 'water ($x, $y)');
+            }
+          }
+        }
+      });
+    }
+  }
+
+  testWidgets('a dock tile is painted on the same animated water',
+      (tester) async {
+    Future<ByteData> tile(String ch, double t) async {
+      final img = record(16, 16, (c) => TilePainter().draw(
+          c, ch, 0, 0, 'pradera', 5, 4,
+          t: t, gateOpen: false, lobby: true, at: (_, __) => Tile.water));
+      late ByteData d;
+      await tester.runAsync(() async =>
+          d = (await img.toByteData(format: ui.ImageByteFormat.rawRgba))!);
+      img.dispose();
+      return d;
+    }
+
+    for (final t in [0.0, 250.0, 500.0, 750.0]) {
+      final dock = await tile(Tile.fishing, t);
+      final lake = await tile(Tile.water, t);
+      for (var y = 0; y < 16; y++) {
+        for (var x = 0; x < 16; x++) {
+          // Below the planks only the float and its foam differ.
+          if (y >= 10 && x >= 5 && x < 11) continue;
+          if (TilePainter.dockPlanks.contains(Offset(x + 0.5, y + 0.5))) {
+            continue;
+          }
+          final o = (y * 16 + x) * 4;
+          expect(dock.getUint32(o), lake.getUint32(o),
+              reason: 'pixel ($x, $y) at $t');
+        }
+      }
+    }
   });
 
   test('a dock tile is never mirrored as a shore prop', () {
@@ -152,20 +248,20 @@ void main() {
     layer.dispose();
   });
 
-  testWidgets('a player on the dock reflects without the plank',
+  testWidgets('a player on the dock reflects in the water, never on the wood',
       (tester) async {
     final map = dockLake();
     final layer = reflectionLayer(TilePainter());
     const fx = 5 * 16 + 8.0, fy = 4 * 16 + 10.0;
     final d = await pass(tester, map, [block(fx, fy)], layer);
-    // The water line is the first open water below the dock.
+    // The water line is under their feet, covered by the wood.
     final line = ReflectionRules.actorLine(fx, fy, layer.kindAt);
     expect(line, isNotNull);
-    expect(line!.$1, 5 * 16.0);
-    // Nothing drawn on the dock tile.
+    expect(line!.$1, fy);
+    // Nothing drawn on the planks.
     for (var y = 4 * 16; y < 5 * 16; y++) {
       for (var x = 5 * 16; x < 6 * 16; x++) {
-        expect(alphaAt(d, x, y), 0);
+        if (wood(map, x, y)) expect(alphaAt(d, x, y), 0);
       }
     }
     // Under it only the mirrored player (magenta, tinted), never wood.
