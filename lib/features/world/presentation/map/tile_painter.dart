@@ -993,6 +993,11 @@ class TilePainter {
     if (h % 4 == 0) _rect(c, const Color(0x33000000), px + 10, py + 9, 3, 2);
   }
 
+  /// A tree of [themeId] without its ground (town trees, cozy_life.md
+  /// § 3.1).
+  void tree(Canvas c, String themeId, double px, double py, int h) =>
+      _tree(c, mapTheme(themeId), px, py, h, themeId);
+
   /// Procedural tree of [themeId]'s biome, if the atlas has one.
   bool _vegTree(Canvas c, String themeId, double px, double py, int h) {
     final v = vegetation?.tree(themeId, h);

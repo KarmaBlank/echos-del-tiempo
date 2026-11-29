@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../../game_engine/data/cozy_catalog.dart' show kFarmDecos;
+import '../../../../game_engine/rules/tree_rules.dart';
 import '../../../../game_engine/rules/cozy_rules.dart';
 
 import '../../../../app/design/design.dart';
@@ -17,7 +18,7 @@ import 'item_source_text.dart';
 import 'town_piece_preview.dart';
 
 /// Filtro de la paleta (town_editor.md § 1.2).
-enum TownPieceCategory { farm, water, home, light }
+enum TownPieceCategory { farm, tree, water, home, light }
 
 /// Una pieza de la paleta: qué se pone, cuánto ocupa y si se puede pagar.
 class TownPiece {
@@ -94,7 +95,8 @@ class TownBuildPalette extends StatefulWidget {
             : null;
     List<String> decorFlags(String id) => [
           if (id == 'lamp') s.t('ui.town.edit.flag_light'),
-          if (id == 'fence') s.t('ui.town.edit.flag_blocks'),
+          if (id == 'fence' || TreeRules.treeBiome(id) != null)
+            s.t('ui.town.edit.flag_blocks'),
           if (id == 'fence_gate') s.t('ui.town.edit.flag_passable'),
           if (id == 'stone_path') s.t('ui.town.edit.flag_walkable'),
         ];
@@ -183,14 +185,26 @@ class TownBuildPalette extends StatefulWidget {
       for (final d in kFarmDecos.values)
         TownPiece(
           id: d.id,
-          category: TownPieceCategory.farm,
+          category: d.treeBiome == null
+              ? TownPieceCategory.farm
+              : TownPieceCategory.tree,
           name: s.t('ui.town.decor.${d.id}.name'),
           w: 1,
           h: 1,
-          detail: s.t('ui.town.decor.${d.id}.info'),
-          cost: gold(CozyRules.decorCost(d.id)),
+          detail: s.t(d.treeBiome == null
+              ? 'ui.town.decor.${d.id}.info'
+              : 'ui.town.decor.tree.info'),
+          cost: d.treeBiome == null
+              ? gold(CozyRules.decorCost(d.id))
+              : s.t('ui.town.edit.tree_seed_cost', {
+                  'n': p?.life.farm.treeSeedCount(d.treeBiome!) ?? 0,
+                }),
           flags: decorFlags(d.id),
-          why: cantPay(CozyRules.decorCost(d.id)),
+          why: d.treeBiome == null
+              ? cantPay(CozyRules.decorCost(d.id))
+              : (p?.life.farm.treeSeedCount(d.treeBiome!) ?? 0) > 0
+                  ? null
+                  : s.t('ui.town.edit.missing_tree_seed'),
         ),
       TownPiece(
         id: kFaroId,
@@ -223,6 +237,7 @@ class _TownBuildPaletteState extends State<TownBuildPalette> {
   static String _catKey(TownPieceCategory? c) => switch (c) {
         null => 'ui.town.edit.cat_all',
         TownPieceCategory.farm => 'ui.town.edit.cat_farm',
+        TownPieceCategory.tree => 'ui.town.edit.cat_tree',
         TownPieceCategory.water => 'ui.town.edit.cat_water',
         TownPieceCategory.home => 'ui.town.edit.cat_home',
         TownPieceCategory.light => 'ui.town.edit.cat_light',
@@ -230,6 +245,7 @@ class _TownBuildPaletteState extends State<TownBuildPalette> {
 
   static Color _catColor(TownPieceCategory c) => switch (c) {
         TownPieceCategory.farm => DsColors.success,
+        TownPieceCategory.tree => DsColors.success,
         TownPieceCategory.water => DsColors.mp,
         TownPieceCategory.home => DsColors.warning,
         TownPieceCategory.light => DsColors.reward,

@@ -259,6 +259,8 @@ String localGoodsName(LootDrop d) {
     'crop' => parseCropKey(id)?.$1.text ?? id,
     'seed' => kCrops[id]?.seedText ?? id,
     'wseed' => kWeaponSeedNames[id] ?? id,
+    'tseed' =>
+      CatalogText.of('ui.town.decor.tree_$id.seed', 'Semilla de árbol'),
     'bait' =>
       CatalogText.of('data.materials.bait.$id.name', kBaits[id]?.name ?? id),
     'fert' => kFertilizers[id]?.text ?? id,

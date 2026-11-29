@@ -72,11 +72,12 @@ class ForageAction extends SessionAction {
 }
 
 /// What a [CozyAction] does (cozy_life.md, protocol 91).
-enum CozyOp { search, raftDeco, compost }
+/// Append only (travels by index); `chop` / `buyAxe`: protocol 111.
+enum CozyOp { search, raftDeco, compost, chop, buyAxe }
 
 /// `cozy` (protocol 91, cozy_life.md): search the tree at ([x], [y]) of
 /// the biome exterior, buy / toggle raft decoration [id] or prepare the
-/// compost recipe [id].
+/// compost recipe [id]; cut what stands at ([x], [y]) or buy the axe.
 class CozyAction extends SessionAction {
   final CozyOp op;
   final String? id;

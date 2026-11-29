@@ -104,6 +104,7 @@ import '../data/mine_catalog.dart';
 import '../data/smithing_catalog.dart';
 import 'sky_rules.dart';
 import 'town_plan.dart';
+import 'tree_rules.dart';
 import 'town_rules.dart';
 import 'biome_rules.dart';
 import 'map_discovery_rules.dart';
@@ -595,7 +596,9 @@ class SessionEngine {
       // Exterior de bioma (overworld_biomes.md § 2): el grupo viajó.
       if (biomeLayout(s.place) case final lay?) {
         return MapGenerator.biome(
-            lay, BiomeRules.picked(s.town, lay.id, s.time));
+            lay,
+            BiomeRules.picked(s.town, lay.id, s.time),
+            s.town.felled[lay.id]);
       }
       // Shop interior (player_shop.md § 6).
       if (ShopInteriorRules.isShop(s.place)) return ShopInteriorRules.map();

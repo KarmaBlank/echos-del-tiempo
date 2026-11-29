@@ -335,7 +335,7 @@ class LootPainter {
         _rect(c, const Color(0xFF636E72), -3, -5, 6, 5);
         _rect(c, const Color(0xFFB2BEC3), -2, -4, 2, 2);
         _rect(c, const Color(0xFFE17055), 1, -3, 1, 1);
-      case 'crop' || 'seed' || 'wseed':
+      case 'crop' || 'seed' || 'wseed' || 'tseed':
         _rect(c, const Color(0xFF6AB04C), 0, -7, 1, 4);
         _rect(c, const Color(0xFFBADC58), -2, -6, 2, 1);
         _rect(c, const Color(0xFFE58E26), -2, -3, 4, 3);

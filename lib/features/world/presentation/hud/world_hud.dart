@@ -463,7 +463,8 @@ class WorldHud extends StatelessWidget {
                             ],
                             // Herramienta en la mano (v0.49.21): columna
                             // fija bajo el reloj; el aviso sigue abajo.
-                            if (controller.activeTool != null)
+                            if (controller.activeTool != null ||
+                                controller.axeHere)
                               if (view.me?.profile case final prof?) ...[
                                 const SizedBox(height: 4),
                                 ToolHud(controller: controller, profile: prof),

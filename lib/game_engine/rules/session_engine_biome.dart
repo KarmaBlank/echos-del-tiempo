@@ -129,6 +129,7 @@ extension _BiomeOp on _Op {
     final f = lay.forage[spot];
     final cx = (f.x + 0.5) * 16, cy = (f.y + 0.5) * 16;
     if (WorldRules.distance(p.x, p.y, cx, cy) > forageReach) return false;
+    if (TreeRules.isFelled(s.town, biome, f.x, f.y)) return false;
     if (BiomeRules.regrowIn(s.town, biome, spot, s.time) > 0) return false;
     s.town = BiomeRules.pick(s.town, biome, spot, s.time,
         respawn: BiomeRules.respawnOf(f.kind));

@@ -25,7 +25,7 @@ import '../../../../core/settings/graphics.dart';
 import '../../../../game_engine/models/build_wants.dart';
 import '../../../../game_engine/data/town_layout.dart';
 import '../../../../game_engine/data/biomes_catalog.dart'
-    show BiomeNpcDef, biomeLayout, kPueblo;
+    show BiomeNpcDef, biomeLayout, kBiomeBases, kPueblo;
 import '../../../../game_engine/rules/light_shaft_rules.dart';
 import '../../../../game_engine/rules/waystone_rules.dart';
 import 'ambient_life_layer.dart';
@@ -1485,6 +1485,13 @@ class MapGame extends Game {
         if (id == 'lamp') {
           lights.add(Offset(px + 8, py + 3));
           placed.add((dx + ox + 0.5, dy + oy + 0.2));
+        }
+        // Town trees (cozy_life.md § 3.1): their biome's vegetation.
+        if (kFarmDecos[id]?.treeBiome case final biome?) {
+          final theme = kBiomeBases[biome]!.theme;
+          add(py + 15,
+              () => tiles.tree(c, theme, px, py, TilePainter.tileHash(dx, dy)));
+          continue;
         }
         final im = !kFarmDecos.containsKey(id)
             ? null

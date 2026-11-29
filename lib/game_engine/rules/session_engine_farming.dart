@@ -1022,7 +1022,7 @@ extension _FarmingOp on _Op {
         final x = a.x, y = a.y;
         if (!_mayEdit(p) || x == null || y == null) return false;
         final r = CozyRules.placeDecor(p.profile, s.town, a.id!, x, y);
-        if (r == null) return false;
+        if (r == null || _onTree(r.$2)) return false;
         s.town = r.$2;
         _profileChange(p, r.$1);
         return true;
@@ -1030,14 +1030,28 @@ extension _FarmingOp on _Op {
         final x = a.x, y = a.y;
         if (!_mayEdit(p) || x == null || y == null) return false;
         final r = CozyRules.moveDecor(s.town, a.target!, x, y);
-        if (r == null) return false;
+        if (r == null || _onTree(r)) return false;
         s.town = r;
         return true;
       case TownOp.remove when TownState.parseDecorId(a.target) != null:
         if (!_mayEdit(p)) return false;
         final r = CozyRules.removeDecor(s.town, a.target!);
         if (r == null) return false;
+        // A town tree gives its seed back (cozy_life.md § 3.1).
+        final at = TownState.parseDecorId(a.target);
+        final biome = TreeRules.treeBiome(s.town.decor
+            .where((d) => (d.$2, d.$3) == at)
+            .firstOrNull
+            ?.$1);
         s.town = r;
+        if (biome != null) {
+          final life = p.profile.life;
+          _profileChange(
+              p,
+              p.profile.copyWith(
+                  life: life.copyWith(
+                      farm: life.farm.addTreeSeed(biome, 1))));
+        }
         return true;
       case TownOp.place when a.id == kFaroId:
         final x = a.x, y = a.y;

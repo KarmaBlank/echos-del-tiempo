@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/design/design.dart';
 import '../../../../game_engine/data/biomes_catalog.dart';
+import '../../../../game_engine/rules/tree_rules.dart';
 import '../../../../game_engine/data/fishing_catalog.dart';
 import '../../../../game_engine/models/world_save.dart';
 import '../../../../game_engine/rules/town_plan.dart';
@@ -231,7 +232,11 @@ class TownEditOverlay extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             DsSectionHeader(s.t('ui.town.decor.${id ?? 'fence'}.name')),
-            Text(s.t('ui.town.decor.text'), style: DsText.detail()),
+            Text(
+                s.t(TreeRules.treeBiome(id) != null
+                    ? 'ui.town.decor.tree.text'
+                    : 'ui.town.decor.text'),
+                style: DsText.detail()),
             Text(s.t('ui.town.edit.click_options'), style: DsText.detail()),
           ]);
     }
@@ -399,7 +404,9 @@ class TownEditOverlay extends StatelessWidget {
                 : s.t('ui.town.edit.lamp')),
             Text(
                 decorId != null
-                    ? s.t('ui.town.decor.text')
+                    ? s.t(TreeRules.treeBiome(decorId) != null
+                        ? 'ui.town.decor.tree.text'
+                        : 'ui.town.decor.text')
                     : s.t('ui.town.edit.lamp_text'),
                 key: const ValueKey('town-edit-info'), style: DsText.detail()),
             SizedBox(height: DsSpace.xs),

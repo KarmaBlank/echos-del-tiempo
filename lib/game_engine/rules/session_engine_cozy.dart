@@ -10,6 +10,16 @@ extension _CozyOp on _Op {
       case CozyOp.search:
         final x = a.x, y = a.y;
         return x != null && y != null && _search(p, x, y);
+      case CozyOp.chop:
+        final x = a.x, y = a.y;
+        return x != null && y != null && _chop(p, x, y);
+      case CozyOp.buyAxe:
+        if ((s.place ?? kPueblo) != kPueblo) return false;
+        final next = TreeRules.buyAxe(p.profile);
+        if (next == null) return false;
+        _profileChange(p, next);
+        say('${p.name} compró un hacha.');
+        return true;
       case CozyOp.raftDeco:
         final id = a.id;
         if (id == null) return false;
@@ -91,6 +101,44 @@ extension _CozyOp on _Op {
     final lvl1 = FarmingRules.level(p.profile);
     if (lvl1 > lvl0) say('${p.name} subió Granjero a nivel $lvl1.');
     return true;
+  }
+
+  /// Cut the loose tree or bush at ([x], [y]) (cozy_life.md § 3.1): gone
+  /// for everyone, for good.
+  bool _chop(SessionPlayer p, int x, int y) {
+    final lay = biomeLayout(s.place);
+    if (lay == null || !p.profile.life.farm.axe) return false;
+    final what = TreeRules.choppable(s.town, lay, x, y);
+    if (what == null) return false;
+    final cx = (x + 0.5) * 16, cy = (y + 0.5) * 16;
+    if (WorldRules.distance(p.x, p.y, cx, cy) > _BiomeOp.forageReach + 4) {
+      return false;
+    }
+    s.town = TreeRules.fell(s.town, lay.id, x, y);
+    final lvl0 = FarmingRules.level(p.profile);
+    final life = p.profile.life;
+    final farm =
+        life.farm.copyWith(xp: life.farm.xp + TreeRules.t.i('chopXp'));
+    _profileChange(p, p.profile.copyWith(life: life.copyWith(farm: farm)),
+        gain: true);
+    final n = TreeRules.seedsOf(what, _rand());
+    if (n > 0) _spill(p, [GoodsRules.tseed(lay.id, n)], cx, cy);
+    final lvl1 = FarmingRules.level(p.profile);
+    if (lvl1 > lvl0) say('${p.name} subió Granjero a nivel $lvl1.');
+    return true;
+  }
+
+  /// A solid town tree of [next] would stand on a player.
+  bool _onTree(TownState next) {
+    final solid = MapGenerator.fenceSolids(next)
+        .difference(MapGenerator.fenceSolids(s.town));
+    final (ox, oy) = next.origin;
+    return (s.place ?? kPueblo) == kPueblo &&
+        players.any((q) => solid.any((c) =>
+            (q.x - (c.$1 + ox + 0.5) * 16).abs() < 16 &&
+            (q.y - (c.$2 + oy + 0.5) * 16).abs() < 16 &&
+            next.decor.any((d) =>
+                (d.$2, d.$3) == c && TreeRules.treeBiome(d.$1) != null)));
   }
 
   String? _pickSeed(Map<String, double> pool) {

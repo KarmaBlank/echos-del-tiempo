@@ -53,6 +53,7 @@ class TownState {
       this.waystones = const {},
       this.layoutVersion = 0,
       this.discovery = const {},
+      this.felled = const {},
       this.lights = const [],
       this.decor = const [],
       this.sky = const SkyState(),
@@ -179,6 +180,10 @@ class TownState {
   /// § 11.4): biome id → `w,h,base64` cell bits. JSON `md`.
   final Map<String, String> discovery;
 
+  /// Trees and bushes cut with the axe (cozy_life.md § 3.1): biome id →
+  /// base64, one bit per tile. JSON `fl`.
+  final Map<String, String> felled;
+
   /// Especies del lago del pueblo (fishing.md § 2.1); `null` = las de la
   /// zona 1 (`kTownLakeDefault`). Valen para todos los lagos.
   final List<String>? lake;
@@ -280,6 +285,7 @@ class TownState {
     Set<String>? waystones,
     int? layoutVersion,
     Map<String, String>? discovery,
+    Map<String, String>? felled,
     Map<String, ResidentState>? residents,
     Map<String, int>? daily,
     Map<String, NpcBond>? bonds,
@@ -303,6 +309,7 @@ class TownState {
         waystones: waystones ?? this.waystones,
         layoutVersion: layoutVersion ?? this.layoutVersion,
         discovery: discovery ?? this.discovery,
+        felled: felled ?? this.felled,
         residents: residents ?? this.residents,
         daily: daily ?? this.daily,
         bonds: bonds ?? this.bonds,
@@ -335,6 +342,10 @@ class TownState {
           'md': discovery
         else if (!allMaps && place != null && discovery.containsKey(place))
           'md': {place: discovery[place]},
+        if (allMaps && felled.isNotEmpty)
+          'fl': felled
+        else if (!allMaps && place != null && felled.containsKey(place))
+          'fl': {place: felled[place]},
         if (marks.isNotEmpty)
           'marks': {
             for (final e in marks.entries) e.key: [e.value.$1, e.value.$2]
@@ -441,6 +452,12 @@ class TownState {
       discovery: raw['md'] is Map
           ? {
               for (final e in (raw['md'] as Map).entries)
+                if (e.value is String) '${e.key}': e.value as String,
+            }
+          : const {},
+      felled: raw['fl'] is Map
+          ? {
+              for (final e in (raw['fl'] as Map).entries)
                 if (e.value is String) '${e.key}': e.value as String,
             }
           : const {},

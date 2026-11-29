@@ -303,6 +303,7 @@ items:
   vida_cana_roble: { idle: items/vida_cana_roble.png, size: [16, 16] }
   vida_cana_runica: { idle: items/vida_cana_runica.png, size: [16, 16] }
   vida_cana_eco: { idle: items/vida_cana_eco.png, size: [16, 16] }
+  vida_hacha: { idle: items/vida_hacha.png, size: [16, 16] }
   vida_azada_rama: { idle: items/vida_azada_rama.png, size: [16, 16] }
   vida_azada_hierro: { idle: items/vida_azada_hierro.png, size: [16, 16] }
   vida_azada_runica: { idle: items/vida_azada_runica.png, size: [16, 16] }

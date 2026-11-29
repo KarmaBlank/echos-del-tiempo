@@ -1,7 +1,7 @@
 import '../data/animals_catalog.dart' show RanchTool;
 import '../data/cooking_catalog.dart';
 import 'farm_animal.dart' show parseAnimalGoodsKey;
-import '../data/cozy_catalog.dart' show kCompostRecipes;
+import '../data/cozy_catalog.dart' show kCompostRecipes, kTreeBiomes;
 import '../data/farming_catalog.dart';
 import '../data/life_tree_catalog.dart';
 import '../data/profession_gear_catalog.dart' show kRegrowItem, kWeaponSeeds;
@@ -35,7 +35,13 @@ class FarmSkills {
     Map<String, int> goods = const {},
     List<String> rtools = const [],
     int hay = 0,
-  })  : goods = Map.unmodifiable({
+    this.axe = false,
+    Map<String, int> treeSeeds = const {},
+  })  : treeSeeds = Map.unmodifiable({
+          for (final e in treeSeeds.entries)
+            if (e.value > 0 && kTreeBiomes.contains(e.key)) e.key: e.value,
+        }),
+        goods = Map.unmodifiable({
           for (final e in goods.entries)
             if (e.value > 0 && parseAnimalGoodsKey(e.key) != null)
               e.key: e.value,
@@ -120,6 +126,16 @@ class FarmSkills {
 
   /// Hay bales in the bag. JSON `hy`.
   final int hay;
+
+  /// Owns the axe (cozy_life.md § 3.1). JSON `ax`.
+  final bool axe;
+
+  /// Tree seeds: biome id → count. JSON `ts`.
+  final Map<String, int> treeSeeds;
+
+  int treeSeedCount(String biome) => treeSeeds[biome] ?? 0;
+  FarmSkills addTreeSeed(String biome, int n) => copyWith(
+      treeSeeds: {...treeSeeds, biome: treeSeedCount(biome) + n});
 
   int goodsCount(String key) => goods[key] ?? 0;
   int get goodsTotal => goods.values.fold(0, (a, b) => a + b);
@@ -211,8 +227,12 @@ class FarmSkills {
     Map<String, int>? goods,
     List<String>? rtools,
     int? hay,
+    bool? axe,
+    Map<String, int>? treeSeeds,
   }) =>
       FarmSkills(
+          axe: axe ?? this.axe,
+          treeSeeds: treeSeeds ?? this.treeSeeds,
           goods: goods ?? this.goods,
           rtools: rtools ?? this.rtools,
           hay: hay ?? this.hay,
@@ -264,6 +284,8 @@ class FarmSkills {
         if (goods.isNotEmpty) 'ag': goods,
         if (rtools.isNotEmpty) 'at': rtools,
         if (hay > 0) 'hy': hay,
+        if (axe) 'ax': 1,
+        if (treeSeeds.isNotEmpty) 'ts': treeSeeds,
       };
 
   /// Tolerante; sin `farm` (saves de antes de v0.23.0) → [initial].
@@ -302,6 +324,8 @@ class FarmSkills {
       goods: m(raw['ag']),
       rtools: l(raw['at']),
       hay: n(raw['hy']),
+      axe: n(raw['ax']) > 0,
+      treeSeeds: m(raw['ts']),
     );
   }
 
@@ -332,7 +356,9 @@ class FarmSkills {
       _mapEq(other.wseeds, wseeds) &&
       _mapEq(other.goods, goods) &&
       other.rtools.join(',') == rtools.join(',') &&
-      other.hay == hay;
+      other.hay == hay &&
+      other.axe == axe &&
+      _mapEq(other.treeSeeds, treeSeeds);
 
   @override
   int get hashCode => Object.hash(xp, hoe, can, seeds.length, crops.length);

@@ -9,6 +9,7 @@ import '../models/player_profile.dart';
 import '../models/world_save.dart';
 import 'autotile.dart';
 import 'biome_regions.dart' show BiomeLayout;
+import 'town_plan.dart';
 import 'town_rules.dart';
 import 'wild_loot_rules.dart';
 
@@ -99,17 +100,26 @@ abstract final class CozyRules {
   // ---------------- farm decorations (§ 2) ----------------
 
   static int decorCost(String id) {
-    final d = kFarmDecos[id];
-    return d == null ? 0 : t.i(d.costKey);
+    final k = kFarmDecos[id]?.costKey;
+    return k == null ? 0 : t.i(k);
   }
 
   /// Why a decoration can't go on base-town tile ([x], [y]) (`null` =
   /// ok). Same spots as a lighthouse, and not on another decoration.
-  static String? decorError(TownState s, int x, int y, {(int, int)? ignore}) {
+  /// A tree ([id]) is solid: only on grass, never in front of a door
+  /// (§ 3.1).
+  static String? decorError(TownState s, int x, int y,
+      {(int, int)? ignore, String? id}) {
     if (s.decor.any((d) => (d.$2, d.$3) != ignore && d.$2 == x && d.$3 == y)) {
       return 'Ya hay una decoración';
     }
-    return TownRules.lightError(s, x, y);
+    final e = TownRules.lightError(s, x, y, ignore: ignore);
+    if (e != null || kFarmDecos[id]?.treeBiome == null) return e;
+    if (TownPlan.doorClearance(s).contains((x, y))) return 'Tapa una entrada';
+    final (ox, oy) = s.origin;
+    return TownPlan.of(s).at(x + ox, y + oy) == Tile.grass
+        ? null
+        : 'Los árboles van en el pasto';
   }
 
   /// Buy and place [id] on map tile ([mx], [my]).
@@ -117,7 +127,15 @@ abstract final class CozyRules {
       PlayerProfile p, TownState s, String id, int mx, int my) {
     if (!kFarmDecos.containsKey(id)) return null;
     final (ox, oy) = s.origin;
-    if (decorError(s, mx - ox, my - oy) != null) return null;
+    if (decorError(s, mx - ox, my - oy, id: id) != null) return null;
+    if (kFarmDecos[id]!.treeBiome case final biome?) {
+      final farm = p.life.farm;
+      if (farm.treeSeedCount(biome) < 1) return null;
+      return (
+        p.copyWith(life: p.life.copyWith(farm: farm.addTreeSeed(biome, -1))),
+        s.copyWith(decor: [...s.decor, (id, mx - ox, my - oy)]),
+      );
+    }
     final cost = decorCost(id);
     if (p.credits < cost) return null;
     return (
@@ -133,7 +151,10 @@ abstract final class CozyRules {
     if (i < 0) return null;
     final (ox, oy) = s.origin;
     final to = (mx - ox, my - oy);
-    if (decorError(s, to.$1, to.$2, ignore: from) != null) return null;
+    if (decorError(s, to.$1, to.$2, ignore: from, id: s.decor[i].$1) !=
+        null) {
+      return null;
+    }
     return s.copyWith(decor: [
       for (var j = 0; j < s.decor.length; j++)
         j == i ? (s.decor[j].$1, to.$1, to.$2) : s.decor[j],

@@ -1094,6 +1094,12 @@ const Map<String, TuningDef> kTuningDefaults = {
     'searchNestChance': 0.12,
     'searchRecipeChance': 0.05,
     'searchXp': 3,
+    // Axe (cozy_life.md § 3.1): price, hold (s), XP per cut and seeds.
+    'axeCost': 150,
+    'chopSec': 1,
+    'chopXp': 2,
+    'treeSeedPerTree': 1,
+    'bushTreeSeedChance': 0.25,
     // Share of exterior trees that can be searched each day (seeded by
     // biome + day; the rest show no prompt).
     'treeSearchFraction': 0.33,
