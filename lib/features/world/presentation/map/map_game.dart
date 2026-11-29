@@ -300,6 +300,29 @@ class MapGame extends Game {
   /// sobre las luciérnagas llegan hasta su radio (lighting.md § 3.4).
   static const _lampReach = 12 * ts;
 
+  /// How town decoration [id] at town tile ([dx], [dy]) is drawn with its
+  /// corner at ([px], [py]) px (on the map and mirrored on the shore);
+  /// `null` = unknown id or no sprite.
+  void Function(Canvas)? _decorArt(
+      String id, int dx, int dy, double px, double py) {
+    final def = kFarmDecos[id];
+    if (def == null) return null;
+    // Town trees (cozy_life.md § 3.1): their biome's vegetation.
+    if (def.treeBiome case final biome?) {
+      final theme = kBiomeBases[biome]!.theme;
+      return (c) =>
+          tiles.tree(c, theme, px, py, TilePainter.tileHash(dx, dy));
+    }
+    final im =
+        sprites.lifeIcon(CozyRules.decorSprite(id, dx, dy, _fences), '');
+    if (im == null) return null;
+    return (c) => c.drawImageRect(
+        im,
+        Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()),
+        Rect.fromLTWH(px, py, ts, ts),
+        SpriteCatalog.pixelPaint());
+  }
+
   /// Fence cells of the town decor list last drawn (autotile lookups).
   List<(String, int, int)>? _fenceOf;
   Set<(int, int)> _fences = const {};
@@ -1527,25 +1550,9 @@ class MapGame extends Game {
           lights.add(Offset(px + 8, py + 3));
           placed.add((dx + ox + 0.5, dy + oy + 0.2));
         }
-        // Town trees (cozy_life.md § 3.1): their biome's vegetation.
-        if (kFarmDecos[id]?.treeBiome case final biome?) {
-          final theme = kBiomeBases[biome]!.theme;
-          add(py + 15,
-              () => tiles.tree(c, theme, px, py, TilePainter.tileHash(dx, dy)));
-          continue;
-        }
-        final im = !kFarmDecos.containsKey(id)
-            ? null
-            : sprites.lifeIcon(
-                CozyRules.decorSprite(id, dx, dy, _fences), '');
-        if (im == null) continue;
-        add(
-            py + 14,
-            () => c.drawImageRect(
-                im,
-                Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()),
-                Rect.fromLTWH(px, py, ts, ts),
-                SpriteCatalog.pixelPaint()));
+        final art = _decorArt(id, dx, dy, px, py);
+        if (art == null) continue;
+        add(py + (kFarmDecos[id]?.treeBiome == null ? 14 : 15), () => art(c));
       }
     }
 
@@ -1831,9 +1838,18 @@ class MapGame extends Game {
       final rdark = outdoor ? SkyRules.darkness(s.town.sky) : 1.0;
       final rsky = skyOpen && !darkMap;
       final (ox, oy) = map.townOrigin;
-      final lamps = map.lobby && map.place == null
-          ? [for (final (fx, fy) in s.town.lights) (fx + ox, fy + oy)]
-          : const <(int, int)>[];
+      final inTown = map.lobby && map.place == null;
+      // Lamps and decorations are drawn over the map: the shore needs them
+      // apart (§ 1.2). Only asked for when it is rebuilt.
+      ShoreProps shoreProps() => {
+            for (final (fx, fy) in s.town.lights)
+              (fx + ox, fy + oy): (cc) =>
+                  tiles.faro(cc, (fx + ox) * ts, (fy + oy) * ts, 0, lit: false),
+            for (final (id, dx, dy) in s.town.decor)
+              if (_decorArt(id, dx, dy, (dx + ox) * ts, (dy + oy) * ts)
+                  case final art?)
+                (dx + ox, dy + oy): art,
+          };
       reflections.draw(c, map, worldView,
           t: reduceMotion ? 0.0 : t / 1000,
           darkness: rdark,
@@ -1846,8 +1862,8 @@ class MapGame extends Game {
           roofed: (x, y) =>
               !skyOpen || darkMap || (rlay?.isIndoor(x, y) ?? false),
           sky: rsky,
-          lamps: lamps,
-          lampsKey: map.place == null ? s.town.lights : null);
+          props: inTown ? shoreProps : null,
+          propsKey: inTown ? (s.town.lights, s.town.decor) : null);
     }
     ents.sort((a, b) {
       final c = a.$1.compareTo(b.$1);

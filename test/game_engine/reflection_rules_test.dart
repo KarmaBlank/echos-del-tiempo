@@ -66,26 +66,18 @@ void main() {
     expect(ReflectionRules.anchor(40, (3 - reach - 1) * 16 + 4, at), isNull);
   });
 
-  test('actor fade: 1 at the edge, smooth and monotonic down to 0', () {
-    final far = r.d('reflActorReach') + r.d('reflActorFadeTiles');
-    expect(ReflectionRules.actorFade(0), 1);
-    expect(ReflectionRules.actorFade(far), 0);
-    expect(ReflectionRules.actorFade(far + 3), 0);
-    var prev = 1.0;
-    for (var g = 0.0; g <= far + 0.5; g += 1 / 16) {
-      final a = ReflectionRules.actorFade(g);
-      expect(a, lessThanOrEqualTo(prev));
-      expect(prev - a, lessThan(0.15), reason: 'no pop at gap $g');
-      prev = a;
-    }
-    // Continuous foot position: walking 1 px never jumps the opacity.
-    WaterKind at(int x, int y) => y >= 3 ? WaterKind.clear : WaterKind.none;
-    double fadeAt(double y) => ReflectionRules.actorLine(40, y, at)?.$2 ?? 0;
-    for (var y = 0.0; y < 47; y += 1) {
-      expect((fadeAt(y + 1) - fadeAt(y)).abs(), lessThan(0.15));
-      expect(fadeAt(y + 1), greaterThanOrEqualTo(fadeAt(y)));
-    }
-    expect(fadeAt(48), 1);
+  test('actor line: nearest water under the body, up to its height', () {
+    final len = r.d('reflActorLen');
+    // Water from row 10 (y 160) in columns >= 3.
+    WaterKind at(int x, int y) =>
+        x >= 3 && y >= 10 ? WaterKind.clear : WaterKind.none;
+    expect(ReflectionRules.actorLine(56, 159, at), 160);
+    expect(ReflectionRules.actorLine(56, 160 - len + 1, at), 160);
+    expect(ReflectionRules.actorLine(56, 160 - len, at), isNull);
+    expect(ReflectionRules.actorLine(56, 170, at), 170, reason: 'afloat');
+    // Beside the water: only if the body overlaps its column.
+    expect(ReflectionRules.actorLine(44, 170, at), 170);
+    expect(ReflectionRules.actorLine(38, 170, at), isNull);
   });
 
   test('actor cap keeps the nearest to the view center', () {
