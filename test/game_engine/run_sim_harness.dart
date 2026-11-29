@@ -44,7 +44,10 @@ class RunSimResult {
 /// takes the first option of each reward row and equips the strongest
 /// weapon. [difficulty] is the run difficulty (§ 8.2).
 RunSimResult simulateRun(String classId, int seed,
-    {int difficulty = 0, void Function(String line)? log, bool trace = false}) {
+    {int difficulty = 0,
+    void Function(String line)? log,
+    void Function(GameSession s)? onSession,
+    bool trace = false}) {
   var lastLog = '';
   final e = SessionEngine(
     battles: BattleEngine(stats: statsCalc, random: mulberry32(seed * 31 + 7)),
@@ -69,6 +72,7 @@ RunSimResult simulateRun(String classId, int seed,
   int? bossFloor;
 
   for (var i = 0; i < 400000; i++) {
+    onSession?.call(s);
     final now = s.players['p0']!.profile.credits;
     if (now > gold) out.goldEarned += now - gold;
     gold = now;

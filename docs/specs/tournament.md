@@ -290,7 +290,13 @@ jugadores, con `breakMult`. Nunca la de los enemigos.
 - **Antes** de tocar el motor se graban peleas de referencia con semilla:
   todas las clases, los tres modos de turno, jefes, invocaciones,
   estados, quiebre, trampas, refuerzos, abandonos y el TUTORIAL. Se
-  guardan los eventos y el JSON del estado después de cada acción.
+  comparan los eventos y el JSON del estado después de cada acción
+  (`battle_reference_test.dart`). El archivo guarda huellas encadenadas,
+  una cada 20 pasos: un cambio en cualquiera se nota.
+- Grabadas con el motor de v0.49.51: 600 peleas al azar (150 por cada
+  `TurnRule`), el TUTORIAL con 1, 2 y 4 personas y 8 partidas de
+  Travesía. Son 117.881 pasos, con los 39 enemigos y 161 de las 162
+  habilidades (falta `ponzonaEco`).
 - La etapa A tiene que dar **exactamente lo mismo**. Si algo cambia, se
   corrige el código; las referencias no se regeneran para que pase.
 - La Travesía usa el mismo motor, así que también entra.
