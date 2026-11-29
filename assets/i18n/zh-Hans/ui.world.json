@@ -480,6 +480,7 @@
     "text": "[E] 放置火把",
     "status": "draft"
   },
+  "ui.world.mine.prompt_collect": "[E] 取走矿石（{n}/{max}）",
   "ui.world.mine.prompt_unload": {
     "text": "[E] 卸下矿车：{name}",
     "status": "draft"

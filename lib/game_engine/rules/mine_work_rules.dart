@@ -727,6 +727,14 @@ abstract final class MineWorkRules {
           if (mines[k]!.cart.phase != CartPhase.mine) (k, mines[k]!.cart)
       ]..sort((a, b) => a.$2.t.compareTo(b.$2.t));
 
+  /// Taking by hand what the cart of [st] has while it is still in the
+  /// mine: it stays there, empty. `null` if it is away or empty.
+  static (MineLevelState, Map<String, int>)? collect(MineLevelState st) {
+    final c = st.cart;
+    if (c.phase != CartPhase.mine || c.total <= 0) return null;
+    return (st.copyWith(cart: c.copyWith(load: const {})), c.load);
+  }
+
   /// Unloading: the cart of [st] (parked in town) rolls back empty. Its
   /// load is returned.
   static (MineLevelState, Map<String, int>)? unload(

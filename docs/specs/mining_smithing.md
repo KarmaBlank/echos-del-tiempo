@@ -285,6 +285,12 @@ junto a la salida), rotulada con mina, nivel y bioma. E la descarga
 (todo al que descarga) y vuelve vacía (`cartBackSec`). Todo lo decide el
 anfitrión; en cooperativo cualquiera descarga.
 
+- **Recoger en la mina** (protocolo 113): frente a la estación del nivel,
+  con la vagoneta ahí y al menos 1 unidad, E (`MineOp.unload` con ese
+  nivel) pasa toda la carga a la bolsa de quien la recoge, sin esperar a
+  que se llene: `[E] Recoger mineral (n/max)`. La vagoneta queda vacía en
+  su lugar, sin viaje. Cualquiera puede; lo que los mineros llevan encima
+  no se toca. Con la vagoneta vacía o de viaje, E abre MINEROS.
 - **Estación chica junto a la salida**: 2 × 1 tiles en (14, 19) del
   pueblo base, pegada al oeste del camino de salida sur (el eje de la
   fuente). Es un lugar fijo tardío (`TownLayout.lateSpots`): reservado

@@ -2369,7 +2369,11 @@ class SessionController extends StateNotifier<SessionView?> {
       case MineTile.station when !mineState.station:
         return _apply(MineAction(MineOp.use, x: x, y: y));
       case MineTile.station:
-        // Built station: the miners panel (§ 1.7).
+        // Built station: what its cart has (§ 1.8); if nothing, the
+        // miners panel (§ 1.7).
+        if (mineCartReady) {
+          return _apply(MineAction(MineOp.unload, id: _s!.place));
+        }
         openMiners();
         return true;
       default:
@@ -2492,6 +2496,9 @@ class SessionController extends StateNotifier<SessionView?> {
     return _tileDist(local.x, local.y, lvl.station.$1, lvl.station.$2) < 30;
   }
 
+  /// The cart of this level is here with something to take (§ 1.8).
+  bool get mineCartReady => MineWorkRules.collect(mineState) != null;
+
   /// Hint in front of the target (prompt line).
   String? mineHint() {
     final lvl = mineLevel;
@@ -2508,6 +2515,12 @@ class SessionController extends StateNotifier<SessionView?> {
     }
     if (c == MineTile.mushroom) return strings.t('ui.world.mine.prompt_mushroom');
     if (c == MineTile.lore) return strings.t('ui.world.mine.prompt_lore');
+    if (c == MineTile.station && mineCartReady) {
+      return strings.t('ui.world.mine.prompt_collect', {
+        'n': mineState.cart.total,
+        'max': MiningRules.t.i('cartCap'),
+      });
+    }
     if (nearMineStation) {
       final base = '${strings.t('ui.world.mine.prompt_open_miners')} · ${strings.t('ui.world.mine.prompt_miners', {
         'n': myMiners,

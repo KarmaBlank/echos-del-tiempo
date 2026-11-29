@@ -363,6 +363,7 @@
   "ui.world.mine.prompt_station": "[E] Armar estación de vagonetas (₵{gold}, {n} lingotes)",
   "ui.world.mine.station_short": "Para la estación faltan ₵{gold} y {n} lingotes de {ingot}",
   "ui.world.mine.prompt_torch": "[E] Poner antorcha",
+  "ui.world.mine.prompt_collect": "[E] Recoger mineral ({n}/{max})",
   "ui.world.mine.prompt_unload": "[E] Descargar vagoneta: {name}",
   "ui.world.mine.why.bedrock": "Roca madre: no se rompe",
   "ui.world.mine.why.tier": "Hace falta un pico mejor",

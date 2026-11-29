@@ -124,7 +124,8 @@ enum MineOp {
   hire,
   fire,
 
-  /// In town: unload the cart of mine level [id].
+  /// In town: unload the parked cart of mine level [id]. In that level,
+  /// next to its station: take what its cart has so far.
   unload,
 
   /// In town: buy [n] of [id] (trader), craft [id] with ore [mat]

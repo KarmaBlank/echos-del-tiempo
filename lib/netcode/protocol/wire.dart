@@ -276,7 +276,9 @@ import '../../game_engine/serialization/session_json.dart';
 /// `tseed` goods and profile `farm.ax` / `farm.ts`. Events `fd`: what
 /// each heard rumor points at (world_events.md § 3.6.1).
 /// 112: the axe cuts every tree inside the map frame (cozy_life.md § 3.1).
-const kProtocolVersion = 112;
+/// 113: the ore in a mine cart can be taken at its station
+/// (mining_smithing.md § 1.8).
+const kProtocolVersion = 113;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en
 /// el snapshot, acciones `runStart` / `runVote` / `runReward` /

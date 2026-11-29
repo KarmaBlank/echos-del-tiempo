@@ -525,6 +525,58 @@ void main() {
       expect(s.town.mine(place).cart.total, 0);
     });
 
+    test('en la mina se recoge la vagoneta aunque no esté llena', () {
+      final place = MiningRules.placeOf(kBosque, 0);
+      final other = MiningRules.placeOf(kBosque, 0, 1);
+      final ore = kBiomeOres[kBosque]!.ore;
+      final e = sessionEngine(zones: true);
+      var s = e.addPlayer(e.create(), 'p0', smith(1))!.state;
+      s = e.addPlayer(s, 'p1', newProfile('Beto', 'guerrero'))!.state;
+      s.place = place;
+      const bag = MinerState(5, 5, id: 1, bag: {'ore_copper': 4});
+      MineLevelState level(MineCart cart) =>
+          MineLevelState(station: true, cart: cart, miners: const [bag]);
+      s.town = s.town
+          .withMine(place, level(MineCart(load: {ore: 12})))
+          .withMine(other, level(MineCart(load: {ore: 5})));
+      final (sx, sy) = MiningRules.level(place, worldId: s.worldId)!.station;
+      final take = MineAction(MineOp.unload, id: place);
+      // Far from the station, or the cart of another level: no.
+      for (final id in ['p0', 'p1']) {
+        s.players[id]!
+          ..x = (sx + 8) * 16
+          ..y = (sy + 8) * 16;
+      }
+      expect(e.apply(s, 'p0', take), isNull);
+      for (final id in ['p0', 'p1']) {
+        s.players[id]!
+          ..x = (sx + 0.5) * 16
+          ..y = (sy + 1.5) * 16;
+      }
+      expect(
+          e.apply(s, 'p0', MineAction(MineOp.unload, id: other)), isNull);
+      final had = s.players['p0']!.profile.life.ore(ore);
+      final hadB = s.players['p1']!.profile.life.ore(ore);
+      s = act(e, s, 'p0', take);
+      expect(s.players['p0']!.profile.life.ore(ore), had + 12);
+      expect(s.town.mine(place).cart.phase, CartPhase.mine);
+      expect(s.town.mine(place).cart.total, 0);
+      expect(s.town.mine(place).miners.single.bagTotal, 4);
+      // Both press E: only the first one gets it.
+      expect(e.apply(s, 'p1', take), isNull);
+      expect(s.players['p1']!.profile.life.ore(ore), hadB);
+      // Away (or without a station): nothing to take.
+      for (final phase in CartPhase.values) {
+        if (phase == CartPhase.mine) continue;
+        s.town = s.town.withMine(
+            place, level(MineCart(phase: phase, load: {ore: 30})));
+        expect(e.apply(s, 'p0', take), isNull, reason: phase.name);
+      }
+      s.town = s.town
+          .withMine(place, MineLevelState(cart: MineCart(load: {ore: 3})));
+      expect(e.apply(s, 'p0', take), isNull);
+    });
+
     test('acciones de mina: JSON ida y vuelta', () {
       for (final a in [
         const MineAction(MineOp.dig, x: 3, y: 9),
