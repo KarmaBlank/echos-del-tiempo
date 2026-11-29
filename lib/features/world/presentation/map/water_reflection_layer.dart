@@ -151,7 +151,7 @@ class WaterReflectionLayer {
     final x1 = math.min(map.width, al((view.right / ts).ceil() + _margin) + _align);
     final y1 =
         math.min(map.height, al((view.bottom / ts).ceil() + _margin) + _align);
-    final key = (map, x0, y0, x1, y1, lampsKey, rows);
+    final key = (map, x0, y0, x1, y1, lampsKey, rows, tiles.tiles.season);
     if (key == _key) return _runs.isNotEmpty;
     _key = key;
     windowBuilds++;

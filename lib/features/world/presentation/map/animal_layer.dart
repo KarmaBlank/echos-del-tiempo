@@ -7,6 +7,7 @@ import '../../../../game_engine/models/world_save.dart';
 import '../../../../game_engine/rules/animal_rules.dart';
 import '../../../../game_engine/rules/autotile.dart';
 import '../../../combat/presentation/sprite_catalog.dart';
+import 'season_roofs.dart';
 import 'tile_target.dart';
 
 /// Coops and barns on the town map (docs/specs/animals.md § 3–4): the
@@ -16,6 +17,9 @@ import 'tile_target.dart';
 /// through [sprite] (`items.vida_<id>`); positions come from the room
 /// clock, so every peer sees the same.
 class AnimalLayer {
+  /// Season on screen, for the roofs (weather_seasons.md § 5).
+  Season? season;
+
   static const ts = 16.0;
 
   void draw(Canvas c, TownState town, double time, double t,
@@ -66,6 +70,16 @@ class AnimalLayer {
         img(im, (house.x + ox + house.w / 2) * ts - im.width / 2,
             (house.bottom + oy) * ts - im.height,
             outline: selectedHouse == b.id);
+        SeasonRoofs.draw(
+            c,
+            im,
+            Rect.fromLTWH(
+                ((house.x + ox + house.w / 2) * ts - im.width / 2)
+                    .roundToDouble(),
+                ((house.bottom + oy) * ts - im.height).roundToDouble(),
+                im.width.toDouble(),
+                im.height.toDouble()),
+            season);
       }
       if (asleep) {
         if (b.animals.isNotEmpty && text != null) {

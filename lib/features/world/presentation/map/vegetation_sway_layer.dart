@@ -4,6 +4,7 @@ import '../../../../core/procedural/vegetation_atlas.dart';
 import '../../../../game_engine/models/game_map.dart';
 import '../../../../game_engine/procedural/vegetation.dart';
 import '../../../../game_engine/rules/region_ambience_rules.dart';
+import '../../../../game_engine/rules/weather_rules.dart' show Season;
 import 'map_themes.dart';
 import 'tile_painter.dart';
 
@@ -30,6 +31,9 @@ class VegetationSwayLayer {
   /// canopy highlight. A PNG override does not sway.
   VegetationAtlas? vegetation;
 
+  /// Season on screen (weather_seasons.md § 5).
+  Season? season;
+
   /// Tiles drawn last frame (perf test / debug).
   int lastDrawn = 0;
 
@@ -37,6 +41,9 @@ class VegetationSwayLayer {
       {bool motion = true, String? themeId}) {
     lastDrawn = 0;
     if (!motion) return;
+    _tuft.color = season == null
+        ? RegionPalette.swayTuft
+        : seasonTheme(themeId ?? map.theme, season).grass2;
     for (var y = y0; y <= y1; y++) {
       for (var x = x0; x <= x1; x++) {
         final ch = map.tileAt(x, y);
@@ -72,17 +79,21 @@ class VegetationSwayLayer {
     final biome = atlas.doc.biomeOf(themeId);
     if (biome == null) return false;
     VegetationSprite? sp;
+    final VegetationPalette pal;
     if (tree) {
       final pick = VegetationDoc.pickTree(biome, h);
       if (pick == null) return false;
       if (atlas.isOverridden(biome.id, pick.$1)) return true;
       sp = atlas.sprite(biome.id, pick.$1, pick.$2);
+      pal = atlas.palette(biome, pick.$1, pick.$2, season);
     } else {
       if (atlas.isOverridden(biome.id, VegetationSpecies.bush)) return true;
       sp = atlas.sprite(biome.id, VegetationSpecies.bush, (h >> 9) % 8);
+      pal = atlas.palette(
+          biome, VegetationSpecies.bush, (h >> 9) % 8, season);
     }
     if (sp == null) return false;
-    _veg.color = Color(0xFF000000 | biome.palette.of(VegSlot.light));
+    _veg.color = Color(0xFF000000 | pal.of(VegSlot.light));
     final ox = px + ((ts - sp.width) / 2).floorToDouble() + dx;
     final oy = py + ts - sp.height;
     for (final (sx, sy) in sp.sway) {

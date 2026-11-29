@@ -6,6 +6,7 @@ import '../../../../game_engine/data/mine_catalog.dart' show MineTile;
 import '../../../../game_engine/models/game_map.dart';
 import '../../../../game_engine/rules/biome_regions.dart';
 import '../../../../game_engine/rules/region_ambience_rules.dart';
+import '../../../../game_engine/rules/weather_rules.dart' show Season;
 import 'tile_painter.dart';
 
 /// Capa de tiles del mapa con caché (docs/specs/exploration.md §
@@ -45,6 +46,7 @@ class TileLayerCache {
 
   GameMap? _map;
   String _theme = '';
+  Season? _season;
   bool _backdrop = false;
 
   /// Animado por tile (`null` = sin calcular).
@@ -78,12 +80,17 @@ class TileLayerCache {
   /// bloques que tocan los tiles que cambiaron.
   void _sync(GameMap map, String theme, bool backdrop) {
     final old = _map;
-    if (identical(old, map) && theme == _theme && backdrop == _backdrop) {
+    final season = tiles.season;
+    if (identical(old, map) &&
+        theme == _theme &&
+        backdrop == _backdrop &&
+        season == _season) {
       return;
     }
     if (old != null &&
         theme == _theme &&
         backdrop == _backdrop &&
+        season == _season &&
         old.width == map.width &&
         old.height == map.height &&
         old.lobby == map.lobby) {
@@ -103,6 +110,7 @@ class TileLayerCache {
     _map = map;
     _theme = theme;
     _backdrop = backdrop;
+    _season = season;
   }
 
   /// El tile (x, y) cambió: él y sus vecinos (bordes, puentes, orillas)

@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import '../../../../game_engine/rules/weather_rules.dart' show Season;
+
 /// Colores de tiles de un tema de mapa (`THEMES` del prototipo, líneas
 /// 298-303, más los temas del mundo y de las zonas de worldgen.md § 7.6).
 /// Son arte, no chrome de UI: no pasan por `RetroPalette`
@@ -1034,14 +1036,101 @@ abstract final class LifeLevelPalette {
 /// Ground marks of the seasons and the weather (weather_seasons.md
 /// § 6.3).
 abstract final class GroundPalette {
-  static const snowTint = Color(0x1FE8F0FF);
-  static const frost = Color(0xD9F4F8FF);
+  static const snow = Color(0xFFF4F8FF);
+  static const frost = Color(0xFFFFFFFF);
+  static const frostShade = Color(0xFFA8BCD8);
+  static const roofSnowShade = Color(0xFFC4D4EA);
+  static const roofSun = Color(0xB3FFD978);
+  static const roofSunSoft = Color(0x24FFC040);
+  static const leafGold = Color(0xFFE8B030);
+  static const petalWhite = Color(0xFFFFF4FA);
+  static const straw = Color(0xFFE8D060);
+  static const strawDark = Color(0xFF9A8A30);
   static const wetTint = Color(0x14284878);
   static const puddle = Color(0x996A8CB8);
   static const leaf = Color(0xFFC8702A);
   static const leafDark = Color(0xFF8A4A1E);
   static const petal = Color(0xFFF2A0C8);
   static const petalAlt = Color(0xFFF4E07A);
+}
+
+/// What a season mixes into a theme's colours: grass and open ground
+/// (base, detail), path, rock and round canopy, each with its share.
+typedef _SeasonMix = ({
+  Color base,
+  Color detail,
+  double ground,
+  double path,
+  double rock,
+  Color leaf,
+  double canopy,
+});
+
+const _seasonMix = <Season, _SeasonMix>{
+  Season.spring: (
+    base: Color(0xFF62C84C),
+    detail: Color(0xFF8CE468),
+    ground: 0.6,
+    path: 0.0,
+    rock: 0.0,
+    leaf: Color(0xFFE890B8),
+    canopy: 0.6,
+  ),
+  Season.summer: (
+    base: Color(0xFFB4A83C),
+    detail: Color(0xFFD8C450),
+    ground: 0.65,
+    path: 0.15,
+    rock: 0.08,
+    leaf: Color(0xFF6A9420),
+    canopy: 0.5,
+  ),
+  Season.autumn: (
+    base: Color(0xFFA8783A),
+    detail: Color(0xFFC89244),
+    ground: 0.62,
+    path: 0.12,
+    rock: 0.1,
+    leaf: Color(0xFFC85A1C),
+    canopy: 0.85,
+  ),
+  Season.winter: (
+    base: Color(0xFFDCE8F6),
+    detail: Color(0xFFF4F8FF),
+    ground: 0.9,
+    path: 0.45,
+    rock: 0.4,
+    leaf: Color(0xFFE8F0FA),
+    canopy: 0.8,
+  ),
+};
+
+final _seasonThemes = <(String, Season), MapTheme>{};
+
+/// Theme [id] as it looks in [season] (weather_seasons.md § 5); `null` =
+/// the plain theme. Walls and water never change.
+MapTheme seasonTheme(String id, Season? season) {
+  if (season == null) return mapTheme(id);
+  return _seasonThemes.putIfAbsent((id, season), () {
+    final th = mapTheme(id), m = _seasonMix[season]!;
+    Color mix(Color a, Color b, double k) => Color.lerp(a, b, k)!;
+    return MapTheme(
+      ground: mix(th.ground, m.base, m.ground),
+      ground2: mix(th.ground2, m.detail, m.ground),
+      wall: th.wall,
+      wall2: th.wall2,
+      path: mix(th.path, m.base, m.path),
+      path2: mix(th.path2, m.detail, m.path),
+      water: th.water,
+      grass: mix(th.grass, m.base, m.ground),
+      grass2: mix(th.grass2, m.detail, m.ground),
+      tree: mix(th.tree, m.leaf, m.canopy),
+      tree2: mix(th.tree2, m.leaf, m.canopy),
+      trunk: th.trunk,
+      rock: mix(th.rock, m.base, m.rock),
+      rock2: mix(th.rock2, m.detail, m.rock),
+    );
+  });
 }
 
 /// Colores del cielo (day_night_weather.md § 4): la noche, la luz de los

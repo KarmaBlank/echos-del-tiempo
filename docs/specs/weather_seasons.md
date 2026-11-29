@@ -71,9 +71,37 @@ definitivos; **en y zh-Hans son borradores** (revisar con quien traduce).
 ## 5. Marcas en el suelo
 
 `MapGroundLayer` en el pueblo y los exteriores de bioma (lobbies):
-nieve / escarcha en invierno o con nieve, charcos o tinte mojado con
-lluvia / tormenta, hojas en otoño, flores en primavera. Un rect de tinte
-más puntos con `drawRawPoints`. Respeta `BiomeClimate.groundShown`.
+un look entero por estación. Cada una cambia **suelo, árboles y techos**:
+
+| Estación | Suelo | Árboles | Techos |
+|---|---|---|---|
+| Primavera | verde vivo, flores por todos lados | en flor (rosa o blanco) | pétalos |
+| Verano | pasto cálido y dorado | copa frondosa, verde cálido | borde bañado de sol |
+| Otoño | ocre, con hojas caídas | naranjas, rojos y dorados | hojas |
+| Invierno | nieve, con escarcha | copa y tronco nevados | capa de nieve |
+
+- `MapGroundLayer.seasonFor` decide la estación que se ve (`null` =
+  ninguna). Solo con cielo abierto: cavernas, interiores, minas,
+  mazmorras y suelo volcánico no cambian. Respeta
+  `BiomeClimate.groundShown` (nieve = invierno, hojas = otoño, flores =
+  primavera; el verano, con cualquiera de ellas).
+- **Suelo:** `seasonTheme` mezcla los colores del tema (pasto, suelo,
+  camino, roca) y `TilePainter.season` los usa. Los tiles siguen en la
+  caché: solo se regraban cuando cambia la estación. Encima, puntos
+  sueltos con `drawRawPoints` (`seasonMark`), nunca bajo techo.
+- **Árboles y matas:** `VegetationAtlas` trae cada variante en las cuatro
+  estaciones, con `seasonVegetation` (paleta por especie y variante).
+  Las coníferas no pierden el verde en otoño ni florecen; los árboles
+  secos solo se nevan. Un PNG propio se ve igual todo el año.
+- **Techos:** `SeasonRoofs` arma una sola vez, desde la silueta del
+  sprite, lo que se junta en lo más alto de cada columna. Así sirve para
+  cualquier edificio, también si cambia su imagen.
+- **Charcos:** con lluvia o tormenta se dibujan **encima** de la
+  estación (`wetMark`); no la tapan.
+- En EDITAR PUEBLO se ven los colores y los árboles de la estación, sin
+  los puntos sueltos.
+- Es solo visual: cada equipo lo saca del día compartido. No cambia el
+  protocolo.
 
 ## 6. HUD
 

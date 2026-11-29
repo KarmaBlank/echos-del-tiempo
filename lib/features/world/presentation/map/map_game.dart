@@ -73,6 +73,7 @@ import 'ground_layer.dart';
 import 'sky_layer.dart';
 import 'town_edit_layer.dart';
 import 'tile_cache.dart';
+import 'season_roofs.dart';
 import 'tree_rustle_layer.dart';
 import 'vegetation_sway_layer.dart';
 import 'water_reflection_layer.dart';
@@ -214,6 +215,7 @@ class MapGame extends Game {
 
   /// Ground marks of the seasons and the weather.
   final ground = MapGroundLayer();
+  final puddles = MapGroundLayer();
 
   /// Mines: cracks, debris, bombs, carts (mining_smithing.md § 1.9).
   final mine = MineLayer();
@@ -1111,6 +1113,19 @@ class MapGame extends Game {
     // "Rendimiento").
     final worldView = Rect.fromLTWH(
         camDrawX, camDrawY, vw * z, vh * z);
+    // The season shows in the ground, trees and roofs
+    // (weather_seasons.md § 5).
+    final underRoof = SkyRules.roofed(map.place, theme: map.theme);
+    final season = underRoof || !s.town.sky.started
+        ? null
+        : MapGroundLayer.seasonFor(
+            lobby: map.lobby,
+            place: map.place,
+            season: WeatherRules.season(s.town.sky.day));
+    tiles.season = season;
+    sway.season = season;
+    farm.season = season;
+    animals.season = season;
     tileLayer.draw(c, map, worldView,
         theme: map.theme,
         backdrop: abyss,
@@ -1119,7 +1134,6 @@ class MapGame extends Game {
         density: particleDensity,
         pulse: pulse);
     // Wind in the vegetation (biome_regions.md § 7.2.2).
-    final underRoof = SkyRules.roofed(map.place, theme: map.theme);
     if (map.lobby && !underRoof && !controller.editingTown) {
       sway.draw(c, map, x0, y0, x1, y1, t / 1000,
           motion: !reduceMotion, themeId: map.theme);
@@ -1132,19 +1146,19 @@ class MapGame extends Game {
                 who != null && CozyRules.searched(s.town, who, lay.id, x, y));
       }
     }
-    // Season and weather marks on the ground (weather_seasons.md § 6.3).
+    // Season marks on the ground, puddles on top (weather_seasons.md § 5).
     if (map.lobby &&
         !underRoof &&
         s.town.sky.started &&
         !controller.editingTown) {
-      ground.draw(
+      ground.draw(c, map, worldView, MapGroundLayer.seasonMark(season));
+      puddles.draw(
           c,
           map,
           worldView,
-          MapGroundLayer.markFor(
+          MapGroundLayer.wetMark(
               lobby: true,
               place: map.place,
-              season: WeatherRules.season(s.town.sky.day),
               weather: SkyRules.nowIn(s.town.sky, map.place)));
     }
     // Region waystones the local player activated (biome_regions.md § 4).
@@ -2452,7 +2466,7 @@ class MapGame extends Game {
     final entrance = map.entrances
         .where((e) => blank.contains((e.tx, e.ty)))
         .firstOrNull;
-    final key = '${map.place}|${g.key}|$x0,$y0,$x1,$y1|$codes';
+    final key = '${map.place}|${tiles.season?.name}|${g.key}|$x0,$y0,$x1,$y1|$codes';
     // The plain ground under each object tile: grass under an outdoor
     // waystone (tile_painter draws it on grass), floor elsewhere.
     String ground(int x, int y) {
@@ -2500,6 +2514,7 @@ class MapGame extends Game {
     }
     c.drawImageRect(
         im, Rect.fromLTWH(0, 0, w, h), dst, SpriteCatalog.pixelPaint());
+    SeasonRoofs.draw(c, im, dst, tiles.season);
   }
 
   final Paint _campPaint = Paint();
