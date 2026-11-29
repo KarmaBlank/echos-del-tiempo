@@ -1,5 +1,6 @@
 export 'battle_log.dart';
 
+import 'duel.dart';
 import 'battle_log.dart';
 import '../data/enemy_families.dart';
 import 'passive_mechanic.dart';
@@ -737,7 +738,7 @@ class BattleState {
     this.outcome,
     this.boss = false,
     this.elite = false,
-    this.isDuel = false,
+    this.duel,
     this.townHp = 0,
     this.townPotion = 0,
     this.turnRule = TurnRule.velocidad,
@@ -773,7 +774,9 @@ class BattleState {
   final bool elite;
 
   /// Player kits on both sides: the second fighter is in [enemies].
-  final bool isDuel;
+  final DuelState? duel;
+
+  bool get isDuel => duel != null;
 
   /// Town help of this battle (never shared between rooms): extra max
   /// HP of the players and extra healing of potions, as fractions.
@@ -898,7 +901,7 @@ class BattleState {
         outcome: outcome,
         boss: boss,
         elite: elite,
-        isDuel: isDuel,
+        duel: duel?.copy(),
         townHp: townHp,
         townPotion: townPotion,
         turnRule: turnRule,

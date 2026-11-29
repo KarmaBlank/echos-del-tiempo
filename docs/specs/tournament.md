@@ -151,7 +151,8 @@ días de inscripción) siguen en `TownEventDef`.
   demás atributos básicos. Se conservan la clase, el tipo de arma, las
   habilidades, las pasivas y las mecánicas.
 - Los atributos finales quedan entre `statMin` (90 %) y `statMax`
-  (110 %) de la referencia de su clase, con equipo, pasivas y mejoras ya
+  (110 %) de la referencia de su clase **y tipo de arma** (una build
+  estándar de nivel `duelLevel`, sin equipo extra ni árbol), con equipo, pasivas y mejoras ya
   sumados. `_refreshStats` recalcula durante la pelea, así que **el
   límite se aplica ahí** y no solo al empezar. Los efectos temporales
   del combate se suman después.
@@ -301,7 +302,9 @@ jugadores, con `breakMult`. Nunca la de los enemigos.
   compara cada acción o tick que movió la pelea, con todos sus eventos.
 - La etapa A tiene que dar **exactamente lo mismo**. Si algo cambia, se
   corrige el código; las referencias no se regeneran para que pase.
-- La Travesía usa el mismo motor, así que también entra.
+- **El Coliseo es solo del RPG.** Paradoja (la Travesía) usa el mismo
+  motor, así que sus peleas se graban solo para comprobar que no
+  cambian. No recibe duelos ni pantallas.
 
 ## 8. Premios
 

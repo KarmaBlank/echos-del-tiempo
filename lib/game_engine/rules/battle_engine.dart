@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'cooking_rules.dart';
+import 'duel_rules.dart';
 import '../data/tuning_catalog.dart';
 import 'revive_rules.dart';
 import '../data/ascension_catalog.dart';
@@ -17,6 +18,7 @@ import '../data/zone_bosses_catalog.dart';
 import '../models/battle_command.dart';
 import '../models/battle_event.dart';
 import '../models/battle_state.dart';
+import '../models/duel.dart';
 import '../models/enemy_def.dart';
 import '../models/item.dart' show ModStat;
 import '../models/passive_mechanic.dart';
@@ -460,6 +462,54 @@ class BattleEngine {
     return BattleStep(state, const []);
   }
 
+  /// A duel between [a] (side A) and [b] (side B), with even power
+  /// (docs/specs/tournament.md § 5). Full HP and MP, no ULT charge,
+  /// no items. [seed] breaks ties.
+  BattleStep startDuel({
+    required BattlePartyMember a,
+    required BattlePartyMember b,
+    required int seed,
+  }) {
+    assert(a.id != b.id);
+    Combatant fighter(BattlePartyMember m) {
+      final c = _playerCombatant(
+        BattlePartyMember(
+          id: m.id,
+          name: m.name,
+          build: DuelRules.build(m.build),
+          fusedSkillId: m.fusedSkillId,
+          extraSkills: m.extraSkills,
+          skillScale: m.skillScale,
+        ),
+        duel: true,
+      );
+      return c..nextTurn = interval(c);
+    }
+
+    final ids = [a.id, b.id]..sort();
+    final state = BattleState(
+      party: [fighter(a)],
+      enemies: [fighter(b)],
+      duel: DuelState(
+        seed: seed,
+        first: ids[seed.abs() % 2],
+        fighters: {a.id: DuelFighter(), b.id: DuelFighter()},
+      ),
+      logLine: _l('duel_start', {'a': a.name, 'b': b.name}),
+    );
+    return BattleStep(state, const []);
+  }
+
+  /// [id] loses the duel: it gave up, or never came back.
+  BattleStep? concedeDuel(BattleState state, String id,
+      {DuelEnd end = DuelEnd.surrender}) {
+    final c = state.byId(id);
+    if (state.ended || c == null || !state.isDuel || c.isSummon) return null;
+    final t = _Turn(this, state.copy());
+    t._endDuel(t.state.foesOf(c).first.id, end);
+    return t.result;
+  }
+
   /// Tanks that do not act first start with their ward up (combat.md §
   /// "Tanques"). Reads the opening order from [state] as built, so it
   /// works with any initiative rule.
@@ -690,6 +740,10 @@ class BattleEngine {
   /// (no es su turno, no le alcanza el MP, etc.): el estado no cambia.
   BattleStep? command(BattleState state, String playerId, BattleCommand cmd) {
     final cur = state.current;
+    if (state.isDuel &&
+        (cmd is ItemCommand || cmd is DualCommand || cmd is WaitCommand)) {
+      return null;
+    }
     if (cmd is WaitCommand) return _wait(state, playerId);
     if (cmd is EndTurnCommand) {
       // Línea de tiempo: TERMINAR TURNO es Pasar.
@@ -712,6 +766,11 @@ class BattleEngine {
       return null;
     }
     final t = _Turn(this, state.copy());
+    if (t.state.duel?.fighters[playerId] case final f?) {
+      f
+        ..idle = 0
+        ..actions += 1;
+    }
     return t.command(t.state.current!, cmd)
         ? _roundDelays(state, _roundHaste(state, t, playerId), playerId)
         : null;
@@ -862,6 +921,7 @@ class BattleEngine {
     final cur = state.current;
     if (state.ended || cur == null || !cur.isPlayer) return null;
     final t = _Turn(this, state.copy());
+    t.state.duel?.fighters[cur.id]?.idle += 1;
     t._autoDefend(t.state.current!);
     return t.result;
   }
@@ -874,7 +934,7 @@ class BattleEngine {
   BattleStep join(BattleState state, BattlePartyMember member,
       {double delay = 0}) {
     final s = state.copy();
-    if (s.ended || s.party.any((c) => c.id == member.id)) {
+    if (s.ended || s.isDuel || s.party.any((c) => c.id == member.id)) {
       return BattleStep(s, const []);
     }
     final c = _playerCombatant(member, townHp: s.townHp);
@@ -888,6 +948,8 @@ class BattleEngine {
   /// si tenía el turno, el turno queda libre.
   BattleStep leave(BattleState state, String playerId) {
     final s = state.copy();
+    // A duel pauses or ends with [concedeDuel]; its fighters never leave.
+    if (s.isDuel) return BattleStep(s, const []);
     s.party.removeWhere((c) => c.id == playerId);
     if (s.currentId == playerId) s.currentId = null;
     return BattleStep(s, const []);
@@ -917,7 +979,8 @@ class BattleEngine {
   // Jugadores
   // ------------------------------------------------------------------
 
-  Combatant _playerCombatant(BattlePartyMember m, {double townHp = 0}) {
+  Combatant _playerCombatant(BattlePartyMember m,
+      {double townHp = 0, bool duel = false}) {
     final cls = catalog.classes[m.build.classId]!;
     final w = m.build.equippedWeapon;
     final skills = [...cls.kitSkillIds, ...w.skillIds];
@@ -977,7 +1040,7 @@ class BattleEngine {
       ult: m.ult,
       skillScale: m.skillScale,
     );
-    _refreshStats(c, townHp: townHp);
+    _refreshStats(c, townHp: townHp, duel: duel);
     c.hp = math.min(m.hp ?? c.maxHp, c.maxHp);
     c.mp = math.min(m.mp ?? c.maxMp.toDouble(), c.maxMp.toDouble());
     c.pulse = pulseStart;
@@ -985,11 +1048,16 @@ class BattleEngine {
   }
 
   /// `stats(p)` dentro de la batalla: recalcula con el bonus de DEF actual.
-  void _refreshStats(Combatant c, {double townHp = 0}) {
+  void _refreshStats(Combatant c, {double townHp = 0, bool duel = false}) {
     // Sin build (kit del TUTORIAL): stats fijas.
     final build = c.build;
     if (build == null) return;
-    final d = stats.calculate(build.withBonusDefense(c.bonusDefense));
+    final d = duel
+        ? DuelRules.even(stats.calculate(build),
+            stats.calculate(DuelRules.reference(build, stats, catalog)))
+        : stats.calculate(build.withBonusDefense(c.bonusDefense));
+    // Battle bonuses come after the duel limits.
+    final extraDef = duel ? c.bonusDefense : 0;
     c
       ..maxHp = c.isPlayer ? jsRound(d.maxHp * (1 + townHp)) : d.maxHp
       ..maxMp = d.maxMp
@@ -998,8 +1066,10 @@ class BattleEngine {
       ..magic = d.magic
       ..critChance = d.critChance
       ..critMultiplier = d.critMultiplier
-      ..defense = d.defense
-      ..defensePercent = d.defensePercent
+      ..defense = d.defense + extraDef
+      ..defensePercent = extraDef == 0
+          ? d.defensePercent
+          : math.min(0.6, d.defensePercent + extraDef * 0.03)
       ..ultChargeBonus = d.ultChargeBonus
       ..healBonus = d.healBonus
       ..statusBonus = Map.of(d.statusBonus)
@@ -1189,6 +1259,7 @@ class _Turn {
   /// shields and death saves. Also charges its ULT.
   int _duelTaken(Combatant t, int dmg, {Combatant? from, bool direct = false}) {
     if (dmg <= 0) return 0;
+    dmg = DuelRules.damage(dmg);
     if (!direct) {
       final guard = math.min(
           BattleEngine.maxGuard,
@@ -1210,6 +1281,12 @@ class _Turn {
       _ultWithBonus(t, BattleEngine.defendHitUlt);
     }
     return taken;
+  }
+
+  /// [t] really lost [lost] HP: its rival's, whatever the source.
+  void _countDuelDamage(Combatant t, int lost) {
+    if (!_duelist(t)) return;
+    state.duel!.fighters[state.foesOf(t).first.id]!.dealt += lost;
   }
 
   /// Extra damage to a broken [t].
@@ -1432,7 +1509,9 @@ class _Turn {
     for (final c in [...state.party, ...state.enemies, ...state.summons]) {
       if (c.alive &&
           !_passive(c) &&
-          (best == null || c.nextTurn < best.nextTurn)) {
+          (best == null ||
+              c.nextTurn < best.nextTurn ||
+              (c.nextTurn == best.nextTurn && c.id == state.duel?.first))) {
         best = c;
       }
     }
@@ -1475,6 +1554,11 @@ class _Turn {
       _decayBreak(best);
       _tickWard(best);
     }
+    final fighter = state.duel?.fighters[best.id];
+    if (fighter != null) {
+      best.delayStreak = 0;
+      if (_controlSpent(best)) _freeControl(best);
+    }
     var (skip, text) = _statusTick(best);
     // Trampas del Trampero: saltan al empezar el turno del enemigo.
     if (_asFoe(best) && best.alive) _springTraps(best);
@@ -1482,7 +1566,8 @@ class _Turn {
     if (_asFoe(best) && best.alive) _tickDoom(best);
     // Disparo cargado (variantes): cae al empezar el turno del tirador.
     if (best.isPlayer && best.alive) _fireCharge(best);
-    final cleared = state.enemies.every((e) => !e.alive);
+    final cleared = state.enemies.every((e) => !e.alive) ||
+        (state.isDuel && _aliveParty.isEmpty);
     final wasBroken = best.isPlayer && best.vulnerable > 0;
     if (!skip && best.alive && best.breakSkip) {
       // Quebrado: pierde su turno (como aturdido).
@@ -1524,6 +1609,11 @@ class _Turn {
     _flush();
     if (!best.alive || skip || cleared) {
       if (skip) {
+        if (fighter != null) {
+          fighter
+            ..lost += 1
+            ..turns += 1;
+        }
         tickEffects(best);
         best.nextTurn = state.clock +
             _iv(best) * (struggle ? kBossMechanics['telarana']!.soloValue : 1);
@@ -1544,8 +1634,32 @@ class _Turn {
     p.pulse = math.min(BattleEngine.pulseMax, p.pulse + n);
   }
 
+  /// [c] already lost as many turns in a row as a duel allows.
+  bool _controlSpent(Combatant c) =>
+      (state.duel?.fighters[c.id]?.lost ?? -1) >= DuelRules.maxControl;
+
+  /// Nothing can take this turn from [c].
+  void _freeControl(Combatant c) {
+    c
+      ..statuses[StatusKind.stun] = 0
+      ..breakSkip = false
+      ..webbed = false;
+    c.effects = [
+      for (final e in c.effects)
+        if (e.stat != BuffStat.stunLock) e
+    ];
+    if (!c.brittle && c.stacks(StatusKind.freeze) > 0) {
+      c.statuses[StatusKind.freeze] = math.min(
+          c.stacks(StatusKind.freeze), StatusKind.freeze.maxStacks - 1);
+    }
+  }
+
   void endTurn() {
     final cur = state.current;
+    if (state.duel?.fighters[cur?.id] case final f?) {
+      f.lost = 0;
+      if (cur!.extraTurn != 2) f.turns++;
+    }
     if (cur != null && cur.isPlayer) _tickVulnerable();
     if (cur != null && state.grouped) {
       // Por rondas / Por fases: el turno extra es una acción extra dentro
@@ -1581,8 +1695,53 @@ class _Turn {
     c.effects = next;
   }
 
+  /// [winner] takes the duel.
+  void _endDuel(String winner, DuelEnd end) {
+    final victory = state.party.first.id == winner;
+    state.duel!
+      ..winner = winner
+      ..end = end;
+    state
+      ..outcome = BattleOutcome(victory: victory)
+      ..currentId = null
+      ..logLine = _l('duel_end', {'a': state.byId(winner)!.name});
+    events.add(BattleEndedEvent(victory, 0, 0));
+  }
+
+  /// End of a duel (docs/specs/tournament.md § 5.1). Only the fighters
+  /// count, never their summons.
+  void _checkDuelEnd(DuelState duel) {
+    final a = state.party.first, b = state.enemies.first;
+    final fa = duel.fighters[a.id]!, fb = duel.fighters[b.id]!;
+    String byDamage() => fa.dealt == fb.dealt
+        ? duel.first
+        : fa.dealt > fb.dealt
+            ? a.id
+            : b.id;
+    if (!a.alive && !b.alive) return _endDuel(byDamage(), DuelEnd.doubleKo);
+    if (!a.alive || !b.alive) {
+      return _endDuel(a.alive ? a.id : b.id, DuelEnd.ko);
+    }
+    if (fa.idle >= DuelRules.maxTimeouts) return _endDuel(b.id, DuelEnd.idle);
+    if (fb.idle >= DuelRules.maxTimeouts) return _endDuel(a.id, DuelEnd.idle);
+    final max = DuelRules.maxTurns;
+    if (math.min(fa.turns, fb.turns) >= max ||
+        math.max(fa.turns, fb.turns) >= max * 2) {
+      // Cross products: no rounding.
+      final ha = a.hp * b.maxHp, hb = b.hp * a.maxHp;
+      _endDuel(
+          ha == hb
+              ? byDamage()
+              : ha > hb
+                  ? a.id
+                  : b.id,
+          DuelEnd.limit);
+    }
+  }
+
   void _checkEnd() {
     if (state.ended) return;
+    if (state.duel case final duel?) return _checkDuelEnd(duel);
     if (state.enemies.every((e) => !e.alive)) {
       var xp = 0, credits = 0;
       for (final e in state.enemies) {
@@ -1668,7 +1827,8 @@ class _Turn {
     LogLine? healText;
     final regen = a.stacks(StatusKind.regen);
     if (regen > 0 && a.alive) {
-      final hh = jsRound(a.maxHp * 0.05);
+      var hh = jsRound(a.maxHp * 0.05);
+      if (_duelist(a)) hh = DuelRules.heal(hh);
       final mm = jsRound(a.maxMp * 0.05);
       final harm = _fam(a)?.healHarm ?? 0;
       if (harm > 0) {
@@ -1691,6 +1851,10 @@ class _Turn {
 
     if (total > 0) {
       total = _limitEnemyHit(a, total);
+      if (_duelist(a)) {
+        total = DuelRules.damage(total);
+        _countDuelDamage(a, math.min(total, a.hp));
+      }
       _chargeUlt(a, math.min(total, a.hp));
       a.hp = math.max(0, a.hp - total);
       final shift = !a.isPlayer && _gatePhase(a);
@@ -1793,13 +1957,14 @@ class _Turn {
     // nothing if the player is already silenced / stunned / broken.
     if (st.kind == StatusKind.stun &&
         a.isPlayer &&
-        (source == null || !source.isPlayer)) {
+        (state.isDuel || source == null || !source.isPlayer)) {
       if (!a.isSummon && !BattleEngine.playerControlled(a)) {
         _fillPlayerBreak(
             a, BattleEngine.playerBreakMax(a) * BattleEngine.playerStunBreak);
       }
       return false;
     }
+    if (st.kind == StatusKind.freeze && _controlSpent(a)) return false;
     // Recién descongelado: resiste la Congelación (§ 7).
     if (st.kind == StatusKind.freeze && a.freezeResist > 0) {
       if (_immuneShown.add('${a.id}|resist')) {
@@ -1898,6 +2063,7 @@ class _Turn {
     if (q.isPlayer && q.healReceived != 0) {
       amount = math.max(1, jsRound(amount * (1 + q.healReceived)));
     }
+    if (_duelist(q)) amount = DuelRules.heal(amount);
     final before = q.hp;
     q.hp = math.min(q.maxHp, q.hp + amount);
     events.add(HealEvent(q.id, amount));
@@ -2969,6 +3135,7 @@ class _Turn {
     e.hp = math.max(0, e.hp - dmg);
     final shift = _gatePhase(e);
     final lost = before - e.hp;
+    _countDuelDamage(e, lost);
     _dealt += lost;
     _dealtMaxHp = math.max(_dealtMaxHp, e.maxHp);
     events.add(DamageEvent(e.id, dmg,
@@ -3055,6 +3222,7 @@ class _Turn {
     e.hp = math.max(0, e.hp - dmg);
     final shift = _gatePhase(e);
     final lost = before - e.hp;
+    _countDuelDamage(e, lost);
     if (owner == _attacker) {
       _dealt += lost;
       _dealtMaxHp = math.max(_dealtMaxHp, e.maxHp);
@@ -3198,6 +3366,7 @@ class _Turn {
 
   /// [t] puede quedar congelado ya (Congelación súbita).
   bool _canFreeze(Combatant t) =>
+      !_controlSpent(t) &&
       t.freezeResist <= 0 &&
       !t.brittle &&
       t.stacks(StatusKind.freeze) < StatusKind.freeze.maxStacks &&
@@ -3445,6 +3614,7 @@ class _Turn {
   int _rawDamage(Combatant? by, Combatant t, int amount, String sourceId) {
     if (!t.alive || amount <= 0) return 0;
     if (t.isPlayer) {
+      if (_duelist(t)) amount = DuelRules.damage(amount);
       final absorbed = _absorb(t, amount);
       var taken = amount - absorbed;
       if (taken >= t.hp) taken = _cheatDeath(t, taken);
@@ -3453,6 +3623,7 @@ class _Turn {
       }
       final before = t.hp;
       t.hp = math.max(0, t.hp - taken);
+      _countDuelDamage(t, before - t.hp);
       if (_duelist(t) && by != null && by == _attacker) {
         _dealt += before - t.hp;
         _dealtMaxHp = math.max(_dealtMaxHp, t.maxHp);
@@ -3671,6 +3842,8 @@ class _Turn {
         p.breakSkip) {
       return;
     }
+    if (_controlSpent(p)) return;
+    if (_duelist(p)) amount *= DuelRules.breakMult;
     if (p.defending) amount *= 0.5;
     if (amount <= 0) return;
     final max = BattleEngine.playerBreakMax(p);
@@ -4711,6 +4884,8 @@ class _Turn {
   /// quebrados antes de este paso; al llegar a 0 se recuperan (barra a 0
   /// y umbral +25%).
   void _tickVulnerable() {
+    // Duelists recover on their own turns (`_tickPlayerBroken`).
+    if (state.isDuel) return;
     for (final e in state.enemies) {
       if (e.vulnerable <= 0 || _brokenNow.contains(e.id)) continue;
       e.vulnerable--;
@@ -4729,7 +4904,7 @@ class _Turn {
   /// de los pasos 5-6): cada retraso del grupo a un enemigo desde su
   /// último turno rinde `delayFalloff` del anterior (1, 0.5, 0.25…).
   double _delayFalloff(Combatant e) {
-    if (e.isPlayer) return 1;
+    if (e.isPlayer && !_duelist(e)) return 1;
     final f = math.pow(engine.catalog.curve.delayFalloff, e.delayStreak);
     e.delayStreak++;
     return f.toDouble();
@@ -5130,7 +5305,7 @@ class _Turn {
         ];
         if (p.bonusDefense > 0) {
           p.bonusDefense = 0;
-          engine._refreshStats(p, townHp: state.townHp);
+          engine._refreshStats(p, townHp: state.townHp, duel: state.isDuel);
         }
       }
     }
@@ -6092,7 +6267,7 @@ class _Turn {
       case SkillKind.defenseUp:
         p.bonusDefense =
             math.min(BattleEngine.maxBonusDefense, p.bonusDefense + tk.amount);
-        engine._refreshStats(p, townHp: state.townHp);
+        engine._refreshStats(p, townHp: state.townHp, duel: state.isDuel);
         state.logLine = _l('defense_up', {
           'a': p.name,
           's': _sk(tk),
@@ -6116,7 +6291,7 @@ class _Turn {
         p.protecting = true;
         p.bonusDefense =
             math.min(BattleEngine.maxBonusDefense, p.bonusDefense + 4);
-        engine._refreshStats(p, townHp: state.townHp);
+        engine._refreshStats(p, townHp: state.townHp, duel: state.isDuel);
         state.logLine = _l('bulwark', {'a': p.name, 's': _sk(tk)});
         return 0;
 

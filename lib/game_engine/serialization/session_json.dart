@@ -6,6 +6,7 @@ import '../data/game_catalog.dart';
 import '../models/ascension.dart';
 import '../models/attributes.dart';
 import '../models/battle_state.dart';
+import '../models/duel.dart';
 import '../models/combat_mode.dart';
 import '../models/eco.dart';
 import '../models/fish_line.dart';
@@ -609,6 +610,23 @@ class SessionJson {
               },
         'boss': s.boss,
         'elite': s.elite,
+        if (s.duel case final d?)
+          'du': {
+            'sd': d.seed,
+            'fi': d.first,
+            'f': {
+              for (final e in d.fighters.entries)
+                e.key: [
+                  e.value.turns,
+                  e.value.dealt,
+                  e.value.idle,
+                  e.value.lost,
+                  e.value.actions,
+                ],
+            },
+            if (d.winner != null) 'w': d.winner,
+            if (d.end != null) 'e': d.end!.name,
+          },
         if (s.townHp != 0) 'th': s.townHp,
         if (s.townPotion != 0) 'tp': s.townPotion,
         // Travesía, turnos porBando (roguelike.md § 6); el Mundo no los
@@ -628,6 +646,25 @@ class SessionJson {
           'wt': s.waited.toList(),
         },
       };
+
+  DuelState? duelFromJson(Json? j) {
+    if (j == null) return null;
+    DuelFighter fighter(Object? raw) {
+      final v = [for (final n in raw! as List) (n as num).toInt()];
+      return DuelFighter(
+          turns: v[0], dealt: v[1], idle: v[2], lost: v[3], actions: v[4]);
+    }
+
+    return DuelState(
+      seed: j.integer('sd'),
+      first: j.str('fi'),
+      fighters: {
+        for (final e in j.obj('f').entries) e.key: fighter(e.value),
+      },
+      winner: j.strOrNull('w'),
+      end: j.enumOrNull('e', DuelEnd.values),
+    );
+  }
 
   BattleState battleStateFromJson(Json j) {
     final out = j.objOrNull('out');
@@ -653,6 +690,7 @@ class SessionJson {
             ),
       boss: j.boolean('boss'),
       elite: j.boolean('elite'),
+      duel: duelFromJson(j.objOrNull('du')),
       townHp: j.dblOrNull('th') ?? 0,
       townPotion: j.dblOrNull('tp') ?? 0,
       turnRule: j.enumOrNull('tr', TurnRule.values) ?? TurnRule.velocidad,

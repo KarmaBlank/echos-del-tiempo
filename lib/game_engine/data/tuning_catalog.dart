@@ -39,6 +39,9 @@ abstract final class TuningId {
   static const lifeTree = 'lifeTree';
   static const dungeon = 'dungeon';
   static const bosses = 'bosses';
+
+  /// Duels: even power, limits and end (tournament.md § 5).
+  static const duel = 'duel';
   static const smithing = 'smithing';
   static const regions = 'regions';
   static const ascension = 'ascension';
@@ -719,6 +722,26 @@ const Map<String, TuningDef> kTuningDefaults = {
     'ecoLegendBonus': 0.15,
     'bossMat': 1,
     'ecoMat': 3,
+  }),
+  // tournament.md § 5: 1v1 duels.
+  TuningId.duel: TuningDef('Duelos', {
+    'duelLevel': 30,
+    'statMin': 0.9,
+    'statMax': 1.1,
+    'dmgMult': 0.6,
+    'healMult': 0.6,
+    'breakMult': 0.5,
+    'maxControl': 1,
+    'maxTurns': 20,
+    'maxTimeouts': 3,
+    // Stats whose class reference is 0.
+    'cap.ult': 0.15,
+    'cap.heal': 0.15,
+    'cap.status': 1,
+    'cap.lifeSteal': 0.05,
+    'cap.regen': 0.02,
+    'cap.statusResist': 1,
+    'cap.healReceived': 0.1,
   }),
   // mining_smithing.md (v0.44.0): minas, vetas, fundir y forjar armas.
   TuningId.smithing: TuningDef('Minería y herrería', {

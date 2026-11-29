@@ -225,6 +225,7 @@ class _ImpactPanelState extends State<ImpactPanel> {
       case BalanceKind.smithing:
       case BalanceKind.regions:
       case BalanceKind.bosses:
+      case BalanceKind.duel:
       case BalanceKind.ascension:
         return const _Plan();
     }
