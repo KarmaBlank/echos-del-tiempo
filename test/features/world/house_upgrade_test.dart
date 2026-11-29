@@ -60,6 +60,8 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('ds-dialogue-text')));
       await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('npc-group-bond')));
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('npc-choice-casa')));
       await tester.pump();
       final button = find.byKey(const ValueKey('house-invest-ilda'));

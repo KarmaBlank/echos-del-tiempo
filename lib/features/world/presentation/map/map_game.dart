@@ -25,7 +25,7 @@ import '../../../../core/settings/graphics.dart';
 import '../../../../game_engine/models/build_wants.dart';
 import '../../../../game_engine/data/town_layout.dart';
 import '../../../../game_engine/data/biomes_catalog.dart'
-    show BiomeNpcDef, biomeLayout, kPueblo;
+    show BiomeNpcDef, biomeLayout, kBiomeBases, kPueblo;
 import '../../../../game_engine/rules/light_shaft_rules.dart';
 import '../../../../game_engine/rules/waystone_rules.dart';
 import 'ambient_life_layer.dart';
@@ -1393,6 +1393,16 @@ class MapGame extends Game {
       // World event actors (world_events.md § 3): visitors, wanderers,
       // caravans and echo rift portals, for their days.
       _drawWorldEvents(c, s, map.place ?? kPueblo, t);
+      // Rumors I heard (world_events.md § 3.6.1): over the mine's mouth,
+      // and inside over the find or the way there.
+      for (final MapEntry(key: (rx, ry), value: lv)
+          in controller.rumorMouths.entries) {
+        _overhead(c, controller.strings.t('ui.world.rumor.level', {'n': lv + 1}),
+            NpcMark.news, (rx + 0.5) * ts, ry * ts - 22);
+      }
+      for (final (rx, ry) in controller.rumorGuides) {
+        _overhead(c, '', NpcMark.news, (rx + 0.5) * ts, ry * ts);
+      }
       // NPC hechos con datos (npc_editor.md § 6): quietos, con su nombre.
       for (final n in controller.customNpcsHere) {
         final im = sprites.lifeIcon(n.def.sprite, 'herramienta');
@@ -1485,6 +1495,13 @@ class MapGame extends Game {
         if (id == 'lamp') {
           lights.add(Offset(px + 8, py + 3));
           placed.add((dx + ox + 0.5, dy + oy + 0.2));
+        }
+        // Town trees (cozy_life.md § 3.1): their biome's vegetation.
+        if (kFarmDecos[id]?.treeBiome case final biome?) {
+          final theme = kBiomeBases[biome]!.theme;
+          add(py + 15,
+              () => tiles.tree(c, theme, px, py, TilePainter.tileHash(dx, dy)));
+          continue;
         }
         final im = !kFarmDecos.containsKey(id)
             ? null

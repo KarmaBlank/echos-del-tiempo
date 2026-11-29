@@ -59,7 +59,9 @@ import '../../../game_engine/rules/biome_fisher_rules.dart';
 import '../../../game_engine/models/custom_npc.dart';
 import '../../../game_engine/rules/custom_npc_rules.dart';
 import '../../../game_engine/rules/npc_camp_rules.dart';
+import '../../../game_engine/rules/rumor_rules.dart';
 import '../../../game_engine/rules/town_rules.dart';
+import '../../../game_engine/rules/tree_rules.dart';
 import '../../../game_engine/rules/quest_track_rules.dart';
 import 'town_edit.dart';
 import 'home_edit.dart';
@@ -1865,6 +1867,62 @@ class SessionController extends StateNotifier<SessionView?> {
     return _apply(ProposeTourneyAction(id));
   }
 
+  // ---------------- rumor marks (world_events.md § 3.6.1) ----------------
+
+  (WorldEventsState, Object, List<RumorFind>)? _rumorMemo;
+
+  /// Finds in the mines the rumors I heard point at (memoized: it reads
+  /// mine levels).
+  List<RumorFind> get rumorFinds {
+    final s = _s;
+    if (s == null ||
+        s.mode != SessionMode.lobby ||
+        s.town.events.finds.isEmpty) {
+      return const [];
+    }
+    final ev = s.town.events, mines = s.town.mines;
+    final hit = _rumorMemo;
+    if (hit != null && identical(hit.$1, ev) && identical(hit.$2, mines)) {
+      return hit.$3;
+    }
+    final out = RumorRules.finds(s.town, localId, s.worldId);
+    _rumorMemo = (ev, mines, out);
+    return out;
+  }
+
+  /// Mine mouths of this exterior with a find: tile → mine level (0 = the
+  /// first one).
+  Map<(int, int), int> get rumorMouths {
+    final lay = biomeLayout(_s?.place);
+    if (lay == null) return const {};
+    final mouths = MiningRules.entrances(lay);
+    return {
+      for (final f in rumorFinds)
+        if (MiningRules.parse(f.place) case (final b, final i, final l)?
+            when b == lay.id)
+          mouths[i]: l
+    };
+  }
+
+  /// Every rumor tile of this exterior: mine mouths and told rifts.
+  Set<(int, int)> get rumorSpots {
+    final lay = biomeLayout(_s?.place);
+    if (lay == null) return const {};
+    return {
+      ...rumorMouths.keys,
+      for (final (x, y) in RumorRules.rifts(town, localId, lay.id))
+        ((x / 16).floor(), (y / 16).floor()),
+    };
+  }
+
+  /// Tiles marked in the current mine level: the finds, or the way there.
+  Set<(int, int)> get rumorGuides => !inMine
+      ? const {}
+      : {
+          for (final f in rumorFinds)
+            if (RumorRules.guide(f, _s?.place, _s?.worldId) case final t?) t
+        };
+
   /// Gift or rumor [i] of the event NPC [uid] (world_events.md § 3.6;
   /// the host checks and keeps it once per player).
   bool eventNpcAct(String uid, int i) => _apply(EventNpcActAction(uid, i));
@@ -2531,7 +2589,7 @@ class SessionController extends StateNotifier<SessionView?> {
       final f = lay.forage[i];
       final d = WorldRules.distance(
           local.x, local.y, (f.x + 0.5) * 16, (f.y + 0.5) * 16);
-      if (d >= 24) continue;
+      if (d >= 24 || TreeRules.isFelled(town, lay.id, f.x, f.y)) continue;
       final score = d +
           (BiomeRules.regrowIn(town, lay.id, i, s.time) > 0 ? 1e6 : 0);
       if (score < bestScore) {
@@ -2712,9 +2770,21 @@ class SessionController extends StateNotifier<SessionView?> {
     final r = CozyRules.actionReach;
     final map = engine.mapFor(s);
     final out = <ActionTarget>[];
+    // Axe in hand (cozy_life.md § 3.1): only what it can cut.
+    if (axeOut) {
+      for (var dy = -r; dy <= r; dy++) {
+        for (var dx = -r; dx <= r; dx++) {
+          final tx = px + dx, ty = py + dy;
+          if (TreeRules.choppable(town, lay, tx, ty) == null) continue;
+          out.add(ActionTarget(tx, ty, ActionTargetKind.tree));
+        }
+      }
+      return out;
+    }
     for (var i = 0; i < lay.forage.length; i++) {
       final f = lay.forage[i];
       if (!ActionTargeting.inReach(px, py, f.x, f.y, reach: r)) continue;
+      if (TreeRules.isFelled(town, lay.id, f.x, f.y)) continue;
       out.add(ActionTarget(f.x, f.y, ActionTargetKind.forage,
           ok: BiomeRules.regrowIn(town, lay.id, i, s.time) <= 0, id: i));
     }
@@ -2769,8 +2839,39 @@ class SessionController extends StateNotifier<SessionView?> {
         CozyRules.searched(town, _me, lay.id, t.$1, t.$2);
   }
 
-  /// Seconds the local player holds E to gather (by Cultivo level).
+  // ---------------- axe (cozy_life.md § 3.1) ----------------
+
+  /// Where the axe was taken out: leaving that place puts it away.
+  String? _axePlace;
+
+  /// The local player owns the axe and stands in a biome exterior.
+  bool get axeHere {
+    final s = _s;
+    return s != null &&
+        s.mode == SessionMode.lobby &&
+        !onRaft &&
+        biomeLayout(s.place) != null &&
+        (s.players[localId]?.profile.life.farm.axe ?? false);
+  }
+
+  /// The axe is in hand: hold E / click cuts.
+  bool get axeOut => axeHere && _axePlace == _s?.place;
+
+  /// Takes the axe out or puts it away.
+  bool toggleAxe() {
+    if (!axeHere) return false;
+    gatherHoldEnd();
+    _axePlace = axeOut ? null : _s?.place;
+    _emit();
+    return true;
+  }
+
+  bool buyAxe() => _apply(const CozyAction(CozyOp.buyAxe));
+
+  /// Seconds the local player holds E to gather (by Cultivo level), or to
+  /// cut with the axe.
   double get gatherSec {
+    if (axeOut) return TreeRules.chopSec;
     final p = _s?.players[localId]?.profile;
     return CozyRules.gatherHoldSec(p == null ? 1 : FarmingRules.level(p));
   }
@@ -2803,7 +2904,7 @@ class SessionController extends StateNotifier<SessionView?> {
   /// gathers (cozy_life.md § 3). Repeats while held are ignored.
   void gatherHoldStart({int? forage, (int, int)? tree}) {
     if (_gatherTimer != null) return;
-    if (tree != null && searchedToday(tree)) {
+    if (tree != null && !axeOut && searchedToday(tree)) {
       addLocalNotice(strings.t('ui.world.cozy.searched'));
       return;
     }
@@ -2831,7 +2932,8 @@ class SessionController extends StateNotifier<SessionView?> {
                 ? (lay2.forage[f].x, lay2.forage[f].y)
                 : (-1, f!)));
         if (t != null) {
-          _apply(CozyAction(CozyOp.search, x: t.$1, y: t.$2));
+          _apply(CozyAction(axeOut ? CozyOp.chop : CozyOp.search,
+              x: t.$1, y: t.$2));
         } else if (f != null) {
           _apply(ForageAction(f));
         }
@@ -4011,14 +4113,26 @@ class SessionController extends StateNotifier<SessionView?> {
     if (e.step == TownEditStep.placing && kFarmDecos.containsKey(e.placeDef)) {
       final p = _s?.players[localId]?.profile;
       final cost = CozyRules.decorCost(e.placeDef!);
+      final biome = TreeRules.treeBiome(e.placeDef);
+      if (biome != null &&
+          p != null &&
+          p.life.farm.treeSeedCount(biome) < 1) {
+        return strings.t('ui.town.edit.missing_tree_seed');
+      }
       if (p != null && p.credits < cost) {
         return 'Falta oro (${p.credits}/$cost)';
       }
-      return CozyRules.decorError(town, g.$1 - ox, g.$2 - oy);
+      return CozyRules.decorError(town, g.$1 - ox, g.$2 - oy,
+          id: e.placeDef);
     }
     if (TownState.parseDecorId(e.selected) case final from?
         when e.step == TownEditStep.moving) {
-      return CozyRules.decorError(town, g.$1 - ox, g.$2 - oy, ignore: from);
+      return CozyRules.decorError(town, g.$1 - ox, g.$2 - oy,
+          ignore: from,
+          id: town.decor
+              .where((d) => (d.$2, d.$3) == from)
+              .firstOrNull
+              ?.$1);
     }
     if (e.step == TownEditStep.placing && e.placeDef == kFaroId) {
       final p = _s?.players[localId]?.profile;
@@ -4912,6 +5026,9 @@ class SessionController extends StateNotifier<SessionView?> {
       // Bushes and searchable trees (hold to gather).
       for (final g in _gatherCandidates()) {
         add(g, () => _gatherStart(g), () {
+          if (axeOut) {
+            return (WorldPrompt.poi, strings.t('ui.world.cozy.chop_prompt'));
+          }
           if (g.kind == ActionTargetKind.forage) {
             return (WorldPrompt.poi, forageHint(g.id));
           }
@@ -5446,6 +5563,13 @@ class SessionController extends StateNotifier<SessionView?> {
         prevSeedPick();
         return true;
       }
+    }
+    // R in an exterior, away from the water: the axe.
+    if (_panel == null &&
+        key == LogicalKeyboardKey.keyR &&
+        activeTool == null &&
+        axeHere) {
+      return toggleAxe();
     }
     // R: otra mano en la huerta (Tab abre PERSONAJE desde v0.32.4).
     if (_panel == null && nearFarm && key == LogicalKeyboardKey.keyR) {

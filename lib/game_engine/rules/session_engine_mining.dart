@@ -242,7 +242,14 @@ extension _MiningOp on _Op {
     final i = lvl.idx(x, y);
     switch (code) {
       case MineTile.chest || MineTile.relic:
-        s.town = s.town.withMine(place, st.copyWith(opened: {...st.opened, i}));
+        // A buried relic (rumor, world_events.md § 3.6.1) goes away.
+        s.town = s.town.withMine(
+            place,
+            st.copyWith(
+                opened: {...st.opened, i},
+                grown: st.grown.containsKey(i)
+                    ? ({...st.grown}..remove(i))
+                    : st.grown));
         final relic = code == MineTile.relic;
         final def = kChestTiers[relic ? ChestTier.oro : ChestTier.madera]!;
         final lvlP = math.max(1, p.profile.level);

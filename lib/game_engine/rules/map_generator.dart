@@ -11,6 +11,7 @@ import 'mulberry32.dart';
 import '../data/tuning_catalog.dart';
 import 'zone_generators.dart';
 import 'town_plan.dart';
+import 'tree_rules.dart';
 import 'animal_rules.dart' show AnimalRules;
 import 'zone_rules.dart';
 
@@ -336,11 +337,12 @@ abstract final class MapGenerator {
   static final _towns = <String, GameMap>{};
 
   /// Solid fence cells of the town (base-town coordinates; town_editor.md
-  /// § 5.1): every placed `fence` piece and the yard fence of each coop /
+  /// § 5.1): every placed `fence` piece, every town tree and the yard fence of each coop /
   /// barn. Gates (`fence_gate`, the yard gate) stay walkable.
   static Set<(int, int)> fenceSolids(TownState t) => {
         for (final d in t.decor)
-          if (d.$1 == 'fence') (d.$2, d.$3),
+          if (d.$1 == 'fence' || TreeRules.treeBiome(d.$1) != null)
+            (d.$2, d.$3),
         for (final b in t.builds)
           if (b.kind.ranch) ...AnimalRules.fenceTiles(b),
       };
@@ -354,16 +356,17 @@ abstract final class MapGenerator {
 
   /// El exterior de un bioma (overworld_biomes.md § 3) con las matas de
   /// [picked] (índices de `lay.forage`) ya recolectadas.
-  static GameMap biome(BiomeLayout lay, [Set<int> picked = const {}]) {
+  static GameMap biome(BiomeLayout lay,
+      [Set<int> picked = const {}, String? felled]) {
     final key =
-        '${lay.id}|${lay.seed}|${(picked.toList()..sort()).join(',')}';
+        '${lay.id}|${lay.seed}|${(picked.toList()..sort()).join(',')}|${felled ?? ''}';
     final hit = _bosques[key];
     if (hit != null) return hit;
     if (_bosques.length > 32) _bosques.clear();
     return _bosques[key] = GameMap(
       width: BiomeLayout.width,
       height: BiomeLayout.height,
-      rows: lay.rows(picked),
+      rows: lay.rows(picked, TreeRules.unpack(felled)),
       theme: lay.theme,
       spawn: lay.spawn,
       lobby: true,

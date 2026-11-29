@@ -579,7 +579,12 @@ class WorldEventsState {
       this.seen = const {},
       this.progress = const {},
       this.cleared = const {},
-      this.done = const {}});
+      this.done = const {},
+      this.finds = const {}});
+
+  /// What each heard rumor points at (§ 3.6.1): `<uid>#<index>` →
+  /// `<mine place>#<tile>`. JSON `fd`.
+  final Map<String, String> finds;
 
   /// Event NPC actions already used (§ 3.6): `<uid>#<index>` → player
   /// ids (gift taken, rumor heard). Duels use [cleared].
@@ -627,7 +632,8 @@ class WorldEventsState {
       seen.isEmpty &&
       progress.isEmpty &&
       cleared.isEmpty &&
-      done.isEmpty;
+      done.isEmpty &&
+      finds.isEmpty;
 
   /// Without [uid] (and its progress / portal closures).
   WorldEventsState without(String uid) => copyWith(
@@ -636,6 +642,10 @@ class WorldEventsState {
       cleared: {...cleared}..remove(uid),
       done: {
         for (final e in done.entries)
+          if (!e.key.startsWith('$uid#')) e.key: e.value
+      },
+      finds: {
+        for (final e in finds.entries)
           if (!e.key.startsWith('$uid#')) e.key: e.value
       });
 
@@ -650,7 +660,8 @@ class WorldEventsState {
           Set<String>? seen,
           Map<String, int>? progress,
           Map<String, Set<String>>? cleared,
-          Map<String, Set<String>>? done}) =>
+          Map<String, Set<String>>? done,
+          Map<String, String>? finds}) =>
       WorldEventsState(
           seed: seed ?? this.seed,
           last: last ?? this.last,
@@ -658,7 +669,8 @@ class WorldEventsState {
           seen: seen ?? this.seen,
           progress: progress ?? this.progress,
           cleared: cleared ?? this.cleared,
-          done: done ?? this.done);
+          done: done ?? this.done,
+          finds: finds ?? this.finds);
 
   Map<String, Object?> toJson() => {
         's': seed,
@@ -674,6 +686,7 @@ class WorldEventsState {
           'dn': {
             for (final e in done.entries) e.key: (e.value.toList()..sort())
           },
+        if (finds.isNotEmpty) 'fd': finds,
       };
 
   static WorldEventsState fromJson(Object? raw) {
@@ -689,6 +702,12 @@ class WorldEventsState {
                 }
         };
     return WorldEventsState(
+      finds: {
+        if (raw['fd'] case final Map m)
+          for (final e in m.entries)
+            if (e.key is String && e.value is String)
+              e.key as String: e.value as String
+      },
       seed: i(raw['s']),
       last: i(raw['l']),
       active: [

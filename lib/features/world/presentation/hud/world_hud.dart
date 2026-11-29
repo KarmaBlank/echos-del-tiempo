@@ -463,7 +463,8 @@ class WorldHud extends StatelessWidget {
                             ],
                             // Herramienta en la mano (v0.49.21): columna
                             // fija bajo el reloj; el aviso sigue abajo.
-                            if (controller.activeTool != null)
+                            if (controller.activeTool != null ||
+                                controller.axeHere)
                               if (view.me?.profile case final prof?) ...[
                                 const SizedBox(height: 4),
                                 ToolHud(controller: controller, profile: prof),
@@ -1150,7 +1151,11 @@ OverworldOverlay? overworldOverlayFor(
   return OverworldOverlay(
     known: MapDiscoveryRules.known(town, lay),
     cacheKey: (lay.id, lay.seed, town.discovery[lay.id] ?? ''),
-    marks: MapDiscoveryRules.marks(lay),
+    marks: [
+      ...MapDiscoveryRules.marks(lay),
+      for (final (x, y) in controller.rumorSpots)
+        OverworldMark(OverworldMarkKind.rumor, x, y),
+    ],
     entranceOpen: _entranceOpen(view, controller),
     waystoneActive: controller.waystoneActive,
   );

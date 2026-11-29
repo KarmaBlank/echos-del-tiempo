@@ -189,6 +189,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('ds-dialogue-text')),
         warnIfMissed: false);
     await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('npc-group-trade')));
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('npc-choice-forja')));
     await tester.pump();
     final cell = find.byWidgetPredicate((w) =>

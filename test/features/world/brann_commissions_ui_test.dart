@@ -60,6 +60,10 @@ Future<void> _open(WidgetTester tester, String choice,
   await tester.tap(find.byKey(const ValueKey('ds-dialogue-text')),
       warnIfMissed: false);
   await tester.pump();
+  if (housed) {
+    await tester.tap(find.byKey(const ValueKey('npc-group-trade')));
+    await tester.pump();
+  }
   final opt = find.byKey(ValueKey('npc-choice-$choice'));
   if (!housed) {
     expect(opt, findsNothing);

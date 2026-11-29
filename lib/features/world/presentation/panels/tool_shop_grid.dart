@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/design/design.dart';
 import '../../../../game_engine/data/fishing_catalog.dart';
+import '../../../../game_engine/rules/tree_rules.dart';
 import '../../../../game_engine/data/mine_catalog.dart';
 import '../../../../game_engine/rules/farming_rules.dart';
 import '../../../../game_engine/rules/fishing_rules.dart';
@@ -41,6 +42,8 @@ class ToolShopGrid extends StatelessWidget {
               headerKey: const ValueKey('tools-filter-cans')),
           LifeItemGroup(context.t('ui.town.trader.kind.picks'), _picks(context),
               headerKey: const ValueKey('tools-filter-picks')),
+          LifeItemGroup(context.t('ui.town.trader.kind.axes'), [_axe(context)],
+              headerKey: const ValueKey('tools-filter-axes')),
         ],
         empty: context.t('ui.town.trader.nothing_to_buy'),
         emptyKey: const ValueKey('tools-empty'),
@@ -161,6 +164,35 @@ class ToolShopGrid extends StatelessWidget {
             ),
           ),
     ];
+  }
+
+  /// The axe (cozy_life.md § 3.1): bought once.
+  LifeItemCellData _axe(BuildContext context) {
+    final name = context.t('ui.world.tools.axe');
+    final owned = view.me?.profile.life.farm.axe ?? false;
+    final price = TreeRules.axeCost;
+    return LifeItemCellData(
+      id: 'tools-axe',
+      icon: const LifeIcon('hacha', LifeIconKind.herramienta, size: _icon),
+      border: DsColors.border,
+      search: name,
+      equipped: owned,
+      detail: LifeItemDetail(
+        name: name,
+        nameColor: DsColors.textPrimary,
+        tags: [
+          (context.t('ui.town.trader.kind.axes'), DsColors.textSecondary),
+        ],
+        lines: [
+          context.t('ui.town.trader.axe_info'),
+          context.t('ui.town.trader.price', {'n': price}),
+        ],
+        actions: [
+          _button(context, 'tools-axe',
+              equipped: owned, owned: false, price: price, onBuy: c.buyAxe),
+        ],
+      ),
+    );
   }
 
   List<LifeItemCellData> _picks(BuildContext context) {

@@ -106,6 +106,39 @@ escritorio, tienda, jefes e invocaciones.
   Se preparan desde el diario de Cultivo (PREPARAR). Se guardan en
   `life.farm.rc`.
 
+### 3.1 Hacha, semillas de árbol y árboles del pueblo (protocolo 111)
+
+- **Hacha:** una sola, se compra una vez en HERRAMIENTAS (`axeCost`) y
+  queda en el perfil (`farm.ax`). En un exterior, **R** la saca o la
+  guarda (cerca del agua R sigue siendo la pesca). Se guarda sola al
+  salir del exterior. Con el hacha en la mano, mantener E / clic tala en
+  vez de recolectar o buscar; el cursor solo marca lo que se puede talar.
+- **Qué se tala:** las matas y los **árboles sueltos**
+  (`BiomeLayout.looseTrees`): los que el generador pone como decoración
+  sobre pasto. El borde, el claro de la flor del eco, los
+  bosquecillos y los huecos rellenos delimitan el mundo: no se talan. La
+  flor del eco tampoco. La lista no cambia el azar ni el plano: los
+  índices de matas y piedras guardados siguen valiendo.
+- **Host:** `cozy` con `op: chop` y el tile. Valida el hacha, el alcance
+  y que siga en pie. Lo talado queda en `TownState.felled` (JSON `fl`:
+  bioma → base64, un bit por tile), compartido por todos y **no vuelve a
+  crecer**. El estado de la sala solo manda el bioma del grupo; el
+  guardado, todos. Cambiar la versión del plano lo borra (§ 7 de
+  biome_exploration.md). Una mata talada conserva su índice, pero no se
+  recolecta ni vuelve.
+- **Semillas:** un árbol da `treeSeedPerTree` semillas del árbol de su
+  bioma; una mata, una con `bushTreeSeedChance`. Caen como botín con
+  imán (`tseed:<bioma>`) y van a `farm.ts`. Cada tala da `chopXp` de
+  Cultivo. Tarda `chopSec`.
+- **Árboles del pueblo:** EDITAR PUEBLO → filtro ÁRBOLES, uno por bioma
+  (`tree_<bioma>` en `kFarmDecos`), dibujado con la vegetación de ese
+  bioma. Cuesta 1 semilla, no oro; borrarlo la devuelve a quien lo borra.
+  Es sólido: solo en pasto libre (nunca en caminos ni frente a una
+  puerta) y nunca sobre un jugador. Crece al instante.
+- Tampoco se puede poner o mover una construcción o un lugar si tapa
+  un árbol (edificio, cartel, cofre, camino nuevo o frente de puerta):
+  hay que moverlo o sacarlo primero.
+
 ## 4. Diarios de oficio (DIARIO [J] → pestaña OFICIOS)
 
 Subpestañas solo de los oficios que el jugador tiene (algo hecho):

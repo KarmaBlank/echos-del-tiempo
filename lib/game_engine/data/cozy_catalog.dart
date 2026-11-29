@@ -2,6 +2,12 @@
 // decorations and compost recipes. Pure data; prices live in the
 // Balance (`TuningId.regions`, the `*CostKey` of each entry).
 
+import 'biomes_catalog.dart'
+    show kAbismo, kBosque, kCavernas, kGrieta, kRuinas;
+
+/// Biomes with their own tree seed (cozy_life.md § 3.1).
+const kTreeBiomes = [kBosque, kRuinas, kCavernas, kGrieta, kAbismo];
+
 /// Where a raft decoration goes (cozy_life.md § 1).
 enum RaftDecoSlot { lantern, roof, paint }
 
@@ -32,9 +38,14 @@ const kRaftDecos = <String, RaftDecoDef>{
 
 /// A 1×1 farm decoration placed in EDITAR PUEBLO (cozy_life.md § 2).
 class FarmDecoDef {
-  const FarmDecoDef(this.id, this.costKey);
+  const FarmDecoDef(this.id, this.costKey) : treeBiome = null;
+
+  /// A town tree (cozy_life.md § 3.1): costs a seed of [treeBiome].
+  const FarmDecoDef.tree(this.id, this.treeBiome) : costKey = null;
+
   final String id;
-  final String costKey;
+  final String? costKey;
+  final String? treeBiome;
 
   /// Manifest id of its sprite (`tiles.decor_<id>`).
   String get sprite => 'decor_$id';
@@ -48,6 +59,11 @@ const kFarmDecos = <String, FarmDecoDef>{
   'pot': FarmDecoDef('pot', 'decorPotCost'),
   'stone_path': FarmDecoDef('stone_path', 'decorPathCost'),
   'lamp': FarmDecoDef('lamp', 'decorLampCost'),
+  'tree_bosque': FarmDecoDef.tree('tree_bosque', kBosque),
+  'tree_ruinas': FarmDecoDef.tree('tree_ruinas', kRuinas),
+  'tree_cavernas': FarmDecoDef.tree('tree_cavernas', kCavernas),
+  'tree_grieta': FarmDecoDef.tree('tree_grieta', kGrieta),
+  'tree_abismo': FarmDecoDef.tree('tree_abismo', kAbismo),
 };
 
 /// A compost recipe found while searching trees (cozy_life.md § 3):

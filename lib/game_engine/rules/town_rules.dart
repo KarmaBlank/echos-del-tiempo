@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../data/construction_catalog.dart';
+import '../data/cozy_catalog.dart' show kFarmDecos;
 import '../data/fishing_catalog.dart';
 import '../data/town_layout.dart';
 import '../data/tuning_catalog.dart';
@@ -253,6 +254,35 @@ abstract final class TownRules {
     return null;
   }
 
+  /// Town trees of [s] under a building, sign, chest or path, or in
+  /// front of a door (cozy_life.md § 3.1).
+  static Set<(int, int)> _coveredTrees(TownState s) {
+    final trees = {
+      for (final d in s.decor)
+        if (kFarmDecos[d.$1]?.treeBiome != null) (d.$2, d.$3),
+    };
+    if (trees.isEmpty) return const {};
+    final (ox, oy) = s.origin;
+    final plan = TownPlan.of(s);
+    final doors = TownPlan.doorClearance(s);
+    return {
+      for (final (x, y) in trees)
+        if (doors.contains((x, y)) ||
+            plan.at(x + ox, y + oy) != Tile.grass ||
+            s.builds.any((b) =>
+                b.contains(x, y) ||
+                TownPlan.signOf(s, b) == (x, y) ||
+                chestOf(s, b) == (x, y)))
+          (x, y),
+    };
+  }
+
+  /// Why going from [s] to [next] is refused: it would cover a town tree.
+  static String? _coversTree(TownState s, TownState next) =>
+      _coveredTrees(next).difference(_coveredTrees(s)).isEmpty
+          ? null
+          : 'Tapa un árbol: movelo o sacalo primero';
+
   /// Poner una construcción del catálogo con su esquina en el tile del
   /// mapa ([mx], [my]). Devuelve el pueblo nuevo y el id, o el motivo.
   static ({TownState? town, String? id, String? error}) place(
@@ -266,7 +296,7 @@ abstract final class TownRules {
     final b = TownBuild(_newId(s, def.kind), def.kind,
         [TownRect(mx - ox, my - oy, def.w, def.h)]);
     final (next, id) = _put(s, b);
-    final err = _invalid(next, id);
+    final err = _invalid(next, id) ?? _coversTree(s, next);
     return err == null
         ? (town: next, id: id, error: null)
         : (town: null, id: null, error: err);
@@ -281,7 +311,7 @@ abstract final class TownRules {
     if (b == null) return (town: null, id: null, error: 'No existe');
     final (ox, oy) = s.origin;
     final (next, nid) = _put(s, b.movedTo(mx - ox, my - oy));
-    final err = _invalid(next, nid);
+    final err = _invalid(next, nid) ?? _coversTree(s, next);
     return err == null
         ? (town: next, id: nid, error: null)
         : (town: null, id: null, error: err);
@@ -399,7 +429,7 @@ abstract final class TownRules {
     final marks = {...s.marks}..remove(id);
     if ((x, y) != (def.x, def.y)) marks[id] = (x, y);
     final next = s.copyWith(marks: marks);
-    final err = _invalidLandmarks(next, id);
+    final err = _invalidLandmarks(next, id) ?? _coversTree(s, next);
     return err == null
         ? (town: next, id: id, error: null)
         : (town: null, id: null, error: err);

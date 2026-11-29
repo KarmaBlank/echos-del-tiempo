@@ -93,6 +93,7 @@ class BiomeLayout {
     this.shrines = const [],
     this.chestSpots = const [],
     this.exploreSpots = const [],
+    this.looseTrees = const {},
     required List<String> baseRows,
     required IndoorMask indoor,
   })  : _rows = baseRows,
@@ -132,6 +133,10 @@ class BiomeLayout {
 
   /// Free ground deep in the wilds for exploration actors (§ 6).
   final List<(int, int)> exploreSpots;
+
+  /// Decoration trees (`y × width + x`) the axe can cut (cozy_life.md
+  /// § 3.1); every other tree bounds the world.
+  final Set<int> looseTrees;
 
   final BiomeBase base;
   final int seed;
@@ -226,9 +231,18 @@ class BiomeLayout {
   bool isIndoor(int x, int y) => _indoor.at(x, y);
 
   /// The map rows with the spots of [picked] already picked.
-  List<String> rows(Set<int> picked) {
-    if (picked.isEmpty) return _withForage(const {});
-    return _withForage(picked);
+  /// and the trees and bushes of [felled] (flat tiles) gone.
+  List<String> rows(Set<int> picked, [Set<int> felled = const {}]) {
+    final rows = _withForage(picked);
+    if (felled.isEmpty) return rows;
+    const cut = {Tile.tree, Tile.forage, Tile.forageUsed};
+    final g = [for (final r in rows) r.split('')];
+    for (final i in felled) {
+      final x = i % width, y = i ~/ width;
+      if (!cut.contains(g[y][x])) continue;
+      g[y][x] = isIndoor(x, y) ? Tile.floor : Tile.grass;
+    }
+    return [for (final r in g) r.join()];
   }
 
   List<String>? _fresh;
@@ -296,6 +310,7 @@ abstract final class BiomeRegions {
         waystones: const {},
         wild: const {},
         discovery: const {},
+        felled: const {},
         daily: WildLootRules.dropLoot(t.daily),
         layoutVersion: BiomeLayout.version);
   }
@@ -391,6 +406,9 @@ class _Gen {
 
   late final List<List<String>> g;
   final reserved = <(int, int)>{};
+
+  /// Decoration trees (cozy_life.md § 3.1).
+  final loose = <(int, int)>{};
   final IndoorMask indoor;
   final sidePaths = <List<(int, int)>>[];
   final lakeRoutes = <List<(int, int)>>[];
@@ -669,7 +687,10 @@ class _Gen {
       for (var x = 2; x < w - 2; x++) {
         if (g[y][x] != Tile.grass || reserved.contains((x, y))) continue;
         if (_nearReserved(x, y, 1)) continue;
-        if (r.d() < dens) g[y][x] = Tile.tree;
+        if (r.d() < dens) {
+          g[y][x] = Tile.tree;
+          loose.add((x, y));
+        }
       }
     }
 
@@ -709,6 +730,7 @@ class _Gen {
       indoor: indoor,
       reserved: reserved,
       mainTiles: mainTiles,
+      loose: loose,
     );
   }
 

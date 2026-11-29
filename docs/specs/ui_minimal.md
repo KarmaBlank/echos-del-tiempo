@@ -307,8 +307,22 @@ de juego):
 - Etiqueta nueva `ui.town.npc.skip` ("Saltar [Enter]" / "Skip [Enter]",
   zh-Hans vacío): **BORRADOR**, a revisar por el dueño.
 
+### 10.2 Submenús del habitante (v0.49.46)
+
+- Un solo nivel. **Arriba, lo que se puede hacer ahora:** evento del
+  pueblo, ENTREGAR ENCARGO, ENTREGAR PEDIDO (abren su ventana) y ASIGNAR
+  CASA. Después HABLAR y los grupos COMERCIO (Comprar, Encargar arma),
+  ENCARGOS (Encargos, Pedidos) y RELACIÓN (Regalar, Casa, Invitar).
+- Un grupo con una sola opción se muestra como esa opción; uno vacío no
+  aparece. Lo bloqueado sigue en su grupo, en gris y con su motivo.
+- ADIÓS y, en un submenú, VOLVER quedan fijos (`DsChoice.pinned`) debajo
+  del scroll. Esc vuelve del submenú al menú; ahí cierra. Al cambiar de
+  menú el cursor empieza arriba, y las flechas siguen al cursor.
+- VOLVER desde una ventana deja en el submenú desde el que se abrió.
+- SUBIR NIVEL sigue en la ventana CASA y en el editor del pueblo.
+
 Uso: la pantalla del habitante (`BiomeNpcPanel`). Primero el diálogo con
-COMPRAR, ENCARGOS, PEDIDOS, REGALAR, CASA, INVITAR AL PUEBLO y ADIÓS;
+los submenús de § 10.2;
 cada opción abre una ventana `PanelFrame` con título `NOMBRE · ROL ·
 SECCIÓN`, franja de estado (RELACIÓN con barra, ETAPA, BENEFICIO ACTUAL,
 SIGUIENTE y, en la tienda, TU ORO) y el contenido: la tienda es grilla

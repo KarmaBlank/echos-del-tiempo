@@ -33,6 +33,8 @@
   "ui.world.map.legend.enemy": "",
   "ui.world.map.legend.portal": "地牢传送门",
   "ui.world.map.legend.echo": "回响传送门",
+  "ui.world.map.legend.rumor": "传闻",
+  "ui.world.rumor.level": "第{n}层",
   "ui.world.map.legend.mine": "矿洞",
   "ui.world.map.legend.dock": "码头",
   "ui.world.map.legend.resident": "居民",
@@ -63,6 +65,9 @@
   "ui.world.hud.use_item": "",
   "ui.world.tools.next_rod": "",
   "ui.world.tools.hoe": "",
+  "ui.world.tools.axe": "斧头",
+  "ui.world.tools.axe_take": "R：拿出斧头",
+  "ui.world.tools.axe_stow": "R：收起斧头",
   "ui.world.tools.can": "",
   "ui.world.tools.fert": "",
   "ui.world.tools.hoe_tip": "",
@@ -664,6 +669,7 @@
     "text": "今天已经搜索过这棵树",
     "status": "draft"
   },
+  "ui.world.cozy.chop_prompt": "[按住E/点击] 砍伐",
   "ui.world.prompt.spent": {
     "text": "已经用过了",
     "status": "draft"

@@ -271,7 +271,11 @@ import '../../game_engine/serialization/session_json.dart';
 /// with bushes the host does not have. Miners (mining_smithing.md § 1.7)
 /// gain `id`, `o` (owner) and `b` (bag) and change level; `upgrade` sends
 /// the miner's id in `n`, no longer its index.
-const kProtocolVersion = 110;
+/// 111: axe (cozy_life.md § 3.1): `cozy` ops `chop` / `buyAxe`, town `fl`
+/// (felled tiles change collisions), solid `tree_<biome>` decorations,
+/// `tseed` goods and profile `farm.ax` / `farm.ts`. Events `fd`: what
+/// each heard rumor points at (world_events.md § 3.6.1).
+const kProtocolVersion = 111;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en
 /// el snapshot, acciones `runStart` / `runVote` / `runReward` /

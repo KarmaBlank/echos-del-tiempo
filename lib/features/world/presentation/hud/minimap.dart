@@ -137,6 +137,7 @@ class OverworldOverlay {
         OverworldMarkKind.mine => MapMark.mine,
         OverworldMarkKind.dock => MapMark.dock,
         OverworldMarkKind.resident => MapMark.resident,
+        OverworldMarkKind.rumor => MapMark.rumor,
       });
 }
 
@@ -584,10 +585,20 @@ class _MinimapPainter extends CustomPainter {
       canvas.drawRect(r.inflate(f), p);
       p.color = m.kind == OverworldMarkKind.echo
           ? MapPalette.mark(MapMark.echo)
-          : (ow.entranceOpen?.call(m.zone ?? -1) ?? true)
-              ? zoneColor(m.zone ?? 0)
-              : kLockedZoneColor;
+          : m.kind == OverworldMarkKind.rumor
+              ? MapPalette.mark(MapMark.rumor)
+              : (ow.entranceOpen?.call(m.zone ?? -1) ?? true)
+                  ? zoneColor(m.zone ?? 0)
+                  : kLockedZoneColor;
       canvas.drawRect(r, p);
+      if (m.kind != OverworldMarkKind.rumor) continue;
+      // A "!" in the square.
+      final u = r.width / 6;
+      p.color = MapPalette.mark(MapMark.outline);
+      canvas.drawRect(
+          Rect.fromLTWH(r.left + u * 2.5, r.top + u * 0.7, u, u * 2.8), p);
+      canvas.drawRect(
+          Rect.fromLTWH(r.left + u * 2.5, r.top + u * 4.2, u, u), p);
     }
   }
 
