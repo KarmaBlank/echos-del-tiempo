@@ -10,6 +10,7 @@ import '../models/world_save.dart';
 import 'autotile.dart';
 import 'farming_rules.dart' show FarmingRules;
 import 'biome_regions.dart' show BiomeLayout;
+import 'town_access.dart';
 import 'town_plan.dart';
 import 'town_rules.dart';
 import 'wild_loot_rules.dart';
@@ -108,14 +109,26 @@ abstract final class CozyRules {
   /// Why a decoration can't go on base-town tile ([x], [y]) (`null` =
   /// ok). Same spots as a lighthouse, and not on another decoration.
   /// A tree ([id]) is solid: only on grass, never in front of a door
-  /// (§ 3.1).
+  /// (§ 3.1). Trees and fences never close a corral's last way in
+  /// (animals.md § 3.1).
   static String? decorError(TownState s, int x, int y,
       {(int, int)? ignore, String? id}) {
     if (s.decor.any((d) => (d.$2, d.$3) != ignore && d.$2 == x && d.$3 == y)) {
       return 'Ya hay una decoración';
     }
     final e = TownRules.lightError(s, x, y, ignore: ignore);
-    if (e != null || kFarmDecos[id]?.treeBiome == null) return e;
+    if (e != null) return e;
+    if (TownAccess.solidDecor(id)) {
+      final gate = TownAccess.closesGate(
+          s,
+          s.copyWith(decor: [
+            for (final d in s.decor)
+              if ((d.$2, d.$3) != ignore) d,
+            (id!, x, y),
+          ]));
+      if (gate != null) return gate;
+    }
+    if (kFarmDecos[id]?.treeBiome == null) return null;
     if (TownPlan.doorClearance(s).contains((x, y))) return 'Tapa una entrada';
     final (ox, oy) = s.origin;
     return TownPlan.of(s).at(x + ox, y + oy) == Tile.grass

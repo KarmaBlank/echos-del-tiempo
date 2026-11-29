@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../game_engine/models/world_save.dart';
 import '../../../../game_engine/rules/animal_rules.dart';
 import '../../../../game_engine/rules/autotile.dart';
+import '../../../../game_engine/rules/town_access.dart';
 import '../../../combat/presentation/sprite_catalog.dart';
 import 'season_roofs.dart';
 import 'tile_target.dart';
@@ -51,9 +52,9 @@ class AnimalLayer {
     for (final b in town.builds) {
       if (!b.kind.ranch) continue;
       final home = AnimalRules.homeOf(b)!;
-      // Fence around the yard, with the gate at the bottom.
-      final fence = AnimalRules.fenceTiles(b);
-      final gate = AnimalRules.gateOf(b);
+      // Fence around the yard, with its gate.
+      final fence = TownAccess.fenceTiles(town, b);
+      final gate = TownAccess.gateOf(town, b);
       final all = {...fence, gate};
       for (final (x, y) in fence) {
         final m = Autotile.mask4((dx, dy) => all.contains((x + dx, y + dy)));
@@ -61,7 +62,9 @@ class AnimalLayer {
           img(im, (x + ox) * ts, (y + oy) * ts);
         }
       }
-      if (sprite('decor_fence_gate_h') case final im?) {
+      final side =
+          gate.$1 == b.bounds.x || gate.$1 == b.bounds.right - 1;
+      if (sprite('decor_fence_gate_${side ? 'v' : 'h'}') case final im?) {
         img(im, (gate.$1 + ox) * ts, (gate.$2 + oy) * ts);
       }
       // The house, bottom-aligned on its rectangle.

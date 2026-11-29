@@ -12,7 +12,7 @@ import '../data/tuning_catalog.dart';
 import 'zone_generators.dart';
 import 'town_plan.dart';
 import 'tree_rules.dart';
-import 'animal_rules.dart' show AnimalRules;
+import 'town_access.dart';
 import 'zone_rules.dart';
 
 /// Puerto de `lobbyMap` y `genMap` del prototipo. Ver
@@ -340,11 +340,9 @@ abstract final class MapGenerator {
   /// § 5.1): every placed `fence` piece, every town tree and the yard fence of each coop /
   /// barn. Gates (`fence_gate`, the yard gate) stay walkable.
   static Set<(int, int)> fenceSolids(TownState t) => {
-        for (final d in t.decor)
-          if (d.$1 == 'fence' || TreeRules.treeBiome(d.$1) != null)
-            (d.$2, d.$3),
+        ...TownAccess.decorSolids(t),
         for (final b in t.builds)
-          if (b.kind.ranch) ...AnimalRules.fenceTiles(b),
+          if (b.kind.ranch) ...TownAccess.fenceTiles(t, b),
       };
 
   /// El pueblo de un mundo (town_editor.md): con sus ampliaciones.

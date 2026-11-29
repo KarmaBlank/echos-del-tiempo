@@ -442,7 +442,7 @@ mapa no es decorado y no cambia.
   viejo con cercos se ve conectado al cargarlo.
 - **Colisión (v0.49.39):** el CERCO es sólido; la TRANQUERA y los huecos
   que deja el jugador al construir se cruzan. Lo mismo el cerco del
-  patio de gallinero / establo (su tranquera abajo se cruza). El mapa
+  patio de gallinero / establo (su tranquera se cruza; animals.md § 3.1). El mapa
   del pueblo lleva esas casillas en `GameMap.blocked`
   (`MapGenerator.fenceSolids`); `WorldRules.isSolid` las cuenta, así
   que la predicción del cliente (`stepPlayer`) frena ahí, y el host

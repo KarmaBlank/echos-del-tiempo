@@ -15,6 +15,7 @@ import 'helper_motion.dart';
 import 'helper_rules.dart';
 import 'fishing_rules.dart';
 import 'life_tree_rules.dart';
+import 'town_access.dart';
 import 'town_plan.dart';
 
 //// Costo de una ampliación del pueblo.
@@ -296,7 +297,9 @@ abstract final class TownRules {
     final b = TownBuild(_newId(s, def.kind), def.kind,
         [TownRect(mx - ox, my - oy, def.w, def.h)]);
     final (next, id) = _put(s, b);
-    final err = _invalid(next, id) ?? _coversTree(s, next);
+    final err = _invalid(next, id) ??
+        _coversTree(s, next) ??
+        TownAccess.closesGate(s, next, id);
     return err == null
         ? (town: next, id: id, error: null)
         : (town: null, id: null, error: err);
@@ -311,7 +314,9 @@ abstract final class TownRules {
     if (b == null) return (town: null, id: null, error: 'No existe');
     final (ox, oy) = s.origin;
     final (next, nid) = _put(s, b.movedTo(mx - ox, my - oy));
-    final err = _invalid(next, nid) ?? _coversTree(s, next);
+    final err = _invalid(next, nid) ??
+        _coversTree(s, next) ??
+        TownAccess.closesGate(s, next, nid);
     return err == null
         ? (town: next, id: nid, error: null)
         : (town: null, id: null, error: err);
@@ -429,7 +434,9 @@ abstract final class TownRules {
     final marks = {...s.marks}..remove(id);
     if ((x, y) != (def.x, def.y)) marks[id] = (x, y);
     final next = s.copyWith(marks: marks);
-    final err = _invalidLandmarks(next, id) ?? _coversTree(s, next);
+    final err = _invalidLandmarks(next, id) ??
+        _coversTree(s, next) ??
+        TownAccess.closesGate(s, next);
     return err == null
         ? (town: next, id: id, error: null)
         : (town: null, id: null, error: err);

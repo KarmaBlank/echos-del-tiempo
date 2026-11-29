@@ -1012,6 +1012,37 @@ extension _FarmingOp on _Op {
   }
 
   bool _townAction(SessionPlayer p, TownAction a) {
+    final before = s.town;
+    if (!_townApply(p, a)) return false;
+    if (!identical(before, s.town)) _freeFromFences(before);
+    return true;
+  }
+
+  /// Whoever the change from [before] left on a fence (a corral's gate
+  /// moved, a new piece) steps onto the nearest free tile.
+  void _freeFromFences(TownState before) {
+    if ((s.place ?? kPueblo) != kPueblo) return;
+    final added = MapGenerator.fenceSolids(s.town)
+        .difference(MapGenerator.fenceSolids(before));
+    if (added.isEmpty) return;
+    final m = e.mapFor(s);
+    final (ox, oy) = s.town.origin;
+    for (final p in s.playerList) {
+      if (!added.any((c) =>
+          (p.x - (c.$1 + ox + 0.5) * 16).abs() < 16 &&
+          (p.y - (c.$2 + oy + 0.5) * 16).abs() < 16)) {
+        continue;
+      }
+      if (!WorldRules.collides(m, p.x, p.y)) continue;
+      final to = WorldRules.safeLanding(m, WorldPoint(p.x, p.y));
+      p.x = to.x;
+      p.y = to.y;
+      p.fishLine = null;
+      p.epoch++;
+    }
+  }
+
+  bool _townApply(SessionPlayer p, TownAction a) {
     if (!_inTown(p)) return false;
     switch (a.op) {
       case TownOp.lock:
