@@ -149,4 +149,30 @@ void main() {
     expect(c.mineState.miners.first.tier, 1);
     expect(kMineTools[1].ingot, 'ingot_copper');
   });
+
+  testWidgets('E en la estación: primero recoge el mineral, después MINEROS',
+      (tester) async {
+    final c = await _inMine(tester, _profile());
+    c.closePanel();
+    final place = MiningRules.placeOf(kBosque, 0);
+    c.debugTown((t) => t.withMine(
+        place,
+        t.mine(place).copyWith(
+            cart: const MineCart(load: {'ore_copper': 12}))));
+    final (sx, sy) =
+        MiningRules.level(place, worldId: c.session!.worldId)!.station;
+    c.teleport((sx + 0.5) * 16, (sy + 1.5) * 16);
+    c.aimHover((sx, sy));
+    c.advance(0.02);
+    expect(c.mineHint(), '[E] Recoger mineral (12/30)');
+    c.interact();
+    c.advance(0.02);
+    expect(c.town.mine(place).cart.total, 0);
+    expect(
+        c.session!.players[c.localId]!.profile.life.ore('ore_copper'), 12);
+    expect(c.view!.panel, isNull);
+    expect(c.mineHint(), contains('[E] Mineros'));
+    c.interact();
+    expect(c.view!.panel, WorldPanel.miners);
+  });
 }

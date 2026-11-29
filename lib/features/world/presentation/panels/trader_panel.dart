@@ -9,6 +9,9 @@ import '../../../../app/theme/panel_frame.dart';
 import '../../../../game_engine/data/fishing_catalog.dart';
 import '../../../../game_engine/data/mine_catalog.dart';
 import '../../../../game_engine/data/smithing_catalog.dart';
+import '../../../../game_engine/rules/cooking_rules.dart' show parseMealKey;
+import '../../../../game_engine/models/player_profile.dart';
+import '../../../../game_engine/rules/meal_price_rules.dart';
 import '../../../../game_engine/rules/mining_rules.dart';
 import '../../../../game_engine/rules/farming_rules.dart';
 import '../../../../game_engine/rules/fishing_rules.dart';
@@ -25,6 +28,7 @@ import 'world_event_cells.dart' show eventSaleText;
 import 'seed_text.dart';
 import 'fishing_widgets.dart' show fishRarityColor;
 import 'buy_qty_buttons.dart';
+import 'cooking_view.dart' show mealQualityColor, mealTierName;
 import '../world_strings.dart';
 
 /// Puesto del AGROPECUARIO (fishing.md § 5, v0.23.2): solo consumibles e
@@ -75,6 +79,7 @@ class _TraderPanelState extends State<TraderPanel> {
         'basura' => 'ui.town.trader.kind.junk',
         'legendarios' => 'ui.town.trader.kind.legendary',
         'cultivos' => 'ui.town.trader.kind.crops',
+        'meals' => 'ui.town.trader.kind.meals',
         'mine_tools' => 'ui.town.trader.kind.mine_tools',
         'mine_supplies' => 'ui.town.trader.kind.mine_supplies',
         'mine_goods' => 'ui.town.trader.kind.mine_goods',
@@ -97,7 +102,7 @@ class _TraderPanelState extends State<TraderPanel> {
         (0, 0) => const ['cebos'],
         (0, _) => const ['semillas', 'abonos'],
         (_, 0) => const ['peces', 'basura', 'legendarios'],
-        _ => const ['cultivos', 'legendarios'],
+        _ => const ['cultivos', 'meals', 'legendarios'],
       };
 
   SessionController get c => widget.controller;
@@ -558,6 +563,56 @@ class _TraderPanelState extends State<TraderPanel> {
                 ],
               ),
             )),
+      if (p != null) ..._meals(p),
+    ];
+  }
+
+  /// Cooked meals (farming.md § 19.4): always for gold, by amount.
+  List<_Row> _meals(PlayerProfile p) {
+    final season = WeatherRules.season(c.town.sky.day);
+    return [
+      for (final MapEntry(:key, value: n) in p.life.farm.meals.entries)
+        if (parseMealKey(key) case (final m, final q)?)
+          if (n > 0)
+            if (MealPriceRules.unit(p, m, q, season) case final price)
+              _Row(
+                  'meals',
+                  sell: true,
+                  LifeItemCellData(
+                    id: 'trade-meal-$key',
+                    icon: LifeIcon('comida_${m.id}', LifeIconKind.cosecha,
+                        size: _icon),
+                    border: mealQualityColor(q),
+                    search: m.text,
+                    count: n,
+                    caption: context
+                        .t('ui.town.trader.price_short', {'n': price}),
+                    detail: LifeItemDetail(
+                      itemId: m.id,
+                      name: mealTierName(m, q),
+                      nameColor: mealQualityColor(q),
+                      tags: [
+                        (
+                          context.t('ui.town.trader.kind.meals'),
+                          DsColors.textSecondary
+                        ),
+                      ],
+                      lines: [
+                        context.t('ui.town.trader.have', {'n': n}),
+                        context.t('ui.town.trader.worth_each', {'n': price}),
+                        context.t('ui.town.trader.meal_note'),
+                      ],
+                      actions: [
+                        for (final k in {...kBuyQtys.where((k) => k < n), n})
+                          DsButton(
+                              context.t('ui.town.trader.sell_qty',
+                                  {'qty': k, 'n': price * k}),
+                              key: ValueKey('trade-meal-sell$k-$key'),
+                              size: DsButtonSize.compact,
+                              onPressed: () => c.sellMeal(key, k)),
+                      ],
+                    ),
+                  )),
     ];
   }
 

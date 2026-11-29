@@ -2,7 +2,7 @@
 /// § 10.4).
 enum ResidentRequest {
   casa('Subir mi casa de nivel'),
-  camino('Un camino hasta mi puerta'),
+  camino('Que se pueda llegar a mi puerta'),
   faro('Un faro cerca de mi casa'),
   huerta('Una huerta cerca de mi casa'),
   muelle('Un lago con muelle cerca de mi casa');

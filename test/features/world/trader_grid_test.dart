@@ -7,6 +7,7 @@ import 'package:echos_del_tiempo/features/world/presentation/panels/trader_panel
 import 'package:echos_del_tiempo/game_engine/data/farming_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/models/life_skills.dart';
 import 'package:echos_del_tiempo/game_engine/models/player_profile.dart';
+import 'package:echos_del_tiempo/game_engine/rules/cooking_rules.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -50,6 +51,27 @@ void main() {
   testWidgets('the trader panel has no MI PUESTO button', (tester) async {
     await _open(tester, const Size(1280, 720));
     expect(find.byKey(const ValueKey('trade-stall')), findsNothing);
+  });
+
+  testWidgets('meals: their own filter, sold by the amount chosen',
+      (tester) async {
+    final key = mealKey('sopa_nabo', CropQuality.raro);
+    final base = _profile();
+    final c = await pumpPanel(tester,
+        profile: base.copyWith(
+            life: base.life
+                .copyWith(farm: base.life.farm.copyWith(meals: {key: 3}))),
+        build: (v, c) => TraderPanel(view: v, controller: c, mode: 1, tab: 1));
+    await tester.tap(find.byKey(const ValueKey('trade-filter-meals')));
+    await tester.pump();
+    await tester.tap(find.byKey(ValueKey('trade-meal-$key')));
+    await tester.pump();
+    final had = c.view!.me!.profile.credits;
+    await tester.tap(find.byKey(ValueKey('trade-meal-sell1-$key')));
+    await tester.pump();
+    expect(c.view!.me!.profile.life.farm.mealCount(key), 2);
+    expect(c.view!.me!.profile.credits, greaterThan(had));
+    expect(tester.takeException(), isNull);
   });
 
   for (final size in const [Size(1280, 720), Size(1920, 1080)]) {

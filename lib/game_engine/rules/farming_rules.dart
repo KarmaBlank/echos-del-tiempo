@@ -137,6 +137,20 @@ abstract final class FarmingRules {
               .every((s) => s == Season.winter) ||
           season == Season.winter);
 
+  /// Seconds holding the hoe to clear a planted plot.
+  static double get clearSec => t.d('clearPlotSec').clamp(0.1, 10.0);
+
+  /// The hoe may clear [p] (§ 2.7): a regular crop that can't be picked
+  /// now. Never a living weapon.
+  static bool canClear(FarmPlot p, Season? season) =>
+      kCrops.containsKey(p.seed) && p.held == null && !harvestable(p, season);
+
+  /// Clearing [p] gives its seed back: it has not sprouted yet.
+  static bool clearReturnsSeed(FarmPlot p) => stage(p) == CropStage.semilla;
+
+  /// [p] cleared: tilled, empty and as wet as it was.
+  static FarmPlot clear(FarmPlot p) => FarmPlot(wet: p.wet);
+
   static CropStage stage(FarmPlot p) {
     if (p.seed == null) return CropStage.arada;
     final r = ratio(p);

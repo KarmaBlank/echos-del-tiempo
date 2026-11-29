@@ -83,7 +83,7 @@ void main() {
       expect(WorldRules.townSpot(w.spawn.x, w.spawn.y), isNull);
     });
 
-    test('lago con agua, camino al sur y solo tiles conocidos', () {
+    test('lago con agua, salida al sur y solo tiles conocidos', () {
       const known = {',', '~', 'C', 'A', 'O', 'R', 'P', 'S', 'L', 'M', 'g', 'T', 'F',
         'f', 'Y', 'u'};
       for (final r in w.rows) {
@@ -94,7 +94,7 @@ void main() {
       expect(w.rows.join().split('').where((c) => c == Tile.water).length,
           greaterThan(30));
       // Salida de expedición: el camino de tierra llega al borde sur.
-      expect(w.tileAt(16, w.height - 1), Tile.path);
+      expect(w.tileAt(16, w.height - 1), Tile.grass);
       final sp = _tile(w.spawn);
       final reach = _reach(w, sp.$1, sp.$2, gateOpen: false);
       expect(reach.contains((16, w.height - 2)), isTrue);

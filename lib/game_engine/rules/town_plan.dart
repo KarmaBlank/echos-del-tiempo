@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import '../data/town_layout.dart';
 import '../models/game_map.dart' show Tile;
 import '../models/world_save.dart';
@@ -7,11 +5,11 @@ import 'animal_rules.dart' show AnimalRules;
 
 /// El plano del pueblo de un mundo (town_editor.md § 4): los tiles que
 /// salen de `TownState` (ampliaciones por lado, construcciones, caminos
-/// procedurales). Puro y determinista: el mismo estado da el mismo mapa
+/// pintados por los jugadores). Puro y determinista: el mismo estado da el mismo mapa
 /// en el anfitrión y en cada cliente.
 class TownPlan {
   TownPlan._(this.width, this.height, this.ox, this.oy, this.tiles,
-      this.unreached);
+      this.unreached, this.hand);
 
   final int width, height;
 
@@ -19,8 +17,19 @@ class TownPlan {
   final int ox, oy;
   final List<List<String>> tiles;
 
-  /// Construcciones sin camino hasta la plaza.
+  /// Places, buildings and the way out ([exitId]) one can't walk to from
+  /// the plaza, also over grass (§ 4.1). Fences don't count.
   final Set<String> unreached;
+
+  /// Hand-drawn path tiles that show (map coordinates → material id,
+  /// town_editor.md § 4.6); the ones under a building are hidden.
+  final Map<(int, int), String> hand;
+
+  /// Id of the south exit in [unreached].
+  static const exitId = '@exit';
+
+  /// Material of the path on map tile ([x], [y]), or `null`.
+  String? materialAt(int x, int y) => hand[(x, y)];
 
   String at(int x, int y) =>
       x < 0 || y < 0 || x >= width || y >= height ? Tile.tree : tiles[y][x];
@@ -134,7 +143,7 @@ class TownPlan {
       if (o.spot == l.spot) continue;
       if (TownRect(o.x, o.y, o.w, o.h).inflate(1).overlaps(r)) return true;
     }
-    for (final p in _fixedPathsOf(s, raw)) {
+    for (final p in _lanes(s, raw)) {
       if (p.overlaps(r)) return true;
     }
     for (final b in s.builds) {
@@ -183,10 +192,7 @@ class TownPlan {
   static TownLandmark landmarkOf(TownState s, TownSpot spot) =>
       landmarksOf(s).firstWhere((l) => l.spot == spot);
 
-  /// ¿Algún lugar quedó fuera de su posición de siempre? Con todo en su
-  /// lugar el plano es el de siempre (caminos fijos completos); si no,
-  /// solo queda fijo el anillo de la fuente con su eje al sur y cada lugar
-  /// se conecta por un camino procedural (§ 4.1).
+  /// ¿Algún lugar quedó fuera de su posición de siempre?
   static bool rearranged(TownState s) {
     for (final l in TownLayout.landmarks) {
       final m = s.marks[l.id];
@@ -195,15 +201,10 @@ class TownPlan {
     return false;
   }
 
-  /// Caminos fijos (coordenadas del pueblo base; el eje norte-sur sigue
-  /// hasta el borde sur del mapa). Sin lugares movidos, los de siempre;
-  /// con alguno movido, el anillo de la fuente (la plaza, el centro de la
-  /// red) y su eje al sur, donde esté la fuente.
-  static List<TownRect> fixedPaths(TownState s) =>
-      _fixedPathsOf(s, _rawLandmarks(s));
-
-  static List<TownRect> _fixedPathsOf(
-      TownState s, List<TownLandmark> marks) {
+  /// Where the town used to lay its fixed paths (none is drawn or
+  /// reserved any more). Only so signs, chests, loose trees and late
+  /// places stay where every saved town already has them.
+  static List<TownRect> _lanes(TownState s, List<TownLandmark> marks) {
     final south = heightOf(s) - s.origin.$2;
     if (!rearranged(s)) {
       return [
@@ -216,22 +217,51 @@ class TownPlan {
     final f = marks.firstWhere((l) => l.spot == TownSpot.fountain);
     return [
       TownRect(f.x - 2, f.y - 2, 6, 6),
-      TownRect(f.x, f.y + 4, 2, math.max(0, south - f.y - 4)),
+      TownRect(f.x, f.y + 4, 2, south > f.y + 4 ? south - f.y - 4 : 0),
     ];
   }
 
-  /// Lugares (con un tile de margen) y caminos fijos: ahí no se construye.
+  /// Places, with one tile around, and the old lanes: where signs and
+  /// chests don't go.
+  static List<TownRect> signKeepOut(TownState s) => _keepOut[s] ??=
+      List.unmodifiable([
+        for (final l in landmarksOf(s))
+          TownRect(l.x, l.y, l.w, l.h).inflate(1),
+        ..._lanes(s, _rawLandmarks(s)),
+      ]);
+  static final _keepOut = Expando<List<TownRect>>('signKeepOut');
+
+  /// The south exit (base-town coordinates): the gap in the trees below
+  /// the fountain and the tile to walk out through.
+  static TownRect exitOf(TownState s) {
+    final f = landmarkOf(s, TownSpot.fountain);
+    return TownRect(f.x, heightOf(s) - s.origin.$2 - 3, 2, 3);
+  }
+
+  /// Always clear (base-town coordinates): the square around the
+  /// fountain, where everyone appears (south of it) and the exit.
+  static List<TownRect> plaza(TownState s) {
+    final f = landmarkOf(s, TownSpot.fountain);
+    return [
+      TownRect(f.x - 2, f.y - 2, 6, 6),
+      TownRect(f.x, f.y + 4, 2, 2),
+      exitOf(s),
+    ];
+  }
+
+  /// Lugares (con un tile de margen), la plaza y la salida: ahí no se
+  /// construye.
   static List<TownRect> reserved(TownState s) => _reserved[s] ??=
       List.unmodifiable([
         for (final l in landmarksOf(s))
           TownRect(l.x, l.y, l.w, l.h).inflate(1),
-        ...fixedPaths(s),
+        ...plaza(s),
       ]);
 
-  /// El cartel de [b]: el primer lugar de `signSpots` que no pisa un
-  /// camino fijo, un lugar ni otra construcción (si ninguno, el primero).
+  /// El cartel de [b]: el primer lugar de `signSpots` fuera de
+  /// [signKeepOut] y de las construcciones (si ninguno, el primero).
   static (int, int) signOf(TownState s, TownBuild b) {
-    final res = reserved(s);
+    final res = signKeepOut(s);
     for (final (x, y) in b.signSpots) {
       final r = TownRect(x, y, 1, 1);
       if (res.any((o) => o.overlaps(r))) continue;
@@ -249,6 +279,7 @@ class TownPlan {
         for (final l in landmarksOf(s)) '${l.id}:${l.x}.${l.y}',
         for (final b in s.builds)
           '${b.id}:${b.kind.name}:${b.parts.map((p) => p.toJson().join('.')).join('/')}',
+        for (final e in s.paths.entries) 'p${e.key.$1}.${e.key.$2}${e.value}',
       ].join(',');
 
   static TownPlan of(TownState s) {
@@ -289,13 +320,13 @@ class TownPlan {
     // Trees never on a door, its front or the exit landing (§ 4.5):
     // derived every load, so old saves are fixed too.
     final clear = doorClearance(s);
+    final lanes = _lanes(s, _rawLandmarks(s));
     for (final (x, y) in TownLayout.trees) {
       if (clear.contains((x, y))) continue;
+      if (lanes.any((l) => l.contains(x, y))) continue;
       t[y + oy][x + ox] = Tile.tree;
     }
-    for (final p in fixedPaths(s)) {
-      put(p, Tile.path);
-    }
+    put(exitOf(s), Tile.grass);
     // Construcciones: huertas de tierra; lagos de agua con orilla
     // orgánica (esquinas de pasto y, si se fusionaron, mordiscos).
     for (final b in s.builds) {
@@ -370,121 +401,95 @@ class TownPlan {
     for (final l in marks) {
       put(TownRect(l.x, l.y, l.w, l.h), l.tile);
     }
-    // Caminos procedurales: con lugares movidos, primero cada lugar (en
-    // orden) hasta la red que sale de la fuente; después cada
-    // construcción al camino más cercano.
-    final unreached = <String>{};
-    if (rearranged(s)) {
-      for (final l in marks) {
-        if (l.spot == TownSpot.fountain) continue;
-        final r = TownRect(l.x, l.y, l.w, l.h);
-        if (!_connect(t, w, h, r, r.contains, ox, oy)) unreached.add(l.id);
+    // Painted paths (§ 4.6) on bare grass, the only paths there are. One
+    // under something is hidden.
+    final hand = <(int, int), String>{};
+    for (final e in s.paths.entries) {
+      final mx = e.key.$1 + ox, my = e.key.$2 + oy;
+      if (mx < 0 || my < 0 || mx >= w || my >= h) continue;
+      if (t[my][mx] != Tile.grass) continue;
+      t[my][mx] = Tile.path;
+      hand[(mx, my)] = e.value;
+    }
+    final plan = TownPlan._(w, h, ox, oy, t, <String>{}, hand);
+    final walk = plan.walkable(s);
+    bool near(TownRect bb, bool Function(int, int) inside) {
+      // A house or place opens south: if that tile is open, it is the one
+      // to reach; otherwise any tile at its side.
+      for (var y = bb.y - 1; y <= bb.bottom; y++) {
+        for (var x = bb.x - 1; x <= bb.right; x++) {
+          if (inside(x, y)) continue;
+          if (!walk.contains((x, y))) continue;
+          if (inside(x - 1, y) ||
+              inside(x + 1, y) ||
+              inside(x, y - 1) ||
+              inside(x, y + 1)) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    bool reaches(TownRect bb, bool Function(int, int) inside, bool door) {
+      if (door) {
+        final (dx, dy) = doorOf(bb);
+        if (Tile.isWalkable(plan.at(dx + ox, dy + oy))) {
+          return walk.contains((dx, dy));
+        }
+      }
+      return near(bb, inside);
+    }
+
+    for (final l in marks) {
+      final r = TownRect(l.x, l.y, l.w, l.h);
+      if (!reaches(r, r.contains, l.spot != TownSpot.fountain)) {
+        plan.unreached.add(l.id);
       }
     }
     for (final b in s.builds) {
-      if (!_connect(t, w, h, b.bounds, b.contains, ox, oy)) {
-        unreached.add(b.id);
+      if (!reaches(b.bounds, b.contains, b.kind.house)) {
+        plan.unreached.add(b.id);
       }
     }
-    return TownPlan._(w, h, ox, oy, t, unreached);
+    final out = exitOf(s);
+    if (!walk.contains((out.x, out.bottom - 1))) plan.unreached.add(exitId);
+    return plan;
   }
 
-  /// Dijkstra desde los tiles al lado de lo que ocupa [bb] ([inside])
-  /// hasta cualquier camino; pinta el recorrido. `false` si no hay forma
-  /// de llegar.
-  static bool _connect(List<List<String>> t, int w, int h, TownRect bb,
-      bool Function(int, int) inside, int ox, int oy) {
-    bool open(int x, int y) =>
-        x >= 0 && y >= 0 && x < w && y < h &&
-        (t[y][x] == Tile.grass || t[y][x] == Tile.path);
-    final starts = <int>[];
-    for (var y = bb.y - 1; y <= bb.bottom; y++) {
-      for (var x = bb.x - 1; x <= bb.right; x++) {
-        if (inside(x, y)) continue;
-        final near = inside(x - 1, y) || inside(x + 1, y) ||
-            inside(x, y - 1) || inside(x, y + 1);
-        final mx = x + ox, my = y + oy;
-        if (!near || !open(mx, my)) continue;
-        if (t[my][mx] == Tile.path) return true;
-        starts.add(my * w + mx);
-      }
+  /// Base-town tiles one can walk to from where players appear, over
+  /// anything that is not solid nor in [blocked]. Every coop / barn counts
+  /// as closed, so this never depends on where the gates are.
+  Set<(int, int)> walkable(TownState s, [Set<(int, int)> blocked = const {}]) {
+    final ranches = [
+      for (final b in s.builds)
+        if (b.kind.ranch) b,
+    ];
+    bool open((int, int) c) {
+      final mx = c.$1 + ox, my = c.$2 + oy;
+      return mx >= 0 &&
+          my >= 0 &&
+          mx < width &&
+          my < height &&
+          Tile.isWalkable(tiles[my][mx]) &&
+          !blocked.contains(c) &&
+          !ranches.any((b) => b.contains(c.$1, c.$2));
     }
-    if (starts.isEmpty) return false;
-    final dist = List<int>.filled(w * h, 1 << 30);
-    final prev = List<int>.filled(w * h, -1);
-    final heap = _Heap();
-    for (final s in starts) {
-      dist[s] = 0;
-      heap.push(0, s);
-    }
-    while (heap.isNotEmpty) {
-      final (d, i) = heap.pop();
-      if (d > dist[i]) continue;
-      final x = i % w, y = i ~/ w;
-      if (t[y][x] == Tile.path) {
-        var k = prev[i];
-        while (k >= 0) {
-          t[k ~/ w][k % w] = Tile.path;
-          k = prev[k];
-        }
-        return true;
-      }
-      for (final (nx, ny) in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]) {
-        if (!open(nx, ny)) continue;
-        final j = ny * w + nx;
-        final nd = d + 4 + _hash(nx, ny) % 3;
-        if (nd < dist[j]) {
-          dist[j] = nd;
-          prev[j] = i;
-          heap.push(nd, j);
-        }
-      }
-    }
-    return false;
-  }
-}
 
-class _Heap {
-  final _k = <int>[], _v = <int>[];
-  bool get isNotEmpty => _k.isNotEmpty;
-
-  void push(int k, int v) {
-    _k.add(k);
-    _v.add(v);
-    var i = _k.length - 1;
-    while (i > 0) {
-      final p = (i - 1) >> 1;
-      if (_k[p] <= _k[i]) break;
-      _swap(i, p);
-      i = p;
-    }
-  }
-
-  (int, int) pop() {
-    final out = (_k.first, _v.first);
-    final lk = _k.removeLast(), lv = _v.removeLast();
-    if (_k.isNotEmpty) {
-      _k[0] = lk;
-      _v[0] = lv;
-      var i = 0;
-      while (true) {
-        final l = 2 * i + 1, r = l + 1;
-        var m = i;
-        if (l < _k.length && _k[l] < _k[m]) m = l;
-        if (r < _k.length && _k[r] < _k[m]) m = r;
-        if (m == i) break;
-        _swap(i, m);
-        i = m;
-      }
+    final f = landmarkOf(s, TownSpot.fountain);
+    final out = <(int, int)>{};
+    final stack = [(f.x, f.y + 4), (f.x + 1, f.y + 4)];
+    while (stack.isNotEmpty) {
+      final c = stack.removeLast();
+      if (out.contains(c) || !open(c)) continue;
+      out.add(c);
+      final (x, y) = c;
+      stack.addAll([(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]);
     }
     return out;
   }
 
-  void _swap(int a, int b) {
-    final k = _k[a], v = _v[a];
-    _k[a] = _k[b];
-    _v[a] = _v[b];
-    _k[b] = k;
-    _v[b] = v;
-  }
+  /// The tile right below the middle of [r]'s south side (base-town
+  /// coordinates): where a house or a place opens (§ 4.5).
+  static (int, int) doorOf(TownRect r) => (r.x + r.w ~/ 2, r.bottom);
 }

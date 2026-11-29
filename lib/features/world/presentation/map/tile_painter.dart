@@ -8,6 +8,7 @@ import '../../../../game_engine/data/biomes_catalog.dart' show kBiomeLayouts;
 import '../../../../game_engine/data/mine_catalog.dart';
 import '../../../../game_engine/models/game_map.dart';
 import '../../../../game_engine/rules/region_ambience_rules.dart';
+import '../../../../game_engine/rules/weather_rules.dart' show Season;
 import 'map_themes.dart';
 part 'mine_tiles.dart';
 part 'terrain_tiles.dart';
@@ -30,6 +31,10 @@ class TilePainter {
   /// Procedural trees and bushes (procedural_vegetation.md § 4); `null`
   /// keeps the fallback drawing (round canopy, two-disc bush).
   VegetationAtlas? vegetation;
+
+  /// The season the open-air tiles show (weather_seasons.md § 5);
+  /// `null` = none (indoors, caves, dungeons).
+  Season? season;
 
   /// Skip the ground under props (the water reflections draw only the
   /// prop; water_reflections.md § 1.2).
@@ -129,7 +134,7 @@ class TilePainter {
         themeId.startsWith('mina_')) {
       lobby = false;
     }
-    final th = mapTheme(themeId);
+    final th = seasonTheme(themeId, cave ? null : season);
     final h = tileHash(tx, ty);
 
     void floor() {
@@ -292,6 +297,7 @@ class TilePainter {
           _rect(c, i.isOdd ? const Color(0xFFFFFFFF) : const Color(0xFFE74C3C),
               px + i * 4, py - 2, 4, 5);
         }
+        _seasonCap(c, px, py - 2, ts);
         _rect(c, const Color(0xFF8A5A2B), px + (tx.isOdd ? ts - 2 : 0), py - 2,
             2, 9);
         if (tx.isEven) {
@@ -347,6 +353,7 @@ class TilePainter {
           _rect(c, LostTowerPalette.stone, px + 3, py - 14, 10, 20);
           _rect(c, LostTowerPalette.cap, px + 1, py - 18, 14, 4);
           _rect(c, LostTowerPalette.cap, px + 5, py - 20, 6, 2);
+          _seasonCap(c, px + 1, py - 18, 14);
           _rect(c, LostTowerPalette.glow.withValues(alpha: 0.5 + 0.5 * k),
               px + 6, py - 10, 4, 5);
         }
@@ -902,7 +909,7 @@ class TilePainter {
             .map((f) => f.kind)
             .firstOrNull ??
         0;
-    final veg = used ? null : vegetation?.bush(themeId, tileHash(tx, ty));
+    final veg = used ? null : vegetation?.bush(themeId, tileHash(tx, ty), season);
     if (veg != null) {
       _image(c, veg, px, py);
     } else {
@@ -955,6 +962,28 @@ class TilePainter {
     }
   }
 
+  /// What the season leaves on a hand-drawn roof, [w] px wide
+  /// (weather_seasons.md § 5).
+  void _seasonCap(Canvas c, double x, double y, double w) {
+    switch (season) {
+      case null:
+        return;
+      case Season.winter:
+        _rect(c, GroundPalette.snow, x, y, w, 2);
+        for (var i = 1.0; i < w - 2; i += 5) {
+          _rect(c, GroundPalette.roofSnowShade, x + i, y + 2, 3, 1);
+        }
+      case Season.summer:
+        _rect(c, GroundPalette.roofSun, x, y, w, 1);
+      case Season.autumn || Season.spring:
+        final autumn = season == Season.autumn;
+        for (var i = 1.0; i < w - 1; i += 4) {
+          _rect(c, autumn ? GroundPalette.leaf : GroundPalette.petal, x + i,
+              y + i % 2, 2, 1);
+        }
+    }
+  }
+
   void _sign(Canvas c, double px, double py) {
     _rect(c, TownPalette.plankDark, px + 7, py + 8, 2, 8);
     _rect(c, TownPalette.plankDark, px + 2, py + 2, 12, 7);
@@ -976,7 +1005,7 @@ class TilePainter {
       _rect(c, th.grass2, px + jsShiftMod(h, 11, 13).abs(),
           py + jsShiftMod(h, 15, 13).abs(), 2, 2);
     }
-    if (h % 17 == 0) {
+    if (h % 17 == 0 && season != Season.winter) {
       _rect(
           c,
           h % 2 == 0 ? const Color(0xFFFFD166) : const Color(0xFFFF8FA3),
@@ -1003,12 +1032,12 @@ class TilePainter {
     // Drawn outside the tile pass: the shared paint may still carry the
     // alpha of the last effect.
     _paint.color = const Color(0xFFFFFFFF);
-    _tree(c, mapTheme(themeId), px, py, h, themeId);
+    _tree(c, seasonTheme(themeId, season), px, py, h, themeId);
   }
 
   /// Procedural tree of [themeId]'s biome, if the atlas has one.
   bool _vegTree(Canvas c, String themeId, double px, double py, int h) {
-    final v = vegetation?.tree(themeId, h);
+    final v = vegetation?.tree(themeId, h, season);
     if (v == null) return false;
     _image(c, v.$1, px, py);
     return true;

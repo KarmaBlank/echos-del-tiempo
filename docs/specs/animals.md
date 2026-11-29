@@ -99,13 +99,35 @@ trufas en el patio en vez de dar un producto fijo.
   `tool/export_animal_sprites.dart`), nunca la tierra arada. Detalle:
   su huella real (gallinero 5×4, establo 7×5), costo `₵{precio}` y sin
   rasgos de luz (town_editor.md § 1.2).
-- El cerco del patio es sólido; se entra por la tranquera de abajo
-  (town_editor.md § 5.1).
+- El cerco del patio es sólido; se entra por la tranquera (§ 3.1;
+  town_editor.md § 5.1).
 - Se mueven como las demás: los animales, el heno y el cofre viajan con
   la construcción. No se funden entre sí (como las casas).
 - **Borrar** una construcción con animales no se puede (botón gris:
   "Tiene animales: no se pueden echar"). Vacía, se borra sin devolver oro
   (como la huerta).
+
+### 3.1 La tranquera busca un lado libre
+- Lugar de siempre: el medio de abajo. Si está tapado, el primero libre
+  de: el resto de abajo (del medio hacia afuera), la derecha, la
+  izquierda (de abajo hacia arriba) y arriba. Nunca una esquina ni un
+  lugar con la casa de los animales detrás (`AnimalRules.gateSpots`).
+- **Libre**: al tile de afuera se llega caminando desde la plaza, también
+  por el pasto, sin cruzar paredes, agua, cercos, árboles ni otros
+  corrales (`TownAccess.reach`: todos los corrales cuentan cerrados, así
+  ninguna tranquera depende de otra), y no tiene encima un faro, una
+  decoración (menos tranqueras y caminos) ni un cofre. Si ninguno está
+  despejado, vale uno con algo que se pueda pisar.
+- No se guarda: sale del pueblo (`TownAccess.gates`), igual en el
+  anfitrión y los clientes. Se corre sola al taparla y vuelve al
+  destaparla; el dibujo y el choque usan la misma. De costado se dibuja
+  vertical.
+- No se puede poner ni mover nada que deje un corral sin entrada ("Deja
+  un corral sin entrada"), ni un corral donde no se pueda entrar ("Ahí no
+  se puede entrar al corral"). Un corral ya encerrado de una partida
+  vieja no traba la edición ni borra nada: al liberar un lado se abre.
+- A quien queda parado sobre el cerco nuevo se lo corre al tile libre
+  más cercano.
 
 ## 4. Animales
 

@@ -320,7 +320,51 @@ void main() {
       expect(MiningRules.tileAt(lvl, st, vx, vy), Tile.floor);
       expect(MineWorkRules.unseen(gx, gy, [(gx.toDouble(), gy.toDouble())], const []),
           isFalse);
-      expect(MineWorkRules.unseen(gx, gy, const [], [(gx, gy)]), isFalse);
+      // A torch hides nothing unless a player may have it on screen.
+      expect(MineWorkRules.unseen(gx, gy, const [], [(gx, gy)]), isTrue);
+      expect(
+          MineWorkRules.unseen(gx, gy, [(gx + 20.0, gy + 0.0)], [(gx, gy)]),
+          isFalse);
+      expect(MineWorkRules.unseen(gx, gy, [(gx + 20.0, gy + 0.0)], const []),
+          isTrue);
+      expect(
+          MineWorkRules.unseen(gx, gy, [(gx + 31.0, gy + 0.0)], [(gx, gy)]),
+          isTrue);
+    });
+
+    test('una veta vuelve con antorchas al lado y sin roca cerca', () {
+      final lvl = level0();
+      final at = lvl.rows.join().indexOf(Tile.ore);
+      final (vx, vy) = lvl.xy(at);
+      final rad = t().i('regrowRadius');
+      final due = t().d('regrowSec') + 1;
+      final lit = MiningRules.dig(lvl, const MineLevelState(), vx, vy, 0)
+          .copyWith(torches: {at});
+      expect(
+          MineWorkRules.regrowTick(lvl, lit, due, const [], () => 0.3).grown,
+          hasLength(1));
+
+      // Every rock tile around is already dug: it grows farther away.
+      final bare = lit.copyWith(dug: {
+        for (var y = 0; y < lvl.height; y++)
+          for (var x = 0; x < lvl.width; x++)
+            if ((x - vx).abs() <= rad && (y - vy).abs() <= rad) lvl.idx(x, y)
+      });
+      final st =
+          MineWorkRules.regrowTick(lvl, bare, due, const [], () => 0.3);
+      expect(st.regrow, isEmpty);
+      final (gx, gy) = lvl.xy(st.grown.keys.single);
+      final far = [(gx - vx).abs(), (gy - vy).abs()]
+          .reduce((a, b) => a > b ? a : b);
+      expect(far, inInclusiveRange(rad + 1, rad * 8));
+      expect(gx, inInclusiveRange(1, lvl.width - 2));
+      expect(gy, inInclusiveRange(1, lvl.height - 2));
+
+      // No rock anywhere: it waits, without hanging.
+      final none = lit.copyWith(
+          dug: {for (var i = 0; i < lvl.width * lvl.height; i++) i});
+      expect(MineWorkRules.regrowTick(lvl, none, due, const [], () => 0.3),
+          same(none));
     });
   });
 
@@ -479,6 +523,58 @@ void main() {
       }
       expect(s.town.mine(place).cart.phase, CartPhase.mine);
       expect(s.town.mine(place).cart.total, 0);
+    });
+
+    test('en la mina se recoge la vagoneta aunque no esté llena', () {
+      final place = MiningRules.placeOf(kBosque, 0);
+      final other = MiningRules.placeOf(kBosque, 0, 1);
+      final ore = kBiomeOres[kBosque]!.ore;
+      final e = sessionEngine(zones: true);
+      var s = e.addPlayer(e.create(), 'p0', smith(1))!.state;
+      s = e.addPlayer(s, 'p1', newProfile('Beto', 'guerrero'))!.state;
+      s.place = place;
+      const bag = MinerState(5, 5, id: 1, bag: {'ore_copper': 4});
+      MineLevelState level(MineCart cart) =>
+          MineLevelState(station: true, cart: cart, miners: const [bag]);
+      s.town = s.town
+          .withMine(place, level(MineCart(load: {ore: 12})))
+          .withMine(other, level(MineCart(load: {ore: 5})));
+      final (sx, sy) = MiningRules.level(place, worldId: s.worldId)!.station;
+      final take = MineAction(MineOp.unload, id: place);
+      // Far from the station, or the cart of another level: no.
+      for (final id in ['p0', 'p1']) {
+        s.players[id]!
+          ..x = (sx + 8) * 16
+          ..y = (sy + 8) * 16;
+      }
+      expect(e.apply(s, 'p0', take), isNull);
+      for (final id in ['p0', 'p1']) {
+        s.players[id]!
+          ..x = (sx + 0.5) * 16
+          ..y = (sy + 1.5) * 16;
+      }
+      expect(
+          e.apply(s, 'p0', MineAction(MineOp.unload, id: other)), isNull);
+      final had = s.players['p0']!.profile.life.ore(ore);
+      final hadB = s.players['p1']!.profile.life.ore(ore);
+      s = act(e, s, 'p0', take);
+      expect(s.players['p0']!.profile.life.ore(ore), had + 12);
+      expect(s.town.mine(place).cart.phase, CartPhase.mine);
+      expect(s.town.mine(place).cart.total, 0);
+      expect(s.town.mine(place).miners.single.bagTotal, 4);
+      // Both press E: only the first one gets it.
+      expect(e.apply(s, 'p1', take), isNull);
+      expect(s.players['p1']!.profile.life.ore(ore), hadB);
+      // Away (or without a station): nothing to take.
+      for (final phase in CartPhase.values) {
+        if (phase == CartPhase.mine) continue;
+        s.town = s.town.withMine(
+            place, level(MineCart(phase: phase, load: {ore: 30})));
+        expect(e.apply(s, 'p0', take), isNull, reason: phase.name);
+      }
+      s.town = s.town
+          .withMine(place, MineLevelState(cart: MineCart(load: {ore: 3})));
+      expect(e.apply(s, 'p0', take), isNull);
     });
 
     test('acciones de mina: JSON ida y vuelta', () {

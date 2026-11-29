@@ -303,10 +303,18 @@ extension _MiningOp on _Op {
   }
 
   bool _unloadCart(SessionPlayer p, String? place) {
-    if (place == null || s.place != null) return false;
+    if (place == null) return false;
     final st = s.town.mines[place];
     if (st == null) return false;
-    final r = MineWorkRules.unload(st, s.time);
+    final (int, int)? here = s.place == place ? _level?.$2.station : null;
+    if (here == null && s.place != null) return false;
+    // In the mine only by hand, next to the station (§ 1.8).
+    if (here != null && (!st.station || !_reaches(p, here.$1, here.$2))) {
+      return false;
+    }
+    final r = here == null
+        ? MineWorkRules.unload(st, s.time)
+        : MineWorkRules.collect(st);
     if (r == null) return false;
     s.town = s.town.withMine(place, r.$1);
     final m = MiningRules.parse(place);

@@ -124,7 +124,8 @@ enum MineOp {
   hire,
   fire,
 
-  /// In town: unload the cart of mine level [id].
+  /// In town: unload the parked cart of mine level [id]. In that level,
+  /// next to its station: take what its cart has so far.
   unload,
 
   /// In town: buy [n] of [id] (trader), craft [id] with ore [mat]
@@ -871,7 +872,9 @@ class BuyRodAction extends SessionAction {
 // ---- Cultivo, pueblo y oficios (v0.23.0, protocolo 44; farming.md § 10) ----
 
 /// Labor sobre un tile de la huerta.
-enum FarmOp { till, plant, water, fert, harvest }
+/// [clear] (protocol 113, farming.md § 2.7): the hoe empties one planted
+/// plot; `seed` is the crop the player saw there.
+enum FarmOp { till, plant, water, fert, harvest, clear }
 
 /// `farm`: una labor en el tile ([tx], [ty]); [seed] al plantar.
 class FarmTileAction extends SessionAction {
@@ -915,7 +918,9 @@ enum FarmShopOp {
   sellGoods,
   // Protocol 101 (animals.md § 11): [n] of the animal product key [id]
   // through its workshop machine (cheese / mayonnaise, same quality).
-  processGoods
+  processGoods,
+  // Protocol 113 (farming.md § 19.4): sell [n] of the meal key [id].
+  sellMeal
 }
 
 /// `farmShop`: [id] = cultivo, herramienta o clave de cosecha.
@@ -998,7 +1003,13 @@ enum TownOp {
   animalFeed,
   animalPet,
   animalCollect,
-  depositHay
+  depositHay,
+
+  /// Protocol 113 (town_editor.md § 4.6): paint one tile of hand-drawn
+  /// path of material [TownAction.id] on map tile ([TownAction.x],
+  /// [TownAction.y]) / erase the hand-drawn path there.
+  paintPath,
+  erasePath
 }
 
 /// `town` (town_editor.md § 8): [id] = lado al ampliar (`n`/`s`/`e`/`o`),

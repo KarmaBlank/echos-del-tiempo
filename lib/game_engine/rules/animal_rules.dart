@@ -187,20 +187,46 @@ abstract final class AnimalRules {
     return inner.isEmpty ? yardTiles(b) : inner;
   }
 
-  /// The gate: the middle tile of the bottom row (town coordinates).
-  static (int, int) gateOf(TownBuild b) {
+  /// Every tile the gate of [b] can go on and the tile right outside it,
+  /// in order of preference (animals.md § 3.1): the bottom from its middle
+  /// outwards, then the sides from the bottom up, then the top. Never a
+  /// corner nor a tile with the house behind it.
+  static List<((int, int), (int, int))> gateSpots(TownBuild b) {
+    final bb = b.bounds;
+    final mid = bb.x + bb.w ~/ 2;
+    final inner = pastureTiles(b).toSet();
+    final xs = [for (var x = bb.x + 1; x < bb.right - 1; x++) x]
+      ..sort((p, q) {
+        final d = (p - mid).abs() - (q - mid).abs();
+        return d != 0 ? d : q - p;
+      });
+    final ys = [for (var y = bb.bottom - 2; y > bb.y; y--) y];
+    return [
+      for (final x in xs)
+        if (inner.contains((x, bb.bottom - 2)))
+          ((x, bb.bottom - 1), (x, bb.bottom)),
+      for (final y in ys)
+        if (inner.contains((bb.right - 2, y)))
+          ((bb.right - 1, y), (bb.right, y)),
+      for (final y in ys)
+        if (inner.contains((bb.x + 1, y))) ((bb.x, y), (bb.x - 1, y)),
+      for (final x in xs)
+        if (inner.contains((x, bb.y + 1))) ((x, bb.y), (x, bb.y - 1)),
+    ];
+  }
+
+  /// The usual gate: the middle tile of the bottom row (town
+  /// coordinates). The real one is `TownAccess.gateOf`.
+  static (int, int) usualGate(TownBuild b) {
     final bb = b.bounds;
     return (bb.x + bb.w ~/ 2, bb.bottom - 1);
   }
 
-  /// Fence tiles (town coordinates): the yard's border without the gate.
-  static Set<(int, int)> fenceTiles(TownBuild b) {
-    final g = gateOf(b);
-    return {
-      for (final t in yardTiles(b))
-        if (_edge(b, t.$1, t.$2) && t != g) t
-    };
-  }
+  /// Fence tiles (town coordinates): the yard's border without [gate].
+  static Set<(int, int)> fenceTiles(TownBuild b, (int, int) gate) => {
+        for (final t in yardTiles(b))
+          if (_edge(b, t.$1, t.$2) && t != gate) t
+      };
 
   static int _h(int a, int b) => ((a * 73856093) ^ (b * 19349663)) & 0x7fffffff;
 

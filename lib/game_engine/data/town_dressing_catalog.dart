@@ -1,8 +1,5 @@
 import '../models/renown.dart';
 
-/// Path surface the town paths show at a tier (renown_town_growth.md § 5.2).
-enum PathMaterial { dirt, gravel, cobble }
-
 /// The big centre prop of a town event (§ 6.4).
 enum EventCenterpiece { bonfire, stage }
 
@@ -11,7 +8,6 @@ enum EventCenterpiece { bonfire, stage }
 /// manifest ids (`tiles.<id>`) the layer draws.
 class TownTierDressing {
   const TownTierDressing({
-    required this.path,
     this.fences = false,
     this.lampPosts = 0,
     this.well = false,
@@ -21,7 +17,6 @@ class TownTierDressing {
     this.banners = 0,
   });
 
-  final PathMaterial path;
   final bool fences, well, noticeBoard, plaza;
 
   /// Lamp posts along the paths (max; fewer if the map has no room).
@@ -78,15 +73,15 @@ abstract final class DressingSprite {
 
 /// One entry per `townTiers` level (caserío, aldea, pueblo, ciudad).
 const kTownTierDressing = <TownTierDressing>[
-  TownTierDressing(path: PathMaterial.dirt),
+  TownTierDressing(),
   TownTierDressing(
-      path: PathMaterial.gravel, fences: true, lampPosts: 2, banners: 2,
+      fences: true, lampPosts: 2, banners: 2,
       roofVariant: 1),
   TownTierDressing(
-      path: PathMaterial.gravel, fences: true, lampPosts: 4, well: true,
+      fences: true, lampPosts: 4, well: true,
       noticeBoard: true, banners: 2, roofVariant: 2),
   TownTierDressing(
-      path: PathMaterial.cobble, fences: true, lampPosts: 6, well: true,
+      fences: true, lampPosts: 6, well: true,
       noticeBoard: true, plaza: true, banners: 4, roofVariant: 3),
 ];
 

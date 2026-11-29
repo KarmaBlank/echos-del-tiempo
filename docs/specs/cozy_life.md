@@ -48,12 +48,48 @@ escritorio, tienda, jefes e invocaciones.
   agua al regar (eventos), pájaros de día, grillos de noche y lluvia sobre
   los cultivos cuando llueve (`amb.rain`).
 - **Decoraciones** en EDITAR PUEBLO, como el faro (mismo flujo: elegir,
-  apoyar, mover, borrar): cerco, espantapájaros, maceta, caminito de piedra
-  y farolito. 1×1, no sólidas, en pasto o camino. Costo `decor<Id>Cost`.
+  apoyar, mover, borrar): cerco, espantapájaros, maceta y farolito. El
+  caminito de piedra pasó a ser un camino de Piedra de la herramienta
+  CAMINOS (town_editor.md § 4.6); los saves viejos se migran solos. 1×1, no sólidas, en pasto o camino. Costo `decor<Id>Cost`.
   Viajan en `town.dc` (`[[id, x, y], ...]`). Id estable `deco@x,y`.
 - **Espantapájaros:** +`scarecrowQualityBias` de sesgo de calidad en las
   parcelas a `scarecrowRadius` tiles o menos (no se acumula). Opcional y
   chico (pilar 4).
+
+### 2.1 Pararrayos (decoración magitec; protocolo Mundo 113)
+
+Un mástil de bronce con un cristal de eco: un resto magitec del pasado
+que todavía guarda la tormenta. Decoración nueva (`lightning_rod`), no un
+nivel del espantapájaros: el espantapájaros no tiene niveles y el
+pararrayos hace otra cosa (proteger, no sesgar la calidad).
+
+- **Dónde se consigue:** en EDITAR PUEBLO, categoría huerta, como las
+  demás decoraciones (mismo flujo: elegir, apoyar, mover, borrar). Precio
+  `decorLightningRodCost` (150 de oro). Pide nivel `lightningRodLevel`
+  (3) de Cultivo (`FarmingRules.level`); si no, la ficha queda gris con
+  `Pide Cultivo N`. `lightningRodBuyable` (1): 0 lo saca de la venta
+  (`No se vende todavía`) para una futura receta de taller.
+- **Qué hace:** con tormenta, el rayo que iba a caer en una parcela a
+  `lightningRodRadius` tiles o menos (5; distancia euclídea, como el
+  espantapájaros) de un pararrayos cae en el pararrayos más cercano
+  (empate: el primero puesto) y no hace daño: la parcela queda como
+  estaba. Varios pararrayos no se suman: alcanza con uno en el radio.
+  `CozyRules.lightningRodFor`.
+- **Lo dice explícitamente:** la ficha dice "Protege las parcelas de los
+  rayos en un radio de N tiles" (N = `lightningRodRadius`; en `main` no
+  hay markup `**…**`, va en texto plano). Al ponerlo o moverlo, y con el
+  cursor encima o elegido en EDITAR PUEBLO, los tiles que cubre se marcan
+  en verde como el área de un ayudante (`TownEditLayer.drawRodCoverage`).
+- **Al desviar:** el rayo se dibuja cayendo en la punta del pararrayos con
+  un anillo de chispas celestes, suena el trueno y cada par agrega en el
+  chat, en su idioma, "El pararrayos desvió un rayo: la parcela está a
+  salvo." (`ui.world.ctl.rod_redirect`).
+- **Red:** el evento `bolt` lleva `f: [x, y]` (la parcela a la que iba)
+  cuando lo desvió un pararrayos; `x, y` son entonces el pararrayos.
+  Protocolo Mundo 113.
+- **Arte:** `items.vida_decor_lightning_rod` (16×16) en
+  sprite_manifest.yaml, generado por
+  `tool/export_lightning_rod_sprite.dart`.
 
 ## 3. Recolectar manteniendo E
 
@@ -140,7 +176,7 @@ escritorio, tienda, jefes e invocaciones.
   Es sólido: solo en pasto libre (nunca en caminos ni frente a una
   puerta) y nunca sobre un jugador. Crece al instante.
 - Tampoco se puede poner o mover una construcción o un lugar si tapa
-  un árbol (edificio, cartel, cofre, camino nuevo o frente de puerta):
+  un árbol (edificio, cartel, cofre o frente de puerta):
   hay que moverlo o sacarlo primero.
 
 ## 4. Diarios de oficio (DIARIO [J] → pestaña OFICIOS)

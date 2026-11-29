@@ -178,6 +178,13 @@ extension _FarmingOp on _Op {
           .clamp(0, keys.length - 1)];
       final xy = parsePlotKey(k);
       if (xy == null) continue;
+      // A lightning rod in reach catches it (cozy_life.md § 2.1).
+      if (CozyRules.lightningRodFor(s.town, xy.$1, xy.$2) case (final rx, final ry)) {
+        // Every peer adds the chat line in its own language
+        // (SessionController).
+        events.add(LightningEvent(rx, ry, from: xy));
+        continue;
+      }
       final hit = s.town.plots[k]!;
       s.town = TownRules.strike(s.town, k);
       events.add(LightningEvent(xy.$1, xy.$2, lost: hit.planted));
@@ -436,6 +443,30 @@ extension _FarmingOp on _Op {
         // Queda arada y vacía, lista para replantar.
         s.town = s.town.copyWith(plots: {...plots, key: const FarmPlot()});
         _grantHarvest(p, pl, a.tx, a.ty);
+        return true;
+      case FarmOp.clear:
+        // Just this plot, and only the crop the player saw (§ 2.7).
+        final pl = plots[key];
+        if (pl == null ||
+            pl.seed != a.seed ||
+            !FarmingRules.canClear(pl, WeatherRules.season(s.town.sky.day))) {
+          return false;
+        }
+        _fa.lastWork[p.id] = s.time;
+        s.town =
+            s.town.copyWith(plots: {...plots, key: FarmingRules.clear(pl)});
+        if (FarmingRules.clearReturnsSeed(pl)) {
+          final f = prof.life.farm;
+          _profileChange(
+              p,
+              prof.copyWith(
+                  life: prof.life.copyWith(
+                      farm: f.copyWith(seeds: {
+                ...f.seeds,
+                pl.seed!: f.seedCount(pl.seed!) + 1,
+              }))),
+              gain: true);
+        }
         return true;
     }
     if (!done) return false;
@@ -731,6 +762,15 @@ extension _FarmingOp on _Op {
             '${r.esquirlas > 0 ? '${r.credits > 0 ? ' y' : ' por'} '
                 '${r.esquirlas} Esquirla${r.esquirlas == 1 ? '' : 's'}' : ''}.');
         return true;
+      case FarmShopOp.sellMeal:
+        if (id == null || s.place != null) return false;
+        final r = MealPriceRules.sell(
+            prof, id, a.n, WeatherRules.season(s.town.sky.day));
+        if (r == null) return false;
+        _profileChange(p, r.profile);
+        say('${p.name} vendió ${a.n} × ${parseMealKey(id)!.$1.name} por '
+            '${r.gold} de oro.');
+        return true;
       case FarmShopOp.buyHay ||
             FarmShopOp.buyRanchTool ||
             FarmShopOp.makeHay ||
@@ -996,6 +1036,37 @@ extension _FarmingOp on _Op {
   }
 
   bool _townAction(SessionPlayer p, TownAction a) {
+    final before = s.town;
+    if (!_townApply(p, a)) return false;
+    if (!identical(before, s.town)) _freeFromFences(before);
+    return true;
+  }
+
+  /// Whoever the change from [before] left on a fence (a corral's gate
+  /// moved, a new piece) steps onto the nearest free tile.
+  void _freeFromFences(TownState before) {
+    if ((s.place ?? kPueblo) != kPueblo) return;
+    final added = MapGenerator.fenceSolids(s.town)
+        .difference(MapGenerator.fenceSolids(before));
+    if (added.isEmpty) return;
+    final m = e.mapFor(s);
+    final (ox, oy) = s.town.origin;
+    for (final p in s.playerList) {
+      if (!added.any((c) =>
+          (p.x - (c.$1 + ox + 0.5) * 16).abs() < 16 &&
+          (p.y - (c.$2 + oy + 0.5) * 16).abs() < 16)) {
+        continue;
+      }
+      if (!WorldRules.collides(m, p.x, p.y)) continue;
+      final to = WorldRules.safeLanding(m, WorldPoint(p.x, p.y));
+      p.x = to.x;
+      p.y = to.y;
+      p.fishLine = null;
+      p.epoch++;
+    }
+  }
+
+  bool _townApply(SessionPlayer p, TownAction a) {
     if (!_inTown(p)) return false;
     switch (a.op) {
       case TownOp.lock:
@@ -1017,6 +1088,23 @@ extension _FarmingOp on _Op {
         _shiftTown(before);
         _profileChange(p, r.$1);
         say('${p.name} amplió el pueblo al ${side.label.toLowerCase()}.');
+        return true;
+      case TownOp.paintPath:
+        // Hand-drawn paths (town_editor.md § 4.6): the host checks the
+        // lock, the town level, the purse and the tile.
+        final x = a.x, y = a.y, id = a.id;
+        if (!_mayEdit(p) || x == null || y == null || id == null) return false;
+        final r = PathRules.paint(p.profile, s.town, id, x, y);
+        if (r == null) return false;
+        s.town = r.$2;
+        _profileChange(p, r.$1);
+        return true;
+      case TownOp.erasePath:
+        final x = a.x, y = a.y;
+        if (!_mayEdit(p) || x == null || y == null) return false;
+        final r = PathRules.erase(s.town, x, y);
+        if (r == null) return false;
+        s.town = r;
         return true;
       case TownOp.place when kFarmDecos.containsKey(a.id):
         final x = a.x, y = a.y;
@@ -1105,8 +1193,12 @@ extension _FarmingOp on _Op {
         if ((casa || ranch || kitchen) && paid == null) return false;
         final r = TownRules.place(s.town, id, x, y);
         if (r.town == null) return false;
-        s.town = r.town!;
-        if (paid != null) _profileChange(p, paid);
+        // Hand-drawn paths under it go, refunded (town_editor.md § 4.6).
+        final (town, gone) = PathRules.dropCovered(r.town!);
+        s.town = town;
+        var after = paid ?? p.profile;
+        if (gone.isNotEmpty) after = PathRules.refund(after, gone);
+        if (paid != null || gone.isNotEmpty) _profileChange(p, after);
         say('${p.name} construyó ${construction(id)!.name}.');
         return true;
       case TownOp.move:
@@ -1114,7 +1206,11 @@ extension _FarmingOp on _Op {
         if (!_mayEdit(p) || id == null || x == null || y == null) return false;
         final r = TownRules.move(s.town, id, x, y);
         if (r.town == null) return false;
-        s.town = r.town!;
+        final (town, gone) = PathRules.dropCovered(r.town!);
+        s.town = town;
+        if (gone.isNotEmpty) {
+          _profileChange(p, PathRules.refund(p.profile, gone));
+        }
         if (TownLayout.byId(id) case final l?) {
           _unstuckTown();
           say('${p.name} movió ${l.name.toLowerCase()}.');

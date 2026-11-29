@@ -8,12 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/town_dressing_map.dart';
 
 void main() {
-  test('one dressing per town tier; paths go dirt, gravel, cobble', () {
+  test('one dressing per town tier', () {
     expect(kTownTierDressing.length, 4);
-    expect(TownDressingRules.tierDressing(-1).path, PathMaterial.dirt);
-    expect(TownDressingRules.tierDressing(1).path, PathMaterial.gravel);
-    expect(TownDressingRules.tierDressing(3).path, PathMaterial.cobble);
-    expect(TownDressingRules.tierDressing(9).path, PathMaterial.cobble);
+    expect(TownDressingRules.tierDressing(-1), kTownTierDressing.first);
+    expect(TownDressingRules.tierDressing(9), kTownTierDressing.last);
     for (var i = 1; i < 4; i++) {
       final a = kTownTierDressing[i - 1], b = kTownTierDressing[i];
       expect(b.lampPosts, greaterThanOrEqualTo(a.lampPosts));

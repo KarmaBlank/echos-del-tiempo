@@ -247,8 +247,7 @@ import '../../game_engine/serialization/session_json.dart';
 /// (`farm_f*`), the machines in `at` (`quesera`, `mayonesera`) and the
 /// processed products in `ag`, `FarmShopOp.processGoods` and
 /// `SmithOp.animalForge`; a 100 peer would drop them.
-/// 102–104, 106: taken by other branches (lightning rod, town paths,
-/// town drops).
+/// 102–104, 106: never released.
 /// 105: player house (player_house.md): `player_house` builds (`home`
 /// kind), the `home` place, `SleepAction` (`sleep`), the player's `bd`
 /// (in bed), the room's `slp` wait count, `SleptEvent` (`slept`), the
@@ -276,7 +275,19 @@ import '../../game_engine/serialization/session_json.dart';
 /// `tseed` goods and profile `farm.ax` / `farm.ts`. Events `fd`: what
 /// each heard rumor points at (world_events.md § 3.6.1).
 /// 112: the axe cuts every tree inside the map frame (cozy_life.md § 3.1).
-const kProtocolVersion = 112;
+/// 113: the ore in a mine cart can be taken at its station
+/// (mining_smithing.md § 1.8).
+/// Also the lightning rod (cozy_life.md § 2.1): the `bolt` event carries
+/// `f` (the plot it was aimed at) when a rod caught it. And meals are
+/// sold: `FarmShopOp.sellMeal` and `meal:` stall cells (farming.md
+/// § 19.4). Coop and barn gates look for a free side (animals.md § 3.1:
+/// every peer works out the same collisions). `farm` op `clear`
+/// (farming.md § 2.7).
+/// Town paths (town_editor.md § 4.6): the town no longer lays any (the
+/// south exit is a gap in the trees), `town.pth` are the painted ones,
+/// `TownOp.paintPath` / `erasePath`; the old `stone_path` decoration
+/// became a stone path tile.
+const kProtocolVersion = 113;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en
 /// el snapshot, acciones `runStart` / `runVote` / `runReward` /

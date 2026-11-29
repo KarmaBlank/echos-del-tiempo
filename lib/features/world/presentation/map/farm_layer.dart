@@ -20,6 +20,7 @@ import '../../../../game_engine/rules/town_rules.dart';
 import '../../../combat/presentation/sprite_catalog.dart';
 import 'fishing_layer.dart';
 import 'map_themes.dart';
+import 'season_roofs.dart';
 import 'tile_target.dart';
 
 class _Pop {
@@ -46,6 +47,9 @@ typedef OverheadText = void Function(
 /// y el "pop" de la cosecha que salta hacia quien cosechó. Arte
 /// procedural; colores en [FarmPalette].
 class MapFarmLayer {
+  /// Season on screen, for the roofs (weather_seasons.md § 5).
+  Season? season;
+
   /// Life icon lookup (`items.vida_<id>` of the manifest): the living
   /// weapon plots draw `vivo_<stage>` (profession_gear.md § 3.2).
   ui.Image? Function(String id)? icon;
@@ -449,25 +453,30 @@ class MapFarmLayer {
       return dst;
     }
 
+    void house(String id, double cx, double bottom) {
+      final dst = img(id, cx, bottom);
+      if (dst != null) SeasonRoofs.draw(c, sprite(id)!, dst, season);
+    }
+
     for (final b in town.builds) {
       if (b.kind == BuildKind.home) {
         // Player house (player_house.md § 1): its own sprite.
         final bb = b.bounds;
         final cx = (bb.x + ox + bb.w / 2) * ts, bottom = (bb.bottom + oy) * ts;
-        img('home_exterior', cx, bottom);
+        house('home_exterior', cx, bottom);
         continue;
       }
       if (b.kind == BuildKind.casa) {
         // Casa de habitante (town_editor.md § 3.4): sprite por nivel.
         final bb = b.bounds;
         final cx = (bb.x + ox + bb.w / 2) * ts, bottom = (bb.bottom + oy) * ts;
-        img(houseSprite(b, (id) => sprite(id) != null), cx, bottom);
+        house(houseSprite(b, (id) => sprite(id) != null), cx, bottom);
         continue;
       }
       if (b.kind == BuildKind.cocina) {
         // The town kitchen (farming.md § 17): its own brick house sprite.
         final bb = b.bounds;
-        img('cocina', (bb.x + ox + bb.w / 2) * ts, (bb.bottom + oy) * ts);
+        house('cocina', (bb.x + ox + bb.w / 2) * ts, (bb.bottom + oy) * ts);
         continue;
       }
       // Cofre al lado del cartel, con cuántas cosas tiene.

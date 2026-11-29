@@ -2,9 +2,11 @@ import 'package:echos_del_tiempo/features/world/presentation/session_controller.
 import 'package:echos_del_tiempo/features/world/presentation/session_view.dart';
 import 'package:echos_del_tiempo/game_engine/data/biomes_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/mine_catalog.dart';
+import 'package:echos_del_tiempo/game_engine/data/profession_gear_catalog.dart';
+import 'package:echos_del_tiempo/game_engine/rules/farming_rules.dart';
 import 'package:echos_del_tiempo/game_engine/data/town_layout.dart';
 import 'package:echos_del_tiempo/game_engine/models/session_action.dart'
-    show FarmOp;
+    show FarmOp, FarmTileAction;
 import 'package:echos_del_tiempo/game_engine/models/game_map.dart';
 import 'package:echos_del_tiempo/game_engine/models/player_profile.dart';
 import 'package:echos_del_tiempo/game_engine/models/profile_store.dart';
@@ -183,6 +185,126 @@ void main() {
     // The first plot was not watered on its own by the hold.
     expect(c.plotAt(ta.$1, ta.$2)!.waterer, isNull);
     c.holdRelease();
+  });
+
+  test('holding the hoe clears one planted plot per press', () async {
+    final c = await make(p: newProfile('Ana', 'guerrero'));
+    const bf = TownLayout.baseFarm;
+    final y = (bf.y + 1.5) * 16;
+    final xa = (bf.x + 0.5) * 16, xb = (bf.x + 1.5) * 16;
+    face(c, xa, y);
+    final ta = c.farmTile!;
+    final id = kCrops.keys.first;
+    final ripe = kCrops.entries
+        .firstWhere((e) =>
+            e.value.seasons.length == 1 &&
+            e.value.seasons.single == Season.winter)
+        .key;
+    final ws = kWeaponSeeds.keys.first;
+    void plant(FarmPlot pl) {
+      face(c, xb, y);
+      final b = c.farmTile!;
+      face(c, xa, y);
+      c.debugTown((t) => t.copyWith(
+          sky: t.sky.copyWith(day: 1),
+          plots: {plotKey(ta.$1, ta.$2): pl, plotKey(b.$1, b.$2): pl}));
+    }
+
+    int planted() => c.town.plots.values.where((p) => p.planted).length;
+    int seeds(String id) =>
+        c.session!.players[c.localId]!.profile.life.farm.seedCount(id);
+
+    plant(FarmPlot(seed: id, wet: 50));
+    // The hoe the game suggests never clears.
+    expect(c.farmOp, isNot(FarmOp.clear));
+    c.selectFarmHand(FarmHand.hoe);
+    expect(c.farmOp, FarmOp.clear);
+    expect(c.farmHint(), contains('vuelve la semilla'));
+    final had = seeds(id);
+    // Letting go early does nothing.
+    c.handleKey(LogicalKeyboardKey.keyE);
+    c.holdStart();
+    await wait(c, 400);
+    expect(c.gatherProgress!.$1, ta);
+    c.holdRelease();
+    expect(c.gatherProgress, isNull);
+    await wait(c, 900);
+    expect(planted(), 2);
+    // Held: just that plot, even if one walks on to the next.
+    c.handleKey(LogicalKeyboardKey.keyE);
+    c.holdStart();
+    await wait(c, 1300);
+    expect(planted(), 1);
+    expect(c.plotAt(ta.$1, ta.$2)!.planted, isFalse);
+    expect(c.plotAt(ta.$1, ta.$2)!.wet, inInclusiveRange(40, 50));
+    expect(seeds(id), had + 1);
+    face(c, xb, y);
+    await wait(c, 1500);
+    expect(planted(), 1);
+    c.holdRelease();
+    // A hold that did not start on it never clears.
+    face(c, xb, y);
+    expect(c.farmOp, FarmOp.clear);
+    c.holdStart();
+    await wait(c, 1500);
+    expect(planted(), 1);
+    c.holdRelease();
+
+    // Ripe but out of season: it warns, and the crop is lost.
+    plant(FarmPlot(seed: ripe, grow: 1e7, fert: kFertilizers.keys.first));
+    expect(c.farmOp, FarmOp.clear);
+    expect(
+        c.farmHint(),
+        allOf(contains('invierno'), contains('se pierde el cultivo'),
+            contains('se pierde el abono')));
+    // Ripe in season: harvested, as always.
+    plant(FarmPlot(seed: id, grow: 1e7));
+    expect(c.farmOp, FarmOp.harvest);
+    // A living weapon: never.
+    plant(FarmPlot(seed: ws));
+    expect(c.farmOp, isNull);
+    expect(c.farmTarget!.ok, isFalse);
+    expect(c.farmHint(), startsWith('Arma viva'));
+  });
+
+  test('the host checks what gets cleared', () {
+    final e = sessionEngine();
+    final s = e.addPlayer(e.create(), 'p0', newProfile('Ana', 'guerrero'))!.state;
+    final g = e.addPlayer(s, 'p1', newProfile('Beto', 'guerrero'))!.state;
+    const bf = TownLayout.baseFarm;
+    final (ox, oy) = g.town.origin;
+    final x = bf.x + ox + 1, y = bf.y + oy + 1;
+    final id = kCrops.keys.first;
+    for (final p in ['p0', 'p1']) {
+      g.players[p]!
+        ..x = (x + 0.5) * 16
+        ..y = (y + 0.5) * 16;
+    }
+    void put(FarmPlot pl) =>
+        g.town = g.town.copyWith(plots: {plotKey(x, y): pl});
+    FarmTileAction clear(String seed) =>
+        FarmTileAction(FarmOp.clear, x, y, seed: seed);
+    put(FarmPlot(seed: id, planter: 'Beto'));
+    expect(e.apply(g, 'p0', clear('otro')), isNull);
+    final had = g.players['p0']!.profile.life.farm.seedCount(id);
+    final hadB = g.players['p1']!.profile.life.farm.seedCount(id);
+    // Anyone can; the seed goes to whoever clears it, once.
+    final after = act(e, g, 'p0', clear(id));
+    expect(after.players['p0']!.profile.life.farm.seedCount(id), had + 1);
+    expect(after.players['p1']!.profile.life.farm.seedCount(id), hadB);
+    expect(after.town.plots[plotKey(x, y)]!.planted, isFalse);
+    expect(e.apply(after, 'p1', clear(id)), isNull);
+    // Sprouted: no seed back.
+    after.town = after.town.copyWith(plots: {
+      plotKey(x, y): FarmPlot(seed: id, grow: FarmingRules.growSec(id) * 0.5)
+    });
+    final end = act(e, after, 'p1', clear(id));
+    expect(end.players['p1']!.profile.life.farm.seedCount(id), hadB);
+    // Living weapons stay.
+    final ws = kWeaponSeeds.keys.first;
+    end.town = end.town.copyWith(plots: {plotKey(x, y): FarmPlot(seed: ws)});
+    end.time += 5;
+    expect(e.apply(end, 'p0', clear(ws)), isNull);
   });
 
   test('holding E gathers two bushes in a row', () async {

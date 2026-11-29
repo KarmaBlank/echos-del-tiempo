@@ -6,6 +6,7 @@ import '../../../../app/theme/panel_frame.dart';
 import '../../../../game_engine/data/fishing_catalog.dart';
 import '../../../../game_engine/data/smithing_catalog.dart' show kSmithMaterials;
 import '../../../../game_engine/models/player_profile.dart';
+import '../../../../game_engine/rules/cooking_rules.dart' show parseMealKey;
 import '../../../../game_engine/rules/farming_rules.dart';
 import '../../../../game_engine/rules/life_give_rules.dart';
 import '../../../../game_engine/rules/stall_rules.dart';
@@ -13,6 +14,7 @@ import '../../../../game_engine/rules/weather_rules.dart';
 import '../session_controller.dart';
 import '../session_view.dart';
 import '../world_strings.dart';
+import 'cooking_view.dart' show mealQualityColor, mealTierName;
 import 'fishing_widgets.dart' show fishRarityColor;
 import 'life_icon.dart';
 import 'life_item_grid.dart';
@@ -70,6 +72,14 @@ class _PlayerStallPanelState extends State<PlayerStallPanel> {
           icon: LifeIcon('cosecha_${pc.$1.id}', LifeIconKind.cosecha, size: s),
           color: cropQualityColor(pc.$2)
         );
+      case LifeGiveRules.stallKind:
+        final pm = parseMealKey(id);
+        if (pm == null) return null;
+        return (
+          name: mealTierName(pm.$1, pm.$2),
+          icon: LifeIcon('comida_${pm.$1.id}', LifeIconKind.cosecha, size: s),
+          color: mealQualityColor(pm.$2)
+        );
       case 'ore':
         final d = kSmithMaterials[id];
         if (d == null) return null;
@@ -86,6 +96,8 @@ class _PlayerStallPanelState extends State<PlayerStallPanel> {
   List<(String, int)> _bagCells(PlayerProfile p) => [
         for (final e in p.life.bag.entries) ('fish:${e.key}', e.value),
         for (final e in p.life.farm.crops.entries) ('crop:${e.key}', e.value),
+        for (final e in p.life.farm.meals.entries)
+          if (e.value > 0) ('${LifeGiveRules.stallKind}:${e.key}', e.value),
         for (final e in p.life.ores.entries) ('ore:${e.key}', e.value),
       ].where((x) => StallRules.refPrice(x.$1) > 0).toList();
 

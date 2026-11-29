@@ -127,6 +127,29 @@ void main() {
     expect(rest.keys, contains(1));
   });
 
+  test('por qué está parado: vetas, reservas, vagoneta', () {
+    MinerStatus? of(MineLevelState st, [int id = 1]) =>
+        MineWorkRules.statuses(lvl(0), st)[id];
+    const fresh = MineLevelState(station: true);
+    expect(of(fresh.copyWith(miners: [miner(0)])), MinerStatus.working);
+    expect(of(emptied(0).copyWith(miners: [miner(0)])), MinerStatus.noVeins);
+    // The only vein is already the first miner's.
+    final one =
+        emptied(0, keep: 1).copyWith(miners: [miner(0), miner(0, id: 2)]);
+    expect((of(one), of(one, 2)), (MinerStatus.working, MinerStatus.noVeins));
+    final full = fresh.copyWith(miners: [
+      miner(0, bag: {'ore_copper': MiningRules.t.i('minerBag')})
+    ]);
+    for (final (phase, want) in [
+      (CartPhase.mine, MinerStatus.unloading),
+      (CartPhase.toTown, MinerStatus.cartAway),
+      (CartPhase.town, MinerStatus.cartInTown),
+      (CartPhase.back, MinerStatus.cartAway),
+    ]) {
+      expect(of(full.copyWith(cart: MineCart(phase: phase))), want);
+    }
+  });
+
   test('partidas viejas: cada minero recibe un id y nadie se pierde', () {
     final mines = MineWorkRules.withIds({
       at(0): const MineLevelState(

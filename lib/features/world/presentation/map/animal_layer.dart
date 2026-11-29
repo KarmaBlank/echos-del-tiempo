@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../game_engine/models/world_save.dart';
 import '../../../../game_engine/rules/animal_rules.dart';
 import '../../../../game_engine/rules/autotile.dart';
+import '../../../../game_engine/rules/town_access.dart';
 import '../../../combat/presentation/sprite_catalog.dart';
+import 'season_roofs.dart';
 import 'tile_target.dart';
 
 /// Coops and barns on the town map (docs/specs/animals.md § 3–4): the
@@ -16,6 +18,9 @@ import 'tile_target.dart';
 /// through [sprite] (`items.vida_<id>`); positions come from the room
 /// clock, so every peer sees the same.
 class AnimalLayer {
+  /// Season on screen, for the roofs (weather_seasons.md § 5).
+  Season? season;
+
   static const ts = 16.0;
 
   void draw(Canvas c, TownState town, double time, double t,
@@ -47,9 +52,9 @@ class AnimalLayer {
     for (final b in town.builds) {
       if (!b.kind.ranch) continue;
       final home = AnimalRules.homeOf(b)!;
-      // Fence around the yard, with the gate at the bottom.
-      final fence = AnimalRules.fenceTiles(b);
-      final gate = AnimalRules.gateOf(b);
+      // Fence around the yard, with its gate.
+      final fence = TownAccess.fenceTiles(town, b);
+      final gate = TownAccess.gateOf(town, b);
       final all = {...fence, gate};
       for (final (x, y) in fence) {
         final m = Autotile.mask4((dx, dy) => all.contains((x + dx, y + dy)));
@@ -57,7 +62,9 @@ class AnimalLayer {
           img(im, (x + ox) * ts, (y + oy) * ts);
         }
       }
-      if (sprite('decor_fence_gate_h') case final im?) {
+      final side =
+          gate.$1 == b.bounds.x || gate.$1 == b.bounds.right - 1;
+      if (sprite('decor_fence_gate_${side ? 'v' : 'h'}') case final im?) {
         img(im, (gate.$1 + ox) * ts, (gate.$2 + oy) * ts);
       }
       // The house, bottom-aligned on its rectangle.
@@ -66,6 +73,16 @@ class AnimalLayer {
         img(im, (house.x + ox + house.w / 2) * ts - im.width / 2,
             (house.bottom + oy) * ts - im.height,
             outline: selectedHouse == b.id);
+        SeasonRoofs.draw(
+            c,
+            im,
+            Rect.fromLTWH(
+                ((house.x + ox + house.w / 2) * ts - im.width / 2)
+                    .roundToDouble(),
+                ((house.bottom + oy) * ts - im.height).roundToDouble(),
+                im.width.toDouble(),
+                im.height.toDouble()),
+            season);
       }
       if (asleep) {
         if (b.animals.isNotEmpty && text != null) {

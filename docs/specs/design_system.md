@@ -282,6 +282,12 @@ Medidas en px nominales (Normal, 1280×720); todo escala.
   con el motivo en el detalle si no se puede); doble clic y Enter son
   atajos; flechas mueven la elección, Esc cierra. El detalle se
   dimensiona para que el contenido normal entre sin scroll.
+  Siempre hay una elegida: al abrir y al cambiar de filtro se elige la
+  primera visible, así el detalle nunca es un bloque vacío con una línea
+  de ayuda (eso vale para toda pantalla con `DsGridDetailLayout`; sin
+  ítems, el estado vacío va en lugar de la grilla, `empty`). Si el
+  contenido es corto, el detalle usa el ancho que le toca (p. ej. una
+  vista previa grande al lado de los datos) en vez de dejar un hueco.
 - DsToast (aviso): caja con franja izquierda de 4 px del color del tipo
   (info `ice`, éxito, peligro, recompensa), una línea de texto, botón ×
   opcional.
