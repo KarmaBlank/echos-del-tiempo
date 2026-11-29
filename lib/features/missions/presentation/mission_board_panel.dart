@@ -29,7 +29,6 @@ class MissionBoardPanel extends ConsumerStatefulWidget {
     this.playerLevel,
     this.zones,
     this.tutorial,
-    this.lockText,
     this.tutorialDone = true,
     this.playersAt = const {},
   });
@@ -64,12 +63,8 @@ class MissionBoardPanel extends ConsumerStatefulWidget {
   /// (docs/specs/combat_tutorial.md § 1): su detalle. `null` = sin fila.
   final Widget? tutorial;
 
-  /// La cuenta local ya lo hizo (la fila no se resalta).
+  /// La cuenta local ya lo hizo (si no, la fila sale siempre en morado).
   final bool tutorialDone;
-
-  /// "Primero, todos tienen que hacer el TUTORIAL. Falta: …": las demás
-  /// misiones salen desactivadas con este motivo (§ 2).
-  final String? lockText;
 
 
   @override
@@ -99,6 +94,7 @@ class _MissionBoardPanelState extends ConsumerState<MissionBoardPanel> {
           key: const ValueKey('mission-tutorial'),
           title: ref.t('ui.missions.board.tutorial'),
           titleColor: DsColors.reward,
+          mark: widget.tutorialDone ? null : DsColors.optional,
           selected: selected,
           autofocus: selected,
           onTap: () => setState(() => _sel = _tutorialId),
@@ -107,7 +103,7 @@ class _MissionBoardPanelState extends ConsumerState<MissionBoardPanel> {
                   ? 'ui.missions.board.done'
                   : 'ui.missions.board.pending'),
               style: DsText.detail(
-                  widget.tutorialDone ? DsColors.success : DsColors.warning)),
+                  widget.tutorialDone ? DsColors.success : DsColors.optional)),
         ),
       );
 
@@ -133,10 +129,9 @@ class _MissionBoardPanelState extends ConsumerState<MissionBoardPanel> {
     final sel = entries.where((e) => e.$1.id == _sel).firstOrNull ??
         (w.zones == null ? entries.firstOrNull : open.lastOrNull) ??
         entries.firstOrNull;
-    // TUTORIAL (combat_tutorial.md § 1): primera fila; elegida por
-    // defecto si falta hacerlo.
-    final tutSel = w.tutorial != null &&
-        (_sel == _tutorialId || (_sel == null && !w.tutorialDone));
+    // TUTORIAL (combat_tutorial.md § 1): primera fila; nunca se elige
+    // sola (es opcional).
+    final tutSel = w.tutorial != null && _sel == _tutorialId;
     final list = <Widget>[
       if (w.tutorial != null) _tutorialRow(tutSel),
     ];
@@ -250,13 +245,11 @@ class _MissionBoardPanelState extends ConsumerState<MissionBoardPanel> {
   Widget _detail(MissionDef m, ZoneStatus? z) {
     final w = widget;
     final locked = z != null && !z.open;
-    // TUTORIAL pendiente en la sala (combat_tutorial.md § 2).
-    final reason = w.lockText ??
-        (locked
-            ? ref.t('ui.missions.locked')
-            : w.voteOpen
-                ? ref.t('ui.missions.vote_open')
-                : null);
+    final reason = locked
+        ? ref.t('ui.missions.locked')
+        : w.voteOpen
+            ? ref.t('ui.missions.vote_open')
+            : null;
     return PanelDetail(
       footer: [
         // Por qué no se puede: una línea a la izquierda de ENTRAR (y en

@@ -10,21 +10,18 @@ part of 'session_engine.dart';
 extension _TutorialOp on _Op {
   TutorialRules get _tut => e.tutorials;
 
-  /// Algún humano de la sala no tiene el tutorial vigente: el sello solo
-  /// deja el TUTORIAL (§ 2).
-  bool get tutorialLocked => _tut.missing(s).isNotEmpty;
-
   bool startTutorial(SessionPlayer p, StartTutorialAction a) {
     if (s.mode != SessionMode.lobby ||
         s.vote != null ||
         s.prep != null ||
         s.tutorial != null ||
+        a.invite != null ||
         p.isCompanion) {
       return false;
     }
     final hs = humans.toList();
-    // En grupo solo el host (el primero de la sala) lo inicia.
-    if (hs.length > 1 && hs.first.id != p.id) return false;
+    // Los participantes son los humanos de la instancia: `WorldEngine`
+    // solo mete a quien lo inicia y a los que aceptaron (§ 1.1).
     final members = [
       for (final q in players)
         if (!q.isCompanion || (a.companions && hs.length == 1)) q,
@@ -146,8 +143,8 @@ extension _TutorialOp on _Op {
     }
   }
 
-  /// `TutorialControlAction` (menú de pausa, § 4.3). En grupo, solo el
-  /// host. Reanuda la sala.
+  /// `TutorialControlAction` (menú de pausa, § 4.3). En grupo, solo
+  /// quien lo inició (el primero de la instancia). Reanuda la sala.
   bool controlTutorial(SessionPlayer p, TutorialControl op) {
     final t = s.tutorial;
     if (t == null || p.isCompanion) return false;

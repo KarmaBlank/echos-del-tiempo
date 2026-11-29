@@ -1402,8 +1402,7 @@ class _Op {
         if (s.mode != SessionMode.lobby ||
             s.vote != null ||
             m == null ||
-            !ZoneRules.canPropose(catalog, p.profile, m.id) ||
-            tutorialLocked) {
+            !ZoneRules.canPropose(catalog, p.profile, m.id)) {
           return false;
         }
         s.vote = MissionVote(m.id, p.name, {p.id});
@@ -1744,7 +1743,7 @@ class _Op {
         return _interactPoi(p, a.poiId, toPoi: a.toPoi);
 
       case ProposeEcoAction():
-        return !tutorialLocked && _proposeEco(p, a.uid);
+        return _proposeEco(p, a.uid);
 
       case EcoCraftAction():
         return _ecoCraft(p, a);
@@ -1765,7 +1764,7 @@ class _Op {
 
       // ---- ascensión (docs/specs/ascension.md) ----
       case ProposeTrialAction():
-        return !tutorialLocked && _proposeTrial(p, a.trial);
+        return _proposeTrial(p, a.trial);
 
       case ChooseAscensionAction():
         if (s.mode != SessionMode.lobby &&
@@ -1830,19 +1829,24 @@ class _Op {
 
       // ---- Jefes del Abismo v0.8 (abyss_bosses.md) ----
       case ProposeAbyssAction():
-        return !tutorialLocked && _proposeAbyss(p, a.boss);
+        return _proposeAbyss(p, a.boss);
       case ProposeRiftAction():
-        return !tutorialLocked && _proposeRift(p, a.uid);
+        return _proposeRift(p, a.uid);
       case EventNpcActAction():
-        return !tutorialLocked && _eventNpcAct(p, a.uid, a.index);
+        return _eventNpcAct(p, a.uid, a.index);
       case ScheduleTownEventAction():
-        return !tutorialLocked && _scheduleTownEvent(p, a.id);
+        return _scheduleTownEvent(p, a.id);
       case ProposeTourneyAction():
-        return !tutorialLocked && _proposeTourney(p, a.id);
+        return _proposeTourney(p, a.id);
 
       // TUTORIAL (combat_tutorial.md).
       case StartTutorialAction():
         return startTutorial(p, a);
+      // World-level (`WorldEngine`, combat_tutorial.md § 1.1).
+      case InviteTutorialAction() ||
+            AnswerTutorialInviteAction() ||
+            CancelTutorialInviteAction():
+        return false;
       case TutorialAckAction():
         return ackTutorial(p);
       case TutorialControlAction():

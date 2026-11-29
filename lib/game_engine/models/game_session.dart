@@ -750,6 +750,7 @@ class GameSession {
     this.groundSeq = 0,
     this.pausedBy,
     this.pausedName,
+    this.tutorialInvite,
     this.eco,
     this.ecoOwner,
     List<String>? atlas,
@@ -832,6 +833,9 @@ class GameSession {
 
   /// Su nombre cuando pausó (para el cartel aunque ya no esté).
   String? pausedName;
+
+  /// The world's open tutorial invite (combat_tutorial.md § 1.1).
+  TutorialInvite? tutorialInvite;
 
   /// El Eco que se vota, se prepara o se juega (docs/specs/ecos_atlas.md
   /// § 4), con los modificadores gratis del Atlas ya agregados al empezar.
@@ -997,6 +1001,7 @@ class GameSession {
         groundSeq: groundSeq,
         pausedBy: pausedBy,
         pausedName: pausedName,
+        tutorialInvite: tutorialInvite,
         eco: eco,
         ecoOwner: ecoOwner,
         atlas: atlas,

@@ -89,6 +89,7 @@ import 'hud/map_hover_tip.dart';
 import 'panels/animal_panel.dart';
 import '../../../core/i18n/i18n_providers.dart';
 import '../domain/player_locations.dart';
+import 'hud/tutorial_invite.dart';
 
 /// Pantalla raíz del juego: dibuja lo que pide `session.mode` (mapa +
 /// HUD + paneles, batalla o resultado) y reparte el teclado. Ver
@@ -1207,15 +1208,18 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
           playerLevel: me.profile.level,
           zones: controller.zones,
           // TUTORIAL: Ecos de práctica (combat_tutorial.md § 1-2).
-          lockText: controller.tutorialRules.lockText(s),
           tutorialDone: controller.tutorialRules.upToDate(me.tutorialVersion),
           tutorial: TutorialSealDetail(
             rules: controller.tutorialRules,
             done: controller.tutorialRules.upToDate(me.tutorialVersion),
-            humans: s.playerList.where((p) => !p.isCompanion).length,
-            companions: s.playerList.where((p) => p.isCompanion).length,
-            isHost: s.playerList.firstOrNull?.id == view.localId,
-            lockText: controller.tutorialRules.lockText(s),
+            humans: s.playerList.where((p) => !p.isCompanion).length +
+                s.away.length,
+            companions:
+                s.playerList.where((p) => p.leaderId == view.localId).length,
+            onInvite: () {
+              if (controller.inviteTutorial()) controller.closePanel();
+            },
+            invite: tutorialInviteCard(controller, view),
             onStart: (companions) {
               if (controller.startTutorial(companions: companions)) {
                 controller.closePanel();

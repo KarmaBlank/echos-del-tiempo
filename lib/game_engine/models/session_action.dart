@@ -671,12 +671,31 @@ class DevAbyssAction extends SessionAction {
 
 // ---------------- TUTORIAL v0.9 (docs/specs/combat_tutorial.md) ----------
 
-/// Empezar el TUTORIAL: Ecos de práctica desde el sello (§ 1). En una
-/// sala con más humanos solo el host puede, y entran todos. Jugando solo,
-/// [companions] decide si entran los compañeros de la party.
+/// Empezar el TUTORIAL: Ecos de práctica desde el sello (§ 1). Solo,
+/// [companions] decide si entran los compañeros de la party. Con [invite]
+/// (§ 1.1), quien invitó entra con los que aceptaron esa invitación.
 class StartTutorialAction extends SessionAction {
   final bool companions;
-  const StartTutorialAction({this.companions = true});
+  final int? invite;
+  const StartTutorialAction({this.companions = true, this.invite});
+}
+
+/// Invite everybody to the tutorial (§ 1.1).
+class InviteTutorialAction extends SessionAction {
+  const InviteTutorialAction();
+}
+
+/// Join ([join]) or decline the open invite [invite]. Can be changed.
+class AnswerTutorialInviteAction extends SessionAction {
+  final int invite;
+  final bool join;
+  const AnswerTutorialInviteAction(this.invite, {required this.join});
+}
+
+/// The inviter closes the invite [invite].
+class CancelTutorialInviteAction extends SessionAction {
+  final int invite;
+  const CancelTutorialInviteAction(this.invite);
 }
 
 /// Cerrar el cartel de efecto (ESPACIO, clic): el paso avanza cuando lo

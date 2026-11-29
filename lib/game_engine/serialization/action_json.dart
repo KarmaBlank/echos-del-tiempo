@@ -153,7 +153,18 @@ abstract final class ActionJson {
         ScheduleTownEventAction() => {'t': 'tev', 'u': a.id},
         ProposeTourneyAction() => {'t': 'tourney', 'u': a.id},
         // TUTORIAL v0.9 (combat_tutorial.md § 6).
-        StartTutorialAction() => {'t': 'tut', 'cmp': a.companions},
+        StartTutorialAction() => {
+            't': 'tut',
+            'cmp': a.companions,
+            if (a.invite != null) 'inv': a.invite,
+          },
+        InviteTutorialAction() => {'t': 'tutInv'},
+        AnswerTutorialInviteAction() => {
+            't': 'tutAns',
+            'inv': a.invite,
+            'yes': a.join,
+          },
+        CancelTutorialInviteAction() => {'t': 'tutNo', 'inv': a.invite},
         TutorialAckAction() => {'t': 'tutOk'},
         TutorialControlAction() => {'t': 'tutCtl', 'op': a.op.name},
         // v0.9.6 (combat_tutorial.md § 4.4).
@@ -485,7 +496,15 @@ abstract final class ActionJson {
       case 'tourney':
         return ProposeTourneyAction(j.str('u'));
       case 'tut':
-        return StartTutorialAction(companions: j['cmp'] != false);
+        return StartTutorialAction(
+            companions: j['cmp'] != false, invite: j.intOrNull('inv'));
+      case 'tutInv':
+        return const InviteTutorialAction();
+      case 'tutAns':
+        return AnswerTutorialInviteAction(j.integer('inv'),
+            join: j.boolean('yes'));
+      case 'tutNo':
+        return CancelTutorialInviteAction(j.integer('inv'));
       case 'tutOk':
         return const TutorialAckAction();
       case 'tutCtl':

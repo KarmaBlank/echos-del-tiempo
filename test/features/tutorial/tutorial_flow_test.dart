@@ -57,7 +57,7 @@ void main() {
     SessionController make(NetSession net, PlayerProfile p,
         TutorialStore store) {
       final c = SessionController(
-        engine: sessionEngine(),
+        engine: sessionEngine(freeMovement: true),
         store: InMemoryProfileStore(p),
         tutorialStore: store,
         clock: const SessionClock(autoStart: false),
@@ -130,21 +130,29 @@ void main() {
       return (host, client, hs, cs);
     }
 
-    test('el sello bloquea y el tutorial en grupo marca las dos cuentas',
+    test('el tutorial en grupo marca las dos cuentas',
         () async {
       final (host, client, hs, cs) = await room();
       final all = [host, client];
       expect(client.session!.players['p1']!.tutorialVersion, 0,
           reason: 'tutV viajó en el hello');
-      expect(host.tutorialRules.lockText(host.session!),
-          'Primero, todos tienen que hacer el TUTORIAL. Falta: Ana, Beto');
-      expect(host.proposeMission('m1'), isFalse);
-      // Solo el host lo inicia.
-      client.startTutorial(); // el cliente lo pide; el host lo rechaza
-      await tick(host, all);
-      expect(host.session!.tutorial, isNull);
-      expect(host.startTutorial(), isTrue);
-      await tick(host, all);
+      // Invita el cliente (no es el host) y el host se une.
+      client.inviteTutorial();
+      for (var i = 0; i < 4; i++) {
+        await tick(host, all);
+      }
+      final id = host.session!.tutorialInvite!.id;
+      expect(client.session!.tutorialInvite!.byId, client.localId);
+      expect(host.answerTutorialInvite(id, join: true), isTrue);
+      for (var i = 0; i < 4; i++) {
+        await tick(host, all);
+      }
+      expect(client.session!.tutorialInvite!.yes.values, ['Ana']);
+      client.startTutorialInvite(id);
+      for (var i = 0; i < 4; i++) {
+        await tick(host, all);
+      }
+      expect(host.session!.tutorial!.order, [client.localId, host.localId]);
       expect(client.session!.tutorial, isNotNull,
           reason: 'TutorialState viaja en el snapshot');
       for (var i = 0; i < 20000 && host.session!.tutorial != null; i++) {
@@ -156,7 +164,6 @@ void main() {
       expect(host.session!.mode, SessionMode.lobby);
       expect(hs.version, kTutorialVersion);
       expect(cs.version, kTutorialVersion);
-      expect(host.tutorialRules.lockText(host.session!), isNull);
       expect(host.proposeMission('m1'), isTrue);
     });
 
@@ -164,7 +171,16 @@ void main() {
         () async {
       final (host, client, hs, cs) = await room();
       final all = [host, client];
-      expect(host.startTutorial(), isTrue);
+      expect(host.inviteTutorial(), isTrue);
+      for (var i = 0; i < 4; i++) {
+        await tick(host, all);
+      }
+      final id = host.session!.tutorialInvite!.id;
+      client.answerTutorialInvite(id, join: true);
+      for (var i = 0; i < 4; i++) {
+        await tick(host, all);
+      }
+      expect(host.startTutorialInvite(id), isTrue);
       for (var i = 0; i < 300; i++) {
         await playTurns(host, all);
         await tick(host, all);

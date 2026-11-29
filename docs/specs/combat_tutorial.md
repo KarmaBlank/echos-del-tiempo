@@ -4,7 +4,7 @@ Pedido del dueño: un tutorial de verdad en el overworld, junto a la
 armería, con un jefe de práctica. Tiene que explicar todo **en base a lo
 que pasa en la pelea**, no con paredes de texto, y se juega en
 cooperativo o, si estás solo, solo o con compañeros. Todos ven el mismo
-paso al mismo tiempo. Es obligatorio antes de la primera misión.
+paso al mismo tiempo. Es **opcional** (§ 2): nunca bloquea nada.
 Depende de combo_balance.md (Pulso, precondiciones, encadenar, quiebre,
 Convergencias).
 
@@ -14,15 +14,42 @@ Convergencias).
   la Torre del Tiempo y el portal), llamada **TUTORIAL: Ecos de práctica**, primera en la
   lista de misiones. No hay cartel aparte.
 - Al elegirla, el sello ofrece:
-  - **En grupo:** si hay más jugadores en la sala, solo el host puede
-    iniciarlo y entran todos los de la sala.
-  - **Solo**, o **Solo con compañeros** (los de la party, solo_party.md).
+  - **Solo**, o **Solo con compañeros** (los de la party, solo_party.md):
+    empieza en el acto. Lo puede hacer cualquiera, sea o no el host, y
+    nadie más se mueve de donde está.
+  - **Invitar al grupo** (si hay otro jugador en el mundo): § 1.1.
   - **Repetir**, que siempre está disponible, también después de
     completarlo.
   - **Glosario**, que abre el § 5 sin pelear.
 - Es texto mecánico, sin lore.
 
-## 2. Obligatorio antes de la primera misión
+### 1.1 Invitación (protocolo 115)
+
+Solo el TUTORIAL la usa. Las mazmorras no: ahí uno se suma con UNIRSE
+(free_movement.md § 2.5).
+
+- `GameSession.tutorialInvite` (`TutorialInvite`: id, quién invita, y los
+  que dijeron Sí o No). Es de **todo el mundo**: `WorldEngine` la comparte
+  entre las instancias. Hay una sola a la vez.
+- A los demás les sale "Ana quiere iniciar el TUTORIAL. ¿Querés unirte?"
+  con **SÍ** y **NO**, sin tapar el juego ni quitar el control. Solo se
+  ve fuera de una misión: quien está en una la ve al volver, si sigue
+  abierta. Con NO se esconde. Con SÍ queda "Te uniste" y SALIR.
+  Desde el detalle del sello se puede cambiar la respuesta.
+- Quien invita ve quién se unió, con **EMPEZAR** y **CANCELAR**.
+- **No hay timer ni hace falta que respondan todos.** Espera hasta que
+  quien invitó empieza, cancela, se desconecta o entra a una mazmorra
+  (o al tutorial por su cuenta).
+- **EMPEZAR** crea una sola instancia con quien invitó y los que dijeron
+  SÍ, siguen conectados y están libres (en el pueblo, un exterior o un
+  interior). El que dijo SÍ y está en una misión no se mueve. El resto
+  sigue en lo suyo. Los compañeros IA no pelean en grupo.
+- Todas las respuestas llevan el id. Una respuesta vieja, repetida o un
+  segundo EMPEZAR no hacen nada. Con la sala pausada tampoco.
+- Repetir y Salir los maneja quien lo inició; si se va, el siguiente
+  participante. Al terminar, los participantes vuelven al pueblo.
+
+## 2. Opcional, marcado hasta hacerlo
 
 - **Por cuenta, no por personaje** (corrección del dueño): la cuenta
   guarda `tutV`, la última versión del tutorial que completó (en el
@@ -39,16 +66,15 @@ Convergencias).
     muestra lo que cambió en vX: …".
   - Solo se sube `desde` cuando cambia el combate **básico** (algo que de
     verdad hay que volver a ver). Un ajuste de números no lo cambia.
-- **En grupo** se juegan las etapas que le faltan a **alguno**. Los que
+- **En grupo** se juegan las etapas que le faltan a **algún participante**. Los que
   ya las sabían las hacen igual (cada etapa la prueba cada jugador y las
   parejas los necesitan).
-- Para **elegir una misión en el sello**, todos los de la sala tienen
-  que tener `tut` vigente. Si falta alguno:
-  - todas las misiones salen desactivadas menos **TUTORIAL: Ecos de práctica**, con el
-    aviso "Primero, todos tienen que hacer el TUTORIAL. Falta: Ana,
-    Beto".
-- Los que ya lo hicieron entran igual al tutorial grupal, porque hacen
-  falta para los combos. Para ellos la bandera no cambia.
+- **No bloquea nada:** ni misiones, ni Ecos, ni Pruebas, ni el Abismo,
+  ni eventos, aunque nadie lo haya hecho.
+- Mientras la cuenta local no lo tenga vigente, su fila del sello está
+  siempre en **morado** (`DsColors.optional`: título, borde y
+  "PENDIENTE"). No se elige sola: la selección inicial es la misión.
+- Los que ya lo hicieron pueden unirse igual para practicar.
 - Lo completa **cada cuenta** que llega al final (pasa a
   `tutV = kTutorialVersion`). Si alguien se desconecta antes del final,
   no lo completa.

@@ -79,9 +79,9 @@ class TutorialSealDetail extends ConsumerStatefulWidget {
     required this.done,
     required this.humans,
     required this.companions,
-    required this.isHost,
     required this.onStart,
-    this.lockText,
+    required this.onInvite,
+    this.invite,
   });
 
   final TutorialRules rules;
@@ -89,18 +89,18 @@ class TutorialSealDetail extends ConsumerStatefulWidget {
   /// La cuenta local ya lo tiene vigente (el botón dice REPETIR).
   final bool done;
 
-  /// Humanos en la sala y compañeros de la party.
+  /// Humanos en el mundo y compañeros de la party.
   final int humans;
   final int companions;
-
-  /// Este jugador es el host (en grupo, solo él lo inicia).
-  final bool isHost;
 
   /// Empieza; `companions` = con los de la party.
   final void Function(bool companions) onStart;
 
-  /// "Primero, todos tienen que hacer el TUTORIAL. Falta: …".
-  final String? lockText;
+  /// Invites the group (§ 1.1).
+  final VoidCallback onInvite;
+
+  /// The open invite, if any (it replaces the INVITE button).
+  final Widget? invite;
 
   @override
   ConsumerState<TutorialSealDetail> createState() => _TutorialSealDetailState();
@@ -113,8 +113,6 @@ class _TutorialSealDetailState extends ConsumerState<TutorialSealDetail> {
   Widget build(BuildContext context) {
     final w = widget;
     final group = w.humans > 1;
-    final hostOnly =
-        group && !w.isHost ? ref.t('ui.tutorial.host_starts') : null;
     final verb = w.done ? 'repeat' : 'start';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -126,18 +124,16 @@ class _TutorialSealDetailState extends ConsumerState<TutorialSealDetail> {
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(TutorialRules.name, style: _title(ProtoColors.gold)),
+                      Text(TutorialRules.name,
+                          style: _title(
+                              w.done ? ProtoColors.gold : DsColors.optional)),
                       const SizedBox(height: 6),
                       Text(
                           w.done
                               ? ref.t('ui.tutorial.seal.done')
-                              : ref.t('ui.tutorial.seal.required'),
+                              : ref.t('ui.tutorial.seal.optional'),
                           style: _body(
-                              w.done ? ProtoColors.green : ProtoColors.orange)),
-                      if (w.lockText case final l?) ...[
-                        const SizedBox(height: 4),
-                        Text(l, style: _body(ProtoColors.red)),
-                      ],
+                              w.done ? DsColors.success : DsColors.optional)),
                       const SizedBox(height: 8),
                       Text(
                           ref.t('ui.tutorial.seal.about'),
@@ -153,30 +149,27 @@ class _TutorialSealDetailState extends ConsumerState<TutorialSealDetail> {
                   ),
           ),
         ),
+        if (w.invite case final i?) ...[const SizedBox(height: 8), i],
         const SizedBox(height: 8),
         Wrap(
           alignment: WrapAlignment.end,
           spacing: 6,
           runSpacing: 4,
           children: [
-            if (group)
-              PanelButton(ref.t('ui.tutorial.start_group', {'verb': verb}),
+            PanelButton(ref.t('ui.tutorial.start_solo', {'verb': verb}),
+                key: const ValueKey('tutorial-solo'),
+                accent: ProtoColors.green,
+                onPressed: () => w.onStart(false)),
+            if (w.companions > 0)
+              PanelButton(ref.t('ui.tutorial.start_party', {'verb': verb}),
+                  key: const ValueKey('tutorial-party'),
+                  accent: ProtoColors.green,
+                  onPressed: () => w.onStart(true)),
+            if (group && w.invite == null)
+              PanelButton(ref.t('ui.tutorial.invite_group'),
                   key: const ValueKey('tutorial-group'),
                   accent: ProtoColors.green,
-                  reason: hostOnly,
-                  onPressed: () => w.onStart(false))
-            else ...[
-              PanelButton(ref.t('ui.tutorial.start_solo', {'verb': verb}),
-                  key: const ValueKey('tutorial-solo'),
-                  accent: ProtoColors.green,
-                  onPressed: () => w.onStart(false)),
-              if (w.companions > 0)
-                PanelButton(
-                    ref.t('ui.tutorial.start_party', {'verb': verb}),
-                    key: const ValueKey('tutorial-party'),
-                    accent: ProtoColors.green,
-                    onPressed: () => w.onStart(true)),
-            ],
+                  onPressed: w.onInvite),
             PanelButton(
                 ref.t(_glossary
                     ? 'ui.tutorial.back'
@@ -186,6 +179,97 @@ class _TutorialSealDetailState extends ConsumerState<TutorialSealDetail> {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// The open tutorial invite as [localId] sees it (§ 1.1): SÍ / NO for the
+/// others, who joined and START / CANCEL for the inviter. No countdown.
+class TutorialInviteCard extends ConsumerWidget {
+  const TutorialInviteCard({
+    super.key,
+    required this.invite,
+    required this.localId,
+    required this.onAnswer,
+    required this.onStart,
+    required this.onCancel,
+  });
+
+  final TutorialInvite invite;
+  final String localId;
+  final ValueChanged<bool> onAnswer;
+  final VoidCallback onStart;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final i = invite;
+    final mine = i.byId == localId;
+    final joined = i.yes.containsKey(localId);
+    final declined = i.no.contains(localId);
+    final name = {'name': i.byName};
+    final names = i.yes.values.join(', ');
+    return DsCard(
+      key: const ValueKey('tutorial-invite'),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+              retroText(mine
+                  ? ref.t('ui.tutorial.invite.mine')
+                  : joined
+                      ? ref.t('ui.tutorial.invite.joined', name)
+                      : declined
+                          ? ref.t('ui.tutorial.invite.declined', name)
+                          : ref.t('ui.tutorial.invite.ask', name)),
+              textAlign: TextAlign.center,
+              style: DsText.body(DsColors.optional)),
+          if (mine || joined) ...[
+            SizedBox(height: DsSpace.xs),
+            Text(
+                retroText(i.yes.isEmpty
+                    ? ref.t('ui.tutorial.invite.nobody')
+                    : ref.t('ui.tutorial.invite.who', {'names': names})),
+                textAlign: TextAlign.center,
+                style: DsText.detail(i.yes.isEmpty
+                    ? DsColors.textSecondary
+                    : DsColors.success)),
+          ],
+          SizedBox(height: DsSpace.sm),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: DsSpace.sm,
+            runSpacing: DsSpace.xs,
+            children: mine
+                ? [
+                    DsButton(ref.t('ui.tutorial.invite.start'),
+                        key: const ValueKey('tutorial-invite-start'),
+                        kind: DsButtonKind.primary,
+                        onPressed: onStart),
+                    DsButton(ref.t('ui.tutorial.invite.cancel'),
+                        key: const ValueKey('tutorial-invite-cancel'),
+                        onPressed: onCancel),
+                  ]
+                : [
+                    if (!joined)
+                      DsButton(
+                          declined
+                              ? ref.t('ui.tutorial.invite.join')
+                              : ref.t('ui.tutorial.invite.yes'),
+                          key: const ValueKey('tutorial-invite-yes'),
+                          kind: DsButtonKind.primary,
+                          onPressed: () => onAnswer(true)),
+                    if (!declined)
+                      DsButton(
+                          joined
+                              ? ref.t('ui.tutorial.invite.leave')
+                              : ref.t('ui.tutorial.invite.no'),
+                          key: const ValueKey('tutorial-invite-no'),
+                          onPressed: () => onAnswer(false)),
+                  ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -260,7 +344,7 @@ class TutorialOverlay extends ConsumerStatefulWidget {
   /// Qué resaltar en el HUD (`HudHighlight.mp` / `.pulse`).
   final Set<String> hud;
 
-  /// En grupo, solo el host repite o sale.
+  /// En grupo, solo quien lo inició repite o sale.
   final bool canControl;
 
   /// Ancho de la columna del panel para un área de [width].
