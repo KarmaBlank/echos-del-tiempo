@@ -167,6 +167,10 @@ abstract final class MiningRules {
         last: level >= levels - 1,
       );
 
+  /// Room for every level of a world (48 today): going round more
+  /// levels than fit generates each one again (§ 1.7).
+  static const kLevelCache = 64;
+
   static final _cache = <String, MineLevel>{};
 
   /// The generated level at [place] (cached; `null` if not a mine).
@@ -181,7 +185,7 @@ abstract final class MiningRules {
     // be generated again on each step (§ 1.7).
     final hit = _cache.remove(key);
     if (hit != null) return _cache[key] = hit;
-    if (_cache.length > 24) _cache.remove(_cache.keys.first);
+    if (_cache.length >= kLevelCache) _cache.remove(_cache.keys.first);
     return _cache[key] = MineGenerator.generate(m.$1, m.$2, m.$3, seed, p);
   }
 

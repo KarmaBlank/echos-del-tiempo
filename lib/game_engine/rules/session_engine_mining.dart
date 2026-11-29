@@ -418,7 +418,7 @@ extension _MiningOp on _Op {
       // Worked levels grow their veins back with nobody there.
       if (work &&
           st.station &&
-          st.regrow.isNotEmpty &&
+          st.regrow.values.any((due) => due <= s.time) &&
           (s.time - (_mh.viewed[e.key] ?? -99)).abs() > 2) {
         final lvl = MiningRules.level(e.key, worldId: s.worldId);
         if (lvl != null) {
