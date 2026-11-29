@@ -421,11 +421,11 @@ void main() {
       var s = s0;
       final place = MiningRules.placeOf(kBosque, 0);
       s.town = s.town.withMine(place,
-          const MineLevelState(station: true, miners: [MinerState(5, 5)]));
+          const MineLevelState(station: true, miners: [MinerState(5, 5, id: 7)]));
       final c = MineWorkRules.upgradeCost(1)!;
       expect(c.ingot, 'ingot_copper');
       final gold = s.players['p0']!.profile.credits;
-      s = act(e, s, 'p0', const MineAction(MineOp.upgrade, n: 0));
+      s = act(e, s, 'p0', const MineAction(MineOp.upgrade, n: 7));
       expect(s.town.mine(place).miners.single.tier, 1);
       expect(s.players['p0']!.profile.credits, gold - c.gold);
       expect(s.players['p0']!.profile.life.ore('ingot_copper'), 20 - c.n);

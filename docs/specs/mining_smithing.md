@@ -161,12 +161,53 @@ rueda/R): **PICO/TALADRO**, **ANTORCHA**, **BOMBA**, **ACEITE**.
 ### 1.7 Mineros
 
 En la estación del nivel (`Z`, se arma por `stationGold` + `stationIngots`
-lingotes de cobre) se contratan hasta `minerMax` mineros (`minerCost`; G
-contrata, Shift+G despide; usan `HelperStat` del sistema de ayudantes).
+lingotes de cobre) se contratan mineros (`minerCost`; G contrata,
+Shift+G despide; usan `HelperStat` del sistema de ayudantes).
+
+**Límite por jugador (protocolo 110).** Cada jugador tiene hasta
+`minerMax` (3) mineros **en todo el mundo**, sumando todas las minas,
+contrate en la estación del nivel que contrate. El dueño es el nombre del
+perfil (`MinerState.owner`, JSON `o`), como en § 1.11. El límite sigue
+contando a los mineros de quien no está conectado. Cada uno despide solo
+a los suyos (primero los de este nivel, después los de esta mina, después
+los demás); cualquiera puede mejorar un pico. Los mineros de partidas
+viejas no tienen dueño: siguen trabajando, no cuentan para nadie y
+cualquiera los despide desde su mina.
+
+**Id fijo.** `MinerState.id` (JSON `id`, > 0, único en el mundo) lo pone
+el anfitrión al contratar, y a los viejos en su primer paso. `upgrade`
+manda ese id, no la posición en la lista: si el minero cambió de nivel
+mientras el panel estaba abierto, mejora al que se eligió.
+
+**Bolsa.** Lo picado va a la bolsa del minero (`MinerState.bag`, JSON
+`b`). Con `minerBag` (10) unidades o más camina hasta la vagoneta de
+**su nivel** y la vacía ahí (a `kMinerDropTiles` de la estación). Si la
+vagoneta no está, sigue picando hasta llenar la bolsa, y entonces espera
+junto a la estación; al volver la vagoneta sigue solo.
+
+**De nivel en nivel.** Sin vetas que su pico alcance y pueda romper,
+vacía la bolsa, va a la estación y aparece en la del nivel siguiente más
+profundo de la misma mina que tenga **estación armada** y una veta para
+él; los niveles sin estación se saltean (no habría vagoneta). Si más
+abajo no queda nada, vuelve al nivel más alto con vetas. Si no hay en
+ninguno, descansa `minerRestSec` (15) y vuelve a buscar. Las vetas de los
+niveles con estación también vuelven sin nadie en la mina; en un nivel
+que alguien mira, la sala de ese jugador sigue cuidando que no crezcan a
+la vista (§ 1.5). Al despedir un minero, su bolsa va a la vagoneta de su
+nivel.
+
+**Costo.** Los mineros de un nivel comparten los costos de cada baldosa
+(`MineGrid`, por nivel de pico) en cada paso, y la ruta usa cubetas por
+distancia. Lo mide `test/perf/miner_coop_perf_test.dart` (1, 4 y 8
+jugadores por el protocolo real, en un solo proceso).
+
+**Sin trabarse.** Dos mineros de frente en un túnel se cruzan
+intercambiando baldosas si el otro no está picando.
+
 Cada `minerStepSec` cada minero va a la veta más cercana por la ruta más
 barata (caminar 1, cavar según golpes): si no hay camino, **cava túnel**
 (más lento, `minerPower`), pone una antorcha cada `minerTorchEvery`
-tiles, y lo picado va a la vagoneta. Corre en la sala del mundo, aunque
+tiles, y lo picado va a su bolsa. Corre en la sala del mundo, aunque
 nadie esté en la mina; se ven trabajando.
 
 **Armar la estación (v0.49.19).** A `stationReachTiles` (1.5) tiles o
@@ -187,8 +228,10 @@ cortan con "…": la caja crece y el texto baja de renglón.
   el anfitrión). Al máximo pica todo.
 - **Panel MINEROS** (`WorldPanel.miners`): E sobre la estación armada, o
   G al lado de un minero (como cualquier ayudante), lo abre. Grilla de
-  los mineros del nivel (ícono del pico, `N<nivel>`) con el detalle a la
-  derecha: pico actual y nivel, si rompe la roca/vetas de este nivel y
+  los mineros de este nivel, los del resto de la mina y los propios de
+  otras minas (ícono del pico, `N<nivel>`), con «Tus mineros en el
+  mundo: n/máx» arriba y el detalle a la derecha: mina y nivel donde
+  está, dueño, bolsa, pico actual y nivel, si rompe la roca/vetas de este nivel y
   las vetas profundas/gemas (con el nivel que piden), rinde `minerYield`
   en % contra un jugador, el siguiente pico y su costo (chip de costo:
   oro y lingotes, en rojo lo que falta) y MEJORAR (gris si no alcanza;

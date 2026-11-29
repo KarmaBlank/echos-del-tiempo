@@ -551,6 +551,9 @@
     "text": "[E] 矿工",
     "status": "draft"
   },
+  "ui.world.miners.owner": "雇主：{name}",
+  "ui.world.miners.no_owner": "无雇主",
+  "ui.world.miners.bag": "背包：{n}/{max}",
   "ui.world.miners.title": {
     "text": "矿工",
     "status": "draft"
@@ -559,14 +562,8 @@
     "text": "这里没有矿工站。",
     "status": "draft"
   },
-  "ui.world.miners.none": {
-    "text": "你还没有在这一层雇用矿工。在矿工站按 [G] 雇用。",
-    "status": "draft"
-  },
-  "ui.world.miners.count": {
-    "text": "本层矿工：{n}/{max}",
-    "status": "draft"
-  },
+  "ui.world.miners.none": "这座矿井里没有矿工，你在其他矿井也没有。在矿工站按 [G] 雇用。",
+  "ui.world.miners.count": "你在这个世界的矿工：{n}/{max}",
   "ui.world.miners.have": {
     "text": "你有 ₵{gold}",
     "status": "draft"
@@ -579,10 +576,7 @@
     "text": "{tier}级",
     "status": "draft"
   },
-  "ui.world.miners.rock": {
-    "text": "本层的岩石和矿脉",
-    "status": "draft"
-  },
+  "ui.world.miners.rock": "所在层的岩石和矿脉",
   "ui.world.miners.deep": {
     "text": "深层矿脉和宝石",
     "status": "draft"
