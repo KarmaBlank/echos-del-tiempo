@@ -609,6 +609,8 @@ class SessionJson {
               },
         'boss': s.boss,
         'elite': s.elite,
+        if (s.townHp != 0) 'th': s.townHp,
+        if (s.townPotion != 0) 'tp': s.townPotion,
         // Travesía, turnos porBando (roguelike.md § 6); el Mundo no los
         // manda (mismo formato que el protocolo 31).
         // Por fases y Por rondas (turn_modes.md, protocolo 39) usan las
@@ -651,6 +653,8 @@ class SessionJson {
             ),
       boss: j.boolean('boss'),
       elite: j.boolean('elite'),
+      townHp: j.dblOrNull('th') ?? 0,
+      townPotion: j.dblOrNull('tp') ?? 0,
       turnRule: j.enumOrNull('tr', TurnRule.values) ?? TurnRule.velocidad,
       groupPhase: j['gp'] as bool? ?? false,
       acted: j['act'] == null ? null : j.strings('act').toSet(),

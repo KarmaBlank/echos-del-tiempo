@@ -4476,10 +4476,9 @@ class _Op {
           moving: trigger.moving,
         );
     s.seq++;
-    e.battles
-      ..townPotion = ResidentRules.frac(s.town, NpcRole.herbolaria)
-      ..townHp = ResidentRules.frac(s.town, NpcRole.vidente);
     final step = e.battles.start(
+      townPotion: ResidentRules.frac(s.town, NpcRole.herbolaria),
+      townHp: ResidentRules.frac(s.town, NpcRole.vidente),
       party: [
         for (final p in players) e.partyMember(p, blessing: s.mission?.blessing)
       ],

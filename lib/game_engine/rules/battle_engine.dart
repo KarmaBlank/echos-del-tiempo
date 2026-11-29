@@ -130,12 +130,6 @@ class BattleEngine {
   /// pueden apagarlas.
   final bool familiesEnabled;
 
-  /// Beneficios permanentes del pueblo (overworld_biomes.md § 10.6): Ilda
-  /// (+% de curación de pociones) y Oren (+% de vida máxima). Los pone el
-  /// anfitrión antes de cada batalla.
-  double townPotion = 0;
-  double townHp = 0;
-
   // ---- quiebre (combo_balance.md § 5) ----
   // Los puntos por acción, el umbral del élite y el del grupo están en
   // `ComboRulesDef` (catálogo, editable en el admin de balance).
@@ -335,6 +329,8 @@ class BattleEngine {
     EncounterKind? encounter,
     TurnRule turnRule = TurnRule.velocidad,
     double roomExtra = 0,
+    double townHp = 0,
+    double townPotion = 0,
   }) {
     // Vida en cooperativo (combo_balance.md § 3.3): 0.6 + 0.3 × jugadores
     // (antes 0.55 + 0.45 × jugadores). [roomExtra]: jugadores de la sala
@@ -433,7 +429,7 @@ class BattleEngine {
 
     final players = <Combatant>[];
     for (final m in party) {
-      final c = _playerCombatant(m);
+      final c = _playerCombatant(m, townHp: townHp);
       c.nextTurn =
           interval(c) * (triggeredBy == m.id ? 0.2 : 0.3 + _random() * 0.5);
       players.add(c);
@@ -445,6 +441,8 @@ class BattleEngine {
       boss: first.boss,
       elite: elite,
       turnRule: turnRule,
+      townHp: townHp,
+      townPotion: townPotion,
       logLine: first.boss
           ? _l('start_boss', {'a': first.name})
           : elite
@@ -879,7 +877,7 @@ class BattleEngine {
     if (s.ended || s.party.any((c) => c.id == member.id)) {
       return BattleStep(s, const []);
     }
-    final c = _playerCombatant(member);
+    final c = _playerCombatant(member, townHp: s.townHp);
     c.nextTurn = s.clock + interval(c) * (1 + math.max(0.0, delay));
     s.party.add(c);
     assignCombatantTags(s);
@@ -919,7 +917,7 @@ class BattleEngine {
   // Jugadores
   // ------------------------------------------------------------------
 
-  Combatant _playerCombatant(BattlePartyMember m) {
+  Combatant _playerCombatant(BattlePartyMember m, {double townHp = 0}) {
     final cls = catalog.classes[m.build.classId]!;
     final w = m.build.equippedWeapon;
     final skills = [...cls.kitSkillIds, ...w.skillIds];
@@ -979,7 +977,7 @@ class BattleEngine {
       ult: m.ult,
       skillScale: m.skillScale,
     );
-    _refreshStats(c);
+    _refreshStats(c, townHp: townHp);
     c.hp = math.min(m.hp ?? c.maxHp, c.maxHp);
     c.mp = math.min(m.mp ?? c.maxMp.toDouble(), c.maxMp.toDouble());
     c.pulse = pulseStart;
@@ -987,7 +985,7 @@ class BattleEngine {
   }
 
   /// `stats(p)` dentro de la batalla: recalcula con el bonus de DEF actual.
-  void _refreshStats(Combatant c) {
+  void _refreshStats(Combatant c, {double townHp = 0}) {
     // Sin build (kit del TUTORIAL): stats fijas.
     final build = c.build;
     if (build == null) return;
@@ -5132,7 +5130,7 @@ class _Turn {
         ];
         if (p.bonusDefense > 0) {
           p.bonusDefense = 0;
-          engine._refreshStats(p);
+          engine._refreshStats(p, townHp: state.townHp);
         }
       }
     }
@@ -6094,7 +6092,7 @@ class _Turn {
       case SkillKind.defenseUp:
         p.bonusDefense =
             math.min(BattleEngine.maxBonusDefense, p.bonusDefense + tk.amount);
-        engine._refreshStats(p);
+        engine._refreshStats(p, townHp: state.townHp);
         state.logLine = _l('defense_up', {
           'a': p.name,
           's': _sk(tk),
@@ -6118,7 +6116,7 @@ class _Turn {
         p.protecting = true;
         p.bonusDefense =
             math.min(BattleEngine.maxBonusDefense, p.bonusDefense + 4);
-        engine._refreshStats(p);
+        engine._refreshStats(p, townHp: state.townHp);
         state.logLine = _l('bulwark', {'a': p.name, 's': _sk(tk)});
         return 0;
 
@@ -6549,7 +6547,7 @@ class _Turn {
     if (t == null) return false;
     events.add(ActionEvent(p.id, BattleActionKind.potion, targetId: t.id));
     p.potions--;
-    final a = jsRound(t.maxHp * 0.45 * (1 + engine.townPotion));
+    final a = jsRound(t.maxHp * 0.45 * (1 + state.townPotion));
     final was = t.hp;
     _heal(t, a);
     t.statuses[StatusKind.burn] = 0;

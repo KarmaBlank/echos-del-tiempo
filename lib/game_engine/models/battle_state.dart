@@ -738,6 +738,8 @@ class BattleState {
     this.boss = false,
     this.elite = false,
     this.isDuel = false,
+    this.townHp = 0,
+    this.townPotion = 0,
     this.turnRule = TurnRule.velocidad,
     this.groupPhase = false,
     Set<String>? acted,
@@ -772,6 +774,11 @@ class BattleState {
 
   /// Player kits on both sides: the second fighter is in [enemies].
   final bool isDuel;
+
+  /// Town help of this battle (never shared between rooms): extra max
+  /// HP of the players and extra healing of potions, as fractions.
+  final double townHp;
+  final double townPotion;
 
   bool get ended => outcome != null;
 
@@ -892,6 +899,8 @@ class BattleState {
         boss: boss,
         elite: elite,
         isDuel: isDuel,
+        townHp: townHp,
+        townPotion: townPotion,
         turnRule: turnRule,
         groupPhase: groupPhase,
         acted: {...acted},
