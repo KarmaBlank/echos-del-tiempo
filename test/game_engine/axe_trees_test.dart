@@ -56,6 +56,38 @@ void main() {
     BiomeRegions.bind(0);
   });
 
+  // The old bug: some interior trees gave neither the cursor nor the
+  // prompt.
+  test('todo árbol o mata se tala o dice por qué no', () {
+    for (final seed in [0, 7, 4242]) {
+      BiomeRegions.bind(seed);
+      for (final l in kBiomeLayouts.values) {
+        final m = GameMap(
+            width: w,
+            height: h,
+            rows: l.rows(const {}),
+            theme: 'bosque_ext',
+            spawn: const WorldPoint(0, 0),
+            lobby: true);
+        const none = TownState();
+        for (var y = 0; y < h; y++) {
+          for (var x = 0; x < w; x++) {
+            final tile = m.tileAt(x, y);
+            if (tile != Tile.tree && tile != Tile.forage) continue;
+            final cut = TreeRules.choppable(none, l, x, y) != null;
+            final at = '${l.id} seed $seed: $x,$y';
+            if (tile == Tile.tree) {
+              expect(cut, !BiomeLayout.isFrame(x, y), reason: at);
+            }
+            expect(TreeRules.chopBlock(none, l, m, x, y) == null, cut,
+                reason: at);
+          }
+        }
+      }
+    }
+    BiomeRegions.bind(0);
+  });
+
   test('lo talado se guarda, se empaqueta y se limpia con otro plano', () {
     final packed = TreeRules.pack({0, 9, w * h - 1});
     expect(TreeRules.unpack(packed), {0, 9, w * h - 1});

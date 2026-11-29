@@ -2770,13 +2770,18 @@ class SessionController extends StateNotifier<SessionView?> {
     final r = CozyRules.actionReach;
     final map = engine.mapFor(s);
     final out = <ActionTarget>[];
-    // Axe in hand (cozy_life.md § 3.1): only what it can cut.
+    // Axe in hand (cozy_life.md § 3.1): every tree and bush; blocked if
+    // it cannot be cut.
     if (axeOut) {
       for (var dy = -r; dy <= r; dy++) {
         for (var dx = -r; dx <= r; dx++) {
           final tx = px + dx, ty = py + dy;
-          if (TreeRules.choppable(town, lay, tx, ty) == null) continue;
-          out.add(ActionTarget(tx, ty, ActionTargetKind.tree));
+          final why = TreeRules.chopBlock(town, lay, map, tx, ty);
+          if (why == null && TreeRules.choppable(town, lay, tx, ty) == null) {
+            continue;
+          }
+          out.add(ActionTarget(tx, ty, ActionTargetKind.tree,
+              ok: why == null, key: why ?? ''));
         }
       }
       return out;
@@ -2828,9 +2833,12 @@ class SessionController extends StateNotifier<SessionView?> {
         reach: CozyRules.actionReach);
   }
 
-  void _gatherStart(ActionTarget g) => g.kind == ActionTargetKind.forage
-      ? gatherHoldStart(forage: g.id)
-      : gatherHoldStart(tree: g.tile);
+  void _gatherStart(ActionTarget g) {
+    if (axeOut && !g.ok) return addLocalNotice(strings.t(g.key));
+    return g.kind == ActionTargetKind.forage
+        ? gatherHoldStart(forage: g.id)
+        : gatherHoldStart(tree: g.tile);
+  }
 
   /// I already searched the tree [t] today.
   bool searchedToday((int, int) t) {
@@ -5027,7 +5035,10 @@ class SessionController extends StateNotifier<SessionView?> {
       for (final g in _gatherCandidates()) {
         add(g, () => _gatherStart(g), () {
           if (axeOut) {
-            return (WorldPrompt.poi, strings.t('ui.world.cozy.chop_prompt'));
+            return (
+              g.ok ? WorldPrompt.poi : WorldPrompt.spent,
+              strings.t(g.ok ? 'ui.world.cozy.chop_prompt' : g.key)
+            );
           }
           if (g.kind == ActionTargetKind.forage) {
             return (WorldPrompt.poi, forageHint(g.id));

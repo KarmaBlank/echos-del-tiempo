@@ -26,7 +26,6 @@ class _Front {
     required this.indoor,
     required this.reserved,
     required this.mainTiles,
-    required this.loose,
   });
 
   final List<BiomeLake> lakes;
@@ -39,7 +38,7 @@ class _Front {
   final (int, int)? nook;
   final List<List<String>> g;
   final IndoorMask indoor;
-  final Set<(int, int)> reserved, mainTiles, loose;
+  final Set<(int, int)> reserved, mainTiles;
 }
 
 class _Wilds extends _Gen {
@@ -90,7 +89,6 @@ class _Wilds extends _Gen {
     }
     reserved.addAll(f.reserved.map(o));
     mainTiles.addAll(f.mainTiles.map(o));
-    loose.addAll(f.loose.map(o));
     final main = [for (final p in f.main) o(p)];
     final lakes = [for (final l in f.lakes) _shiftLake(l)];
     final forage = <ForageSpot>[
@@ -691,7 +689,6 @@ class _Wilds extends _Gen {
         }
         if (r.d() < dens[best]!) {
           g[y][x] = Tile.tree;
-          loose.add((x, y));
         }
       }
     }
@@ -749,10 +746,10 @@ class _Wilds extends _Gen {
       shrines: List.unmodifiable(shrines),
       chestSpots: List.unmodifiable(chests),
       exploreSpots: List.unmodifiable(explore),
-      // Later steps may have replaced some of them.
       looseTrees: Set.unmodifiable({
-        for (final (x, y) in loose)
-          if (g[y][x] == Tile.tree) y * w + x
+        for (var y = 0; y < h; y++)
+          for (var x = 0; x < w; x++)
+            if (g[y][x] == Tile.tree && !BiomeLayout.isFrame(x, y)) y * w + x
       }),
       baseRows: [for (final row in g) row.join()],
       indoor: indoor,
