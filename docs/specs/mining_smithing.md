@@ -212,6 +212,10 @@ cortan con "…": la caja crece y el texto baja de renglón.
     vía `HelperMotion.workThenWalk`): camina de origen a destino en el
     primer 40 % del paso y después trabaja. Todos los clientes calculan
     lo mismo con la hora de la sala.
+  - **Caminata procedural.** Mientras avanza, cada mitad de las
+    piernas del sprite se levanta por turno (dos pasos por baldosa),
+    el cuerpo sube 1 px y mira hacia donde va. Sale de la posición:
+    los pies no patinan y todos ven el mismo paso (`drawWalker`).
   - **Herramienta.** Mientras camina el pico queda quieto en la mano;
     solo se balancea al picar.
 - **Rinde menos que un jugador**: cada veta da `minerYield` (< 1) de lo
