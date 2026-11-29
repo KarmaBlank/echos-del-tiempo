@@ -37,8 +37,9 @@ HUERTA de v0.23 (`farming.md` § 6). Código: `TownState` (modelo),
   nada). La cámara queda libre: WASD / flechas, arrastrar con el mouse,
   rueda para zoom (1×, 1,5×, 2×). Puede salirse del mapa hasta una
   franja por lado para ver las ampliaciones fantasma.
-- Esc vuelve un paso (cierra el menú, suelta la pieza elegida o cancela lo que se mueve); en el
-  paso base sale. LISTO [ESC] sale siempre.
+- Esc vuelve un paso, en este orden: suelta la pieza elegida (queda el
+  cursor libre y el panel CONSTRUIR abierto), cierra el menú o cancela
+  lo que se mueve; después cierra el panel CONSTRUIR; después sale. LISTO [ESC] sale siempre.
 - Los demás siguen jugando. Cada cambio es una acción al anfitrión, que
   lo valida y lo manda en el estado: todos ven el pueblo nuevo al toque.
 
@@ -54,6 +55,27 @@ HUERTA de v0.23 (`farming.md` § 6). Código: `TownState` (modelo),
   Si el candado es de otro, la edición local se cierra.
 
 ### 1.2 Pasos (clic sin arrastrar)
+
+**Panel al costado (v0.49.45; manda sobre lo que siga diciendo
+"ventana").** El botón `CONSTRUIR ▸`, arriba a la izquierda, abre un
+panel pegado a la IZQUIERDA (`TownEditOverlay.dockWidth`); al entrar está
+cerrado. No oscurece ni bloquea el mapa: se sigue moviendo la cámara,
+poniendo y eligiendo cosas con el panel abierto. El menú y la info de lo
+ya puesto salen a la derecha, sin superponerse, y el panel sigue abierto
+también con esos menús y al mover.
+- Filtros arriba, la grilla de INVENTARIO (6 columnas) en el medio y la
+  ficha abajo, de alto fijo (`TownBuildPalette.detailHeight`): pasar el
+  mouse nunca mueve la grilla.
+- **Un clic en una pieza la toma** y el fantasma sigue al mouse; cada clic
+  válido en el mapa pone una. El panel queda abierto. Otro clic en la
+  misma casilla, o Esc, la suelta y queda el cursor libre: un clic en
+  algo puesto abre sus opciones (mover, borrar, subir de nivel). Una que
+  no se puede pagar solo muestra su ficha con el motivo. No hay botón
+  COLOCAR, doble clic, flechas ni Enter: las flechas mueven la cámara.
+- Se cierra con CERRAR o con Esc sin pieza en la mano. Cerrarlo con
+  CERRAR no suelta la pieza (el botón muestra cuál es).
+- La cámara descuenta el panel para poder ver la franja oeste, igual
+  que la columna derecha para la este.
 
 v0.40.1: primero se elige QUÉ poner y después DÓNDE (antes era al
 revés: clic en un tile libre y después la lista).

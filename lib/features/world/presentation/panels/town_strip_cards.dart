@@ -23,13 +23,14 @@ class TownStripCards extends StatefulWidget {
       required this.game,
       required this.controller,
       this.top = 0,
+      this.left = 0,
       this.right = 0});
 
   final MapGame game;
   final SessionController controller;
 
   /// Lo que tapan la barra de arriba y el panel de la derecha (px).
-  final double top, right;
+  final double top, left, right;
 
   @override
   State<TownStripCards> createState() => _TownStripCardsState();
@@ -65,7 +66,7 @@ class _TownStripCardsState extends State<TownStripCards>
     final g = widget.game;
     final town = c.town;
     final screen = MediaQuery.sizeOf(context);
-    final area = Rect.fromLTRB(0, widget.top, screen.width - widget.right,
+    final area = Rect.fromLTRB(widget.left, widget.top, screen.width - widget.right,
             screen.height)
         .intersect(g.screenView);
     final cost = TownRules.cost(town.expansions + 1);

@@ -4117,14 +4117,12 @@ class SessionController extends StateNotifier<SessionView?> {
         ..reset()
         ..step = TownEditStep.placing
         ..placeDef = defId
-        ..ghost = ghost
-        // Elegir una pieza cierra la ventana: el mapa queda libre.
-        ..buildOpen = false;
+        ..ghost = ghost;
     }
     _emit();
   }
 
-  /// Abre o cierra la ventana CONSTRUIR (town_editor.md § 1.2); sin
+  /// Abre o cierra el panel CONSTRUIR (town_editor.md § 1.2); sin
   /// [open], la alterna.
   void setBuildOpen([bool? open]) {
     final e = _edit;
@@ -5330,8 +5328,10 @@ class SessionController extends StateNotifier<SessionView?> {
     // Edición del pueblo: Esc vuelve un paso o sale; el resto no juega.
     if (editingTown) {
       if (key == LogicalKeyboardKey.escape) {
-        // Esc cierra primero la ventana CONSTRUIR (town_editor.md § 1.2).
-        if (_edit?.buildShown ?? false) {
+        // Esc suelta primero la pieza o cierra el menú; después cierra el
+        // panel CONSTRUIR y al final sale (town_editor.md § 1.1).
+        final e = _edit!;
+        if (e.step == TownEditStep.browse && e.buildShown) {
           setBuildOpen(false);
         } else {
           editBack();

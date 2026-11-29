@@ -437,10 +437,13 @@ class MapGame extends Game {
     // La columna de la derecha (paleta, menú) tapa parte del mapa: se
     // descuenta para poder ver la franja este (town_editor.md § 1.2).
     final r = viewRect(Size(size.x, size.y));
-    final pad = r.width > 0 && TownEditOverlay.sideOpen(controller)
-        ? (TownEditOverlay.sideWidth(size.x) + 16) * vw / r.width * zoom
-        : 0.0;
-    camX = clamp(camX, -m, mw + m - (vwz - pad));
+    double pad(bool open, double w) =>
+        r.width > 0 && open ? (w + 16) * vw / r.width * zoom : 0.0;
+    final right = pad(TownEditOverlay.sideOpen(controller),
+        TownEditOverlay.sideWidth(size.x));
+    // Y el panel CONSTRUIR, a la izquierda, para la franja oeste.
+    final left = pad(e.buildShown, TownEditOverlay.dockWidth(size.x));
+    camX = clamp(camX, -m - left, mw + m - (vwz - right));
     camY = clamp(camY, -m, mh + m - vhz);
   }
 

@@ -26,6 +26,7 @@ import 'package:echos_del_tiempo/game_engine/models/loot.dart';
 import 'package:echos_del_tiempo/game_engine/models/player_profile.dart';
 import 'package:echos_del_tiempo/game_engine/rules/loot_filter_rules.dart';
 import 'package:echos_del_tiempo/game_engine/models/loot_filter.dart';
+import 'package:echos_del_tiempo/game_engine/rules/town_plan.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -222,9 +223,18 @@ void main() {
     final h = await FishingMapHarness.pump(tester,
         profile: PlayerProfile(name: 'Ana', classId: 'guerrero', credits: 60000));
     expect(h.c.enterTownEdit(), isTrue);
+    h.c.setBuildOpen(true);
     await h.frames(3);
     expect(find.byKey(const ValueKey('town-build-grid')), findsOneWidget);
+    h.c.editChoose('huerta_chica');
+    await h.frames(3);
     await _shot(tester, 'town_build_palette');
+    h.c.editBack();
+    final l = TownPlan.landmarksOf(h.c.town).first;
+    final (ox, oy) = h.c.town.origin;
+    h.c.editClick(l.x + ox, l.y + oy);
+    await h.frames(3);
+    await _shot(tester, 'town_build_options');
     h.c.exitTownEdit();
     await h.frames(2);
   });
