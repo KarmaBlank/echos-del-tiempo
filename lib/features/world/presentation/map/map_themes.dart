@@ -533,7 +533,6 @@ abstract final class MinePalette {
   static const crystal = Color(0xFF9FE8FF);
   static const flame = Color(0xFFFFB347);
   static const mushroom = Color(0xFFB06AE0);
-  static const chestWood = Color(0xFF8A5A2B);
   static const chestBand = Color(0xFFE0B860);
   static const relic = Color(0xFF7AE0D0);
   static const lore = Color(0xFF7A8FA8);

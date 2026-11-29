@@ -24,6 +24,23 @@ Pueblo y mapas al aire libre (temas `pradera`, `bosque`, `mundo`,
 cavernas ni el abismo. En EDITAR PUEBLO no se dibuja el cielo (se edita
 con luz).
 
+### 1.4 Bajo techo (v0.49.44)
+
+Una sola regla pura, `SkyRules.roofed(place, theme:)`, dice si un lugar
+está bajo techo: el interior de la TIENDA (`SkyRules.roofedPlaces`,
+player_shop.md § 6.5), los interiores (`indoorThemes`: la casa del
+jugador, player_house.md § 2) y los temas sin cielo (`undergroundThemes`:
+minas, `cavernas_ext`). `SkyRules.skyOpen` = al aire libre y no bajo techo.
+
+Bajo techo **no** hay: sombras de nubes, lluvia ni nieve, relámpagos
+(destello ni rayo), viento en la vegetación, marcas de clima en el
+suelo, tinte de nublado/tormenta, luciérnagas ni el cartel del clima.
+**Sí** quedan la luz del día y la noche (entra por las ventanas) y las
+luces propias del lugar (lámparas, faroles). Las mazmorras ya no eran
+`outdoor` salvo las misiones a cielo abierto (`pradera`, `bosque`). Las
+cuevas con techo dentro de una región son por tile
+(`BiomeLayout.isIndoor`): las celdas de nube sobre ellas no se dibujan.
+
 ### 1.1 Reloj del HUD (v0.28.0)
 En el pueblo y los exteriores (no en mazmorras ni batallas), debajo del
 minimapa a la derecha: "Día N · HH:MM" y un ícono chico del clima de

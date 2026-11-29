@@ -1788,6 +1788,17 @@ desde Raro) y un Épico con elemento rueda 1 mod menos. Es una pasiva
 fija: no se quita ni se cambia. `sanitize` migra los legendarios viejos
 y descarta el elemento en Común/Mágico.
 
+### 23.4 Un solo arte de cofre (v0.49.44)
+
+Todos los cofres (mazmorra, exteriores, mina y cofre de oficio del
+pueblo) usan el mismo diseño: `chest_<wood|silver|gold>[_open]` del
+manifest, elegido por `ChestSprites.id(kind, tier:, open:)`. Solo los de
+mazmorra cambian con la calidad; los demás son de madera. El custodiado
+lleva encima `chest_padlock`. Brillo, sombra y destello son efectos
+aparte. Mientras la imagen no cargó se ve solo el piso. La reliquia de
+la mina conserva su propio dibujo. El arte lo genera
+`tool/export_chest_sprites.dart`.
+
 ## 24. Equipo de oficios (v0.50)
 Armas únicas de cada oficio, con marca de uid `gear-<id>-` que el
 inventario conserva: profession_gear.md. Son armas normales (base por

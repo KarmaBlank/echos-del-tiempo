@@ -35,6 +35,11 @@ class _Pop {
 typedef MapText = void Function(
     String text, double x, double y, Color color, double size);
 
+/// Name plus quest mark stacked at one overhead anchor ([x], [y] = name
+/// baseline, world px; exploration.md § "Etiquetas sobre la cabeza").
+typedef OverheadText = void Function(
+    String name, NpcMark mark, double x, double y);
+
 /// La huerta dibujada en el mapa del pueblo (farming.md § 2.3, v0.23.0):
 /// surcos de lo arado, tierra oscura si está regada, abono, las etapas de
 /// cada cultivo (semilla, brote, crecido, maduro con brillo), el ayudante
@@ -430,6 +435,7 @@ class MapFarmLayer {
       String? selectedNpc,
       String? selectedChest,
       NpcMark Function(BiomeNpcDef n)? markOf,
+      OverheadText? overhead,
       double? period}) {
     final (ox, oy) = town.origin;
     final roundSec = period ?? TownRules.t.d('helperEverySec');
@@ -574,11 +580,15 @@ class MapFarmLayer {
         }
       }
       img(n.sprite, pos.$1, pos.$2 + 6 + bob);
-      text(n.name, pos.$1, pos.$2 - 14, TownPalette.label, 6);
-      // Marca por jugador (roles.md § 8.4): "!" algo nuevo, "?" listo
-      // para entregar.
-      drawNpcMark(text, markOf?.call(n) ?? NpcMark.none, pos.$1,
-          pos.$2 - 17.5, t);
+      // Name and per-player mark (roles.md § 8.4: "!" news, "?" ready to
+      // hand in) share one anchor at the drawn position.
+      final mark = markOf?.call(n) ?? NpcMark.none;
+      if (overhead != null) {
+        overhead(n.name, mark, pos.$1, pos.$2 - 14);
+      } else {
+        text(n.name, pos.$1, pos.$2 - 14, TownPalette.label, 6);
+        drawNpcMark(text, mark, pos.$1, pos.$2 - 22, t);
+      }
     }
     final h = hover;
     if (h == null) return;

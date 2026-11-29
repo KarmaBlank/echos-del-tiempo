@@ -296,16 +296,6 @@ RgbaImage _material(String id) {
   return p.img;
 }
 
-RgbaImage _chest() {
-  final p = _Pen();
-  p.rect(2, 7, 12, 7, _wood);
-  p.rect(2, 5, 12, 3, _woodDark);
-  p.rect(2, 9, 12, 1, _woodDark);
-  p.rect(7, 8, 2, 3, 0xe0c060);
-  p.outline();
-  return p.img;
-}
-
 /// Lake raft (fishing.md § 15): four logs tied with rope, seen from above.
 RgbaImage _raft() {
   final p = _Pen();
@@ -378,7 +368,6 @@ void main() {
     'vida_npc_granjero_trabajo': _npc(farmer: true, work: true),
     'vida_npc_pescador': _npc(farmer: false, work: false),
     'vida_npc_pescador_trabajo': _npc(farmer: false, work: true),
-    'vida_cofre_oficio': _chest(),
     'vida_balsa': _raft(),
     'vida_muelle_balsa': _raftDock(),
   };

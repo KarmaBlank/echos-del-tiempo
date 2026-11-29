@@ -168,9 +168,19 @@ sigue con su panel y ENTRAR.
     enemigo `target` por el camino de la grieta (`ProposeRiftAction`
     con el uid del evento; `WorldEventRules.duel` arma el `EchoRiftBoss`
     con la arena de la última zona del bioma y `hpMult`, `atkMult`,
-    `levelBonus`, `rewardMult`). Cooperativo igual que la grieta. Al
-    ganar: oro × `rewardMult`, +1 grieta de renombre y queda ganado en
-    `cleared`.
+    `levelBonus`, `rewardMult`; `EchoRiftBoss.duel = true`). Cooperativo
+    igual que la grieta. **El duelo es una pelea de élite, no una
+    misión** (v0.49.44): el enemigo del campo es `elite: true`,
+    `boss: false`; al ganar NO hay `missionEnd` ni pantalla MISIÓN
+    COMPLETADA ni nombre del jefe de zona: el loot de élite de la pelea,
+    oro × `rewardMult`, +1 grieta de renombre y queda ganado en
+    `cleared`; lo que quedó en el piso va al alijo y el grupo vuelve al
+    bioma, cada uno al lugar donde estaba (posición recordada solo en la
+    memoria del anfitrión; si se perdió, el punto de aparición del
+    bioma). Perder tampoco es una misión fallida: vuelven igual. Nunca
+    marca jefe vencido, ni abre barrera, ni activa la Ofrenda, ni
+    desbloquea zona. Las grietas de eco (§ 3.3) siguen terminando como
+    misión con su jefe.
   - `trade` (COMERCIAR, solo pueblo): el puesto con el descuento.
   - Pedidos (mostrar un arma, vencer al jefe) quedan para cuando haya
     seguimiento con sistemas existentes.

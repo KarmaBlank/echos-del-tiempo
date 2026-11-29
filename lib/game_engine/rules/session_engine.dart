@@ -556,6 +556,11 @@ class SessionEngine {
 
   final Map<String, GameMap> _maps = {};
 
+  /// Where each player stood before a roaming-elite duel (host memory
+  /// only): the duel sends them back there (world_events.md § 3.6).
+  final Map<String, (double, double)> _duelReturn = {};
+  String? _duelPlace;
+
   // ------------------------------------------------------------------
   // API pública
   // ------------------------------------------------------------------
@@ -2006,6 +2011,15 @@ class _Op {
     final def = WorldEventRules.riftMission(rb);
     final z = WorldEventRules.riftZone(rb);
     final sp = map.floors.first.spawn;
+    e._duelReturn.clear();
+    e._duelPlace = null;
+    if (rb.duel) {
+      // A roaming elite: an elite fight, never the boss (bosses.md).
+      e._duelPlace = s.place;
+      for (final p in players) {
+        e._duelReturn[p.id] = (p.x, p.y);
+      }
+    }
     final boss = FieldEnemy(
       id: 0,
       x: sp.x + 24,
@@ -2013,7 +2027,8 @@ class _Op {
       homeX: sp.x + 24,
       homeY: sp.y,
       group: [rb.bossId],
-      boss: true,
+      boss: !rb.duel,
+      elite: rb.duel,
     );
     s.mission = MissionRun(
       missionId: def.id,
@@ -3195,7 +3210,7 @@ class _Op {
           if (s.afterLevelUp == AfterLevelUp.result) {
             missionEnd(true);
           } else {
-            _backToField();
+            _fieldOrDuelEnd();
           }
         }
     }
@@ -4796,6 +4811,10 @@ class _Op {
       return;
     }
     if (!victory) {
+      if (_rift?.$2.duel ?? false) {
+        _duelLeave(won: false);
+        return;
+      }
       missionEnd(false);
       return;
     }
@@ -4852,7 +4871,44 @@ class _Op {
       missionEnd(true);
       return;
     }
+    _fieldOrDuelEnd();
+  }
+
+  /// After a won non-boss fight: back to the field, or, if it was a
+  /// roaming-elite duel, out of its arena to the same spot.
+  void _fieldOrDuelEnd() {
+    if (_rift?.$2.duel ?? false) {
+      _duelLeave(won: true);
+      return;
+    }
     _backToField();
+  }
+
+  /// A roaming-elite duel is over (world_events.md § 3.6): an elite
+  /// victory, never a mission end. The win pays the duel gold and marks
+  /// it cleared; loot left on the arena floor goes to the stash; the group
+  /// returns to the biome where each player stood. No [MissionResult], no
+  /// boss-defeated, no zone unlock, no barrier, no Ofrenda.
+  void _duelLeave({required bool won}) {
+    final r = _rift;
+    if (won && r != null) _riftCompleted(r.$1, r.$2);
+    if (!won) say('El élite errante ganó el duelo. Vuelven al camino.');
+    _recoverGround();
+    final back = Map.of(e._duelReturn);
+    final place = e._duelPlace;
+    e._duelReturn.clear();
+    e._duelPlace = null;
+    toLobby();
+    if (place == null) return;
+    s.place = place;
+    var i = 0;
+    for (final p in players) {
+      final pos = back[p.id];
+      final sp = spawnPos(i++);
+      p
+        ..x = pos?.$1 ?? sp.x
+        ..y = pos?.$2 ?? sp.y;
+    }
   }
 
   /// `missionEnd`.

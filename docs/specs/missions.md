@@ -178,6 +178,9 @@ batalla vuelven al jugador.
 
 - Derrota → `missionEnd(false)`.
 - El enemigo del campo muere.
+- Élite: nunca termina la misión ni abre la sala del jefe; el duelo de
+  un élite errante (world_events.md § 3.6) ni siquiera es una misión:
+  vuelve al bioma sin resultados.
 - Élite: `elites + 1`, objetivo élite + 1, y cada jugador tira su loot
   de élite (loot.md § 14: 1 arma segura + 50% de otra, materiales ×3);
   `eliteDrops` guarda la base de la primera.

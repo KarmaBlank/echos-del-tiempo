@@ -9,7 +9,10 @@ missions.md (vuelta al pueblo).
 Solo las **mazmorras de zona del Mundo** (misiones del mostrador con
 `zone > 0`). Ecos, Atlas, Pruebas del Tiempo, Jefes del Abismo, la
 Travesía y el TUTORIAL siguen como siempre: al azar y nuevos en cada
-entrada, sin guardar nada (`DungeonRules.persistent`). Sin mundo (sala
+entrada, sin guardar nada (`DungeonRules.persistent`). Tampoco las
+que solo toman prestado el mapa de una zona: grieta de eco o duelo de
+élite errante (`s.rift`) y torneo (`s.tourney`) — sin Ofrenda ni
+mazmorra guardada (v0.49.44). Sin mundo (sala
 sin `worldId`, p. ej. los tests viejos) tampoco se guarda.
 
 ## 1. Semilla por mundo
