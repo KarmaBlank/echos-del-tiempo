@@ -738,6 +738,15 @@ extension _FarmingOp on _Op {
             '${r.esquirlas > 0 ? '${r.credits > 0 ? ' y' : ' por'} '
                 '${r.esquirlas} Esquirla${r.esquirlas == 1 ? '' : 's'}' : ''}.');
         return true;
+      case FarmShopOp.sellMeal:
+        if (id == null || s.place != null) return false;
+        final r = MealPriceRules.sell(
+            prof, id, a.n, WeatherRules.season(s.town.sky.day));
+        if (r == null) return false;
+        _profileChange(p, r.profile);
+        say('${p.name} vendió ${a.n} × ${parseMealKey(id)!.$1.name} por '
+            '${r.gold} de oro.');
+        return true;
       case FarmShopOp.buyHay ||
             FarmShopOp.buyRanchTool ||
             FarmShopOp.makeHay ||

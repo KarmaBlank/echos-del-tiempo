@@ -916,7 +916,9 @@ enum FarmShopOp {
   sellGoods,
   // Protocol 101 (animals.md § 11): [n] of the animal product key [id]
   // through its workshop machine (cheese / mayonnaise, same quality).
-  processGoods
+  processGoods,
+  // Protocol 113 (farming.md § 19.4): sell [n] of the meal key [id].
+  sellMeal
 }
 
 /// `farmShop`: [id] = cultivo, herramienta o clave de cosecha.

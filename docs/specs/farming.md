@@ -758,6 +758,29 @@ diseño.
     la vida máx. al empezar la batalla, `mealShieldTurns` (3) turnos.
 - El tooltip de la comida y el chip COMIDA listan el extra.
 
+### 19.4 Vender comidas (protocolo 113)
+
+Las comidas cocinadas se venden en el AGROPECUARIO (VENDER → CULTIVO →
+COMIDAS, eligiendo cuántas) y en el puesto propio (`player_shop.md` § 2).
+Precio en `MealPriceRules`:
+
+- **Base:** lo que darían los ingredientes vendidos sueltos, con la
+  calidad usada, × `mealSellMult` (1.15, Balance → Granjero: cultivos),
+  redondeado hacia abajo. El pescado cuenta a su precio normal.
+- **La calidad cuenta una sola vez**, en cada cosecha o producto animal.
+  El escalón de la comida no suma nada más.
+- **Bonos del AGROPECUARIO** (estación y árbol): se aplican a cada
+  ingrediente que ya los tenía, según el momento de la venta, y nunca
+  otra vez sobre el plato. La referencia del puesto no los incluye; su
+  demanda es 1 y rigen el mismo tope de precio y los mismos visitantes.
+- Se cobra siempre en oro. **VENDER TODO nunca incluye comidas.** El
+  host revisa comida, cantidad y que el jugador esté en el pueblo.
+- **Sin oro infinito:** la comida gasta ingredientes que hay que
+  cultivar, pescar o juntar; ninguno se compra con oro en una tienda. Si
+  a futuro se vende alguno, comprarlos todos no puede costar menos que
+  la comida. Las comidas de regalo (hitos de habitantes y árbol) se
+  entregan una sola vez por jugador, así que también se venden.
+
 ## 20. Armas de madera viva y sub-caminos (v0.50, protocolo 92)
 Semillas de arma, cuidado con abonos que deciden afijos, calidad →
 rareza y replantar: profession_gear.md § 3. Nuevos abonos (sin precio,

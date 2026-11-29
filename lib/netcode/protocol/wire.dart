@@ -278,7 +278,9 @@ import '../../game_engine/serialization/session_json.dart';
 /// 113: the ore in a mine cart can be taken at its station
 /// (mining_smithing.md § 1.8).
 /// Also the lightning rod (cozy_life.md § 2.1): the `bolt` event carries
-/// `f` (the plot it was aimed at) when a rod caught it.
+/// `f` (the plot it was aimed at) when a rod caught it. And meals are
+/// sold: `FarmShopOp.sellMeal` and `meal:` stall cells (farming.md
+/// § 19.4).
 const kProtocolVersion = 113;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en

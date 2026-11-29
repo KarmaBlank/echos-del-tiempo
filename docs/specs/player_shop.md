@@ -22,13 +22,15 @@ Estado: **fase 2 implementada** (protocolo 85). Código:
 ## 2. Qué se puede poner
 
 Celdas de oficio con el mismo formato que dar materiales
-(`share_materials.md`): `fish:<especie>`, `crop:<clave de cosecha>` y
-`ore:<material de herrería>`. Las herramientas, semillas, abonos y
+(`share_materials.md`): `fish:<especie>`, `crop:<clave de cosecha>`,
+`ore:<material de herrería>` y `meal:<comida@calidad>` (protocolo 113;
+no se puede dar con DAR A, que sigue siendo solo de materiales). Las herramientas, semillas, abonos y
 materiales de oficio no se venden en el puesto.
 
 Precio de referencia (`StallRules.refPrice`): el mismo que paga el
 AGROPECUARIO sin bonos del árbol (pez: `price`; cosecha: `price ×
-qualityMult<calidad>`; mineral: `SmithCraftRules.sellPrice`). Lo que no tiene
+qualityMult<calidad>`; mineral: `SmithCraftRules.sellPrice`; comida:
+`MealPriceRules.ref`, farming.md § 19.4). Lo que no tiene
 precio de referencia (≤ 0) no se puede poner.
 
 ## 3. Reglas del puesto
@@ -48,7 +50,7 @@ precio de referencia (≤ 0) no se puede poner.
   stallMaxChance)`; si compra, se lleva `1 + ⌊azar × stallMaxBuy⌋`
   unidades (tope: lo que haya).
 - **Demanda:** cosechas, `LifeTimeRules.seasonPrice(cultivo, estación)`
-  (el mismo × de estación que paga el AGROPECUARIO); peces y minerales, 1. Más caro que la referencia → menos ventas; más barato →
+  (el mismo × de estación que paga el AGROPECUARIO); peces, minerales y comidas, 1. Más caro que la referencia → menos ventas; más barato →
   casi seguro.
 - **Un día se cobra una vez:** el puesto guarda `day` (último día
   atendido); un día ≤ ese no vuelve a vender (volver a entrar no repite).

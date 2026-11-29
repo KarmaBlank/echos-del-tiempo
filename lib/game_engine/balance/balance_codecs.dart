@@ -1469,6 +1469,7 @@ const _farmLabels = {
   'mealBuffBase': 'Cocina: buff base de una comida',
   'mealBuffPerQuality': 'Cocina: buff extra por escalón de calidad',
   'mealMissions': 'Cocina: misiones que dura una comida',
+  'mealSellMult': 'Cocina: × de venta sobre el precio de los ingredientes',
   'mealMissionsRaro': 'Cocina: misiones extra de una comida fina',
   'mealMissionsEpico': 'Cocina: misiones extra de una comida excelente',
   'mealMissionsLegendario': 'Cocina: misiones extra de una comida legendaria',

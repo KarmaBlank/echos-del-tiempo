@@ -3556,6 +3556,10 @@ class SessionController extends StateNotifier<SessionView?> {
   bool giveMeal(String key, String to) =>
       _apply(FarmShopAction(FarmShopOp.giveMeal, id: key, to: to));
 
+  /// Sell [n] of the meal bag key [key] (farming.md § 19.4).
+  bool sellMeal(String key, int n) =>
+      _apply(FarmShopAction(FarmShopOp.sellMeal, id: key, n: n));
+
   /// Cook [meal] at [quality] as a feast for everyone in town.
   bool feastMeal(String meal, int quality) =>
       _apply(FarmShopAction(FarmShopOp.feast, id: meal, n: quality));

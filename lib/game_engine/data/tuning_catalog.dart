@@ -292,6 +292,8 @@ const Map<String, TuningDef> kTuningDefaults = {
     'mealBuffBase': 0.05,
     'mealBuffPerQuality': 0.03,
     'mealMissions': 2,
+    // × of what its ingredients sell for (farming.md § 19.4).
+    'mealSellMult': 1.15,
     // farming.md § 19: misiones extra por escalón, ingredientes del
     // festín y extras de la comida legendaria.
     'mealMissionsRaro': 0,
