@@ -39,8 +39,11 @@ abstract final class WorldRules {
   /// character box fits there, else the centre of the nearest tile
   /// (ring by ring) where it fits. Used when entering or leaving a
   /// building so nobody lands stuck inside a tree or a wall.
-  static WorldPoint safeLanding(GameMap map, WorldPoint p) {
-    if (!collides(map, p.x, p.y)) return p;
+  static WorldPoint safeLanding(GameMap map, WorldPoint p,
+      {bool gateOpen = false, bool blockVoid = false}) {
+    bool hit(WorldPoint p) => collides(map, p.x, p.y,
+        gateOpen: gateOpen, blockVoid: blockVoid);
+    if (!hit(p)) return p;
     final tx = (p.x / tileSize).floor(), ty = (p.y / tileSize).floor();
     final r = math.max(map.width, map.height);
     for (var d = 1; d <= r; d++) {
@@ -50,7 +53,7 @@ abstract final class WorldRules {
         for (var x = tx - d; x <= tx + d; x++) {
           if ((x - tx).abs() != d && (y - ty).abs() != d) continue;
           final c = WorldPoint(x * tileSize + 8.0, y * tileSize + 8.0);
-          if (collides(map, c.x, c.y)) continue;
+          if (hit(c)) continue;
           final dd = (c.x - p.x) * (c.x - p.x) + (c.y - p.y) * (c.y - p.y);
           if (dd < bd) (bd, best) = (dd, c);
         }
@@ -58,6 +61,62 @@ abstract final class WorldRules {
       if (best != null) return best;
     }
     return p;
+  }
+
+  /// How far (tiles) [dropSpot] looks for a reachable tile.
+  static const dropSearch = 4;
+
+  /// How far (tiles) around the player and the drop [dropSpot] follows a
+  /// detour, so a drop in a wall never walks a whole large map.
+  static const dropDetour = 12;
+
+  /// Where a drop meant for ([x], [y]) lands so that a player at [from]
+  /// can walk to it (loot.md § 4c): there if its tile can be reached,
+  /// else the centre of the nearest reachable tile within [dropSearch]
+  /// tiles. With none near (a closed door in between) it stays, unless
+  /// it would be inside something solid.
+  static WorldPoint dropSpot(
+      GameMap map, double x, double y, WorldPoint from,
+      {bool gateOpen = false}) {
+    bool fits(int tx, int ty) => !collides(
+        map, tx * tileSize + 8.0, ty * tileSize + 8.0,
+        gateOpen: gateOpen, blockVoid: true);
+    final at = WorldPoint(x, y);
+    final gx = (x / tileSize).floor(), gy = (y / tileSize).floor();
+    final w = map.width;
+    final sx = (from.x / tileSize).floor(), sy = (from.y / tileSize).floor();
+    WorldPoint? best;
+    var bd = double.infinity;
+    if (map.contains(sx, sy)) {
+      final x0 = math.min(sx, gx) - dropDetour;
+      final x1 = math.max(sx, gx) + dropDetour;
+      final y0 = math.min(sy, gy) - dropDetour;
+      final y1 = math.max(sy, gy) + dropDetour;
+      final seen = <int>{sy * w + sx};
+      final q = [sy * w + sx];
+      for (var i = 0; i < q.length; i++) {
+        final tx = q[i] % w, ty = q[i] ~/ w;
+        if (fits(tx, ty)) {
+          if (tx == gx && ty == gy) return at;
+          if ((tx - gx).abs() <= dropSearch && (ty - gy).abs() <= dropSearch) {
+            final c = WorldPoint(tx * tileSize + 8.0, ty * tileSize + 8.0);
+            final d = distance(c.x, c.y, x, y);
+            if (d < bd) (bd, best) = (d, c);
+          }
+        }
+        for (final (dx, dy) in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
+          final nx = tx + dx, ny = ty + dy;
+          if (nx < x0 || nx > x1 || ny < y0 || ny > y1) continue;
+          if (!map.contains(nx, ny) || seen.contains(ny * w + nx)) continue;
+          if (!fits(nx, ny)) continue;
+          if (seen.add(ny * w + nx)) q.add(ny * w + nx);
+        }
+      }
+    }
+    if (best != null) return best;
+    return isSolid(map, gx, gy, gateOpen: gateOpen, blockVoid: true)
+        ? safeLanding(map, at, gateOpen: gateOpen, blockVoid: true)
+        : at;
   }
 
   /// El tile ([tx], [ty]) es vacío.

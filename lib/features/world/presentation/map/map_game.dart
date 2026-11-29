@@ -169,6 +169,7 @@ class MapGame extends Game {
     };
     // Para la línea de rendimiento de ecos.log (FPS Y PING prendido).
     PerfLog.probes['mapa'] = _perfProbe;
+    controller.lootInReach = _lootInReach;
   }
 
   String _perfProbe() =>
@@ -712,6 +713,7 @@ class MapGame extends Game {
   @override
   void onRemove() {
     tileLayer.dispose();
+    if (controller.lootInReach == _lootInReach) controller.lootInReach = null;
     if (PerfLog.probes['mapa'] == _perfProbe) PerfLog.probes.remove('mapa');
     unawaited(_events.cancel());
     super.onRemove();
@@ -725,17 +727,26 @@ class MapGame extends Game {
     if (view == null ||
         s == null ||
         view.panel != null ||
-        view.prompt != null ||
+        (view.prompt != null && view.prompt != WorldPrompt.spent) ||
         controller.typing ||
         (s.mode != SessionMode.field && s.mode != SessionMode.lobby) ||
         s.players[controller.localId] == null) {
       return null;
     }
-    final target =
-        nearestPickable(_visible(s), controller.local.x, controller.local.y);
+    final target = _pickable(s);
     if (target == null) return null;
     controller.pickUp(target.ground.id);
     return target.ground.id;
+  }
+
+  LootOnFloor? _pickable(GameSession s) =>
+      nearestPickable(_visible(s), controller.local.x, controller.local.y);
+
+  bool _lootInReach() {
+    final s = controller.session;
+    return s != null &&
+        s.players[controller.localId] != null &&
+        _pickable(s) != null;
   }
 
   List<LootOnFloor> _visible(GameSession s) =>

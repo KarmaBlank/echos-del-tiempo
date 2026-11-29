@@ -756,6 +756,11 @@ class WorldHud extends StatelessWidget {
                         (view.prompt == WorldPrompt.helper &&
                             controller.toolPrompt != null))
                       const SizedBox.shrink()
+                    else if (view.prompt == WorldPrompt.spent
+                        ? _pickPrompt(context, s)
+                        : null
+                        case final text?)
+                      _pickLabel(text)
                     else if ((view.promptText ??
                             switch (view.prompt) {
                               final p? => context.t(p.key),
@@ -778,13 +783,7 @@ class WorldHud extends StatelessWidget {
                                         : ProtoColors.sky),
                       )
                     else if (_pickPrompt(context, s) case final text?)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: _CanvasLabel(text,
-                            key: const ValueKey('hud-pickup-prompt'),
-                            fontSize: RetroType.title,
-                            color: ProtoColors.gold),
-                      ),
+                      _pickLabel(text),
                   ],
                 ),
               ),
@@ -896,6 +895,14 @@ class WorldHud extends StatelessWidget {
             .lootVerdict(me.profile, d, wants: controller.localWants),
         showAll: MapGame.altHeld());
   }
+
+  Widget _pickLabel(String text) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: _CanvasLabel(text,
+            key: const ValueKey('hud-pickup-prompt'),
+            fontSize: RetroType.title,
+            color: ProtoColors.gold),
+      );
 
   /// `[E] Recoger <objeto>` a <= 24 px de algo dibujado (sin otra
   /// interacción a mano; ver `MapGame.tryPickUp`).

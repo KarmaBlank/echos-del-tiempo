@@ -10,18 +10,24 @@ import 'package:echos_del_tiempo/features/world/presentation/map/loot_painter.da
 import 'package:echos_del_tiempo/features/world/presentation/map/map_game.dart';
 import 'package:echos_del_tiempo/features/world/presentation/session_controller.dart';
 import 'package:echos_del_tiempo/features/world/presentation/session_sfx.dart';
+import 'package:echos_del_tiempo/features/world/presentation/session_view.dart';
+import 'package:echos_del_tiempo/game_engine/data/biomes_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/models/game_session.dart';
 import 'package:echos_del_tiempo/game_engine/models/item.dart';
 import 'package:echos_del_tiempo/game_engine/models/loot.dart';
 import 'package:echos_del_tiempo/game_engine/models/loot_filter.dart';
+import 'package:echos_del_tiempo/game_engine/models/player_profile.dart';
 import 'package:echos_del_tiempo/game_engine/models/profile_store.dart';
 import 'package:echos_del_tiempo/game_engine/models/session_event.dart';
 import 'package:echos_del_tiempo/game_engine/rules/goods_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/loot_filter_rules.dart';
+import 'package:echos_del_tiempo/game_engine/rules/wild_loot_rules.dart';
+import 'package:echos_del_tiempo/game_engine/rules/world_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../game_engine/session_test_helpers.dart';
+import 'fishing_map_harness.dart';
 
 /// Filtro de prueba: oculta lo Común; los Raros con todos los estilos.
 const _filterText = '''
@@ -246,6 +252,66 @@ void main() {
       expect(c.session!.ground.where((g) => g.id == 502), isEmpty);
       game.onRemove();
     });
+  });
+
+  testWidgets('E al lado de un cofre ya usado levanta el botín', (t) async {
+    final h = await FishingMapHarness.pump(t,
+        profile:
+            PlayerProfile(name: 'Ana', classId: 'guerrero', unlockedZone: 5));
+    final c = h.c;
+    // The first frames bind the seed of the world; then look for a chest.
+    (int, int)? chest;
+    for (final b in kBiomeLayouts.keys.toList()) {
+      c.session!.place = b;
+      await h.frames(30);
+      chest = biomeLayout(b)!.chestSpots.firstOrNull;
+      if (chest != null) break;
+    }
+    final (cx, cy) = chest!;
+    final map = c.view!.map;
+    final (dx, dy) = const [(0, 1), (1, 0), (-1, 0), (0, -1)].firstWhere((d) =>
+        !WorldRules.collides(
+            map, (cx + d.$1) * 16 + 8.0, (cy + d.$2) * 16 + 8.0));
+    final px = (cx + dx) * 16 + 8.0, py = (cy + dy) * 16 + 8.0;
+    // Towards the chest: out of the walk-over range, in E's.
+    GroundLoot ore(int id) => GroundLoot(
+        id: id,
+        drop: GoodsRules.ore('ore_copper', 2),
+        ownerId: c.localId,
+        x: px - dx * 18,
+        y: py - dy * 18);
+    bool there(int id) => c.session!.ground.any((g) => g.id == id);
+
+    // A chest that can still be opened goes first.
+    c.teleport(px, py);
+    c.aimHover((cx, cy));
+    await h.frames(2);
+    c.session!.ground.add(ore(900));
+    expect(c.view!.prompt, WorldPrompt.poi);
+    expect(h.game.tryPickUp(), isNull);
+    c.interact();
+    await h.frames(3);
+    final biome = c.session!.place!;
+    expect(WildLootRules.taken(c.town, 'Ana', biome, 0), isTrue);
+    expect(there(900), isTrue);
+
+    // Used: the prompt offers the loot and E takes it, with no notice.
+    c.session!.ground
+      ..clear()
+      ..add(ore(901));
+    c.aimHover((cx, cy));
+    await h.frames(3);
+    expect(c.view!.prompt, WorldPrompt.spent);
+    expect(find.byKey(const ValueKey('hud-pickup-prompt')), findsOneWidget);
+    expect(c.lootInReach!(), isTrue);
+    final notices = c.view!.messages.length;
+    c.interact();
+    expect(c.view!.messages.length, notices);
+    expect(there(901), isTrue);
+    expect(h.game.tryPickUp(), 901);
+    await h.frames(3);
+    expect(there(901), isFalse);
+    expect(find.byKey(const ValueKey('hud-pickup-prompt')), findsNothing);
   });
 
   group('avisos y registro', () {

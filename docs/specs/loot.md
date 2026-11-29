@@ -223,7 +223,8 @@ el arma adentro. Regla: **un jugador nunca pierde loot que era suyo**.
 - Desconexión / salir de la sala / cerrar el juego: el dispositivo que
   sale guarda en su cuenta lo suyo que estaba en el piso según el último
   estado (`SessionController._recoverLocalGround`, incluido lo que su
-  filtro oculta, a Objetos sin recoger); el host, al ver la
+  filtro oculta, a Objetos sin recoger; la mercancía de § 4c no tiene
+  casilla en el alijo: va directo a las bolsas del personaje); el host, al ver la
   salida, saca ese loot del piso (`removePlayer`), así no queda doble.
 - Travesía: no hay alijo ni piso (las acciones de piso están cerradas,
   `runGate`); `_recover` no hace nada con una run activa y la entrega de
@@ -261,6 +262,18 @@ aviso `+` a la izquierda. El host decide todo.
 - **Imán**: los bienes de cosecha (todo menos `gold` y `ore`) se levantan
   solos dentro de `magnetRange` (40 px), así cosechar no es tedioso; el
   oro y el mineral esperan en el piso como el botín de un cofre.
+- **Dónde cae** (`WorldRules.dropSpot`, todo lo que cae al piso, también
+  en mazmorras): la espiral de siempre si su destinatario (`ownerId` o
+  quien lo soltó) puede llegar caminando hasta ese tile. Si no (pared,
+  roca, cerca, agua, vacío, un hueco cerrado), va al tile alcanzable más
+  cercano a `dropSearch` tiles o menos (los rodeos se buscan hasta
+  `dropDetour` tiles alrededor de ambos). Si no hay ninguno (p. ej. una
+  puerta cerrada lo separa del grupo), queda en su lugar si no es
+  sólido; si lo es, en el tile libre más cercano.
+- **E junto a algo ya usado** (aviso apagado, `WorldPrompt.spent`: cofre
+  abierto, árbol ya buscado...): si hay botín visible a ≤ `pickReach`,
+  el aviso es `[E] Recoger` y E lo levanta. Algo que todavía se puede
+  usar va primero.
 - Un compañero (o un motor sin `groundLoot`) los recibe directo, con
   aviso.
 - **Cerrar el mapa** (viajar a otro lugar, empezar una misión, volver de

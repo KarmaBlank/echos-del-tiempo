@@ -19,6 +19,7 @@ import '../../../core/persistence/exit_guard.dart';
 import '../../../core/settings/settings_providers.dart';
 import '../../../game_engine/models/run_save.dart';
 import '../../../game_engine/models/travesia_meta.dart';
+import '../../../game_engine/rules/goods_rules.dart';
 import '../../../game_engine/rules/meta_progress_rules.dart';
 import '../../../game_engine/rules/run_rules.dart';
 import '../../../game_engine/rules/npc_talk_rules.dart';
@@ -4359,6 +4360,10 @@ class SessionController extends StateNotifier<SessionView?> {
   /// Sonidos de la pesca (los conecta `sessionSfxProvider`).
   void Function(String sfxId)? fishSfx;
 
+  /// Whether E could pick up visible ground loot (the map knows the
+  /// filter; it also does the pick up).
+  bool Function()? lootInReach;
+
   /// La pesca del jugador local en el mapa (`null` = sin caña afuera).
   MapFishing? get mapFishing => _fishing;
   bool get isFishing => _fishing != null;
@@ -5417,6 +5422,11 @@ class SessionController extends StateNotifier<SessionView?> {
       // fixed priority between kinds. Talking, opening and travelling
       // never repeat while E is held.
       if (_selectedAct case final a?) {
+        // Nothing left to do there: E picks up the loot (loot.md § 4c).
+        if (_prompt().$1 == WorldPrompt.spent &&
+            (lootInReach?.call() ?? false)) {
+          return;
+        }
         _holdInteracted = !_toolKinds.contains(a.target.kind);
         a.run();
       } else if (inMine) {
@@ -6427,6 +6437,12 @@ class SessionController extends StateNotifier<SessionView?> {
     for (final g in s.ground) {
       final to = s.players[g.recoverTo];
       if (to == null || !controls(to.id)) continue;
+      // Goods have no stash slot: straight to their bags, like the host.
+      if (g.drop.isGoods) {
+        to.profile = GoodsRules.give(to.profile, g.drop) ?? to.profile;
+        left.add(g);
+        continue;
+      }
       // Lo que el filtro oculta también vuelve, a Objetos sin recoger.
       final hidden = g.ownerId != null &&
           !engine.lootVerdict(to.profile, g.drop, wants: to.buildWants).visible;
