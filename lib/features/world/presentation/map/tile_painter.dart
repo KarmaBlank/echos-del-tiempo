@@ -995,8 +995,12 @@ class TilePainter {
 
   /// A tree of [themeId] without its ground (town trees, cozy_life.md
   /// § 3.1).
-  void tree(Canvas c, String themeId, double px, double py, int h) =>
-      _tree(c, mapTheme(themeId), px, py, h, themeId);
+  void tree(Canvas c, String themeId, double px, double py, int h) {
+    // Drawn outside the tile pass: the shared paint may still carry the
+    // alpha of the last effect.
+    _paint.color = const Color(0xFFFFFFFF);
+    _tree(c, mapTheme(themeId), px, py, h, themeId);
+  }
 
   /// Procedural tree of [themeId]'s biome, if the atlas has one.
   bool _vegTree(Canvas c, String themeId, double px, double py, int h) {

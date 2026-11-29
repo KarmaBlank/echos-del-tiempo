@@ -1398,7 +1398,7 @@ class MapGame extends Game {
       for (final MapEntry(key: (rx, ry), value: lv)
           in controller.rumorMouths.entries) {
         _overhead(c, controller.strings.t('ui.world.rumor.level', {'n': lv + 1}),
-            NpcMark.news, (rx + 0.5) * ts, ry * ts - 10);
+            NpcMark.news, (rx + 0.5) * ts, ry * ts - 22);
       }
       for (final (rx, ry) in controller.rumorGuides) {
         _overhead(c, '', NpcMark.news, (rx + 0.5) * ts, ry * ts);

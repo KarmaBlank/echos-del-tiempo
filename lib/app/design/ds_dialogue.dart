@@ -62,8 +62,8 @@ class DsMeter extends StatelessWidget {
           color: DsColors.surfaceSunken,
           border: Border.all(color: DsColors.border)),
       alignment: Alignment.centerLeft,
-      child: FractionallySizedBox(
-          widthFactor: f, child: Container(color: color)),
+      child:
+          FractionallySizedBox(widthFactor: f, child: Container(color: color)),
     );
   }
 }
@@ -72,9 +72,17 @@ class DsMeter extends StatelessWidget {
 /// [reason], la muestra al pasar el cursor.
 class DsChoice {
   const DsChoice(this.label,
-      {this.onSelected, this.reason, this.key, this.dimmed = false});
+      {this.onSelected,
+      this.reason,
+      this.key,
+      this.dimmed = false,
+      this.pinned = false});
 
   final String label;
+
+  /// Stays below the scrolling options (goodbye, back). Pinned options
+  /// go last in the list, so the arrows follow what is drawn.
+  final bool pinned;
 
   /// Already seen (e.g. a question already asked): drawn dimmer but still
   /// selectable.
@@ -95,9 +103,17 @@ class DsChoiceMenu extends StatefulWidget {
       this.onCancel,
       this.autofocus = true,
       this.enabled = true,
+      this.scroll = false,
+      this.menuId,
       this.focusNode});
 
   final List<DsChoice> choices;
+
+  /// The options that are not pinned scroll (needs a bounded height).
+  final bool scroll;
+
+  /// Which menu this is: the cursor goes back to the top when it changes.
+  final Object? menuId;
 
   /// False while the dialogue line is still typing: every option is drawn
   /// grey and ignores keys and clicks, but keeps its place.
@@ -114,11 +130,28 @@ class DsChoiceMenu extends StatefulWidget {
 
 class _DsChoiceMenuState extends State<DsChoiceMenu> {
   int _at = 0;
+  final _rowKeys = <int, GlobalKey>{};
+
+  @override
+  void didUpdateWidget(DsChoiceMenu old) {
+    super.didUpdateWidget(old);
+    if (old.menuId != widget.menuId) _at = 0;
+  }
 
   void _move(int d) {
     final n = widget.choices.length;
     if (n == 0) return;
     setState(() => _at = (_at + d) % n);
+    // The cursor never leaves the visible part of the list.
+    if (_rowKeys[_at]?.currentContext case final ctx?
+        when widget.scroll && !widget.choices[_at].pinned) {
+      for (final policy in const [
+        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      ]) {
+        Scrollable.ensureVisible(ctx, alignmentPolicy: policy);
+      }
+    }
   }
 
   KeyEventResult _key(FocusNode _, KeyEvent e) {
@@ -147,6 +180,45 @@ class _DsChoiceMenuState extends State<DsChoiceMenu> {
     final at = _at.clamp(0, widget.choices.length - 1);
     final cur = widget.choices.isEmpty ? null : widget.choices[at];
     final on = widget.enabled;
+    Widget row(int i) => MouseRegion(
+          key: _rowKeys.putIfAbsent(i, GlobalKey.new),
+          cursor: on && widget.choices[i].enabled
+              ? SystemMouseCursors.click
+              : SystemMouseCursors.basic,
+          onEnter: (_) {
+            if (on) setState(() => _at = i);
+          },
+          child: GestureDetector(
+            key: widget.choices[i].key,
+            behavior: HitTestBehavior.opaque,
+            onTap: on ? widget.choices[i].onSelected : null,
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: DsSpace.xs),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                DsCursor(visible: on && i == at),
+                SizedBox(width: DsSpace.sm),
+                Flexible(
+                  child: Text(widget.choices[i].label,
+                      style: DsText.body(!on || !widget.choices[i].enabled
+                          ? DsColors.textDisabled
+                          : i == at
+                              ? DsColors.selected
+                              : widget.choices[i].dimmed
+                                  ? DsColors.textSecondary
+                                  : DsColors.text)),
+                ),
+              ]),
+            ),
+          ),
+        );
+    Widget rows(bool pinned) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < widget.choices.length; i++)
+              if (widget.choices[i].pinned == pinned) row(i),
+          ],
+        );
     return Focus(
       autofocus: widget.autofocus,
       focusNode: widget.focusNode,
@@ -155,37 +227,11 @@ class _DsChoiceMenuState extends State<DsChoiceMenu> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (var i = 0; i < widget.choices.length; i++)
-            MouseRegion(
-              cursor: on && widget.choices[i].enabled
-                  ? SystemMouseCursors.click
-                  : SystemMouseCursors.basic,
-              onEnter: (_) {
-                if (on) setState(() => _at = i);
-              },
-              child: GestureDetector(
-                key: widget.choices[i].key,
-                behavior: HitTestBehavior.opaque,
-                onTap: on ? widget.choices[i].onSelected : null,
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: DsSpace.xs),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    DsCursor(visible: on && i == at),
-                    SizedBox(width: DsSpace.sm),
-                    Flexible(
-                      child: Text(widget.choices[i].label,
-                          style: DsText.body(!on || !widget.choices[i].enabled
-                              ? DsColors.textDisabled
-                              : i == at
-                                  ? DsColors.selected
-                                  : widget.choices[i].dimmed
-                                      ? DsColors.textSecondary
-                                      : DsColors.text)),
-                    ),
-                  ]),
-                ),
-              ),
-            ),
+          if (widget.scroll)
+            Flexible(child: SingleChildScrollView(child: rows(false)))
+          else
+            rows(false),
+          rows(true),
           SizedBox(
             height: DsSpace.lg,
             child: on && cur != null && !cur.enabled && cur.reason != null
@@ -217,6 +263,7 @@ class DsDialogueBox extends StatefulWidget {
     required this.text,
     required this.choices,
     required this.skipLabel,
+    this.menuId,
     this.role,
     this.onCancel,
     this.charDelay = const Duration(milliseconds: 18),
@@ -228,6 +275,9 @@ class DsDialogueBox extends StatefulWidget {
   final String? role;
   final String text;
   final List<DsChoice> choices;
+
+  /// See [DsChoiceMenu.menuId].
+  final Object? menuId;
   final VoidCallback? onCancel;
   final Duration charDelay;
 
@@ -386,15 +436,13 @@ class _DsDialogueBoxState extends State<DsDialogueBox> {
                             onTap: _skip,
                             child: Container(
                               padding: EdgeInsets.symmetric(
-                                  horizontal: DsSpace.sm,
-                                  vertical: DsSpace.xs),
+                                  horizontal: DsSpace.sm, vertical: DsSpace.xs),
                               decoration: BoxDecoration(
                                   color: DsColors.surfaceRaised,
                                   border: Border.all(
                                       color: DsColors.borderControl)),
                               child: Text(widget.skipLabel,
-                                  style:
-                                      DsText.detail(DsColors.textSecondary)),
+                                  style: DsText.detail(DsColors.textSecondary)),
                             ),
                           ),
                         ),
@@ -407,13 +455,13 @@ class _DsDialogueBoxState extends State<DsDialogueBox> {
               SizedBox(
                 key: const ValueKey('ds-dialogue-choices'),
                 width: DsDialogueBox.choicesWidth,
-                child: SingleChildScrollView(
-                  child: DsChoiceMenu(widget.choices,
-                      autofocus: false,
-                      enabled: _done,
-                      focusNode: _menuFocus,
-                      onCancel: widget.onCancel),
-                ),
+                child: DsChoiceMenu(widget.choices,
+                    autofocus: false,
+                    enabled: _done,
+                    scroll: true,
+                    menuId: widget.menuId,
+                    focusNode: _menuFocus,
+                    onCancel: widget.onCancel),
               ),
             ],
           ),

@@ -135,6 +135,9 @@ escritorio, tienda, jefes e invocaciones.
   bioma. Cuesta 1 semilla, no oro; borrarlo la devuelve a quien lo borra.
   Es sólido: solo en pasto libre (nunca en caminos ni frente a una
   puerta) y nunca sobre un jugador. Crece al instante.
+- Tampoco se puede poner o mover una construcción o un lugar si tapa
+  un árbol (edificio, cartel, cofre, camino nuevo o frente de puerta):
+  hay que moverlo o sacarlo primero.
 
 ## 4. Diarios de oficio (DIARIO [J] → pestaña OFICIOS)
 

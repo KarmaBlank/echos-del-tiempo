@@ -7,6 +7,7 @@ import 'package:echos_del_tiempo/game_engine/models/world_save.dart';
 import 'package:echos_del_tiempo/game_engine/rules/cozy_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/goods_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/map_generator.dart';
+import 'package:echos_del_tiempo/game_engine/rules/town_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/tree_rules.dart';
 import 'package:echos_del_tiempo/game_engine/serialization/action_json.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -171,5 +172,25 @@ void main() {
             t2, TownState.decorId(x, y), path.$1, path.$2),
         isNull);
     expect(CozyRules.removeDecor(t2, TownState.decorId(x, y))!.decor, isEmpty);
+  });
+
+  test('no se construye encima de un árbol del pueblo', () {
+    const town = TownState();
+    final map = MapGenerator.town(town);
+    final (ox, oy) = town.origin;
+    for (var my = 3; my < map.height - 3; my++) {
+      for (var mx = 3; mx < map.width - 3; mx++) {
+        if (TownRules.place(town, 'huerta', mx, my).error != null) continue;
+        final x = mx - ox, y = my - oy;
+        if (CozyRules.decorError(town, x, y, id: 'tree_bosque') != null) {
+          continue;
+        }
+        final planted = town.copyWith(decor: [('tree_bosque', x, y)]);
+        expect(TownRules.place(planted, 'huerta', mx, my).error,
+            contains('árbol'));
+        return;
+      }
+    }
+    fail('no free spot');
   });
 }
