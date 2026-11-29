@@ -22,6 +22,9 @@ class SessionWorld {
   /// Contador para las claves de mazmorra.
   int nextDungeon = 1;
 
+  /// Next tutorial invite id (combat_tutorial.md § 1.1).
+  int nextInvite = 1;
+
   /// Firma de quién está dónde (para recalcular `away` solo si cambia).
   String awaySig = '';
 

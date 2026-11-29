@@ -657,6 +657,19 @@ class SessionController extends StateNotifier<SessionView?> {
   bool startTutorial({bool companions = true}) =>
       _apply(StartTutorialAction(companions: companions));
 
+  /// Group tutorial (combat_tutorial.md § 1.1). Every message carries the
+  /// id of the invite on screen: a late click on a closed one does nothing.
+  bool inviteTutorial() => _apply(const InviteTutorialAction());
+
+  bool answerTutorialInvite(int invite, {required bool join}) =>
+      _apply(AnswerTutorialInviteAction(invite, join: join));
+
+  bool cancelTutorialInvite(int invite) =>
+      _apply(CancelTutorialInviteAction(invite));
+
+  bool startTutorialInvite(int invite) =>
+      _apply(StartTutorialAction(companions: false, invite: invite));
+
   /// SIGUIENTE ("Leí y entendí", ESPACIO / Enter): el voto de este
   /// jugador para cerrar el cartel del tutorial. El host avanza cuando
   /// votaron todos los humanos de la sala.

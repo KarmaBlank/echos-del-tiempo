@@ -192,6 +192,43 @@ class TutorialCard {
       );
 }
 
+/// An open group invite (combat_tutorial.md § 1.1). Immutable and shared
+/// by every room of the world. It never expires on its own.
+class TutorialInvite {
+  const TutorialInvite(this.id, this.byId, this.byName,
+      {this.yes = const {}, this.no = const {}});
+
+  final int id;
+  final String byId;
+  final String byName;
+
+  /// Who joined (id → name) and who declined, without the inviter.
+  final Map<String, String> yes;
+  final Set<String> no;
+
+  /// The invite after [id] answers.
+  TutorialInvite answer(String id, String name, {required bool join}) =>
+      TutorialInvite(this.id, byId, byName, yes: {
+        for (final e in yes.entries)
+          if (e.key != id) e.key: e.value,
+        if (join) id: name,
+      }, no: {
+        ...no.where((q) => q != id),
+        if (!join) id,
+      });
+
+  /// Without the answers of who left the world.
+  TutorialInvite only(bool Function(String id) here) =>
+      yes.keys.every(here) && no.every(here)
+          ? this
+          : TutorialInvite(id, byId, byName, yes: {
+              for (final e in yes.entries)
+                if (here(e.key)) e.key: e.value,
+            }, no: {
+              ...no.where(here),
+            });
+}
+
 /// `TutorialState { paso, rol por jugador, intento }` (§ 4.1).
 class TutorialState {
   TutorialState({

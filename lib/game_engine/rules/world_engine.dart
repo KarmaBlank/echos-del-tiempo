@@ -5,7 +5,7 @@ import '../models/player_profile.dart';
 import '../models/session_action.dart';
 import '../models/session_event.dart';
 import '../models/session_world.dart';
-import '../models/tutorial.dart' show kTutorialVersion;
+import '../models/tutorial.dart' show TutorialInvite, kTutorialVersion;
 import '../models/world_save.dart' show TownState;
 import 'abyss_rules.dart';
 import 'biome_rules.dart';
@@ -100,6 +100,18 @@ class WorldEngine {
         return op.travel(key, p, action.place, ecoZone: action.ecoZone)
             ? op.finish()
             : null;
+      }
+      // Group tutorial (combat_tutorial.md § 1.1).
+      switch (action) {
+        case InviteTutorialAction():
+          return op.invite(key, p) ? op.finish() : null;
+        case AnswerTutorialInviteAction(:final invite, :final join):
+          return op.answerInvite(key, p, invite, join) ? op.finish() : null;
+        case CancelTutorialInviteAction(:final invite):
+          return op.cancelInvite(key, p, invite) ? op.finish() : null;
+        case StartTutorialAction(:final invite?):
+          return op.startInvite(key, p, invite) ? op.finish() : null;
+        default:
       }
       if (_starts(action) &&
           !SessionWorld.isDungeon(key) &&
@@ -278,6 +290,7 @@ class _W {
           o.worldName == src.worldName &&
           o.pausedBy == src.pausedBy &&
           o.pausedName == src.pausedName &&
+          identical(o.tutorialInvite, src.tutorialInvite) &&
           o.ownerId == src.ownerId) {
         continue;
       }
@@ -290,6 +303,7 @@ class _W {
         ..worldName = src.worldName
         ..pausedBy = src.pausedBy
         ..pausedName = src.pausedName
+        ..tutorialInvite = src.tutorialInvite
         ..ownerId = src.ownerId;
       if (lost) {
         n.lostLoot
@@ -509,7 +523,8 @@ class _W {
   }
 
   /// ENTRAR: a la instancia de amigos que juegan lo mismo, o a una nueva.
-  bool enter(String key, SessionPlayer p, SessionAction a) {
+  bool enter(String key, SessionPlayer p, SessionAction a,
+      {List<String> guests = const []}) {
     final s = w.rooms[key]!;
     // Valida como si propusiera acá (sin guardar nada).
     final probe = engine.apply(s, p.id, a);
@@ -525,6 +540,13 @@ class _W {
     w.rooms[to] = _fresh(s.place)..instance = to;
     final (px, py) = (p.x, p.y);
     _move(p, key, to, leave: null);
+    final origin = {p.id: (key, s.place)};
+    for (final id in guests) {
+      final from = w.roomOf(id);
+      if (from == null || from == to) continue;
+      origin[id] = (from, w.rooms[from]!.place);
+      _move(w.rooms[from]!.players[id]!, from, to);
+    }
     // Mismo lugar (p. ej. frente al portal de Ecos, ecos_zone.md § 4).
     if (w.rooms[to]!.players[p.id] case final q?) {
       q
@@ -533,8 +555,13 @@ class _W {
     }
     final ok = _start(to, p.id, a);
     if (!ok) {
-      final back = w.rooms[to]!.players[p.id];
-      if (back != null) _move(back, to, key);
+      for (final e in origin.entries) {
+        final back = w.rooms[to]?.players[e.key];
+        if (back == null) continue;
+        final (room, place) = e.value;
+        w.rooms.putIfAbsent(room, () => _fresh(place)..instance = room);
+        _move(back, to, room);
+      }
       w.rooms.remove(to);
       return false;
     }
@@ -543,6 +570,81 @@ class _W {
           [SystemMessageEvent('${p.name} entró a ${we.placeLabel(w, to)}.')]);
     }
     return true;
+  }
+
+  // ---- group tutorial (combat_tutorial.md § 1.1) ----
+
+  void _setInvite(TutorialInvite? i) =>
+      we.setAll(w, (r) => r.copy()..tutorialInvite = i);
+
+  /// [id] can be taken into a tutorial: out of missions and fights.
+  bool _free(String id) {
+    final key = w.roomOf(id);
+    final r = w.rooms[key];
+    return key != null &&
+        r != null &&
+        !SessionWorld.isDungeon(key) &&
+        r.mode == SessionMode.lobby &&
+        r.run == null;
+  }
+
+  bool invite(String key, SessionPlayer p) {
+    if (w.town.tutorialInvite != null ||
+        w.town.pausedBy != null ||
+        p.isCompanion ||
+        !_free(p.id) ||
+        w.allPlayers.every((q) => q.isCompanion || q.id == p.id)) {
+      return false;
+    }
+    _setInvite(TutorialInvite(w.nextInvite++, p.id, p.name));
+    return true;
+  }
+
+  /// The open invite, only if it is [id] (late messages do nothing).
+  TutorialInvite? _invite(int id) {
+    final i = w.town.tutorialInvite;
+    return i?.id == id && w.town.pausedBy == null ? i : null;
+  }
+
+  bool answerInvite(String key, SessionPlayer p, int id, bool join) {
+    final i = _invite(id);
+    if (i == null ||
+        p.isCompanion ||
+        p.id == i.byId ||
+        (join ? i.yes.containsKey(p.id) : i.no.contains(p.id))) {
+      return false;
+    }
+    _setInvite(i.answer(p.id, p.name, join: join));
+    return true;
+  }
+
+  bool cancelInvite(String key, SessionPlayer p, int id) {
+    if (_invite(id)?.byId != p.id) return false;
+    _setInvite(null);
+    return true;
+  }
+
+  /// Starts with who joined and is free now; the rest stay put. [finish]
+  /// closes the invite (the inviter is now in an instance).
+  bool startInvite(String key, SessionPlayer p, int id) {
+    final i = _invite(id);
+    if (i == null || i.byId != p.id || !_free(p.id)) return false;
+    return enter(key, p, const StartTutorialAction(companions: false),
+        guests: [
+          for (final q in i.yes.keys)
+            if (_free(q)) q
+        ]);
+  }
+
+  /// Closes the invite when the inviter left or went into an instance.
+  void _pruneInvite() {
+    final i = w.town.tutorialInvite;
+    if (i == null) return;
+    final at = w.roomOf(i.byId);
+    final next = at == null || SessionWorld.isDungeon(at)
+        ? null
+        : i.only((id) => w.roomOf(id) != null);
+    if (!identical(next, i)) _setInvite(next);
   }
 
   /// Aplica la acción en la instancia nueva y resuelve sola la votación y
@@ -627,6 +729,7 @@ class _W {
       }
       _dropEmpty(k);
     }
+    _pruneInvite();
     _away();
     return WorldStep(out);
   }

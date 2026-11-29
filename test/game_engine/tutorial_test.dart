@@ -147,7 +147,6 @@ void main() {
       test('$humans humano(s) y $companions compañero(s)', () {
         final e = sessionEngine();
         var s = _room(e, humans: humans, companions: companions);
-        expect(e.tutorials.lockText(s), contains('Falta: J0'));
         s = _start(e, s);
         expect(s.mode, SessionMode.battle);
         expect(s.tutorial!.order.length, humans + companions);
@@ -165,8 +164,6 @@ void main() {
           expect(run.actedIn[p.id], {for (final st in kTutorialStages) st.number},
               reason: p.id);
         }
-        expect(e.tutorials.lockText(run.state), isNull,
-            reason: 'el sello se desbloquea');
         expect(run.rejected, greaterThan(0),
             reason: 'las acciones fuera de paso se rechazan');
       });
@@ -268,15 +265,14 @@ void main() {
     expect(s.battle!.state.party.map((c) => c.id), ['h']);
   });
 
-  test('en grupo solo el host lo inicia y entran todos', () {
+  test('lo inicia cualquiera y entran los de la instancia', () {
     final e = sessionEngine();
     final s = _room(e, humans: 3);
-    expect(e.apply(s, 'p1', const StartTutorialAction()), isNull);
-    final t = _start(e, s);
+    final t = _start(e, s, by: 'p1');
     expect(t.battle!.state.party.map((c) => c.id), ['h', 'p1', 'p2']);
   });
 
-  test('el sello bloquea las misiones si alguien no tiene tutV vigente', () {
+  test('el tutorial es opcional: no bloquea las misiones', () {
     final e = sessionEngine(zones: true);
     var s = e.create();
     s = e.addPlayer(s, 'h', newProfile('Ana', 'guerrero'))!.state;
@@ -284,12 +280,8 @@ void main() {
         .addPlayer(s, 'p1', newProfile('Beto', 'maga'), tutorialVersion: 0)!
         .state;
     final mission = e.catalog.missions.first.id;
-    expect(e.apply(s, 'h', ProposeMissionAction(mission)), isNull);
-    expect(e.tutorials.lockText(s),
-        'Primero, todos tienen que hacer el TUTORIAL. Falta: Beto');
-    // Con todos al día, se puede.
-    final ok = e.addPlayer(e.create(), 'h', newProfile('Ana', 'guerrero'))!;
-    expect(e.apply(ok.state, 'h', ProposeMissionAction(mission)), isNotNull);
+    expect(e.apply(s, 'h', ProposeMissionAction(mission)), isNotNull);
+    expect(e.apply(s, 'p1', ProposeMissionAction(mission)), isNotNull);
   });
 
   test('repetir etapa vuelve al principio de la etapa', () {

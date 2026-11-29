@@ -290,7 +290,9 @@ import '../../game_engine/serialization/session_json.dart';
 /// 114: phased zone bosses (bosses.md § v0.50): `offer` carries `eco`
 /// (the Eco re-fight) and the mission sends `be`; a 113 host would revive
 /// a normal boss and charge the normal offering.
-const kProtocolVersion = 114;
+/// 115: optional tutorial and its world invite (combat_tutorial.md § 1.1):
+/// `tutInv`, `tutAns`, `tutNo`, `tut.inv` and the state's `tutInv`.
+const kProtocolVersion = 115;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en
 /// el snapshot, acciones `runStart` / `runVote` / `runReward` /

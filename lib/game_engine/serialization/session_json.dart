@@ -65,6 +65,17 @@ class SessionJson {
         // Opcional: solo con la sala pausada.
         if (s.pausedBy != null)
           'pause': {'id': s.pausedBy, 'name': s.pausedName ?? ''},
+        // Tutorial invite (combat_tutorial.md § 1.1, protocol 115).
+        if (s.tutorialInvite case final i?)
+          'tutInv': {
+            'id': i.id,
+            'by': i.byId,
+            'name': i.byName,
+            'yes': [
+              for (final e in i.yes.entries) {'id': e.key, 'name': e.value}
+            ],
+            'no': [...i.no],
+          },
         // Endgame v0.4 (ecos_atlas.md § 7): opcionales.
         if (s.eco != null) 'eco': s.eco!.toJson(),
         if (s.ecoOwner != null) 'ecoBy': s.ecoOwner,
@@ -139,6 +150,15 @@ class SessionJson {
       groundSeq: j.intOrNull('gseq') ?? 0,
       pausedBy: j.objOrNull('pause')?.str('id'),
       pausedName: j.objOrNull('pause')?.str('name'),
+      tutorialInvite: switch (j.objOrNull('tutInv')) {
+        null => null,
+        final i => TutorialInvite(i.integer('id'), i.str('by'), i.str('name'),
+            yes: {
+              for (final raw in i.list('yes'))
+                asJson(raw).str('id'): asJson(raw).str('name')
+            },
+            no: {...i.strings('no')}),
+      },
       eco: j['eco'] == null
           ? null
           : EcoItem.fromJson(j['eco']) ??

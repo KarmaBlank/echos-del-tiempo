@@ -69,9 +69,7 @@ desbloqueo, motivos), `BiomeLayout.ecoPortals`
    su propio Eco.
 
 ABRIR gris con motivo (`ecoZoneOpenBlocked`): tier cerrado,
-sin Eco del tier, **alguien sin el TUTORIAL** (`TutorialRules.missing`:
-"Primero, todos tienen que hacer el TUTORIAL. Falta: …"; el motor ya lo
-rechazaba con `tutorialLocked`), fuera de misión, votación abierta o
+sin Eco del tier, fuera de misión, votación abierta o
 lejos del portal.
 
 ## 5. Viajar a un portal

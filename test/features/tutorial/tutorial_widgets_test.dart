@@ -1,5 +1,4 @@
 import 'package:echos_del_tiempo/app/design/design.dart';
-import 'package:echos_del_tiempo/app/theme/panel_frame.dart';
 import 'package:echos_del_tiempo/app/theme/retro_theme.dart';
 import 'package:echos_del_tiempo/features/combat/presentation/battle_command_window.dart'
     show BattleCommandWindow;
@@ -31,9 +30,8 @@ Future<void> _pump(WidgetTester tester, Widget child) async {
 
 void main() {
   const cat = GameCatalog.standard;
-  const lock = 'Primero, todos tienen que hacer el TUTORIAL. Falta: Beto';
 
-  testWidgets('sello: TUTORIAL primero y las demás misiones desactivadas',
+  testWidgets('sello: TUTORIAL primero, en morado y sin bloquear nada',
       (tester) async {
     bool? started;
     await _pump(
@@ -43,26 +41,24 @@ void main() {
           voteOpen: false,
           onPropose: (_) {},
           onClose: () {},
-          lockText: lock,
           tutorialDone: false,
           tutorial: TutorialSealDetail(
             rules: const TutorialRules(),
             done: false,
             humans: 1,
             companions: 2,
-            isHost: true,
-            lockText: lock,
             onStart: (c) => started = c,
+            onInvite: () {},
           ),
         ));
-    // Pendiente: la fila del tutorial está elegida y es la primera.
-    expect(find.byKey(const ValueKey('mission-tutorial')), findsOneWidget);
-    // Fila del sistema de diseño (DsListRow), elegida.
-    expect(
-        tester
-            .widget<DsListRow>(find.byKey(const ValueKey('mission-tutorial')))
-            .selected,
-        isTrue);
+    // Pendiente: morada, sin elegirse sola, y también morada al elegirla.
+    DsListRow row() => tester
+        .widget<DsListRow>(find.byKey(const ValueKey('mission-tutorial')));
+    expect((row().selected, row().mark), (false, DsColors.optional));
+    await tester.tap(find.byKey(const ValueKey('mission-tutorial')));
+    await tester.pump();
+    expect((row().selected, row().mark), (true, DsColors.optional));
+    expect(find.byKey(const ValueKey('tutorial-group')), findsNothing);
     expectButtonLook(tester, find.byKey(const ValueKey('tutorial-party')));
     await tester.tap(find.byKey(const ValueKey('tutorial-party')));
     expect(started, isTrue);
@@ -72,16 +68,16 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('tutorial-glossary-toggle')));
     await tester.pump();
     expect(find.byKey(const ValueKey('tutorial-glossary')), findsOneWidget);
-    // Otra misión: ENTRAR desactivado con el aviso.
+    // Otra misión: se puede ENTRAR.
     final m = cat.missions.first;
     await tester.tap(find.byKey(ValueKey('mission-${m.id}')));
     await tester.pump();
     final b = tester.widget<DsButton>(find.byKey(ValueKey('propose-${m.id}')));
-    expect(b.tooltip, lock);
-    expect(b.onPressed, isNull);
+    expect(b.onPressed, isNotNull);
   });
 
-  testWidgets('sello en grupo: solo el host lo inicia', (tester) async {
+  testWidgets('sello en grupo: solo o invitar, sea quien sea', (tester) async {
+    var invited = false;
     await _pump(
         tester,
         SizedBox(
@@ -91,14 +87,45 @@ void main() {
             done: true,
             humans: 3,
             companions: 0,
-            isHost: false,
             onStart: (_) {},
+            onInvite: () => invited = true,
           ),
         ));
-    final b =
-        tester.widget<PanelButton>(find.byKey(const ValueKey('tutorial-group')));
-    expect(b.label, 'REPETIR EN GRUPO');
-    expect(b.reason, 'Lo inicia el host');
+    expect(find.byKey(const ValueKey('tutorial-solo')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('tutorial-group')));
+    expect(invited, isTrue);
+  });
+
+  testWidgets('invitación: SÍ / NO, te uniste, y EMPEZAR / CANCELAR',
+      (tester) async {
+    final log = <String>[];
+    Future<void> show(TutorialInvite i, String me) => _pump(
+        tester,
+        TutorialInviteCard(
+          invite: i,
+          localId: me,
+          onAnswer: (v) => log.add('$v'),
+          onStart: () => log.add('start'),
+          onCancel: () => log.add('cancel'),
+        ));
+    Future<void> tap(String k) =>
+        tester.tap(find.byKey(ValueKey('tutorial-invite-$k')));
+    const open = TutorialInvite(1, 'a', 'Ana');
+    await show(open, 'b');
+    expect(find.text('Ana quiere iniciar el TUTORIAL. ¿Querés unirte?'),
+        findsOneWidget);
+    await tap('yes');
+    await tap('no');
+    final joined = open.answer('b', 'Beto', join: true);
+    await show(joined, 'b');
+    expect(find.byKey(const ValueKey('tutorial-invite-yes')), findsNothing);
+    await show(open.answer('b', 'Beto', join: false), 'b');
+    expect(find.text('UNIRME'), findsOneWidget);
+    await show(joined, 'a');
+    expect(find.text('Se unieron: Beto'), findsOneWidget);
+    await tap('start');
+    await tap('cancel');
+    expect(log, ['true', 'false', 'start', 'cancel']);
   });
 
   testWidgets('panel lateral: SIGUIENTE, "Esperando" y menú',

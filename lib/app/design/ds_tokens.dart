@@ -75,6 +75,9 @@ abstract final class DsColors {
   /// del dorado de selección.
   static const conditionReady = ProtoColors.sky;
 
+  /// Purple: something optional still to do (combat_tutorial.md § 2).
+  static const optional = ProtoColors.purple;
+
   /// What an editor is acting on: selection box and handles on a canvas,
   /// the selected key and the changed values (game_editor.md § 7.7).
   static const editSelection = ProtoColors.green;
@@ -104,6 +107,7 @@ abstract final class DsColors {
         'Pulso': pulse,
         'MP': mp,
         'Instante': instant,
+        'opcional pendiente': optional,
         'selección de editor': editSelection,
       };
 }

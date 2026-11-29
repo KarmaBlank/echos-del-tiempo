@@ -207,6 +207,5 @@
   "ui.endgame.craft.effect.addMod": "Adds one mod",
   "ui.endgame.craft.effect.rarity": "Raises the rarity (up to Epic)",
   "ui.endgame.craft.effect.tier": "Raises the tier by one (up to 16)",
-  "ui.endgame.craft.have_need": "You have {have} · uses {need}",
-  "ui.endgame.blocked.tutorial": "Everyone has to do the TUTORIAL first. Missing: {names}"
+  "ui.endgame.craft.have_need": "You have {have} · uses {need}"
 }

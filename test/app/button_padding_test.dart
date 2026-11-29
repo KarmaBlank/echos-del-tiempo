@@ -146,7 +146,7 @@ void main() {
             done: false,
             humans: 1,
             companions: 2,
-            isHost: true,
+            onInvite: () {},
             onStart: (_) {},
           ),
         ));

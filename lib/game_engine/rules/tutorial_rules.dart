@@ -349,21 +349,6 @@ class TutorialRules {
     return out;
   }
 
-  /// Los humanos de la sala sin el tutorial vigente.
-  List<SessionPlayer> missing(GameSession s) => [
-        for (final p in s.playerList)
-          if (!p.isCompanion && !upToDate(p.tutorialVersion)) p,
-      ];
-
-  /// "Primero, todos tienen que hacer el TUTORIAL. Falta: Ana, Beto", o
-  /// `null` si todos lo tienen.
-  String? lockText(GameSession s) {
-    final m = missing(s);
-    if (m.isEmpty) return null;
-    return 'Primero, todos tienen que hacer el TUTORIAL. '
-        'Falta: ${m.map((p) => p.name).join(', ')}';
-  }
-
   /// Las etapas que se juegan si la menor `tutV` del grupo es [minTutV]:
   /// completo con 0 (o si todos lo tienen: Repetir); si no, solo las
   /// etapas nuevas (después vienen la votación y ENTRENAR, § 4.4).

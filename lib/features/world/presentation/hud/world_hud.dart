@@ -60,6 +60,7 @@ import 'tracked_quests_hud.dart';
 import 'update_notice.dart';
 import 'unused_points_notice.dart';
 import '../world_strings.dart';
+import 'tutorial_invite.dart';
 
 /// `m:ss` con minutos de dos dígitos (`mm:ss` del HUD del prototipo).
 String clockText(double seconds) {
@@ -578,6 +579,20 @@ class WorldHud extends StatelessWidget {
                 right: 0,
                 child: Center(child: vote),
               ),
+            // Tutorial invite (combat_tutorial.md § 1.1): never blocks input.
+            if (_inviteBox(s) case final invite?)
+              Positioned(
+                top: _gap + 48,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                        maxWidth: RetroType.width(context, 360)),
+                    child: invite,
+                  ),
+                ),
+              ),
             // Herramienta en la mano y su aviso (solo en el pueblo): barra
             // centrada en la PANTALLA (v0.25.9): el chat se angosta para no
             // correrla; solo la columna derecha en pantallas chicas.
@@ -932,6 +947,13 @@ class WorldHud extends StatelessWidget {
       onVote: controller.vote,
     );
   }
+
+  /// Out of missions, and hidden once declined (the board still has it).
+  Widget? _inviteBox(GameSession s) =>
+      s.mode != SessionMode.lobby ||
+              (s.tutorialInvite?.no.contains(view.localId) ?? true)
+          ? null
+          : tutorialInviteCard(controller, view);
 
   /// Avisos de una línea: barrera abierta (escalera o jefe).
   List<String> _banners(BuildContext context, GameSession s) {

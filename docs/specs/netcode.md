@@ -146,8 +146,8 @@ host → cliente  {"t":"welcome","v":1,"id":"p1","code":"ABCDE"}
 ```
 
 - `tv` (v14): la última versión del TUTORIAL que completó la cuenta
-  (`tutV`, 0 = nunca). El sello del host la usa para bloquear las
-  misiones (combat_tutorial.md § 2). Si falta, 0.
+  (`tutV`, 0 = nunca). Elige las etapas que se juegan; no bloquea
+  nada (combat_tutorial.md § 2). Si falta, 0.
 - `b` (opcional, sin cambiar `kProtocolVersion`): hash del parche de
   balance (`GameCatalog.balanceHash`, docs/specs/balance_admin.md § 4).
   Distinto al del host → `reject balance`; un cliente sin `b` (anterior
