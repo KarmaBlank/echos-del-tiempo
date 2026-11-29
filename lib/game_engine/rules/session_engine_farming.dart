@@ -1064,8 +1064,12 @@ extension _FarmingOp on _Op {
         if (casa && paid == null) return false;
         final r = TownRules.place(s.town, id, x, y);
         if (r.town == null) return false;
-        s.town = r.town!;
-        if (paid != null) _profileChange(p, paid);
+        // Hand-drawn paths under it go, refunded (town_editor.md § 4.6).
+        final (town, gone) = PathRules.dropCovered(r.town!);
+        s.town = town;
+        var after = paid ?? p.profile;
+        if (gone.isNotEmpty) after = PathRules.refund(after, gone);
+        if (paid != null || gone.isNotEmpty) _profileChange(p, after);
         say('${p.name} construyó ${construction(id)!.name}.');
         return true;
       case TownOp.move:
@@ -1073,7 +1077,11 @@ extension _FarmingOp on _Op {
         if (!_mayEdit(p) || id == null || x == null || y == null) return false;
         final r = TownRules.move(s.town, id, x, y);
         if (r.town == null) return false;
-        s.town = r.town!;
+        final (town, gone) = PathRules.dropCovered(r.town!);
+        s.town = town;
+        if (gone.isNotEmpty) {
+          _profileChange(p, PathRules.refund(p.profile, gone));
+        }
         if (TownLayout.byId(id) case final l?) {
           _unstuckTown();
           say('${p.name} movió ${l.name.toLowerCase()}.');

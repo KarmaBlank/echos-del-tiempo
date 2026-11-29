@@ -203,6 +203,10 @@ class _TownBuildPaletteState extends State<TownBuildPalette> {
           if (_filter == null || p.category == _filter) p
       ];
 
+  /// The chosen piece among [shown] (the first one if none is chosen).
+  TownPiece? _current(List<TownPiece> shown) =>
+      shown.where((p) => p.id == _selected).firstOrNull ?? shown.firstOrNull;
+
   void _select(String id) {
     if (_selected != id) setState(() => _selected = id);
   }
@@ -245,7 +249,8 @@ class _TownBuildPaletteState extends State<TownBuildPalette> {
     final shown = _shown(
         TownBuildPalette.pieces(worldStrings(context), widget.controller));
     if (shown.isEmpty) return KeyEventResult.ignored;
-    final i = shown.indexWhere((p) => p.id == _selected);
+    final cur = _current(shown)?.id;
+    final i = shown.indexWhere((p) => p.id == cur);
     if (ev is KeyDownEvent &&
         (k == LogicalKeyboardKey.enter ||
             k == LogicalKeyboardKey.numpadEnter)) {
@@ -280,9 +285,11 @@ class _TownBuildPaletteState extends State<TownBuildPalette> {
     final shown = _shown(all);
     final placing =
         e != null && e.step == TownEditStep.placing ? e.placeDef : null;
-    final selected = all.where((p) => p.id == _selected).firstOrNull;
-    // Elegida fija; sin elegida, el hover previsualiza.
-    final focus = selected ?? all.where((p) => p.id == _hover).firstOrNull;
+    // Always one piece chosen (design_system.md § "Grilla + detalle":
+    // the detail is never an empty hint): the picked one if it is in the
+    // filter, else the first shown.
+    final selected = _current(shown);
+    final focus = selected;
     return Focus(
       focusNode: _focus,
       autofocus: true,
@@ -306,7 +313,10 @@ class _TownBuildPaletteState extends State<TownBuildPalette> {
                     key: ValueKey('town-build-filter-${k?.name ?? 'all'}'))
             ],
             index: cats.indexOf(_filter).clamp(0, cats.length - 1),
-            onChanged: (i) => setState(() => _filter = cats[i]),
+            onChanged: (i) => setState(() {
+              _filter = cats[i];
+              _selected = _shown(all).firstOrNull?.id;
+            }),
           ),
           SizedBox(height: DsSpace.sm),
           // INVENTARIO grid (design_system.md § DsGridDetailLayout): 6
@@ -349,19 +359,16 @@ class _TownBuildPaletteState extends State<TownBuildPalette> {
     }
     final err = placing ? widget.controller.editGhostError : null;
     final gap = SizedBox(height: DsSpace.xs);
-    return Column(
-      key: const ValueKey('town-build-detail'),
+    // The pane uses its width: a large preview of the piece on the left
+    // (as it looks on the map), the data on the right.
+    return LayoutBuilder(builder: (context, box) {
+      final side = (box.maxWidth * 0.4)
+          .clamp(TownBuildPalette.detailPreview, 280.0)
+          .toDouble();
+      final info = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Center(
-          child: Padding(
-            padding: EdgeInsets.only(bottom: DsSpace.sm),
-            child: TownPiecePreview(p.id,
-                key: const ValueKey('town-build-detail-preview'),
-                size: TownBuildPalette.detailPreview),
-          ),
-        ),
         Text(p.name,
             key: const ValueKey('town-build-detail-name'),
             style: DsText.title(_catColor(p.category))),
@@ -391,6 +398,31 @@ class _TownBuildPaletteState extends State<TownBuildPalette> {
               style: DsText.detail(err == null ? null : DsColors.danger)),
       ],
     );
+      final preview = Container(
+        width: side,
+        height: side,
+        color: DsColors.background,
+        alignment: Alignment.center,
+        child: TownPiecePreview(p.id,
+            key: const ValueKey('town-build-detail-preview'),
+            size: side - DsSpace.md),
+      );
+      if (box.maxWidth < side * 2) {
+        return Column(
+            key: const ValueKey('town-build-detail'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [Center(child: preview), gap, info]);
+      }
+      return Row(
+          key: const ValueKey('town-build-detail'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            preview,
+            SizedBox(width: DsSpace.md),
+            Expanded(child: info),
+          ]);
+    });
   }
 
   Widget _cell(

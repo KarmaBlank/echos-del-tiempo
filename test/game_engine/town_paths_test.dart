@@ -8,6 +8,7 @@ import 'package:echos_del_tiempo/game_engine/models/session_action.dart';
 import 'package:echos_del_tiempo/game_engine/models/world_save.dart';
 import 'package:echos_del_tiempo/game_engine/rules/autotile.dart';
 import 'package:echos_del_tiempo/game_engine/rules/path_rules.dart';
+import 'package:echos_del_tiempo/game_engine/rules/resident_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/town_plan.dart';
 import 'package:echos_del_tiempo/game_engine/rules/town_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -219,6 +220,93 @@ void main() {
       });
       expect(old.paths, {(3, 22): 'stone'});
       expect(old.decor, [('fence', 4, 22)]);
+    });
+  });
+
+  group('nothing over anything', () {
+    test('painting is refused on buildings, plots, water, decor, lights', () {
+      final lake = const TownState().builds.firstWhere((b) => b.id == 'l0');
+      final farm = const TownState().builds.firstWhere((b) => b.id == 'h0');
+      final at = _grass(const TownState());
+      final t = const TownState().copyWith(
+          decor: [('pot', at.$1, at.$2)], lights: [(at.$1 + 1, at.$2)]);
+      expect(PathRules.tileError(t, lake.anchor.$1 + 1, lake.anchor.$2 + 1),
+          isNotNull);
+      expect(PathRules.tileError(t, farm.anchor.$1, farm.anchor.$2),
+          isNotNull);
+      expect(PathRules.tileError(t, at.$1, at.$2), isNotNull);
+      expect(PathRules.tileError(t, at.$1 + 1, at.$2), isNotNull);
+      final sign = TownPlan.signOf(t, lake);
+      expect(PathRules.tileError(t, sign.$1, sign.$2), isNotNull);
+    });
+
+    test('decorations and lighthouses do not go over a drawn path', () {
+      final at = _grass(const TownState());
+      final t = const TownState().copyWith(paths: {at: 'dirt'});
+      expect(TownRules.lightError(t, at.$1, at.$2), isNotNull);
+    });
+
+    test('a building over drawn paths removes them and refunds them', () {
+      final t = _withHouse(_town(3));
+      final house = t.builds.firstWhere((b) => b.kind == BuildKind.casa);
+      final (hx, hy) = house.anchor;
+      final s = t.copyWith(paths: {
+        (hx, hy): 'rune',
+        (hx + 1, hy + 1): 'dirt',
+        (hx + 10, 4): 'dirt',
+      });
+      final (out, gone) = PathRules.dropCovered(s);
+      expect(gone.map((g) => g.$2).toSet(), {'rune', 'dirt'});
+      expect(gone, hasLength(2));
+      expect(out.paths.keys, [(hx + 10, 4)]);
+      final p = PathRules.refund(_rich(gold: 0, bronze: 0), gone);
+      expect(p.credits, PathRules.cost(townPath('rune')!).gold +
+          PathRules.cost(townPath('dirt')!).gold);
+      expect(p.life.ore('ore_bronze'), 1);
+    });
+
+    test('host: placing a house on drawn paths drops and refunds them', () {
+      final e = sessionEngine();
+      var s = e
+          .addPlayer(e.create(), 'p0',
+              newProfile('Ana', 'guerrero').copyWith(
+                  credits: 5000,
+                  life: LifeSkills(crafts: const {'tabla': 20})))!
+          .state;
+      final built = _withHouse(s.town);
+      final house = built.builds.firstWhere((b) => b.kind == BuildKind.casa);
+      final (hx, hy) = house.anchor;
+      final (ox, oy) = s.town.origin;
+      s = act(e, s, 'p0', const TownAction(TownOp.lock));
+      s = act(e, s, 'p0',
+          TownAction(TownOp.paintPath, id: 'dirt', x: hx + ox + 1, y: hy + oy + 1));
+      final gold = s.players['p0']!.profile.credits;
+      final r = e.apply(
+          s,
+          'p0',
+          TownAction(TownOp.place, id: kCasaId, x: hx + ox, y: hy + oy));
+      expect(r, isNotNull);
+      expect(r!.state.town.paths, isEmpty);
+      expect(r.state.players['p0']!.profile.credits,
+          gold - ResidentRules.placeCost().gold +
+              PathRules.cost(townPath('dirt')!).gold);
+    });
+
+    test('old saves: paths under buildings are dropped on load', () {
+      final lake = const TownState().builds.firstWhere((b) => b.id == 'l0');
+      final (lx, ly) = lake.anchor;
+      final at = _grass(const TownState());
+      final t = TownState.fromJson({
+        ...const TownState().toJson(),
+        'dc': [
+          ['stone_path', lx + 1, ly + 1],
+          ['stone_path', at.$1, at.$2],
+        ],
+        'pth': [
+          ['dirt', lx + 2, ly + 2],
+        ],
+      });
+      expect(t.paths, {at: 'stone'});
     });
   });
 

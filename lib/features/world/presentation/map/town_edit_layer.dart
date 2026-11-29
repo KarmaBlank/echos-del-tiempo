@@ -276,5 +276,18 @@ abstract final class TownEditLayer {
                 ? TownEditPalette.validBorder
                 : TownEditPalette.invalidBorder);
     }
+    // Hand-drawn paths the piece would cover go (refunded): marked in
+    // the danger colour (town_editor.md § 4.6).
+    if (ok && town.paths.isNotEmpty) {
+      fill.color = DsColors.danger.withValues(alpha: 0.6);
+      for (final (px, py) in town.paths.keys) {
+        final mx = px + ox, my = py + oy;
+        if (!parts.any((p) =>
+            mx >= p.x && my >= p.y && mx < p.x + p.w && my < p.y + p.h)) {
+          continue;
+        }
+        c.drawRect(Rect.fromLTWH(mx * ts, my * ts, ts, ts), fill);
+      }
+    }
   }
 }

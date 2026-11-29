@@ -615,6 +615,8 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
                     final tile = game.tileAtScreen(e.localPosition);
                     // The mouse is the action cursor (controls.md).
                     controller.aimHover(tile);
+                    controller.townEdit?.hoverScreen =
+                        (e.localPosition.dx, e.localPosition.dy);
                     if (tile != null) controller.editHover(tile.$1, tile.$2);
                     final helper = tile == null
                         ? null

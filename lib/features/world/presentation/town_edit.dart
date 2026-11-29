@@ -57,6 +57,10 @@ class TownEdit {
   /// Map tile under the mouse (cursor feedback of every tool).
   (int, int)? hoverTile;
 
+  /// Mouse position on screen (logical px): the brush reason tooltip
+  /// follows it (town_editor.md § 4.6).
+  (double, double)? hoverScreen;
+
   /// Construcción elegida.
   String? selected;
 

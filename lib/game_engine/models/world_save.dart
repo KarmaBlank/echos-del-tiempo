@@ -2,6 +2,7 @@
 /// pueblo; los personajes siguen aparte y entran a cualquier mundo.
 library;
 
+import '../rules/path_rules.dart' show PathRules;
 import 'dungeon_save.dart';
 import 'mine_state.dart';
 import 'farm_plot.dart';
@@ -426,7 +427,9 @@ class TownState {
   /// peces soltados al primer lago (town_editor.md § 7.2).
   static TownState fromJson(Object? raw) {
     if (raw is! Map) return const TownState();
-    return _legacyHelper(_fromJson(raw), raw);
+    // Hand-drawn paths under something (old stone_path decor under a
+    // building, saves before town_editor.md § 4.6) are dropped on load.
+    return PathRules.dropCovered(_legacyHelper(_fromJson(raw), raw)).$1;
   }
 
   static TownState _fromJson(Map<dynamic, dynamic> raw) {

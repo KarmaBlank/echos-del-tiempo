@@ -317,6 +317,8 @@ abstract final class TownRules {
     if (s.lights.any((l) => l != ignore && l == (x, y))) {
       return 'Ya hay un faro';
     }
+    // Nothing goes over a hand-drawn path (town_editor.md § 4.6).
+    if (s.paths.containsKey((x, y))) return 'Ahí hay un camino dibujado';
     if (ignore == null && s.decor.any((d) => d.$2 == x && d.$3 == y)) {
       return 'Ya hay una decoración';
     }

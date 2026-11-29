@@ -61,8 +61,40 @@ class TownEditOverlay extends StatelessWidget {
     // Barra de arriba a todo el ancho y, debajo a la derecha, una sola
     // columna: el menú del paso y el panel de info de lo que está bajo
     // el mouse (town_editor.md § 1.3). Nada se superpone.
+    // CAMINOS: why the brush is red, in a tooltip by the mouse (§ 4.6).
+    final brushWhy = e.mode == TownEditMode.paths &&
+            e.step == TownEditStep.browse &&
+            e.pick == null
+        ? switch (e.hoverTile) {
+            (final x, final y) => c.pathBrushError(x, y),
+            _ => null,
+          }
+        : null;
     return LayoutBuilder(builder: (context, box) {
       final side = sideWidth(box.maxWidth);
+      final mouse = e.hoverScreen;
+      return Stack(children: [
+        Positioned.fill(child: _body(s, c, e, side, menu, info)),
+        if (brushWhy != null && mouse != null)
+          Positioned(
+            left: (mouse.$1 + 16).clamp(0.0, box.maxWidth - 260),
+            top: (mouse.$2 + 16).clamp(0.0, box.maxHeight - 80),
+            child: IgnorePointer(
+              child: DsTooltipCard(
+                  key: const ValueKey('town-paths-brush-why'),
+                  title: s.t('ui.town.paths.title'),
+                  children: [
+                    Text(brushWhy, style: DsText.detail(DsColors.danger)),
+                  ]),
+            ),
+          ),
+      ]);
+    });
+  }
+
+  Widget _body(Strings s, SessionController c, TownEdit e, double side,
+      Widget? menu, Widget? info) {
+    {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Container(
           key: const ValueKey('town-edit-bar'),
@@ -86,7 +118,10 @@ class TownEditOverlay extends StatelessWidget {
                     softWrap: true,
                     style: DsText.subtitle())),
             SizedBox(width: DsSpace.md),
-            DsButton(e.pick == null ? s.t('ui.town.edit.done') : s.t('ui.town.edit.cancel_esc'),
+            DsButton(
+                e.pick == null
+                    ? s.t('ui.town.edit.done')
+                    : s.t('ui.town.edit.cancel_esc'),
                 key: ValueKey(
                     e.pick == null ? 'town-edit-done' : 'town-hire-cancel'),
                 size: DsButtonSize.compact,
@@ -99,13 +134,10 @@ class TownEditOverlay extends StatelessWidget {
           Container(
             key: const ValueKey('town-edit-modes'),
             color: DsColors.background,
-            padding: EdgeInsets.fromLTRB(
-                DsSpace.md, 0, DsSpace.md, DsSpace.xs),
+            padding: EdgeInsets.fromLTRB(DsSpace.md, 0, DsSpace.md, DsSpace.xs),
             child: Row(children: [
               for (final m in TownEditMode.values) ...[
-                DsButton(
-                    s.t('ui.town.mode.${m.name}',
-                        {'key': m.hotkey}),
+                DsButton(s.t('ui.town.mode.${m.name}', {'key': m.hotkey}),
                     key: ValueKey('town-edit-mode-${m.name}'),
                     size: DsButtonSize.compact,
                     selected: e.mode == m,
@@ -137,8 +169,8 @@ class TownEditOverlay extends StatelessWidget {
                             alignment: Alignment.centerRight,
                             child: DsButton(
                                 switch (c.townEdit?.placeDef) {
-                                  final id? when
-                                      e.step == TownEditStep.placing =>
+                                  final id?
+                                      when e.step == TownEditStep.placing =>
                                     s.t('ui.town.edit.build_toggle_piece', {
                                       'name': TownBuildPalette.pieces(s, c)
                                               .where((p) => p.id == id)
@@ -211,8 +243,7 @@ class TownEditOverlay extends StatelessWidget {
                     ),
                     padding: EdgeInsets.all(DsSpace.md),
                     child: TownBuildPalette(
-                        controller: c,
-                        onClose: () => c.setBuildOpen(false)),
+                        controller: c, onClose: () => c.setBuildOpen(false)),
                   );
                 }),
               ),
@@ -220,7 +251,7 @@ class TownEditOverlay extends StatelessWidget {
           ]),
         ),
       ]);
-    });
+    }
   }
 
   /// Info de la construcción bajo el mouse (las franjas muestran su
@@ -244,10 +275,12 @@ class TownEditOverlay extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            DsSectionHeader(s.t('ui.town.edit.house_title', {'level': b.level})),
+            DsSectionHeader(
+                s.t('ui.town.edit.house_title', {'level': b.level})),
             Text(why ?? s.t('ui.town.edit.house_free'),
                 key: const ValueKey('town-house-info'),
-                style: DsText.detail(why == null ? null : DsColors.textDisabled)),
+                style:
+                    DsText.detail(why == null ? null : DsColors.textDisabled)),
           ]);
     }
     if (e.hire case final kind?) {
@@ -265,11 +298,13 @@ class TownEditOverlay extends StatelessWidget {
                       'cost': HelperRules.costText(HelperRules.hireCost(b.kind))
                     }),
                 key: const ValueKey('town-hire-info'),
-                style: DsText.detail(why == null ? null : DsColors.textDisabled)),
+                style:
+                    DsText.detail(why == null ? null : DsColors.textDisabled)),
           ]);
     }
     if (TownState.parseDecorId(e.hoverBuild) case (final x, final y)?) {
-      final id = town.decor.where((d) => d.$2 == x && d.$3 == y).firstOrNull?.$1;
+      final id =
+          town.decor.where((d) => d.$2 == x && d.$3 == y).firstOrNull?.$1;
       return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -330,8 +365,8 @@ class TownEditOverlay extends StatelessWidget {
 
   static String _hint(Strings s, SessionController c, TownEdit e) =>
       switch (e.step) {
-        TownEditStep.browse when e.pick == null &&
-            e.mode == TownEditMode.paths =>
+        TownEditStep.browse
+            when e.pick == null && e.mode == TownEditMode.paths =>
           switch (e.hoverTile) {
             (final x, final y) when c.pathBrushError(x, y) != null =>
               c.pathBrushError(x, y)!,
@@ -339,11 +374,11 @@ class TownEditOverlay extends StatelessWidget {
                 ? 'ui.town.mode.hint_paths_erase'
                 : 'ui.town.mode.hint_paths'),
           },
-        TownEditStep.browse when e.pick == null &&
-            e.mode == TownEditMode.move =>
+        TownEditStep.browse
+            when e.pick == null && e.mode == TownEditMode.move =>
           s.t('ui.town.mode.hint_move'),
-        TownEditStep.browse when e.pick == null &&
-            e.mode == TownEditMode.erase =>
+        TownEditStep.browse
+            when e.pick == null && e.mode == TownEditMode.erase =>
           s.t('ui.town.mode.hint_erase'),
         _ when e.houseFor != null => s.t('ui.town.edit.hint_house',
             {'name': biomeNpc(e.houseFor!)?.name ?? e.houseFor!}),
@@ -399,7 +434,8 @@ class TownEditOverlay extends StatelessWidget {
         final side = e.side!;
         final why = c.cannotExpandTown(side);
         return col([
-          DsSectionHeader(s.t('ui.town.edit.expand_title', {'side': side.label})),
+          DsSectionHeader(
+              s.t('ui.town.edit.expand_title', {'side': side.label})),
           DsGoldText(
               s.t('ui.town.edit.expand_text', {
                 'tiles': kTownStrip,
@@ -436,7 +472,8 @@ class TownEditOverlay extends StatelessWidget {
                 decorId != null
                     ? s.t('ui.town.decor.text')
                     : s.t('ui.town.edit.lamp_text'),
-                key: const ValueKey('town-edit-info'), style: DsText.detail()),
+                key: const ValueKey('town-edit-info'),
+                style: DsText.detail()),
             SizedBox(height: DsSpace.xs),
             Wrap(spacing: DsSpace.xs, runSpacing: DsSpace.xs, children: [
               DsButton(s.t('ui.town.edit.move'),
@@ -471,17 +508,20 @@ class TownEditOverlay extends StatelessWidget {
           // Casa (town_editor.md § 3.4): a quién se le asigna.
           final living = ResidentRules.living(town);
           return col([
-            DsSectionHeader(s.t('ui.town.edit.house_title', {'level': b.level})),
+            DsSectionHeader(
+                s.t('ui.town.edit.house_title', {'level': b.level})),
             Text(
                 b.resident == null
                     ? s.t('ui.town.edit.house_empty')
-                    : s.t('ui.town.edit.house_lives', {'name': biomeNpcName(b.resident!)}),
+                    : s.t('ui.town.edit.house_lives',
+                        {'name': biomeNpcName(b.resident!)}),
                 key: const ValueKey('town-edit-info'),
                 style: DsText.detail()),
             SizedBox(height: DsSpace.xs),
             Wrap(spacing: DsSpace.xs, runSpacing: DsSpace.xs, children: [
               for (final n in living)
-                DsButton(s.t('ui.town.edit.assign', {'name': n.name.toUpperCase()}),
+                DsButton(
+                    s.t('ui.town.edit.assign', {'name': n.name.toUpperCase()}),
                     key: ValueKey('town-edit-assign-${n.id}'),
                     size: DsButtonSize.compact,
                     onPressed: b.resident == n.id
@@ -489,8 +529,7 @@ class TownEditOverlay extends StatelessWidget {
                         : () =>
                             c.residentOp(TownOp.assign, n.id, target: b.id)),
               if (living.isEmpty)
-                Text(s.t('ui.town.edit.nobody_lives'),
-                    style: DsText.detail()),
+                Text(s.t('ui.town.edit.nobody_lives'), style: DsText.detail()),
             ]),
             SizedBox(height: DsSpace.xs),
             Wrap(spacing: DsSpace.xs, runSpacing: DsSpace.xs, children: [
@@ -517,8 +556,11 @@ class TownEditOverlay extends StatelessWidget {
               style: DsText.detail()),
           SizedBox(height: DsSpace.xs),
           // Ayudantes (farming.md § 8): uno por área, tope por tamaño.
-          DsSectionHeader(lake ? s.t('ui.town.edit.fishers') : s.t('ui.town.edit.farmers'),
-              trailing: DsBadge(s.t('ui.town.edit.count_of', {'n': b.helper, 'max': TownRules.helperCap(b)}),
+          DsSectionHeader(
+              lake ? s.t('ui.town.edit.fishers') : s.t('ui.town.edit.farmers'),
+              trailing: DsBadge(
+                  s.t('ui.town.edit.count_of',
+                      {'n': b.helper, 'max': TownRules.helperCap(b)}),
                   key: const ValueKey('town-edit-helpers'))),
           Text(TownRules.helperLine(b), style: DsText.detail()),
           Builder(builder: (_) {
@@ -532,8 +574,8 @@ class TownEditOverlay extends StatelessWidget {
                   key: const ValueKey('town-edit-hire'),
                   size: DsButtonSize.compact,
                   kind: DsButtonKind.primary,
-                  tooltip: why ??
-                      HelperRules.costText(HelperRules.hireCost(b.kind)),
+                  tooltip:
+                      why ?? HelperRules.costText(HelperRules.hireCost(b.kind)),
                   onPressed: why == null ? () => c.hireHelper(b.id) : null),
               DsButton(s.t('ui.town.edit.fire'),
                   key: const ValueKey('town-edit-fire'),
@@ -552,7 +594,10 @@ class TownEditOverlay extends StatelessWidget {
                 key: const ValueKey('town-edit-move'),
                 size: DsButtonSize.compact,
                 onPressed: c.editStartMove),
-            DsButton(lake ? s.t('ui.town.edit.delete_lake') : s.t('ui.town.edit.delete'),
+            DsButton(
+                lake
+                    ? s.t('ui.town.edit.delete_lake')
+                    : s.t('ui.town.edit.delete'),
                 key: const ValueKey('town-edit-delete'),
                 size: DsButtonSize.compact,
                 onPressed: () => c.editStep(TownEditStep.confirmDelete)),
@@ -571,9 +616,7 @@ class TownEditOverlay extends StatelessWidget {
           DsSectionHeader(s.t('ui.town.edit.add_species'),
               trailing: DsBadge('${b.stockTotal}/$cap',
                   key: const ValueKey('town-edit-lake-count'))),
-          Text(
-              s.t('ui.town.edit.stock_text'),
-              style: DsText.detail()),
+          Text(s.t('ui.town.edit.stock_text'), style: DsText.detail()),
           SizedBox(height: DsSpace.xs),
           // Plantilla TRASPASO: tu bolsa a la izquierda, el lago a la derecha.
           DsTransferTemplate(
@@ -606,7 +649,9 @@ class TownEditOverlay extends StatelessWidget {
                     border: fishRarityColor(f.rarity),
                     count: en.value,
                     tag: f.rarity.name,
-                    info: en.value >= 2 ? s.t('ui.town.edit.breeds') : s.t('ui.town.edit.release_more'),
+                    info: en.value >= 2
+                        ? s.t('ui.town.edit.breeds')
+                        : s.t('ui.town.edit.release_more'),
                   ),
             ],
             filters: [
@@ -670,8 +715,7 @@ class TownEditOverlay extends StatelessWidget {
           Text(c.editGhostError ?? s.t('ui.town.edit.click_map_place'),
               key: const ValueKey('town-edit-ghost'), style: DsText.detail()),
           if (c.editSelected?.kind == BuildKind.lago)
-            Text(s.t('ui.town.edit.lake_merge'),
-                style: DsText.detail()),
+            Text(s.t('ui.town.edit.lake_merge'), style: DsText.detail()),
           SizedBox(height: DsSpace.xs),
           Align(alignment: Alignment.centerLeft, child: cancel()),
         ]);

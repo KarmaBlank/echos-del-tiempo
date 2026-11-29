@@ -124,12 +124,13 @@ void main() {
               of: c, matching: find.byKey(ValueKey('town-piece-preview-$id'))),
           findsOneWidget,
           reason: id);
-      // El detalle muestra la miniatura grande de la pieza bajo el mouse
-      // (afuera primero: la ficha de la casilla anterior no tapa).
+      // The detail shows the large preview of the chosen piece (always
+      // one chosen; a click chooses).
       await mouse.moveTo(Offset.zero);
       await tester.pump(const Duration(seconds: 1));
       await h.frames(2);
-      await mouse.moveTo(tester.getRect(c).center);
+      await tester.tap(c);
+      await tester.pump(const Duration(milliseconds: 500));
       await h.frames(2);
       final big = find.byKey(const ValueKey('town-build-detail-preview'));
       expect(big, findsOneWidget, reason: id);
@@ -139,7 +140,9 @@ void main() {
               matching: find.byKey(ValueKey('town-piece-preview-$id'))),
           findsOneWidget,
           reason: id);
-      expect(tester.getSize(big).width, TownBuildPalette.detailPreview);
+      // Large: the pane uses its width (no empty block).
+      expect(tester.getSize(big).width,
+          greaterThanOrEqualTo(TownBuildPalette.detailPreview - 16));
       expect(tester.takeException(), isNull, reason: id);
     }
     h.c.exitTownEdit();

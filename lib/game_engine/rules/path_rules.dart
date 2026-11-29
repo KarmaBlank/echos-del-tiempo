@@ -63,14 +63,87 @@ abstract final class PathRules {
   }
 
   /// Why no path can go on base-town tile ([x], [y]) (`null` = ok): inside
-  /// the town (not the tree border), on grass or path, not on a place, a
-  /// building, its sign or chest, nor a decoration.
+  /// the town (not the tree border), on bare grass or path, never over
+  /// anything else (town_editor.md § 4.6): a place, a building (plots and
+  /// water are buildings), its sign or chest, a lighthouse or a
+  /// decoration.
   static String? tileError(TownState s, int x, int y) {
-    if (TownRules.lightError(s, x, y, ignore: (x, y)) case final e?) return e;
-    if (s.decor.any((d) => d.$2 == x && d.$3 == y)) {
-      return 'Ya hay una decoración';
+    final w = TownPlan.widthOf(s), h = TownPlan.heightOf(s);
+    final (ox, oy) = s.origin;
+    if (x + ox < 2 || y + oy < 2 || x + ox >= w - 2 || y + oy >= h - 2) {
+      return 'Fuera del pueblo';
     }
+    if (_covered(s).contains((x, y))) return 'Ahí ya hay algo';
+    final tile = TownPlan.of(s).at(x + ox, y + oy);
+    if (tile != Tile.grass && tile != Tile.path) return 'Ahí no entra';
     return null;
+  }
+
+  /// Base-town tiles taken by something a path can't go under: places,
+  /// building parts, signs and chests, lighthouses and decorations.
+  static Set<(int, int)> _covered(TownState s) {
+    final out = <(int, int)>{};
+    void rect(int x0, int y0, int w, int h) {
+      for (var y = y0; y < y0 + h; y++) {
+        for (var x = x0; x < x0 + w; x++) {
+          out.add((x, y));
+        }
+      }
+    }
+
+    for (final l in TownPlan.landmarksOf(s)) {
+      rect(l.x, l.y, l.w, l.h);
+    }
+    for (final b in s.builds) {
+      for (final p in b.parts) {
+        rect(p.x, p.y, p.w, p.h);
+      }
+      out.add(TownPlan.signOf(s, b));
+      if (b.kind != BuildKind.casa) out.add(TownRules.chestOf(s, b));
+    }
+    out.addAll(s.lights);
+    for (final d in s.decor) {
+      out.add((d.$2, d.$3));
+    }
+    return out;
+  }
+
+  /// [s] without the hand-drawn path tiles that something now covers
+  /// (a building placed or moved over them, old saves), and those tiles
+  /// with their material: the host refunds them (town_editor.md § 4.6).
+  static (TownState, List<((int, int), String)>) dropCovered(TownState s) {
+    if (s.paths.isEmpty) return (s, const []);
+    final cov = _covered(s);
+    final gone = [
+      for (final e in s.paths.entries)
+        if (cov.contains(e.key)) (e.key, e.value),
+    ];
+    if (gone.isEmpty) return (s, const []);
+    return (
+      s.copyWith(paths: {
+        for (final e in s.paths.entries)
+          if (!cov.contains(e.key)) e.key: e.value,
+      }),
+      gone,
+    );
+  }
+
+  /// [p] with the cost of [gone] path tiles paid back (gold and ore).
+  static PlayerProfile refund(
+      PlayerProfile p, List<((int, int), String)> gone) {
+    var gold = 0;
+    final ores = {...p.life.ores};
+    for (final (_, id) in gone) {
+      final d = townPath(id);
+      if (d == null) continue;
+      final c = cost(d);
+      gold += c.gold;
+      if (c.item case final item? when c.ore > 0) {
+        ores[item] = (ores[item] ?? 0) + c.ore;
+      }
+    }
+    return p.copyWith(
+        credits: p.credits + gold, life: p.life.copyWith(ores: ores));
   }
 
   /// Paint [id] on map tile ([mx], [my]) paying one tile; `null` if it

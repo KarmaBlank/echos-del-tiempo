@@ -15,8 +15,12 @@ import '../../../combat/presentation/sprite_catalog.dart';
 abstract final class PathLayer {
   static const ts = 16.0;
 
+  /// Draws before buildings, plots, props and actors (map_game.dart
+  /// ground pass): paths are ground. [onTile] (tests) gets each tile
+  /// drawn.
   static void draw(Canvas c, TownState town, Rect view,
-      ui.Image? Function(String id) icon) {
+      ui.Image? Function(String id) icon,
+      {void Function(int x, int y)? onTile}) {
     if (town.paths.isEmpty) return;
     final plan = TownPlan.of(town);
     for (final MapEntry(key: (x, y), value: id) in plan.hand.entries) {
@@ -25,6 +29,7 @@ abstract final class PathLayer {
       final d = townPath(id);
       final im = d == null ? null : icon(d.sprite(PathRules.mask(plan, x, y)));
       if (im == null) continue;
+      onTile?.call(x, y);
       c.drawImageRect(
           im,
           Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()),

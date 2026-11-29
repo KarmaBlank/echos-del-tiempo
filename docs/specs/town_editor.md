@@ -67,7 +67,11 @@ revés: clic en un tile libre y después la lista).
   INVENTARIO arriba a la izquierda, solo con la miniatura (sin nombre ni
   etiqueta de tamaño; nombre, tamaño, costo con `₵` y motivo van en la
   ficha de tamaño fijo del mouse) y el detalle (`DsDetailPane`)
-  ocupando todo el ancho que sobra. Flechas: ±1 y ±6. COLOCAR gris con
+  ocupando todo el ancho que sobra. Siempre hay una pieza elegida (la
+  primera visible al abrir y al cambiar de filtro): el detalle nunca es
+  un bloque vacío. Con ancho de sobra, el detalle pone la miniatura
+  grande a la izquierda (40 % del ancho, entre 128 y 280 px, como se ve
+  en el mapa) y los datos a la derecha. Flechas: ±1 y ±6. COLOCAR gris con
   el motivo (`TownPiece.why`) en el tooltip. El
   detalle usa la tipografía del sistema: nombre en Título, tamaño y costo
   en Detalle, descripción en Cuerpo; entra sin scroll desde 1280×720 a
@@ -413,11 +417,24 @@ La herramienta CAMINOS (§ 1.7) pinta caminos a mano, de a un tile.
 - Pintar: clic y arrastrar (sin huecos aunque el mouse vaya rápido).
   Borrar: el modo BORRAR del panel, Shift o el botón derecho. Arrastrar
   no mueve la cámara en CAMINOS (queda WASD / flechas).
-- Dónde: dentro del pueblo (sin la fila de árboles), sobre pasto o
-  camino, nunca sobre un lugar, una construcción, su cartel o cofre ni una
-  decoración. Un faro puede quedar sobre un camino. Una construcción que
-  se pone encima de un camino dibujado lo tapa; al moverla, el camino
-  vuelve (`TownPlan.hand` solo trae los visibles).
+- Nada va encima de otra cosa. Un camino va dentro del pueblo (sin la
+  fila de árboles), sobre pasto o camino, nunca sobre un lugar, una
+  construcción (huerta = parcelas, lago = agua), su cartel o cofre, un
+  faro ni una decoración (`PathRules.tileError`). Ahí el pincel sale rojo
+  y una ficha al lado del mouse dice el motivo ("Ahí ya hay algo").
+  Al revés tampoco: faros y decoraciones no van sobre un camino dibujado
+  ("Ahí hay un camino dibujado").
+- Construcción sobre caminos dibujados: se permite y esos tiles se
+  BORRAN y se DEVUELVEN (oro y material, al costo de hoy) a quien pone o
+  mueve (`PathRules.dropCovered` + `refund`, en el anfitrión después de
+  `place` / `move`, también al mover un lugar). Antes de confirmar, el
+  fantasma marca esos tiles en el color de peligro.
+- Saves viejos: al cargar (`TownState.fromJson`) se descartan los tiles
+  dibujados (o el viejo `stone_path`) que quedaron debajo de algo, sin
+  devolver nada.
+- Orden de dibujo: los caminos son suelo. `PathLayer` se dibuja en la
+  pasada de suelo, antes que parcelas, carteles, casas, lugares, adornos
+  y personajes, y solo en tiles que el plano deja como camino.
 - Se borran solo los dibujados a mano; los fijos y los automáticos son
   del pueblo ("Este camino lo traza el pueblo"). Borrar no devuelve nada
   (como las decoraciones).
@@ -441,8 +458,9 @@ La herramienta CAMINOS (§ 1.7) pinta caminos a mano, de a un tile.
   borde oscuro + claro en los lados abiertos, esquinas redondeadas.
 - Arte: `items.vida_path_<id>_<0..15>` y `vida_path_<id>_icon` (paleta),
   pixel art 16×16 de `tool/export_path_sprites.dart` (tierra apisonada
-  con huellas, lajas de piedra, adoquines de pizarra con borde de bronce
-  y alguna runa celeste). Se cambian en el manifest sin tocar Dart. Se
+  con huellas; Piedra: adoquines grises en hilera trabada, juntas de 1 px
+  y luz arriba, con las hileras atravesadas al sentido del camino;
+  adoquines de pizarra con borde de bronce y alguna runa celeste). Se cambian en el manifest sin tocar Dart. Se
   dibujan sobre el tile de camino y el vestido del pueblo
   (`PathLayer`).
 - Red: `town {o: paintPath, id: <material>, x, y}` y

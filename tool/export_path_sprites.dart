@@ -73,16 +73,27 @@ void _dirt(_Pen p, int mask) {
 }
 
 void _stone(_Pen p, int mask) {
-  p.rect(0, 0, 16, 16, 0x55524d);
-  // Four flagstones, each nudged a pixel so the grid doesn't read.
-  for (final (x, y, k) in [(0, 0, 0), (8, 0, 1), (0, 8, 2), (8, 8, 3)]) {
-    final h = _hash(k, 7, 2);
-    final dx = h % 2, dy = (h >> 3) % 2;
-    final tone = (h >> 6) % 2 == 0 ? 0x8f8b84 : 0x7f7c78;
-    p.rect(x + 1 + dx, y + 1 + dy, 6 - dx, 6 - dy, tone);
-    p.rect(x + 1 + dx, y + 1 + dy, 6 - dx, 1, 0xa8a49c);
-    p.px(x + 1 + dx, y + 2 + dy, 0xa8a49c);
-    p.rect(x + 1 + dx, y + 6, 6 - dx, 1, 0x6b6863);
+  // Laid cobbles in running bond (4 px courses, 4×3 stones, 1 px joints),
+  // the courses across the way the path runs so it reads as a road.
+  p.rect(0, 0, 16, 16, 0x5b5750);
+  final vertical = mask & (_n | _s) != 0 && mask & (_e | _w) == 0;
+  void put(int x, int y, int rgb) =>
+      vertical ? p.px(y, x, rgb) : p.px(x, y, rgb);
+  for (var r = 0; r < 4; r++) {
+    final shift = r.isOdd ? 2 : 0;
+    for (var c = -1; c < 5; c++) {
+      final x0 = c * 4 + shift, y0 = r * 4;
+      final h = _hash(c + 7, r, 2);
+      final tone = h % 3 == 0 ? 0x9a958c : (h % 3 == 1 ? 0x8c877e : 0x837e75);
+      for (var j = 0; j < 3; j++) {
+        for (var i = 0; i < 3; i++) {
+          final x = x0 + i;
+          if (x < 0 || x > 15) continue;
+          put(x, y0 + j,
+              j == 0 ? 0xb2ada3 : (i == 2 || j == 2 ? 0x726d65 : tone));
+        }
+      }
+    }
   }
 }
 

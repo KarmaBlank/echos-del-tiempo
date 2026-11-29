@@ -12,8 +12,8 @@ import 'package:echos_del_tiempo/game_engine/models/game_map.dart' show Tile;
 import 'package:echos_del_tiempo/game_engine/models/life_skills.dart';
 import 'package:echos_del_tiempo/game_engine/models/player_profile.dart';
 import 'package:echos_del_tiempo/game_engine/models/renown.dart';
-import 'package:echos_del_tiempo/game_engine/models/town_build.dart';
 import 'package:echos_del_tiempo/game_engine/models/world_save.dart';
+import 'package:echos_del_tiempo/game_engine/rules/path_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/town_plan.dart';
 import 'package:echos_del_tiempo/game_engine/rules/town_rules.dart';
 import 'package:flutter/gestures.dart';
@@ -23,6 +23,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../real_fonts.dart';
+import 'package:echos_del_tiempo/features/world/presentation/map/path_layer.dart';
 import 'fishing_map_harness.dart';
 
 final _shots = Platform.environment['PREVIEW'] != null;
@@ -181,6 +182,32 @@ void main() {
     await h.frames(2);
   });
 
+  testWidgets('paths are ground: never drawn on a covered tile',
+      (tester) async {
+    // A path stored under the base lake (an old save) has no piece: the
+    // plan hides it, so nothing is painted over the building.
+    final lake = const TownState().builds.firstWhere((b) => b.id == 'l0');
+    final (lx, ly) = lake.anchor;
+    final at = (lx + 1, ly + 1);
+    final town = const TownState().copyWith(paths: {at: 'stone', (3, 4): 'stone'});
+    final (ox, oy) = town.origin;
+    final ui.Image solid = await tester.runAsync(() async {
+      final rec = ui.PictureRecorder();
+      Canvas(rec).drawRect(
+          const Rect.fromLTWH(0, 0, 16, 16), Paint()..color = Colors.red);
+      return rec.endRecording().toImage(16, 16);
+    }) as ui.Image;
+    final drawn = <(int, int)>[];
+    final rec = ui.PictureRecorder();
+    PathLayer.draw(Canvas(rec), town, const Rect.fromLTWH(0, 0, 2000, 2000),
+        (id) {
+      return solid;
+    }, onTile: (x, y) => drawn.add((x, y)));
+    rec.endRecording().dispose();
+    expect(drawn, [(3 + ox, 4 + oy)]);
+    expect(drawn.contains((at.$1 + ox, at.$2 + oy)), isFalse);
+  });
+
   testWidgets('previews', (tester) async {
     final h = await _open(tester);
     await _shot(tester, 'build_window_modes');
@@ -204,18 +231,24 @@ void main() {
     h.c.editBack();
 
     // A grown town (Aldea): stone and dirt hand paths beside the auto
-    // ones.
+    // ones and the house (paths covering it are dropped).
+    final (ox0, oy0) = h.c.town.origin;
     // ignore: invalid_use_of_visible_for_testing_member
     h.c.debugTown((t) => t.copyWith(
           renown: const RenownState(lore: 12),
           paths: {
             for (var x = 3; x < 14; x++) (x, 4): 'stone',
             for (var y = 2; y < 4; y++) (13, y): 'stone',
+            // Right beside the house (its door row and side).
+            for (var x = hx - 2; x < hx + 5; x++) (x - ox0, hy + 3 - oy0): 'stone',
+            for (var y = hy; y < hy + 3; y++) (hx - 1 - ox0, y - oy0): 'stone',
             for (var x = 4; x < 13; x++) (x, 12): 'dirt',
             for (var y = 9; y < 12; y++) (4, y): 'dirt',
           },
         ));
     // CONSTRUIR with its window closed: the whole town in view.
+    // ignore: invalid_use_of_visible_for_testing_member
+    h.c.debugTown((t) => PathRules.dropCovered(t).$1);
     h.c.setEditMode(TownEditMode.build, open: false);
     final (ox, oy) = h.c.town.origin;
     h.c.editHover(ox + 9, oy + 10);
