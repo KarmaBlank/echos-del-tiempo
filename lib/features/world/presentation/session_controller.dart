@@ -6257,6 +6257,12 @@ class SessionController extends StateNotifier<SessionView?> {
           if (d == null) continue;
           final r = StashRules.recover(next, d, box: a.box);
           next = r.stash;
+          final st = d.stack;
+          if (st != null && r.boxed > 0 && r.boxed < d.count) {
+            notes.add('${d.count - r.boxed} ${st.label} se guardó en el '
+                'alijo y ${r.boxed} en Objetos sin recoger');
+            continue;
+          }
           notes.add('${_recoverName(d)} se guardó '
               '${r.toBox ? 'en Objetos sin recoger' : 'en el alijo'}');
         }

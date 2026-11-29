@@ -235,6 +235,9 @@ class StashAck {
   /// Cuántas confirmaciones se guardan por jugador.
   static const keep = 32;
 
+  /// Most of one material a stash cell (or box entry) holds.
+  static const maxStack = 999;
+
   /// Prefijo de las confirmaciones que genera el host solo: loot propio
   /// recuperado del piso (o que no entró en el inventario) que el
   /// cliente guarda en su alijo o en Objetos sin recoger (loot.md § 4b).

@@ -869,6 +869,7 @@ class SessionEngine {
     op.settleOficios(snap);
     op.learnEarnedUlts(p);
     op.achievements(actor: p, action: action, before: before);
+    op.settleMaterials();
     return op.result;
   }
 
@@ -890,6 +891,7 @@ class SessionEngine {
     }
     op.settleOficios(snap);
     op.achievements();
+    op.settleMaterials();
     return op.result;
   }
 
@@ -901,6 +903,7 @@ class SessionEngine {
     op.fastForward(seconds);
     op.settleOficios(snap);
     op.achievements();
+    op.settleMaterials();
     return op.result;
   }
 
@@ -1001,6 +1004,33 @@ class _Op {
             '${r.sold.map(OficioStorageRules.name).join(', ')} '
             '(+${r.gold} de oro).');
       }
+    }
+  }
+
+  /// Materials over the cap, wherever they came from, go to their
+  /// owner's stash (loot.md § 14.2). Not in the Travesía (no stash).
+  void settleMaterials() {
+    if (s.run != null) return;
+    const max = CraftMaterial.maxStack;
+    for (final p in humans) {
+      final over = [
+        for (final e in p.profile.materials.entries)
+          if (e.value > max) (StackKind.of(e.key), e.value - max)
+      ];
+      if (over.isEmpty) continue;
+      var prof = p.profile;
+      final drops = <LootDrop>[];
+      for (final (k, n) in over) {
+        prof = InventoryRules.withStack(prof, k, max);
+        // The stash and its box hold up to this much per stack.
+        for (var left = n; left > 0; left -= StashAck.maxStack) {
+          drops.add(LootDrop.stack(k, math.min(left, StashAck.maxStack)));
+        }
+      }
+      p.profile = prof;
+      _recover(p, drops);
+      say('${p.name}: al tope de $max, lo que sobra va al alijo '
+          '(${over.map((o) => '${o.$2} ${o.$1.label}').join(', ')}).');
     }
   }
 
@@ -1170,6 +1200,7 @@ class _Op {
           'y recuperaste ${raw.treeRefunded} '
           'punto${raw.treeRefunded == 1 ? '' : 's'}.');
     }
+    settleMaterials();
   }
 
   void admit(SessionPlayer p, {String? text}) {
@@ -2728,6 +2759,13 @@ class _Op {
   /// cuenta (loot.md § 4b). La Travesía no tiene alijo: no hace nada.
   void _recover(SessionPlayer p, List<LootDrop> drops, {bool box = false}) {
     if (drops.isEmpty || s.run != null) return;
+    // Above every one the player already has: each room counts on its
+    // own, and a repeated id would be taken as already stored.
+    for (final id in p.stashAcks.keys) {
+      if (!StashAck.isRecover(id)) continue;
+      final n = int.tryParse(id.substring(StashAck.recoverPrefix.length)) ?? 0;
+      if (n > s.groundSeq) s.groundSeq = n;
+    }
     p.addStashAck('${StashAck.recoverPrefix}${++s.groundSeq}',
         StashAck(put: true, drops: drops, box: box));
   }

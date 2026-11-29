@@ -330,7 +330,9 @@ class ProgressionRules {
       aethers: raw.aethers.clamp(0, maxItems),
       materials: {
         for (final e in raw.materials.entries)
-          e.key: e.value.clamp(0, CraftMaterial.maxStack),
+          // Over the cap is kept: the host sends it to the stash when
+          // the player joins (loot.md § 14.2).
+          e.key: math.max(0, e.value),
       },
       grid: raw.grid,
       lootFilter: raw.lootFilter,

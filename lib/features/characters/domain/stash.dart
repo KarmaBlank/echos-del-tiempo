@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../../../game_engine/models/eco.dart';
+import '../../../game_engine/models/game_session.dart' show StashAck;
 import '../../../game_engine/models/item.dart';
 import '../../../game_engine/models/loot.dart';
 import '../../../game_engine/models/player_profile.dart';
@@ -81,7 +82,7 @@ class Stash {
   static const size = tabs * perTab;
 
   /// Tope de una pila de material en el alijo (el personaje: 99).
-  static const maxMaterialStack = 999;
+  static const maxMaterialStack = StashAck.maxStack;
 
   /// Las [size] casillas (`null` = vacía); la pestaña es `i ~/ perTab`.
   final List<StashEntry?> cells;
@@ -429,23 +430,51 @@ class StashRules {
   /// el loot recién tirado trae el uid provisorio (`nuevo`) y los uid de
   /// distintos personajes se repiten, así que un uid que ya está en el
   /// alijo o en la caja se renombra en vez de tomarse como duplicado
-  /// (loot.md § 4b.1). [toBox] dice dónde quedó.
-  static ({Stash stash, bool toBox}) recover(Stash s, LootDrop d,
+  /// (loot.md § 4b.1). De un material entra lo que haya lugar y solo el
+  /// resto va a la caja. [toBox]: algo quedó en la caja; [boxed]: cuánto.
+  static ({Stash stash, bool toBox, int boxed}) recover(Stash s, LootDrop d,
       {int tab = 0, bool box = false}) {
     d = _freshUid(s, d);
     if (!box) {
       final at = store(s, d, tab: tab);
-      if (at != null) return (stash: at, toBox: false);
+      if (at != null) return (stash: at, toBox: false, boxed: 0);
+    }
+    if (d.stack?.material case final m?) {
+      var left = d.count;
+      final cell = s.cellOf(m);
+      if (!box && cell != null) {
+        final room = Stash.maxMaterialStack - s.cells[cell]!.count;
+        if (room > 0 && room < left) {
+          s = store(s, LootDrop.stack(d.stack!, room), tab: tab)!;
+          left -= room;
+        }
+      }
+      final boxed = left;
+      final list = [...s.unclaimed];
+      for (var i = 0; i < list.length && left > 0; i++) {
+        if (list[i].material != m) continue;
+        final n = math.min(left, Stash.maxMaterialStack - list[i].count);
+        if (n <= 0) continue;
+        list[i] = StashEntry.material(m, list[i].count + n);
+        left -= n;
+      }
+      for (; left > 0; left -= Stash.maxMaterialStack) {
+        list.add(
+            StashEntry.material(m, math.min(left, Stash.maxMaterialStack)));
+      }
+      return (stash: s.withUnclaimed(list), toBox: true, boxed: boxed);
     }
     final StashEntry? e = d.item != null
         ? StashEntry.item(d.item!)
         : d.eco != null
             ? StashEntry.eco(d.eco!)
-            : d.stack?.material != null
-                ? StashEntry.material(d.stack!.material!, d.count)
-                : null;
-    if (e == null) return (stash: s, toBox: false);
-    return (stash: s.withUnclaimed([...s.unclaimed, e]), toBox: true);
+            : null;
+    if (e == null) return (stash: s, toBox: false, boxed: 0);
+    return (
+      stash: s.withUnclaimed([...s.unclaimed, e]),
+      toBox: true,
+      boxed: 1
+    );
   }
 
   /// [d] con un uid que no está en [s] (`r<n>` si el suyo ya está).

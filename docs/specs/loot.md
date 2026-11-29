@@ -972,6 +972,24 @@ piso y todo eso viajaba en cada snapshot (más ping).
   si el otro no tiene lugar.
 - Pociones y éter no cambian.
 
+**Lo que no pasa por el loot (v0.49.45).** Vender pescado o cosecha por
+Esquirlas, los canjes de legendarios y cualquier otra forma de ganar
+materiales tampoco dejan más de 99 en el personaje: el anfitrión deja 99
+y manda **lo que sobra al alijo** (`_Op.settleMaterials`, al final de
+cada acción y cada tick, con el mismo camino `rec:N` del § 4b.1). Avisa
+en el chat. El botín propio sigue igual (arriba): lo que pasa de 99 se
+descarta.
+- **Partidas con más de 99:** `normalize` ya no los recorta (antes se
+  perdían al volver a entrar); al entrar a la sala, el sobrante va al
+  alijo.
+- Va en pilas de hasta 999. En el alijo entra lo que haya lugar (999 por
+  material) y solo el resto va a Objetos sin recoger, sumado a la pila
+  de ese material.
+- Los compañeros y la Travesía (sin alijo) no cambian.
+- El número de `rec:N` es siempre mayor que los que ya tiene el jugador:
+  cada sala lleva su propia cuenta y al cambiar de sala se repetía, así
+  que el cliente tomaba la entrega nueva por una ya guardada.
+
 ### 14.3 Botín valioso con el inventario lleno (v0.20.11)
 
 - Un arma o Eco **Épico o Legendario** de un **jefe o un élite**
