@@ -2750,11 +2750,19 @@ class _Op {
     // Desparramado en espiral, sin azar (determinístico).
     final ang = id * 2.4;
     final r = 6.0 + (id % 3) * 4;
+    var at = WorldPoint(x + math.cos(ang) * r, y + math.sin(ang) * r);
+    // Where whoever it is for can walk to (§ 4c): never inside a wall.
+    final to = s.players[owner ?? by];
+    if (to != null && s.run == null) {
+      at = WorldRules.dropSpot(
+          e.mapFor(s), at.x, at.y, WorldPoint(to.x, to.y),
+          gateOpen: s.gateOpen);
+    }
     final g = GroundLoot(
       id: id,
       drop: d,
-      x: x + math.cos(ang) * r,
-      y: y + math.sin(ang) * r,
+      x: at.x,
+      y: at.y,
       ownerId: owner,
       floor: s.groundFloor,
       byId: owner == null ? by : null,
