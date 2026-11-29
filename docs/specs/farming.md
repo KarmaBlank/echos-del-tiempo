@@ -46,7 +46,7 @@ Código: `farming_catalog.dart`, `models/farm_skills.dart`,
 ### 2.2 Labores (tecla E, según la herramienta en la mano, v0.24.1)
 | Herramienta en la mano | Sirve en | Si no sirve, el aviso dice |
 |---|---|---|
-| Azada | Tierra sin arar (área según azada, § 4) | "Ya está arada" |
+| Azada | Tierra sin arar (área según azada, § 4); plantada: limpiarla (§ 2.7) | "Ya está arada" |
 | Semilla (la del carrusel) | Arada vacía | "Primero arala" / "Ya está plantada" / "Sin semillas: comprá en el agropecuario" |
 | Regadera | Plantada, creciendo (área según regadera) | "Primero arala" / "Primero plantá" |
 | Cualquiera | Madura: cosechar (pop + aviso + chat) | — |
@@ -126,6 +126,26 @@ cada casillero; la disposición en barra quedó reemplazada.
 - Se equipan desde PERSONAJE → PESCA Y CULTIVO (§ 11) o el agropecuario:
   EQUIPAR en cada azada / regadera (`farmShop` `equipTool`, ya autoritativo
   del anfitrión; no hace falta protocolo nuevo).
+
+### 2.7 Limpiar una parcela sembrada (protocolo 113)
+- Con la azada **elegida a mano** frente a una parcela plantada que no se
+  puede cosechar ahora, mantener E o el clic `clearPlotSec` (1 s,
+  Balance) la limpia, con la barra sobre la parcela. Soltar, alejarse,
+  cambiar de herramienta o que la parcela cambie corta sin hacer nada.
+- Una parcela por pulsación, aunque la azada tenga área: después hay que
+  soltar. Una tecla mantenida que venía arando nunca empieza a limpiar.
+- Queda arada, vacía y con la humedad que tenía.
+- Si todavía es semilla (no brotó), la semilla va a quien limpia; si ya
+  brotó se pierde. El abono se pierde siempre. No da XP. El aviso lo dice
+  antes: "[Mantené E/Clic] Limpiar parcela · vuelve la semilla · se
+  pierde el abono".
+- Lo maduro se cosecha como siempre. Lo maduro que solo se cosecha en
+  invierno se puede limpiar fuera de invierno, y el aviso lo avisa.
+- Las armas vivas (semillas de arma y armas replantadas) nunca se
+  limpian: recuadro naranja y "Arma viva: no se puede limpiar".
+- Huerta compartida: cualquiera limpia cualquier parcela. Manda el
+  anfitrión (`FarmOp.clear`, con el cultivo que vio quien limpia: si ya
+  es otro, no hace nada).
 
 ### 2.3 Crecimiento (elegido para co-op y para jugar afuera)
 - La huerta crece mientras la sala está abierta, en el pueblo y también

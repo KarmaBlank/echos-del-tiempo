@@ -872,7 +872,9 @@ class BuyRodAction extends SessionAction {
 // ---- Cultivo, pueblo y oficios (v0.23.0, protocolo 44; farming.md § 10) ----
 
 /// Labor sobre un tile de la huerta.
-enum FarmOp { till, plant, water, fert, harvest }
+/// [clear] (protocol 113, farming.md § 2.7): the hoe empties one planted
+/// plot; `seed` is the crop the player saw there.
+enum FarmOp { till, plant, water, fert, harvest, clear }
 
 /// `farm`: una labor en el tile ([tx], [ty]); [seed] al plantar.
 class FarmTileAction extends SessionAction {

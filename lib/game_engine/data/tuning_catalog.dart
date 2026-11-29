@@ -307,6 +307,8 @@ const Map<String, TuningDef> kTuningDefaults = {
     // Validación del host: alcance (px) y segundos entre labores.
     'reachPx': 30,
     'minWorkSec': 0.15,
+    // Holding the hoe on a planted plot to clear it (farming.md § 2.7).
+    'clearPlotSec': 1,
   }),
   // farming.md § 6–8 (v0.23.0): ampliaciones, lago y ayudante.
   TuningId.town: TuningDef('Pueblo', {

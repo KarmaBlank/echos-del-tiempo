@@ -280,7 +280,9 @@ import '../../game_engine/serialization/session_json.dart';
 /// Also the lightning rod (cozy_life.md § 2.1): the `bolt` event carries
 /// `f` (the plot it was aimed at) when a rod caught it. And meals are
 /// sold: `FarmShopOp.sellMeal` and `meal:` stall cells (farming.md
-/// § 19.4).
+/// § 19.4). Coop and barn gates look for a free side (animals.md § 3.1:
+/// every peer works out the same collisions). `farm` op `clear`
+/// (farming.md § 2.7).
 const kProtocolVersion = 113;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en

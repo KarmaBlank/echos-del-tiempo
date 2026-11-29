@@ -1480,6 +1480,7 @@ const _farmLabels = {
   'mealShieldTurns': 'Cocina: turnos del escudo inicial',
   'reachPx': 'Alcance de una labor (px)',
   'minWorkSec': 'Segundos entre labores',
+  'clearPlotSec': 'Azada: segundos para limpiar una parcela',
 };
 
 const _townLabels = {

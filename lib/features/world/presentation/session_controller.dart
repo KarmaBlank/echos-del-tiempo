@@ -1012,6 +1012,7 @@ class SessionController extends StateNotifier<SessionView?> {
     _disposing = true;
     _townSaveTimer?.cancel();
     _gatherTimer?.cancel();
+    _clearTimer?.cancel();
     _saveWorld();
     fog.reset();
     _saveFog();
@@ -2903,8 +2904,61 @@ class SessionController extends StateNotifier<SessionView?> {
   int? _gatherForage;
   (int, int)? _gatherTree;
 
+  // ---------------- clearing a plot (farming.md § 2.7) ----------------
+
+  Timer? _clearTimer;
+  final _clearClock = Stopwatch();
+
+  /// The plot this hold is clearing, or already cleared: until release
+  /// the hold does nothing else.
+  (int, int)? _clearTile;
+
+  Season get _season => WeatherRules.season(townState.sky.day);
+
+  /// The hoe, picked by hand, can clear [pl].
+  bool _clearable(FarmPlot? pl) =>
+      pl != null &&
+      farmHand == FarmHand.hoe &&
+      _handManual &&
+      FarmingRules.canClear(pl, _season);
+
+  void _clearStart((int, int) at) {
+    if (_clearTile != null) return;
+    final seed = plotAt(at.$1, at.$2)?.seed;
+    _clearTile = at;
+    _clearClock
+      ..reset()
+      ..start();
+    _clearTimer = Timer.periodic(const Duration(milliseconds: 30), (_) {
+      if (_panel != null ||
+          farmTile != at ||
+          farmOp != FarmOp.clear ||
+          plotAt(at.$1, at.$2)?.seed != seed) {
+        return _clearStop();
+      }
+      if (_clearClock.elapsedMilliseconds < FarmingRules.clearSec * 1000) {
+        return;
+      }
+      _clearStop();
+      if (_apply(FarmTileAction(FarmOp.clear, at.$1, at.$2, seed: seed))) {
+        fishSfx?.call(Sfx.farmHoe);
+      }
+    });
+  }
+
+  void _clearStop() {
+    _clearTimer?.cancel();
+    _clearTimer = null;
+    _clearClock.stop();
+  }
+
   /// The hold in progress: (tile, 0..1), or `null`.
   ((int, int), double)? get gatherProgress {
+    if ((_clearTimer, _clearTile) case (_?, final at?)) {
+      final k =
+          _clearClock.elapsedMilliseconds / (FarmingRules.clearSec * 1000);
+      return (at, k.clamp(0.0, 1.0));
+    }
     if (_gatherTimer == null) return null;
     final at = _gatherTree ??
         switch (_gatherForage) {
@@ -3040,6 +3094,8 @@ class SessionController extends StateNotifier<SessionView?> {
     _holdTimer = null;
     _holdDone.clear();
     _holdInteracted = false;
+    _clearStop();
+    _clearTile = null;
     mineHoldEnd();
   }
 
@@ -3055,7 +3111,7 @@ class SessionController extends StateNotifier<SessionView?> {
         onRaft) {
       return;
     }
-    if (gathering) return;
+    if (gathering || _clearTile != null) return;
     // A hold that began by talking, opening or travelling never repeats
     // (controls.md § Cursor de acción).
     if (_holdInteracted) return;
@@ -3088,6 +3144,11 @@ class SessionController extends StateNotifier<SessionView?> {
     // Farm plots: the one in front, once per hold.
     final t = farmTile;
     if (t != null && !_holdDone.contains(t)) {
+      // Clearing only starts with its own press, never while holding on.
+      if (farmOp == FarmOp.clear) {
+        _holdDone.add(t);
+        return;
+      }
       if (_holdPointer && activeTool == null && farmOp != FarmOp.harvest) {
         return;
       }
@@ -3132,6 +3193,11 @@ class SessionController extends StateNotifier<SessionView?> {
     // the nearest; a held E moves on to the next one.
     final (px, py) = _myTile;
     final r = CozyRules.actionReach;
+    // The plot being cleared stays the target for the whole hold.
+    if (_clearTile case final at?
+        when ActionTargeting.inReach(px, py, at.$1, at.$2, reach: r)) {
+      return at;
+    }
     return ActionTargeting.select(
       px: px,
       py: py,
@@ -3268,7 +3334,11 @@ class SessionController extends StateNotifier<SessionView?> {
     final pl = plotAt(t.$1, t.$2);
     if (pl != null && pl.planted && FarmingRules.ripe(pl)) return null;
     return switch (farmHand) {
-      FarmHand.hoe => pl == null ? null : strings.t('ui.world.ctl.farm.already_tilled'),
+      FarmHand.hoe => pl == null || _clearable(pl)
+          ? null
+          : strings.t(GearRules.isLiving(pl.seed) || pl.held != null
+              ? 'ui.world.ctl.farm.living_no_clear'
+              : 'ui.world.ctl.farm.already_tilled'),
       FarmHand.seed => pl == null
           ? strings.t('ui.world.ctl.farm.till_first')
           : pl.planted
@@ -3307,6 +3377,7 @@ class SessionController extends StateNotifier<SessionView?> {
     final p = _s?.players[localId]?.profile;
     if (t == null || p == null) return null;
     final pl = plotAt(t.$1, t.$2);
+    if (_clearable(pl)) return FarmOp.clear;
     // Madura: se cosecha con cualquier herramienta en la mano.
     if (pl != null && pl.planted && FarmingRules.ripe(pl)) {
       return FarmOp.harvest;
@@ -3325,6 +3396,10 @@ class SessionController extends StateNotifier<SessionView?> {
     final t = farmTile;
     final op = farmOp;
     if (t == null || op == null) return false;
+    if (op == FarmOp.clear) {
+      _clearStart(t);
+      return true;
+    }
     final p = _s!.players[localId]!.profile;
     final ok = _apply(FarmTileAction(op, t.$1, t.$2,
         seed: op == FarmOp.plant
@@ -3340,6 +3415,7 @@ class SessionController extends StateNotifier<SessionView?> {
         FarmOp.water => Sfx.farmWater,
         FarmOp.fert => Sfx.potion,
         FarmOp.harvest => Sfx.lootPickup,
+        FarmOp.clear => Sfx.farmHoe,
       });
     }
     return ok;
@@ -3470,6 +3546,16 @@ class SessionController extends StateNotifier<SessionView?> {
             farmHand != FarmHand.fert
         ? ' · ${strings.t('ui.world.ctl.farm.fert_key')}'
         : '';
+    if (pl != null && _clearable(pl)) {
+      return [
+        strings.t('ui.world.ctl.farm.clear'),
+        if (FarmingRules.ripe(pl)) strings.t('ui.world.ctl.farm.clear_winter'),
+        strings.t(FarmingRules.clearReturnsSeed(pl)
+            ? 'ui.world.ctl.farm.clear_back'
+            : 'ui.world.ctl.farm.clear_lost'),
+        if (pl.fert != null) strings.t('ui.world.ctl.farm.clear_fert'),
+      ].join(' · ');
+    }
     // Corto (una línea): el detalle completo está en el tooltip del mouse.
     if (pl != null && pl.planted && FarmingRules.ripe(pl)) {
       final o = FarmingRules.odds(p, pl);

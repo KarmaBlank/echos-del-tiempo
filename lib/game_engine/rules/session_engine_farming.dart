@@ -444,6 +444,30 @@ extension _FarmingOp on _Op {
         s.town = s.town.copyWith(plots: {...plots, key: const FarmPlot()});
         _grantHarvest(p, pl, a.tx, a.ty);
         return true;
+      case FarmOp.clear:
+        // Just this plot, and only the crop the player saw (§ 2.7).
+        final pl = plots[key];
+        if (pl == null ||
+            pl.seed != a.seed ||
+            !FarmingRules.canClear(pl, WeatherRules.season(s.town.sky.day))) {
+          return false;
+        }
+        _fa.lastWork[p.id] = s.time;
+        s.town =
+            s.town.copyWith(plots: {...plots, key: FarmingRules.clear(pl)});
+        if (FarmingRules.clearReturnsSeed(pl)) {
+          final f = prof.life.farm;
+          _profileChange(
+              p,
+              prof.copyWith(
+                  life: prof.life.copyWith(
+                      farm: f.copyWith(seeds: {
+                ...f.seeds,
+                pl.seed!: f.seedCount(pl.seed!) + 1,
+              }))),
+              gain: true);
+        }
+        return true;
     }
     if (!done) return false;
     _fa.lastWork[p.id] = s.time;
