@@ -1,0 +1,412 @@
+# Spec: Torneo entre jugadores
+
+Estado: **diseño, sin implementar.** Al publicarse reemplaza el torneo
+cooperativo de `renown_town_growth.md` § 6.2. Hasta entonces, ese sigue
+siendo el comportamiento real.
+
+## 1. Objetivo y decisiones del dueño
+
+Cada jugador se inscribe por su cuenta. Si la llave cruza a dos
+compañeros del mundo, pelean entre ellos.
+
+Aprobado el 2026-11-29:
+
+- 1 contra 1 (las parejas quedan para después).
+- Poder parejo: el equipo no decide la pelea.
+- Siguen los requisitos de Kael, visibles en el DIARIO.
+- Espera de 10 días, contada desde que termina el torneo.
+
+Los números de esta spec son valores iniciales: van a `kTuning` (grupo
+`tourney`) y a `balance_codecs`. Los del evento (requisitos, espera,
+días de inscripción) siguen en `TownEventDef`.
+
+## 2. Recorrido
+
+| Estado | Qué pasa | Pasa al siguiente cuando |
+|---|---|---|
+| `locked` | El DIARIO muestra cada requisito y cuánto falta | Se cumplen todos |
+| `signup` | Se avisa a todos y se abre la inscripción | Pasaron `delay` (2) días y hay al menos un inscripto |
+| `ready` | Se puede empezar y todavía se puede entrar o salir | Un inscripto lo empieza |
+| `running` | La llave queda fija y las peleas van de a una | Termina la final |
+| `cooldown` | El DIARIO muestra cuántos días faltan | Pasan `cooldown` (10) días |
+
+- **Requisitos:** Kael vive en el pueblo, amistad ≥ 8 y renombre ≥ 30.
+  Se revisan al pasar a `signup`; si después bajan, el torneo sigue.
+- Se abre solo: **ya no hace falta hablar con Kael para aceptarlo.**
+- **No vence.** Sin inscriptos se queda en `signup`. En `ready`, si se
+  van todos, vuelve a `signup` sin esperar otra vez los dos días.
+- **Avisos:** chat, notificación y entrada fija en el DIARIO al abrirse,
+  al quedar listo y cuando te toca pelear. Quien no estaba ve al entrar
+  el estado actual, no los avisos viejos. Nada se abre encima de lo que
+  el jugador está haciendo.
+- Se puede entrar desde el DIARIO o hablando con Kael.
+- **Cancelar:** solo el dueño del mundo, con confirmación. No da premios
+  ni renombre y empieza la espera. Sirve si el grupo lo abandona.
+- Los días solo avanzan con el mundo abierto, como siempre.
+
+## 3. Inscripción
+
+- Se inscribe un personaje, no la persona. Cada jugador conectado anota
+  solo el que está usando. Los compañeros controlados no se anotan.
+- **Clave estable:** el id de conexión cambia al volver a entrar y el
+  nombre se puede repetir, así que ninguno sirve. **El id de
+  `CharacterSlot` tampoco:** es `c1`, `c2`… en cada cuenta, y el primer
+  personaje de casi todos es `c1`.
+- Cada `CharacterSlot` suma `duelKey`: 128 bits al azar y seguros
+  (`Random.secure`), creados una sola vez. Los personajes ya guardados la
+  reciben al cargar la cuenta, y se guarda antes de usarla. Un personaje
+  copiado o importado recibe otra; restaurar un respaldo conserva la suya.
+- La clave va en el `hello`, fuera de `PlayerProfile`, porque el perfil
+  viaja a los demás. El anfitrión la guarda junto al inscripto y no la
+  reenvía: los demás reciben el número de inscripto, el nombre y la
+  clase. El personaje del anfitrión usa la suya por el mismo camino.
+- El anfitrión asocia la clave con la conexión. Si ya está conectada,
+  **rechaza la segunda**; nunca le pasa el lugar.
+- La clave la informa el cliente. Alcanza para partidas entre amigos,
+  pero no protege de un cliente modificado.
+- Hay 8 lugares, por orden de inscripción. El resto queda en espera y
+  sube si alguien sale antes de empezar. La sala admite 8 a la vez, pero
+  en un mundo pueden ir rotando más.
+- Antes de empezar se puede salir. Después, salir es perder la pelea
+  propia que esté en curso o la siguiente.
+
+## 4. Llave
+
+- 1 a 4 inscriptos: 4 lugares. 5 a 8: 8 lugares.
+- El anfitrión completa con NPC, guarda una semilla y **sortea todos los
+  lugares**. No separa ni junta a los compañeros a propósito. Todos ven
+  la llave antes de la primera pelea.
+- Se juega ronda por ronda y de arriba hacia abajo, una pelea a la vez.
+  Las peleas entre dos NPC se resuelven al instante con la semilla.
+- **Si hay ausentes al empezar**, quien toca EMPEZAR ve sus nombres y
+  tiene que confirmar.
+- **Llamado:** cuando te toca, tenés `callSec` (120 s) para ir con el
+  botón IR, que respeta las reglas para salir de una mazmorra. El
+  contador solo corre con otro inscripto esperando en la arena.
+- Si no llegás, un NPC ocupa tu lugar desde esa pelea y no podés volver a
+  la llave. Conservás lo ganado en rondas anteriores. Si faltan los dos,
+  entran dos NPC. Antes de que te toque, estar ausente no te saca.
+- Si eliminan a todos los humanos, lo que queda se resuelve entre NPC.
+- Cada resultado se guarda una sola vez, con el id de su pelea. Un
+  mensaje repetido o atrasado no cambia nada.
+
+## 5. Duelo
+
+### 5.1 Reglas
+
+- **Línea de tiempo siempre** (`TurnRule.velocidad`), sin importar el
+  modo de combate de la sala. `porRonda` y `porFases` agrupan a los
+  jugadores en un bando y usan una cola que hay que confirmar entre
+  todos; eso no sirve para rivales.
+- Vida y maná llenos, definitiva en 0 y sin estados. Sin pociones,
+  comidas, bendiciones, ayudas del pueblo, compañeros controlados ni
+  acciones dobles. Las invocaciones de la clase sí valen y pelean para su
+  dueño.
+- El orden inicial sale de la velocidad; si empatan, de la semilla.
+- **Tiempo por turno:** `turnSec` (60 s). Con el ajuste de la sala en
+  "sin límite", `turnSecLong` (120 s). Si se acaba, el luchador se
+  defiende. Al tercer turno seguido sin jugar (`maxTimeouts`), pierde.
+- **Rendirse** pide confirmación.
+- **Límite:** cuando los dos completaron `maxTurns` (20) turnos propios,
+  o alguno llegó al doble. Los turnos extra no cuentan. Gana quien tenga
+  mayor porcentaje de vida; después, quien hizo más daño real a la vida
+  rival (sin exceso, escudos ni invocaciones); después, la semilla.
+- Si caen los dos en la misma acción, se usan el daño real y la semilla.
+- Gana quien derrota al **luchador** rival. Sus invocaciones no lo
+  mantienen en pelea, y perder una no es perder el duelo.
+
+### 5.2 Poder parejo
+
+- `DuelRules` (Dart puro) arma una copia para la pelea. **No escribe en
+  el perfil.**
+- Los dos usan el nivel `duelLevel` (30) para la vida, el ataque y los
+  demás atributos básicos. Se conservan la clase, el tipo de arma, las
+  habilidades, las pasivas y las mecánicas.
+- Los atributos finales quedan entre `statMin` (90 %) y `statMax`
+  (110 %) de la referencia de su clase, con equipo, pasivas y mejoras ya
+  sumados. `_refreshStats` recalcula durante la pelea, así que **el
+  límite se aplica ahí** y no solo al empezar. Los efectos temporales
+  del combate se suman después.
+- Los atributos cuya referencia es 0 usan su propio tope (`cap.<stat>`),
+  porque un porcentaje de 0 no sirve. Cada uno tiene que declarar el suyo.
+- Multiplicadores propios, una sola vez por impacto o curación: daño
+  (`dmgMult` 0,6), curación (`healMult` 0,6) y quiebre (`breakMult` 0,5).
+  También hay un máximo de turnos seguidos sin poder jugar
+  (`maxControl`, 1). Después, el luchador queda inmune hasta completar un
+  turno.
+- **Límite conocido:** un personaje avanzado tiene más habilidades,
+  pasivas y mecánicas. Los atributos se emparejan, pero eso no. La etapa
+  F mide esa diferencia. Si pesa demasiado, **lo decide el dueño**: por
+  ejemplo, con builds prearmadas.
+- Los efectos que solo tienen sentido contra enemigos (tipo, familia,
+  jefe, botín, experiencia) no hacen nada en un duelo. Cada uno tiene que
+  quedar en la lista de § 7.2.
+
+### 5.3 Luchadores NPC
+
+- Usan clases, habilidades y límites de jugador, no estadísticas de
+  enemigo. Por eso **las peleas contra NPC también necesitan el duelo**.
+- El catálogo tiene al menos 8, todos distintos y originales, con textos
+  en los tres idiomas y sprites del manifiesto.
+- Juegan con `CompanionAi`, que hoy lee `party` y `enemies` directamente.
+  Pasa a pedir aliados y rivales según el luchador. Para curarse solo usa
+  habilidades, porque no hay pociones.
+
+### 5.4 Sin consecuencias fuera del duelo
+
+- No cambia la vida, el maná, la definitiva, las pociones, los
+  materiales, el equipo, la experiencia, el botín ni las estadísticas de
+  enemigos. Tampoco avanza misiones ni logros de combate.
+- `startDuel` y `finishDuel` son caminos propios. No pasan por
+  `startBattle`, `finishBattle` ni `missionEnd`. Tampoco por
+  `_onBattleOver`, que copia la vida, el maná, la definitiva y las
+  pociones al jugador.
+- **Las ayudas del pueblo (`townHp` y `townPotion`) hoy son del motor de
+  combate, que comparten todas las salas.** Una pelea en otra sala puede
+  cambiar el valor que lee un duelo. Pasan a `BattleState`, y en un duelo
+  valen 0. Las reglas de duelo también van en el estado, nunca en el
+  motor.
+- Ese cambio se hace **después** de la etapa A y en un commit aparte. Las
+  referencias de una sola sala tienen que dar lo mismo. Se suma una
+  prueba con dos salas, que hoy pueden mezclar sus valores.
+
+## 6. Arena, espectadores y desconexiones
+
+### 6.1 Arena
+
+- Es una sala propia (`arena`), no una mazmorra: no tiene `MissionRun` y
+  `DungeonRules.park` no la guarda. El reloj del mundo sigue solo en el
+  pueblo. La llave vive en `TownState`, así que cerrar la sala no la
+  pierde.
+- Van los dos luchadores y quien quiera mirar. Nadie está obligado, y el
+  resto del mundo sigue con lo suyo. Al salir, cada uno vuelve a la
+  entrada de la arena en el pueblo.
+- Un espectador ve todo, pero **no puede actuar**. El anfitrión solo
+  acepta comandos del luchador que tiene el turno. Esconder los botones
+  no alcanza.
+- **Hoy, quien entra durante una pelea se suma como refuerzo**
+  (`battles.join`). En un duelo entra siempre como espectador.
+- Cada luchador ve su personaje del lado del grupo, y los espectadores
+  ven al primero de la llave de ese lado. Es solo visual: el estado y los
+  ids son iguales para todos.
+
+### 6.2 Desconexiones
+
+- Si un luchador se va, **no se llama a `battles.leave`**: hoy saca al
+  personaje sin revisar si terminó la pelea. El duelo queda en pausa y se
+  muestra un contador de `reconnectSec` (60 s).
+- Si vuelve con su clave, el anfitrión cambia el id de conexión de su
+  luchador, incluidas las referencias de invocaciones y efectos. La pelea
+  sigue igual y con el tiempo de turno que quedaba.
+- Para no reescribir ids por todos lados, los luchadores de un duelo usan
+  ids fijos (`f0` y `f1`). Un mapa aparte dice qué conexión maneja cada
+  uno, y al volver **solo cambia ese mapa**.
+- La pausa es por jugador y por pelea: cada uno tiene 60 s en total, así
+  que desconectarse varias veces no da más tiempo.
+- Si se termina el tiempo, gana el rival. Si faltan los dos, gana quien
+  tenga tiempo; si ninguno tiene, se aplica el desempate de § 5.1. Si la
+  arena queda sin inscriptos, el contador se detiene y la pelea se repite
+  cuando vuelva alguno.
+- **Se va el anfitrión:** el mundo se cierra, porque no hay cambio de
+  anfitrión. Al volver a abrirlo, la llave sigue y la pelea sin terminar
+  **empieza de nuevo** con la misma semilla. Un corte antes de guardar
+  puede repetir la última pelea, pero no dar dos veces el premio (§ 8).
+
+## 7. Cambios en el combate
+
+### 7.1 Bandos
+
+- Hoy `isPlayer` mezcla dos preguntas: "¿tiene kit de jugador?" y "¿de
+  qué lado está?". En un duelo las respuestas no coinciden.
+- `isPlayer` pasa a significar solo **kit de jugador**. El bando sale de
+  la lista: `party` es el bando A y `enemies` el B. Una invocación tiene
+  el bando de su dueño.
+- `BattleState` suma `sideOf`, `alliesOf`, `foesOf`, `areFoes` y
+  `isDuel`. Las listas no cambian de nombre, para no tocar de más el JSON
+  ni la interfaz.
+- En un duelo, el luchador B está en `enemies` con `isPlayer = true`. Las
+  invocaciones de los dos siguen en `summons`.
+- `_checkEnd` hoy busca a cada derrotado en el catálogo de enemigos para
+  calcular la recompensa. Con un jugador en `enemies` eso fallaría: en
+  duelos tiene que salir antes, con un resultado que diga el bando
+  ganador y el motivo, no solo victoria o derrota.
+
+### 7.2 Revisión obligatoria
+
+Al escribir esta spec, `battle_engine.dart` tiene 84 líneas con
+`isPlayer` y 108 con `.party` o `.enemies`. También los usan las
+invocaciones, los jefes, la IA, la serialización y la escena. Una línea
+puede tener más de un uso, así que esto sirve de guía y **no es una lista
+cerrada**. Cada uso se clasifica en la etapa A:
+
+| Tipo | Ejemplo | Pasa a usar |
+|---|---|---|
+| Kit | recalcular atributos, definitivas | `isPlayer` |
+| Bando | objetivos, auras, curaciones, trampas | `alliesOf` / `foesOf` |
+| Control | de quién es el turno, tiempo, comandos | mapa de control |
+| Solo enemigos | familia, fases de jefe, botín | `enemyType != null` |
+| Pantalla | ubicación, flechas, textos, audio | vista de cada jugador |
+
+Zonas con más riesgo: quiebre y vulnerabilidad (hoy usan reglas distintas
+para cada lado), auras del grupo, daño compartido, reflejo, trampas,
+cargas, curaciones sobre un objetivo elegido, resurrección, control,
+turnos extra, invocaciones y definitivas.
+
+**Quiebre:** en un duelo, los dos usan la barra de quiebre de los
+jugadores, con `breakMult`. Nunca la de los enemigos.
+
+### 7.3 Las peleas normales no cambian
+
+- **Antes** de tocar el motor se graban peleas de referencia con semilla:
+  todas las clases, los tres modos de turno, jefes, invocaciones,
+  estados, quiebre, trampas, refuerzos, abandonos y el TUTORIAL. Se
+  guardan los eventos y el JSON del estado después de cada acción.
+- La etapa A tiene que dar **exactamente lo mismo**. Si algo cambia, se
+  corrige el código; las referencias no se regeneran para que pase.
+- La Travesía usa el mismo motor, así que también entra.
+
+## 8. Premios
+
+| Resultado | Premio |
+|---|---|
+| Pelear al menos una vez | `goldEntry` (100) |
+| Cada victoria en una pelea jugada | + `goldWin` (100) |
+| Ser campeón | + `goldChampion` (300), título y trofeo |
+
+- Cuenta como pelea jugada si el duelo empezó y el jugador eligió al
+  menos una acción. Ganar porque el otro no llegó hace avanzar en la
+  llave, pero no da oro por victoria. Si el rival abandona después de
+  empezar, sí.
+- **Nada da poder.** El título es solo visual; hoy no hay sistema de
+  títulos, así que se suma uno mínimo al perfil.
+- **Trofeo:** un mueble 1×1 sin efectos. Hoy solo se guardan los muebles
+  colocados, no hay un inventario. Por eso el premio **desbloquea** el
+  mueble en el perfil. Después se coloca gratis, uno por casa, y sacarlo
+  no lo pierde. Sin desbloquearlo no aparece en la tienda.
+- La casa muestra los muebles del dueño del mundo si está adentro. Si no,
+  los de otro jugador presente. **Un invitado recibe el trofeo en su
+  perfil, pero puede no verse en la casa del anfitrión.**
+- Si gana un NPC, nadie recibe el título ni el trofeo. Los demás premios
+  se dan igual.
+- **Renombre:** suma un torneo cuando termina y al menos un humano peleó,
+  gane quien gane. No depende de cuántos jugaron.
+- **Una sola vez:** cada torneo tiene un id de 128 bits al azar, creado
+  por el anfitrión. No se repite aunque se copie o restaure el mundo. Los premios quedan pendientes por personaje y se entregan cuando
+  está conectado, aunque el torneo haya terminado antes.
+- El perfil guarda qué premios cobró, por id de torneo, y la
+  entrega y ese registro se hacen en el mismo cambio. El anfitrión borra
+  el pendiente **solo cuando el cliente confirma que lo guardó**. Si hay
+  un corte, se manda de nuevo y el registro evita cobrarlo dos veces.
+
+## 9. Pantallas
+
+- **DIARIO > TORNEO:** estado, requisitos con su progreso, inscriptos,
+  lista de espera, llave y premios. En `locked` muestra qué falta, y en
+  `cooldown`, cuántos días. Sin secciones apiladas: las vistas van en
+  subpestañas (ESTADO, LLAVE y PREMIOS). Los inscriptos y los premios
+  usan la grilla de INVENTARIO con detalle.
+- **Llave:** columnas por ronda, unidas con líneas. Cada lugar muestra
+  retrato, nombre, clase y si es NPC. Se distinguen la pelea actual, la
+  propia y los eliminados, no solo por color. Con 8 lugares tiene que
+  entrar en 1280×720 sin cortar nombres.
+- **Duelo:** reutiliza la pantalla de combate y muestra "TU TURNO" o
+  "TURNO DE …", el límite de turnos, RENDIRSE y el contador de
+  reconexión. Los espectadores ven "MIRANDO" y SALIR.
+- **Resultado:** ganador, motivo (derrota, rendición, abandono, tiempo o
+  límite) y próxima pelea.
+- Los botones que no se pueden usar van en gris, con el motivo si no es
+  obvio. Todos los textos van en es-AR, en y zh-Hans, sin borradores.
+
+## 10. Datos, red y guardado
+
+- **`TownState.tournament`** (`TournamentState`): id, estado, día de
+  apertura, día en que terminó, inscriptos, semilla, llave, resultados,
+  pelea actual y premios pendientes. `renown.held` guarda el día en que
+  **termina**, y de ahí sale la espera.
+- El guardado incluye las claves de los personajes. **Los envíos a los
+  clientes usan otra versión, sin claves**, y cada uno recibe cuál es su
+  número de inscripto.
+- **`SessionBattle.duel`**: id de la pelea, control de `f0` y `f1`,
+  turnos completados, daño, tiempos agotados, pausa y tiempo de
+  reconexión. Viaja para que todos vean lo mismo, pero no se guarda en el
+  mundo.
+- **Acciones:** `tourneySignup`, `tourneyLeave`, `tourneyStart`,
+  `tourneyCancel`, `arenaEnter`, `arenaLeave`, `duelSurrender` y
+  `tourneyPrizeAck`. El anfitrión valida estado, identidad, sala y
+  permisos en todas. Las que se refieren a una pelea llevan su id, y se
+  ignoran si ya terminó.
+- **Protocolo:** un solo cambio al publicar, con el primer número libre
+  (112 o más). Todos tienen que actualizar.
+- **Mundos guardados:**
+  - Un torneo ya aceptado con el sistema viejo pasa a `signup` y conserva
+    su día. Si ese día ya pasó, se puede empezar apenas haya inscriptos.
+  - Una espera en curso se respeta.
+  - El contador de torneos del renombre no cambia.
+  - Un `TournamentState` dañado se descarta sin impedir que cargue el
+    mundo, pero **los premios pendientes se leen aparte** para no
+    perderlos.
+- Si falla una regla del torneo, se anota en el registro y no frena el
+  reloj ni las demás salas.
+
+## 11. Etapas
+
+Nada se publica hasta terminar todas. Cada etapa tiene sus pruebas y deja
+el juego funcionando, con el torneo actual hasta la etapa E.
+
+| Etapa | Qué incluye | Está lista cuando |
+|---|---|---|
+| **A. Bandos** | Grabar las referencias, revisar los usos y separar kit, bando y control | Las peleas normales dan exactamente lo mismo |
+| **B. Duelo** | Ayudas del pueblo por pelea, `DuelRules`, poder parejo, final, límites e IA por bando | Todas las clases terminan duelos de prueba contra todas |
+| **C. Red** | Clave estable, arena, comandos, espectadores y reconexión | Pasan las pruebas de § 12 con varios clientes simulados |
+| **D. Torneo** | Estados, inscripción, llave, NPC, guardado y migración | Se puede cerrar y abrir el mundo en cualquier punto |
+| **E. Pantallas** | DIARIO, llave, duelo, resultado y premios; reemplazo del torneo actual | Se revisaron capturas en 1280×720 y 1920×1080, en los tres idiomas |
+| **F. Balance y prueba real** | Simulaciones, ajustes y pruebas entre varias PC | Se cumplen los objetivos de § 12 y el dueño aprueba publicar |
+
+Cambio respecto de la propuesta: ahí las peleas contra NPC iban primero.
+Como también usan el duelo (§ 5.3), el motor va antes. La etapa A es la
+de más riesgo. **Si no se puede hacer sin cambiar las peleas normales, se
+frena y se consulta al dueño.**
+
+## 12. Pruebas
+
+- **Motor:** las referencias de § 7.3. Cada habilidad, definitiva y
+  mecánica de jugador, usada desde A y desde B, nunca confunde aliados
+  con rivales. Al cambiar los lados, con los mismos luchadores y la misma
+  suerte, gana el mismo luchador.
+- **Final:** derrota, caída doble, rendición, turnos sin jugar, límite y
+  cada desempate. Todos los duelos terminan.
+- **Sin consecuencias:** el perfil y los datos del jugador son iguales
+  antes y después, salvo los premios. Se prueba también con abandono.
+- **Llave:** de 1 a 9 inscriptos, con ausentes, reemplazos, NPC, lista de
+  espera y cancelación. La misma semilla da la misma llave.
+- **Permisos:** se rechazan las acciones de espectadores, del rival fuera
+  de su turno, de quien no se inscribió, repetidas o de otra pelea.
+- **Identidad:** dos cuentas con personaje `c1`, el mismo nombre y la
+  misma clase son dos inscriptos distintos. La clave no cambia al cerrar
+  y abrir el juego.
+- **Conexión:** volver con otro id, la misma clave dos veces, varios
+  cortes, la caída de los dos, la del anfitrión y entrar durante un duelo.
+- **Privacidad:** ningún envío a los clientes incluye claves ajenas.
+- **Guardado:** cerrar y abrir en cada estado, migrar mundos viejos y
+  cargar datos dañados.
+- **Premios:** cortes antes y después de cada paso; se entregan una sola
+  vez, también a quien se fue.
+- **Balance:** cada par de clases, con 1000 duelos simulados por lado y
+  builds de distinto avance. Objetivos iniciales:
+  - Con avance parecido, ninguna clase gana menos del 40 % ni más del
+    60 % en total, y ningún cruce pasa del 70 %.
+  - Con la misma clase, el personaje avanzado gana como máximo el 65 %.
+  - Un duelo dura en promedio entre 6 y 14 turnos por luchador, y menos
+    del 10 % llega al límite.
+  - La simulación usa `CompanionAi`, que **no juega como una persona**.
+    Sirve para encontrar problemas grandes, no reemplaza las partidas
+    reales.
+- **Prueba real (obligatoria):** al menos 3 PC por internet, con un duelo
+  entre compañeros, un espectador, una reconexión, el cierre del
+  anfitrión y un torneo completo.
+
+## 13. Fuera de alcance
+
+Duelos por parejas, apuestas, clasificación, temporadas, emparejamiento
+entre mundos, repeticiones, duelos amistosos fuera del torneo, cambio de
+anfitrión y protección contra clientes modificados.

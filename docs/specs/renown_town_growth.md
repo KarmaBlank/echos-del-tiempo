@@ -190,6 +190,9 @@ jugador).
 
 ### 6.2 Torneo (fase B, implementado)
 
+> Es el comportamiento actual. Lo va a reemplazar el torneo entre
+> jugadores de `tournament.md` (en diseño).
+
 - En curso, hablar con el habitante muestra INSCRIBIRSE (`signup`).
   Manda `ProposeTourneyAction(id)` (`tourney`): abre la votación de
   misión `tourney` igual que una grieta (v0.49.20: entra
