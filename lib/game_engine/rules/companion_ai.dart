@@ -21,7 +21,7 @@ class CompanionAi {
   BattleCommand? choose(BattleState state, String actorId) {
     final me = state.byId(actorId);
     if (me == null || !me.isPlayer || !me.alive) return null;
-    final foes = state.enemies.where((e) => e.alive).toList();
+    final foes = state.foesOf(me).where((e) => e.alive).toList();
     if (foes.isEmpty) return const DefendCommand();
     var weakest = foes.first;
     for (final f in foes.skip(1)) {
@@ -31,7 +31,7 @@ class CompanionAi {
     // 1. Curar a quien esté por debajo del 40 % (o caído).
     Combatant? hurt;
     var low = healBelow;
-    for (final q in state.party) {
+    for (final q in state.alliesOf(me)) {
       final frac = q.maxHp <= 0 ? 1.0 : q.hp / q.maxHp;
       if (frac < low) {
         low = frac;
