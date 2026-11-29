@@ -363,5 +363,17 @@
   "ui.combat.hud.break_bar": "",
   "ui.combat.ult.silenced": "",
   "ui.combat.duo.silenced": "",
-  "ui.combat.chip.meal.short": "料理"
+  "ui.combat.chip.meal.short": "料理",
+  "ui.combat.boss_bar.phase": "第{n}/{of}阶段 · {name}",
+  "ui.combat.boss_bar.next": "下一招：{move}",
+  "ui.combat.boss_bar.eco": "回响",
+  "ui.combat.boss_bar.label.corte_gel": "凝胶王庭",
+  "ui.combat.boss_bar.label.division": "分裂",
+  "ui.combat.boss_bar.label.marea_real": "王之潮",
+  "ui.combat.boss_bar.label.ola_acida": "酸浪",
+  "ui.combat.boss_bar.next_at": "下一招：{move} → {name}",
+  "ui.combat.boss_bar.next_no_guard": "下一招：{move}（防御无效）",
+  "ui.combat.boss_bar.label.marea_envolvente": "吞没之潮",
+  "ui.combat.boss_bar.label.baba_corrosiva": "腐蚀黏液",
+  "ui.combat.boss_bar.label.rebote_gel": "凝胶反弹"
 }

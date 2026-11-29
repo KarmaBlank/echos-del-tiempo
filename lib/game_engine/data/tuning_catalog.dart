@@ -38,6 +38,7 @@ abstract final class TuningId {
   static const town = 'town';
   static const lifeTree = 'lifeTree';
   static const dungeon = 'dungeon';
+  static const bosses = 'bosses';
   static const smithing = 'smithing';
   static const regions = 'regions';
   static const ascension = 'ascension';
@@ -685,6 +686,39 @@ const Map<String, TuningDef> kTuningDefaults = {
     'prismaFrom': 4,
     'prismaPerZone': 1,
     'altarReach': 40,
+  }),
+  // bosses.md § v0.50: phased zone bosses, co-op scaling, Eco re-fight
+  // and boss materials.
+  TuningId.bosses: TuningDef('Jefes de zona', {
+    'p2Gate': 0.66,
+    'p3Gate': 0.33,
+    'p2Atk': 1.0,
+    'p3Atk': 1.0,
+    'wavePower': 0.4,
+    'wavePoison': 1,
+    'tidePower': 0.6,
+    'tideDelay': 0.15,
+    'adds': 2,
+    'soloAdds': 1,
+    'enrageTurns': 0,
+    'enragePower': 1.5,
+    'reactCooldown': 3,
+    'reactGuardShare': 0.75,
+    'reactGuardTurns': 2,
+    'reactHeal': 0.35,
+    'reactRepeat': 4,
+    'engulfPower': 0.6,
+    'slimePower': 0.5,
+    'slimePoison': 3,
+    'reboundPower': 1.2,
+    'partyHpPer': 0.05,
+    'ecoHp': 1.6,
+    'ecoAtk': 1.3,
+    'ecoCostMult': 2,
+    'ecoLootRolls': 1,
+    'ecoLegendBonus': 0.15,
+    'bossMat': 1,
+    'ecoMat': 3,
   }),
   // mining_smithing.md (v0.44.0): minas, vetas, fundir y forjar armas.
   TuningId.smithing: TuningDef('Minería y herrería', {

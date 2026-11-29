@@ -327,6 +327,8 @@ class SessionJson {
         if (m.questsFailed.isNotEmpty) 'qf': (m.questsFailed.toList()..sort()),
         if (m.blessing != null) 'bl': m.blessing!.name,
         if (m.windUntil != 0) 'wind': m.windUntil,
+        // Protocol 100 (bosses.md § v0.50): Eco re-fight boss.
+        if (m.bossEco) 'be': true,
         // Protocol 95 (biome_exploration.md § 11.8): dungeon map discovery
         // as packed cell bits (`n,1,` + base64) and its revision.
         if (m.discovery.contains(1)) ...{
@@ -388,6 +390,7 @@ class SessionJson {
         questsFailed: _ints(j, 'qf').toSet(),
         blessing: j.enumOrNull('bl', BlessingKind.values),
         windUntil: j.dblOrNull('wind') ?? 0,
+        bossEco: j['be'] == true,
         discovery: _discovery(j['md']),
         discoveryRev: j.intOrNull('mdr') ?? 0,
       );
@@ -767,6 +770,15 @@ class SessionJson {
         if (c.delayStreak != 0) 'dlS': c.delayStreak,
         if (c.abyssFeast != 0) 'abF': c.abyssFeast,
         if (c.abyssCopy != null) 'abC': c.abyssCopy,
+        // Boss reactions (optional; bosses.md § 2.1).
+        if (c.react != 0) 'rx': c.react,
+        if (c.reactFocus != null) 'rxF': c.reactFocus,
+        if (c.reactLast != null) 'rxL': c.reactLast,
+        if (c.reactCooldown != 0) 'rxC': c.reactCooldown,
+        if (c.reactGuards != 0) 'rxG': c.reactGuards,
+        if (c.reactHealed != 0) 'rxH': c.reactHealed,
+        if (c.repeatId != null) 'rpS': c.repeatId,
+        if (c.repeatCount != 0) 'rpN': c.repeatCount,
         // Invocador v0.8.1 (opcionales).
         if (c.summonOwner != null) 'smO': c.summonOwner,
         if (c.summonKind != null) 'smK': c.summonKind,
@@ -912,6 +924,14 @@ class SessionJson {
       delayStreak: j.intOrNull('dlS') ?? 0,
       abyssFeast: j.intOrNull('abF') ?? 0,
       abyssCopy: j.strOrNull('abC'),
+      react: j.intOrNull('rx') ?? 0,
+      reactFocus: j.strOrNull('rxF'),
+      reactLast: j.strOrNull('rxL'),
+      reactCooldown: j.intOrNull('rxC') ?? 0,
+      reactGuards: j.intOrNull('rxG') ?? 0,
+      reactHealed: j.intOrNull('rxH') ?? 0,
+      repeatId: j.strOrNull('rpS'),
+      repeatCount: j.intOrNull('rpN') ?? 0,
       summonOwner: j.strOrNull('smO'),
       summonKind: j.strOrNull('smK'),
       summonTurns: j.intOrNull('smT') ?? 0,

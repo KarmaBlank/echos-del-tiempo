@@ -32,6 +32,7 @@ class AbyssMoveDef {
   const AbyssMoveDef(
     this.kind, {
     this.name,
+    this.labelKey,
     this.power = 1,
     this.element,
     this.status,
@@ -41,12 +42,17 @@ class AbyssMoveDef {
     this.turns = 0,
     this.reaction,
     this.cap = 0,
+    this.ignoresGuard = false,
+    this.single = false,
   });
 
   final AbyssMoveKind kind;
 
   /// Nombre propio (golpes a todos); si no, el del tipo.
   final String? name;
+
+  /// Text key of its name (`assets/i18n`), or `null` to show [label].
+  final String? labelKey;
 
   /// Multiplicador del ATQ (golpes a todos, reflejo).
   final double power;
@@ -69,8 +75,18 @@ class AbyssMoveDef {
   /// Devorar: tope del ATQ ganado.
   final double cap;
 
+  /// Defending doesn't reduce this strike (bosses.md § 2.1).
+  final bool ignoresGuard;
+
+  /// Strikes `Combatant.reactFocus` only (bosses.md § 2.1).
+  final bool single;
+
   String get label => name ?? kind.label;
 }
+
+/// What a boss reacts to (bosses.md § 2.1), by priority; the index into
+/// `AbyssBossDef.reactions`.
+enum BossReaction { guard, heal, repeat }
 
 /// Una fase de un Jefe del Abismo.
 class AbyssPhaseDef {
@@ -134,7 +150,11 @@ class AbyssBossDef {
     this.essence = 1,
     this.essenceExtra = 0.5,
     this.atlasPoints = 1,
+    this.reactions = const [],
   });
+
+  /// Answers to the party, by `BossReaction` (empty = never reacts).
+  final List<AbyssMoveDef> reactions;
 
   /// 1..4 los jefes, 5 el secreto.
   final int number;

@@ -14,9 +14,11 @@ import '../../../app/theme/proto_colors.dart';
 import '../../../app/theme/proto_markup.dart';
 import '../../../app/theme/retro_bar.dart';
 import '../../../app/theme/retro_text.dart';
+import 'zone_boss_bar.dart';
 import '../../../app/theme/retro_theme.dart';
 import '../../../app/theme/vision_palette.dart';
 import '../../../game_engine/data/abyss_catalog.dart';
+import '../../../game_engine/data/zone_bosses_catalog.dart';
 import '../../../game_engine/models/elements.dart';
 import '../../../game_engine/rules/abyss_rules.dart';
 import '../../../game_engine/data/classes_catalog.dart';
@@ -292,7 +294,7 @@ List<StatusChip> bossMechanicChips(Strings s, BattleState b) {
                 'n': e.wardTurns
               }))}'));
     }
-    final m = bossMechanicOf(kEnemies[e.enemyType]);
+    final m = combatMechanicOf(e);
     if (m == null) continue;
     switch (m.kind) {
       case BossMechanicKind.web:
@@ -457,7 +459,7 @@ List<StatusChip> bossMechanicChips(Strings s, BattleState b) {
 /// aspecto, inmunidad y buffs comidos.
 List<StatusChip> abyssChips(
     Strings s, BattleState b, Combatant e, BossMechanicDef m) {
-  final d = abyssBossOf(e.enemyType);
+  final d = abyssBossOf(e.enemyType) ?? zonePhasesOf(e);
   if (d == null) return const [];
   final ph = AbyssRules.phaseOf(d, e);
   final n = AbyssRules.phaseIndex(d, e) + 1;
@@ -496,8 +498,8 @@ List<StatusChip> abyssChips(
       StatusChip(s.t('ui.combat.abyss.fury_short'),
           s.t('ui.combat.abyss.fury_long'), ProtoColors.crimson, tip),
     if (!e.abyssEnraged && next.kind.telegraphed)
-      StatusChip(s.t('ui.combat.abyss.next_short', {'move': next.label}),
-          s.t('ui.combat.abyss.next_long', {'move': next.label}), violet, tip),
+      StatusChip(s.t('ui.combat.abyss.next_short', {'move': bossMoveLabel(s, next)}),
+          s.t('ui.combat.abyss.next_long', {'move': bossMoveLabel(s, next)}), violet, tip),
     if (e.abyssSeal > 0)
       () {
         final r = ReactionKind
@@ -520,7 +522,8 @@ List<StatusChip> abyssChips(
             ProtoColors.ice,
             tip);
       }(),
-    if (!e.abyssEnraged)
+    // Zone bosses without fury (enrageTurns 0, bosses.md § v0.50).
+    if (!e.abyssEnraged && enrage < 100000)
       StatusChip(
           s.t('ui.combat.abyss.fury_in_short', {'n': enrage}),
           s.t('ui.combat.abyss.fury_in_long', {'n': enrage}),

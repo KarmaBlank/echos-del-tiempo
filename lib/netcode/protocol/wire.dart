@@ -287,7 +287,10 @@ import '../../game_engine/serialization/session_json.dart';
 /// south exit is a gap in the trees), `town.pth` are the painted ones,
 /// `TownOp.paintPath` / `erasePath`; the old `stone_path` decoration
 /// became a stone path tile.
-const kProtocolVersion = 113;
+/// 114: phased zone bosses (bosses.md § v0.50): `offer` carries `eco`
+/// (the Eco re-fight) and the mission sends `be`; a 113 host would revive
+/// a normal boss and charge the normal offering.
+const kProtocolVersion = 114;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en
 /// el snapshot, acciones `runStart` / `runVote` / `runReward` /

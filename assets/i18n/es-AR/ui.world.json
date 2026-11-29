@@ -464,5 +464,7 @@
   "ui.world.home.prompt_wake": "[E] Levantarse",
   "ui.world.home.waiting": "Esperando a los demás ({x}/{n})",
   "ui.world.home.slept_morning": "Dormiste como un tronco. Ya amaneció.",
-  "ui.world.home.slept_night": "Una buena siesta. Ya cayó la noche."
+  "ui.world.home.slept_night": "Una buena siesta. Ya cayó la noche.",
+  "ui.world.offering.offer_eco": "OFRENDA DEL ECO",
+  "ui.world.offering.eco_asks": "Eco: pide {n} (jefe más fuerte, más botín)"
 }

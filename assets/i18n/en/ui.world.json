@@ -464,5 +464,7 @@
   "ui.world.home.prompt_wake": "[E] Get up",
   "ui.world.home.waiting": "Waiting for the others ({x}/{n})",
   "ui.world.home.slept_morning": "You slept like a log. The sun is up.",
-  "ui.world.home.slept_night": "A good long nap. Night has fallen."
+  "ui.world.home.slept_night": "A good long nap. Night has fallen.",
+  "ui.world.offering.offer_eco": "ECHO OFFERING",
+  "ui.world.offering.eco_asks": "Echo: needs {n} (stronger boss, more loot)"
 }
