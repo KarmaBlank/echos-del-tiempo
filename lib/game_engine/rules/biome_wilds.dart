@@ -697,6 +697,13 @@ class _Wilds extends _Gen {
     }
     repair();
     _fillPockets(main.first);
+    _clearDoors([
+      for (final (_, x, y) in entrances) ...[
+        (x, y),
+        (BiomeLayout.ringX(x + 3), y),
+      ],
+      ...mines,
+    ], forage);
     // Arrivals on ground that the fill closed move to a reachable side.
     for (var k = 0; k < waystones.length; k++) {
       final w0 = waystones[k];
@@ -856,6 +863,51 @@ class _Wilds extends _Gen {
       }
     }
     return null;
+  }
+
+  /// [p] is in the open space kept in front of the door [d]
+  /// (biome_regions.md § 2.5).
+  static bool inForecourt((int, int) p, (int, int) d) =>
+      (p.$1 - d.$1).abs() <= BiomeLayout.doorClearX &&
+      p.$2 >= d.$2 &&
+      p.$2 <= d.$2 + BiomeLayout.doorClearY;
+
+  /// Moves every bush out of the forecourts of [doors] to the nearest
+  /// open grass where it closes nothing. Each keeps its index, so the
+  /// picked spots of saved worlds stay valid.
+  void _clearDoors(List<(int, int)> doors, List<ForageSpot> forage) {
+    bool court(int x, int y) => doors.any((d) => inForecourt((x, y), d));
+    (int, int)? spot(int fx, int fy) {
+      for (var rad = 1; rad <= 24; rad++) {
+        for (var dy = -rad; dy <= rad; dy++) {
+          for (var dx = -rad; dx <= rad; dx++) {
+            if (dx.abs() != rad && dy.abs() != rad) continue;
+            final x = fx + dx, y = fy + dy;
+            if (!inside(x, y) || at(x, y) != Tile.grass) continue;
+            if (reserved.contains((x, y)) || court(x, y)) continue;
+            var open = true;
+            for (var oy = -1; oy <= 1 && open; oy++) {
+              for (var ox = -1; ox <= 1 && open; ox++) {
+                open = Tile.isWalkable(at(x + ox, y + oy));
+              }
+            }
+            if (open) return (x, y);
+          }
+        }
+      }
+      return null;
+    }
+
+    for (var i = 0; i < forage.length; i++) {
+      final f = forage[i];
+      if (!court(f.x, f.y)) continue;
+      final to = spot(f.x, f.y);
+      if (to == null) continue;
+      g[f.y][f.x] = indoor.at(f.x, f.y) ? Tile.floor : Tile.grass;
+      g[to.$2][to.$1] = Tile.forage;
+      reserved.add(to);
+      forage[i] = (x: to.$1, y: to.$2, kind: f.kind);
+    }
   }
 
   int _walkable4(int x, int y) {

@@ -75,6 +75,15 @@ Este plano (60 × 34) es ahora el **frente** de la región; desde la v2
 - Árboles sueltos (`treeDensity` cada 100 tiles libres), nunca pegados a
   un camino ni sobre lugares reservados; nada sólido aísla un lugar.
 
+### 2.5 Entradas despejadas (protocolo 110)
+Los arbustos son sólidos. Ninguno queda a `doorClearX` (4) tiles a los
+lados ni hasta `doorClearY` (3) tiles al frente de una mina, una
+mazmorra o un Portal de Ecos. Al final de la generación, los que caen
+ahí se mueven al pasto abierto más cercano (con sus 8 vecinas libres,
+para no cerrar nada). Cada uno conserva su índice: lo recolectado y lo
+descubierto de los mundos guardados sigue valiendo, sin subir la
+versión del plano.
+
 ## 3. Lagos
 
 Elipse con borde irregular (dos armónicos), radios entre
