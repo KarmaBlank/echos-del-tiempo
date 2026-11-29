@@ -416,6 +416,34 @@ Mecánica `mareaReal` (tipo `abyss`, invoca `slime`). Nivel de zona 5.
 - La Ofrenda del Eco no se guarda en la mazmorra persistente: si todos
   salen antes de pelear, el jefe queda vivo pero normal (deuda menor).
 
+### 2.1 Rey Limo: reacciona al grupo
+
+Después de cada acción el jefe mira qué hizo el grupo y puede cambiar su
+**próximo ataque común** por una respuesta. Nunca cambia un movimiento
+especial de la rotación. La respuesta se elige **antes** del aviso, queda
+en el estado (`Combatant.react` / `reactFocus`) y el aviso, la barra y la
+acción leen lo mismo (`AbyssRules.nextMove`). Es determinista: no tira
+dados. Con varias a la vez gana la primera de la tabla.
+
+| El grupo… | Responde con | Cómo se contrarresta |
+|---|---|---|
+| defiende: `reactGuardShare` (0.75) de los vivos o más, en `reactGuardTurns` (2) ataques comunes seguidos del jefe | **Marea Envolvente**: a todos, × `engulfPower` (0.6), físico; Defender no lo reduce | no defender: aprovechar para atacar o curar |
+| se cura: desde su acción anterior, `reactHeal` (0.35) o más de la vida máxima sumada de los vivos | **Baba Corrosiva**: a todos, × `slimePower` (0.5) + `slimePoison` (3) Veneno | Defender (½ daño y sin Veneno) |
+| repite: un jugador usa `reactRepeat` (4) veces seguidas el mismo ataque | **Rebote de Gel**: a ese jugador, × `reboundPower` (1.2), físico | variar, Defender, Provocar o Proteger |
+
+- Defender durante un movimiento especial no cuenta: es la respuesta
+  correcta a un aviso. Un ataque común sin casi todos defendiendo corta
+  la cuenta.
+- Después de una respuesta pasan `reactCooldown` (3) acciones sin otra.
+- Con grupo, Rebote no elige dos veces seguidas al mismo jugador. Si hay
+  alguien provocando, va a él (y gasta Provocar); Proteger y las
+  invocaciones que se interponen funcionan como en un ataque común. Si
+  el elegido cayó, hace un ataque común.
+- Cambiar de fase cancela la respuesta pendiente y reinicia las cuentas.
+- Solo las miran los jefes con `AbyssBossDef.reactions`; hoy, el Rey Limo
+  de Mundo. El Abismo, Travesía y las demás peleas no cambian ni guardan
+  cuentas.
+
 ### 3. Barra del jefe (sistema de diseño)
 
 Organismo `DsBossHealthBar` (`lib/app/design/ds_boss_bar.dart`, en la
@@ -427,7 +455,11 @@ un jefe con fases. Visual agnóstico a la lógica: recibe textos y números.
 ### 4. Red
 
 Protocolo 114: `OfferBossAction` lleva `eco` (`{'t':'offer','eco':true}`)
-y la misión manda `be` (el jefe revivido es Eco) para la barra.
+y la misión manda `be` (el jefe revivido es Eco) para la barra. Cada
+combatiente suma, si no son los de siempre, `rx` (respuesta pendiente),
+`rxF` (a quién), `rxL` (último elegido), `rxC` (espera), `rxG` (defensas
+seguidas), `rxH` (curas) y, en jugadores, `rpS` / `rpN` (ataque repetido
+y veces).
 
 ### 5. Tuning (`kTuning[bosses]`)
 
@@ -444,6 +476,13 @@ y la misión manda `be` (el jefe revivido es Eco) para la barra.
 | `ecoCostMult` | 2 | × costo de la Ofrenda |
 | `ecoLootRolls` | 1 | tiradas extra de botín de jefe |
 | `ecoLegendBonus` | 0.15 | + chance del legendario |
+| `reactCooldown` | 3 | acciones entre respuestas |
+| `reactGuardShare` / `reactGuardTurns` | 0.75 / 2 | cuándo responde a la defensa |
+| `reactHeal` | 0.35 | cuándo responde a las curas |
+| `reactRepeat` | 4 | cuándo responde a repetir |
+| `engulfPower` | 0.6 | Marea Envolvente |
+| `slimePower` / `slimePoison` | 0.5 / 3 | Baba Corrosiva |
+| `reboundPower` | 1.2 | Rebote de Gel |
 | `bossMat` / `ecoMat` | 1 / 3 | material de jefe por jugador |
 
 ### 6. Pendiente (zonas 2–10)

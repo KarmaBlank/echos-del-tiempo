@@ -243,8 +243,16 @@ class AbyssRules {
   static AbyssPhaseDef phaseOf(AbyssBossDef d, Combatant e) =>
       d.phases[phaseIndex(d, e)];
 
-  /// El movimiento de la próxima acción de [e] (el de la rotación).
+  /// The pending answer of [e] (bosses.md § 2.1), or `null`.
+  static AbyssMoveDef? reactionOf(AbyssBossDef d, Combatant e) =>
+      e.react > 0 && e.react <= d.reactions.length
+          ? d.reactions[e.react - 1]
+          : null;
+
+  /// El movimiento de la próxima acción de [e]: su respuesta al grupo o
+  /// el de la rotación.
   static AbyssMoveDef nextMove(AbyssBossDef d, Combatant e) {
+    if (reactionOf(d, e) case final r?) return r;
     final moves = phaseOf(d, e).moves;
     return moves[e.actions % moves.length];
   }

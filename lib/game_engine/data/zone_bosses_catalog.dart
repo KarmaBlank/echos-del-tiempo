@@ -60,6 +60,24 @@ AbyssBossDef _reyLimo() {
       delay: t.d('tideDelay'));
   const attack = AbyssMoveDef(AbyssMoveKind.attack);
   const split = AbyssMoveDef(AbyssMoveKind.summon, name: 'División');
+  // By BossReaction: guard, heal, repeat (bosses.md § 2.1).
+  final reactions = [
+    AbyssMoveDef(AbyssMoveKind.strike,
+        name: 'Marea Envolvente',
+        power: t.d('engulfPower'),
+        element: GameElement.fisico,
+        ignoresGuard: true),
+    AbyssMoveDef(AbyssMoveKind.strike,
+        name: 'Baba Corrosiva',
+        power: t.d('slimePower'),
+        element: GameElement.veneno,
+        status: StatusApplication(StatusKind.poison, t.i('slimePoison'))),
+    AbyssMoveDef(AbyssMoveKind.strike,
+        name: 'Rebote de Gel',
+        power: t.d('reboundPower'),
+        element: GameElement.fisico,
+        single: true),
+  ];
   final enrage = t.i('enrageTurns');
   return AbyssBossDef(
     number: 0,
@@ -70,6 +88,7 @@ AbyssBossDef _reyLimo() {
     legendaryIds: const [],
     enrageTurns: enrage <= 0 ? _noEnrage : enrage,
     enragePower: t.d('enragePower'),
+    reactions: reactions,
     phases: [
       AbyssPhaseDef(
           name: 'Corte de Gel', gate: 1, moves: [attack, attack, wave, attack]),

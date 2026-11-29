@@ -12,6 +12,9 @@ const _labelKeys = {
   'División': 'division',
   'Marea Real': 'marea_real',
   'Ola Ácida': 'ola_acida',
+  'Marea Envolvente': 'marea_envolvente',
+  'Baba Corrosiva': 'baba_corrosiva',
+  'Rebote de Gel': 'rebote_gel',
 };
 
 String _label(Strings s, String label) {
@@ -40,7 +43,15 @@ Widget? zoneBossBar(Strings s, BattleState b, {bool eco = false}) {
         'name': _label(s, ph.name),
       }),
       nextText: next.kind.telegraphed
-          ? s.t('ui.combat.boss_bar.next', {'move': _label(s, next.label)})
+          ? switch (b.byId(e.reactFocus ?? '')) {
+              final p? when next.single => s.t('ui.combat.boss_bar.next_at',
+                  {'move': _label(s, next.label), 'name': p.name}),
+              _ when next.ignoresGuard => s.t(
+                  'ui.combat.boss_bar.next_no_guard',
+                  {'move': _label(s, next.label)}),
+              _ => s.t(
+                  'ui.combat.boss_bar.next', {'move': _label(s, next.label)}),
+            }
           : null,
       tag: eco ? s.t('ui.combat.boss_bar.eco') : null,
       danger: i == d.phases.length - 1,

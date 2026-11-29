@@ -5617,6 +5617,7 @@ class _Turn {
         events.add(ActionEvent(p.id, BattleActionKind.attack,
             targetId: target.id,
             allTargets: p.keystones.contains('imparable')));
+        _abyssRepeated(p, 'attack');
         _attack(p, foes, target);
         _gainPulse(p);
       case SkillCommand(:final skillId):
@@ -5678,6 +5679,7 @@ class _Turn {
         p.lastSkillId = sk.id;
         // Reflejo de los Jefes del Abismo: copian la última habilidad.
         _abyssCopied(sk.id);
+        _abyssRepeated(p, sk.id);
         final gain =
             _useSkill(p, sk, foes, target, ultimate: false, healPick: healPick);
         // Prisa sin aliados: ya terminó el turno.

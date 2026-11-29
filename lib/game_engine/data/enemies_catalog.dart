@@ -269,7 +269,9 @@ const Map<String, BossMechanicDef> kBossMechanics = {
     soloAdds: 2,
     counter: '<b>3 fases</b> (66% y 33%). Avisa sus golpes a todos: '
         '<b>Ola Ácida</b> envenena y <b>Marea Real</b> moja y retrasa. '
-        '<b>Defendé</b> cuando dice PRÓX. En la fase 2 <b>se divide</b>: '
+        '<b>Defendé</b> cuando dice PRÓX. <b>Reacciona</b> si el grupo se '
+        'queda defendiendo (ese golpe no se puede defender), se cura mucho '
+        'o repite el mismo ataque. En la fase 2 <b>se divide</b>: '
         'vuelven sus limos. <span class="k">Solo: menos limos.</span>',
   ),
   'abismoReloj': BossMechanicDef(

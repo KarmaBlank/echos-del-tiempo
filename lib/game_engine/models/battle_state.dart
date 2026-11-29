@@ -138,6 +138,14 @@ class Combatant {
     this.delayStreak = 0,
     this.abyssFeast = 0,
     this.abyssCopy,
+    this.react = 0,
+    this.reactFocus,
+    this.reactLast,
+    this.reactCooldown = 0,
+    this.reactGuards = 0,
+    this.reactHealed = 0,
+    this.repeatId,
+    this.repeatCount = 0,
     this.summonOwner,
     this.summonKind,
     this.summonTurns = 0,
@@ -392,6 +400,32 @@ class Combatant {
   /// Última habilidad del grupo que copia (Reflejo).
   String? abyssCopy;
 
+  // ---- Boss reactions (docs/specs/bosses.md § 2.1) ----
+
+  /// Pending answer: `BossReaction.index + 1` (0 = none).
+  int react;
+
+  /// Player the pending answer is aimed at.
+  String? reactFocus;
+
+  /// Last player an answer was aimed at.
+  String? reactLast;
+
+  /// Own actions left before it can answer again.
+  int reactCooldown;
+
+  /// Plain attacks in a row the party spent defending.
+  int reactGuards;
+
+  /// Party healing since its last action.
+  int reactHealed;
+
+  /// Player: last attack used (skill id or `attack`).
+  String? repeatId;
+
+  /// Player: times in a row it was used.
+  int repeatCount;
+
   // ---- Invocador v0.8.1 (docs/specs/summoner.md § 3) ----
 
   /// Id del jugador que la invocó (`null` = no es una invocación).
@@ -586,6 +620,14 @@ class Combatant {
         delayStreak: delayStreak,
         abyssFeast: abyssFeast,
         abyssCopy: abyssCopy,
+        react: react,
+        reactFocus: reactFocus,
+        reactLast: reactLast,
+        reactCooldown: reactCooldown,
+        reactGuards: reactGuards,
+        reactHealed: reactHealed,
+        repeatId: repeatId,
+        repeatCount: repeatCount,
         summonOwner: summonOwner,
         summonKind: summonKind,
         summonTurns: summonTurns,

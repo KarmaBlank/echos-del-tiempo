@@ -18,6 +18,17 @@ const kAbyssEnrageStrike = 1.0;
 /// Adelanto del próximo turno del jefe pedido en este paso (Distorsión).
 final _abyssHaste = Expando<double>('abyssHaste');
 
+/// What a boss saw of the party right before it acted (bosses.md § 2.1).
+class _ReactWatch {
+  const _ReactWatch({required this.plain, required this.guarding});
+
+  /// Its move is a plain attack (nothing was announced).
+  final bool plain;
+
+  /// Share of the living party defending.
+  final double guarding;
+}
+
 extension _AbyssTurn on _Turn {
   AbyssBossDef? _abyssDef(Combatant e) =>
       e.isPlayer
@@ -136,6 +147,15 @@ extension _AbyssTurn on _Turn {
       _basicAttack(e, m, alive);
       return;
     }
+    final answer = AbyssRules.reactionOf(d, e);
+    final watch = _ReactWatch(
+        plain: answer == null &&
+            !e.abyssEnraged &&
+            AbyssRules.phaseOf(d, e)
+                    .moves[(e.actions - 1) % AbyssRules.phaseOf(d, e).moves.length]
+                    .kind ==
+                AbyssMoveKind.attack,
+        guarding: alive.where((p) => p.defending).length / alive.length);
     if (e.abyssEnraged) {
       _abyssStrike(
           e,
@@ -144,10 +164,12 @@ extension _AbyssTurn on _Turn {
           alive);
     } else {
       final moves = AbyssRules.phaseOf(d, e).moves;
-      final mv = moves[(e.actions - 1) % moves.length];
+      final mv = answer ?? moves[(e.actions - 1) % moves.length];
       switch (mv.kind) {
         case AbyssMoveKind.attack:
           _basicAttack(e, m, alive);
+        case AbyssMoveKind.strike when mv.single:
+          _abyssRebound(e, m, mv, alive);
         case AbyssMoveKind.strike:
           _abyssStrike(e, mv, alive);
         case AbyssMoveKind.rewind:
@@ -171,6 +193,7 @@ extension _AbyssTurn on _Turn {
       }
     }
     e.abyssTaken = 0;
+    if (d.reactions.isNotEmpty) _abyssChooseAnswer(d, e, answer != null, watch);
     if (!e.alive || e.abyssEnraged) return;
     final next = AbyssRules.nextMove(d, e);
     if (next.kind.telegraphed) {
@@ -178,6 +201,101 @@ extension _AbyssTurn on _Turn {
           value: next.kind.index.toDouble()));
       _notes.add(_l('abyss_next', {'m': next.label}));
     }
+  }
+
+  // ---------------- boss reactions (bosses.md § 2.1) ----------------
+
+  /// Picks the answer for the next action, before it is announced. Only a
+  /// plain attack gives way to one. No dice: the same fight answers alike.
+  void _abyssChooseAnswer(
+      AbyssBossDef d, Combatant e, bool answered, _ReactWatch watch) {
+    final t = tuning(TuningId.bosses);
+    if (watch.plain) {
+      e.reactGuards =
+          watch.guarding >= t.d('reactGuardShare') ? e.reactGuards + 1 : 0;
+    }
+    final healed = e.reactHealed;
+    e
+      ..react = 0
+      ..reactFocus = null
+      ..reactHealed = 0;
+    if (answered) {
+      e
+        ..reactCooldown = t.i('reactCooldown')
+        ..reactGuards = 0;
+      for (final p in state.party) {
+        p.repeatCount = 0;
+      }
+      return;
+    }
+    if (e.reactCooldown > 0) e.reactCooldown--;
+    if (!e.alive || e.abyssEnraged || e.reactCooldown > 0) return;
+    if (AbyssRules.nextMove(d, e).kind != AbyssMoveKind.attack) return;
+    final party = _aliveParty.toList();
+    if (party.isEmpty) return;
+    if (e.reactGuards >= t.i('reactGuardTurns')) {
+      e.react = BossReaction.guard.index + 1;
+      return;
+    }
+    final life = party.fold(0, (a, p) => a + p.maxHp);
+    if (healed > 0 && healed >= life * t.d('reactHeal')) {
+      e.react = BossReaction.heal.index + 1;
+      return;
+    }
+    Combatant? focus;
+    for (final p in party) {
+      if (p.repeatCount < t.i('reactRepeat')) continue;
+      if (!_abyssSolo && p.id == e.reactLast) continue;
+      if (focus == null || p.repeatCount > focus.repeatCount) focus = p;
+    }
+    if (focus == null) return;
+    e
+      ..react = BossReaction.repeat.index + 1
+      ..reactFocus = focus.id;
+  }
+
+  /// [p] attacked with [id]: counts it if a boss here reacts.
+  void _abyssRepeated(Combatant p, String id) {
+    if (!state.enemies.any(
+        (e) => e.alive && (_abyssDef(e)?.reactions.isNotEmpty ?? false))) {
+      return;
+    }
+    p
+      ..repeatCount = p.repeatId == id ? p.repeatCount + 1 : 1
+      ..repeatId = id;
+  }
+
+  /// The single hit on `reactFocus`. Summons, taunt and protect work as
+  /// on a plain attack.
+  void _abyssRebound(
+      Combatant e, BossMechanicDef m, AbyssMoveDef mv, List<Combatant> alive) {
+    final focus = alive.where((p) => p.id == e.reactFocus).firstOrNull;
+    if (focus == null) {
+      _basicAttack(e, m, alive);
+      return;
+    }
+    e.reactLast = focus.id;
+    if (_summonIntercept(e)) return;
+    final taunter = alive.where((p) => p.taunt > 0).firstOrNull;
+    if (taunter != null) taunter.taunt--;
+    final aimed = taunter ?? focus;
+    final protector = alive.where((p) => p.protecting).firstOrNull;
+    final p = protector ?? aimed;
+    final atk = _abyssAtk(e);
+    events.add(ActionEvent(e.id, BattleActionKind.enemyHeavy, targetId: p.id));
+    final h = _hurt(p, atk * mv.power, e.critChance, e.pierce,
+        from: e, element: mv.element ?? GameElement.fisico);
+    if (p != aimed && p.alive) {
+      _fire(ProcTrigger.onProtectHit, p, target: e, amount: h.damage);
+    }
+    state.logLine = _l('boss_rebound', {
+      'a': e.name,
+      'm': mv.label,
+      'b': p.name,
+      'd': h.damage,
+      'n': atk,
+      'x': fm(mv.power),
+    });
   }
 
   int _abyssAtk(Combatant e) {
@@ -200,11 +318,14 @@ extension _AbyssTurn on _Turn {
     for (final p0 in alive) {
       final p = protector != null && p0 != protector ? protector : p0;
       if (!p.alive) continue;
-      final guard = p.defending;
+      final braced = p.defending;
+      final guard = braced && !mv.ignoresGuard;
+      if (mv.ignoresGuard) p.defending = false;
       final h = _hurt(p, atk * mv.power, e.critChance, e.pierce,
           from: e,
           element: guard ? GameElement.fisico : el,
           inflicted: guard ? null : st);
+      if (mv.ignoresGuard) p.defending = braced;
       if (p != p0 && p.alive) {
         _fire(ProcTrigger.onProtectHit, p, target: e, amount: h.damage);
       }
@@ -399,7 +520,16 @@ extension _AbyssTurn on _Turn {
       ..abyssSeal = 0
       ..abyssSealTurns = 0
       ..abyssTaken = 0
+      ..react = 0
+      ..reactFocus = null
+      ..reactGuards = 0
+      ..reactHealed = 0
       ..abyssAspect = ph.aspects.isEmpty ? 0 : ph.aspects.first.index + 1;
+    if (d.reactions.isNotEmpty) {
+      for (final p in state.party) {
+        p.repeatCount = 0;
+      }
+    }
     if (!e.broken) {
       e
         ..breakGauge = 0
@@ -454,7 +584,9 @@ extension _AbyssTurn on _Turn {
     for (final e in state.enemies) {
       if (!e.alive) continue;
       final d = _abyssDef(e);
-      if (d == null || d.healHurts <= 0) continue;
+      if (d == null) continue;
+      if (d.reactions.isNotEmpty) e.reactHealed += healed;
+      if (d.healHurts <= 0) continue;
       final dmg = math.max(1, jsRound(healed * d.healHurts));
       _rawDamage(null, e, dmg, kAbyssHealSourceId);
       _notes.add(_l('abyss_heal_hurts', {'a': e.name, 'd': dmg}));
