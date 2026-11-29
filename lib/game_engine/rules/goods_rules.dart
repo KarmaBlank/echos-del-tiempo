@@ -1,4 +1,6 @@
+import '../models/farm_animal.dart' show parseAnimalGoodsKey;
 import '../data/bait_catalog.dart';
+import '../data/cozy_catalog.dart' show kTreeBiomes;
 import '../data/farming_catalog.dart';
 import '../data/profession_gear_catalog.dart';
 import '../data/smithing_catalog.dart';
@@ -16,6 +18,7 @@ import 'mining_rules.dart';
 /// - `crop:<cropKey>` → farm bag (`id@quality`).
 /// - `seed:<cropId>` → farm seeds.
 /// - `wseed:<id>` → weapon seeds (profession_gear.md § 3.1).
+/// - `tseed:<biome>` → tree seeds (cozy_life.md § 3.1).
 /// - `bait:<id>` → baits.
 /// - `fert:<id>` → fertilizers.
 ///
@@ -29,8 +32,13 @@ abstract final class GoodsRules {
   static LootDrop crop(String key, int n) => LootDrop.goods('crop:$key', n);
   static LootDrop seed(String id, int n) => LootDrop.goods('seed:$id', n);
   static LootDrop wseed(String id) => LootDrop.goods('wseed:$id', 1);
+  static LootDrop tseed(String biome, int n) =>
+      LootDrop.goods('tseed:$biome', n);
   static LootDrop bait(String id, int n) => LootDrop.goods('bait:$id', n);
   static LootDrop fert(String id, int n) => LootDrop.goods('fert:$id', n);
+
+  /// An animal product (`<product>@<quality>`, animals.md § 4.2).
+  static LootDrop animal(String key, int n) => LootDrop.goods('agood:$key', n);
 
   /// (kind, id) of a goods key.
   static (String, String) split(String key) {
@@ -79,9 +87,16 @@ abstract final class GoodsRules {
       case 'wseed':
         if (!kWeaponSeedNames.containsKey(id)) return null;
         return p.copyWith(life: p.life.copyWith(farm: farm.addWseed(id, n)));
+      case 'tseed':
+        if (!kTreeBiomes.contains(id)) return null;
+        return p.copyWith(
+            life: p.life.copyWith(farm: farm.addTreeSeed(id, n)));
       case 'bait':
         if (!kBaits.containsKey(id)) return null;
         return p.copyWith(life: p.life.addBait(id, n));
+      case 'agood':
+        if (parseAnimalGoodsKey(id) == null) return null;
+        return p.copyWith(life: p.life.copyWith(farm: farm.addGoods(id, n)));
       case 'fert':
         if (!kFertilizers.containsKey(id)) return null;
         return p.copyWith(
@@ -103,6 +118,7 @@ abstract final class GoodsRules {
       'crop' => parseCropKey(id)?.$1.name ?? id,
       'seed' => kCrops[id]?.seedName ?? id,
       'wseed' => kWeaponSeedNames[id] ?? id,
+      'tseed' => 'Semilla de árbol',
       'bait' => kBaits[id]?.name ?? id,
       'fert' => kFertilizers[id]?.name ?? id,
       _ => id,

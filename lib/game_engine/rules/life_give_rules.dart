@@ -15,6 +15,10 @@ enum LifeGiveBlock { unknown, amount, missing, recipientFull }
 abstract final class LifeGiveRules {
   static const kinds = ['fish', 'crop', 'seed', 'fert', 'craft', 'ore'];
 
+  /// Cooked meals only move through the player stall (player_shop.md
+  /// § 2): giving one is `FarmShopOp.giveMeal`.
+  static const stallKind = 'meal';
+
   static TuningDef get _t => tuning(TuningId.town);
 
   /// The middle preset of the amount selector (1 / [step] / all).
@@ -31,6 +35,7 @@ abstract final class LifeGiveRules {
       'fert' => f.ferts[id] ?? 0,
       'craft' => l.craft(id),
       'ore' => l.ore(id),
+      stallKind => f.mealCount(id),
       _ => 0,
     };
   }
@@ -39,7 +44,8 @@ abstract final class LifeGiveRules {
     final i = cell.indexOf(':');
     if (i <= 0 || i == cell.length - 1) return null;
     final kind = cell.substring(0, i);
-    return kinds.contains(kind) ? (kind, cell.substring(i + 1)) : null;
+    return kinds.contains(kind) || kind == stallKind
+        ? (kind, cell.substring(i + 1)) : null;
   }
 
   /// [p] with [n] (may be negative) more units of [cell].
@@ -64,6 +70,7 @@ abstract final class LifeGiveRules {
       'seed' => l.copyWith(farm: f.copyWith(seeds: plus(f.seeds))),
       'fert' => l.copyWith(farm: f.copyWith(ferts: plus(f.ferts))),
       'craft' => l.copyWith(crafts: plus(l.crafts)),
+      stallKind => l.copyWith(farm: f.copyWith(meals: plus(f.meals))),
       _ => l.copyWith(ores: plus(l.ores)),
     });
   }
@@ -86,7 +93,8 @@ abstract final class LifeGiveRules {
   /// Why [from] cannot give [n] of [cell] to [to] (or `null`).
   static LifeGiveBlock? block(
       PlayerProfile from, PlayerProfile to, String cell, int n) {
-    if (_split(cell) == null) return LifeGiveBlock.unknown;
+    final kind = _split(cell)?.$1;
+    if (kind == null || kind == stallKind) return LifeGiveBlock.unknown;
     if (n < 1) return LifeGiveBlock.amount;
     if (have(from, cell) < n) return LifeGiveBlock.missing;
     final after = _add(to, cell, n);

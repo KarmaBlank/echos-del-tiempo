@@ -638,11 +638,21 @@ class ItemsTab extends StatelessWidget {
         children: [
           for (final it in kItems.values)
             PanelRow(
-              trailing: PanelButton(
-                  s.t('ui.inventory.shop.items.buy', {'price': '₵${it.price}'}),
-                  key: ValueKey('item-${it.key}'),
-                  reason: shop.guards.buyItem(p, it.item),
-                  onPressed: () => shop.controller.buyItem(it.item)),
+              // Stacks hold kMaxItemStack (9), so only ×1 and ×5.
+              trailing: Wrap(spacing: 4, children: [
+                for (final q in const [1, 5])
+                  PanelButton(
+                      s.t('ui.inventory.shop.items.buy_qty',
+                          {'qty': q, 'price': '₵${it.price * q}'}),
+                      key: ValueKey(
+                          q == 1 ? 'item-${it.key}' : 'item-${it.key}-$q'),
+                      reason: shop.guards.buyItem(p, it.item, q),
+                      onPressed: () {
+                        for (var i = 0; i < q; i++) {
+                          shop.controller.buyItem(it.item);
+                        }
+                      }),
+              ]),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

@@ -1,8 +1,13 @@
 import 'dart:math' as math;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/design/design.dart';
+import '../../../combat/presentation/game_sprites.dart';
+import '../../../../game_engine/data/biomes_catalog.dart' show kBiomeBases;
 import '../../../../game_engine/data/construction_catalog.dart';
+import '../../../../game_engine/data/animals_catalog.dart' show animalHomeById;
 import '../../../../game_engine/data/cozy_catalog.dart' show kFarmDecos;
 import '../../../../game_engine/models/game_map.dart';
 import '../../../../game_engine/models/town_build.dart';
@@ -15,7 +20,7 @@ import 'life_icon.dart';
 /// sprite del manifest (`items.vida_casa_1`, vía [LifeIcon]); lagos,
 /// huertas y el faro se dibujan con los pintores del mapa
 /// ([TilePainter], [MapFarmLayer.drawTilled]) escalados a [size].
-class TownPiecePreview extends StatelessWidget {
+class TownPiecePreview extends ConsumerWidget {
   const TownPiecePreview(this.id, {super.key, this.size = 40});
 
   /// Id de la pieza: una de `kConstructions` o [kFaroId].
@@ -23,14 +28,34 @@ class TownPiecePreview extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final def = construction(id);
     final decor = kFarmDecos[id];
-    final Widget child = decor != null
+    final home = animalHomeById(id);
+    final tree = decor?.treeBiome;
+    final Widget child = tree != null
+        // Town trees (cozy_life.md § 3.1): their biome's vegetation.
+        ? DsSpriteIcon(
+            ref
+                .watch(gameSpritesProvider)
+                .valueOrNull
+                ?.vegetation
+                ?.tree(kBiomeBases[tree]!.theme, 0)
+                ?.$1,
+            size: size)
+        : decor != null
         // Farm decorations (cozy_life.md § 2): their map sprite.
         ? LifeIcon(decor.sprite, LifeIconKind.herramienta, size: size)
         : def?.kind == BuildKind.casa
         ? LifeIcon('casa_1', LifeIconKind.herramienta, size: size)
+        // Town kitchen (farming.md § 17): its own house sprite.
+        : def?.kind == BuildKind.cocina
+        ? LifeIcon('cocina', LifeIconKind.herramienta, size: size)
+        : def?.kind == BuildKind.home
+        ? LifeIcon('home_exterior', LifeIconKind.herramienta, size: size)
+        // Coop / barn (animals.md § 3): the house sprite of the manifest.
+        : home != null
+        ? LifeIcon(home.sprite, LifeIconKind.herramienta, size: size)
         : CustomPaint(size: Size.square(size), painter: _PiecePainter(id, def));
     // Never paints outside its box (town_editor.md § 1.2).
     return SizedBox.square(

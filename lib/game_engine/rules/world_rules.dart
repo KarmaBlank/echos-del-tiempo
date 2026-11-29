@@ -4,6 +4,8 @@ import '../models/game_map.dart';
 import '../data/town_layout.dart';
 import '../data/tuning_catalog.dart';
 import 'map_generator.dart';
+import '../data/home_furniture_catalog.dart';
+import 'home_interior_rules.dart';
 import 'shop_interior_rules.dart';
 
 /// Colisión y movimiento en el mapa — puerto de `solidT`, `hit`,
@@ -25,6 +27,7 @@ abstract final class WorldRules {
   static bool isSolid(GameMap map, int tx, int ty,
       {bool gateOpen = false, bool blockVoid = false}) {
     if (!map.contains(tx, ty)) return true;
+    if (map.blocked.contains((tx, ty))) return true;
     final c = map.tileAt(tx, ty);
     return Tile.solidTiles.contains(c) ||
         Tile.entranceZone(c) != null ||
@@ -36,8 +39,11 @@ abstract final class WorldRules {
   /// character box fits there, else the centre of the nearest tile
   /// (ring by ring) where it fits. Used when entering or leaving a
   /// building so nobody lands stuck inside a tree or a wall.
-  static WorldPoint safeLanding(GameMap map, WorldPoint p) {
-    if (!collides(map, p.x, p.y)) return p;
+  static WorldPoint safeLanding(GameMap map, WorldPoint p,
+      {bool gateOpen = false, bool blockVoid = false}) {
+    bool hit(WorldPoint p) => collides(map, p.x, p.y,
+        gateOpen: gateOpen, blockVoid: blockVoid);
+    if (!hit(p)) return p;
     final tx = (p.x / tileSize).floor(), ty = (p.y / tileSize).floor();
     final r = math.max(map.width, map.height);
     for (var d = 1; d <= r; d++) {
@@ -47,7 +53,7 @@ abstract final class WorldRules {
         for (var x = tx - d; x <= tx + d; x++) {
           if ((x - tx).abs() != d && (y - ty).abs() != d) continue;
           final c = WorldPoint(x * tileSize + 8.0, y * tileSize + 8.0);
-          if (collides(map, c.x, c.y)) continue;
+          if (hit(c)) continue;
           final dd = (c.x - p.x) * (c.x - p.x) + (c.y - p.y) * (c.y - p.y);
           if (dd < bd) (bd, best) = (dd, c);
         }
@@ -57,6 +63,62 @@ abstract final class WorldRules {
     return p;
   }
 
+  /// How far (tiles) [dropSpot] looks for a reachable tile.
+  static const dropSearch = 4;
+
+  /// How far (tiles) around the player and the drop [dropSpot] follows a
+  /// detour, so a drop in a wall never walks a whole large map.
+  static const dropDetour = 12;
+
+  /// Where a drop meant for ([x], [y]) lands so that a player at [from]
+  /// can walk to it (loot.md § 4c): there if its tile can be reached,
+  /// else the centre of the nearest reachable tile within [dropSearch]
+  /// tiles. With none near (a closed door in between) it stays, unless
+  /// it would be inside something solid.
+  static WorldPoint dropSpot(
+      GameMap map, double x, double y, WorldPoint from,
+      {bool gateOpen = false}) {
+    bool fits(int tx, int ty) => !collides(
+        map, tx * tileSize + 8.0, ty * tileSize + 8.0,
+        gateOpen: gateOpen, blockVoid: true);
+    final at = WorldPoint(x, y);
+    final gx = (x / tileSize).floor(), gy = (y / tileSize).floor();
+    final w = map.width;
+    final sx = (from.x / tileSize).floor(), sy = (from.y / tileSize).floor();
+    WorldPoint? best;
+    var bd = double.infinity;
+    if (map.contains(sx, sy)) {
+      final x0 = math.min(sx, gx) - dropDetour;
+      final x1 = math.max(sx, gx) + dropDetour;
+      final y0 = math.min(sy, gy) - dropDetour;
+      final y1 = math.max(sy, gy) + dropDetour;
+      final seen = <int>{sy * w + sx};
+      final q = [sy * w + sx];
+      for (var i = 0; i < q.length; i++) {
+        final tx = q[i] % w, ty = q[i] ~/ w;
+        if (fits(tx, ty)) {
+          if (tx == gx && ty == gy) return at;
+          if ((tx - gx).abs() <= dropSearch && (ty - gy).abs() <= dropSearch) {
+            final c = WorldPoint(tx * tileSize + 8.0, ty * tileSize + 8.0);
+            final d = distance(c.x, c.y, x, y);
+            if (d < bd) (bd, best) = (d, c);
+          }
+        }
+        for (final (dx, dy) in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
+          final nx = tx + dx, ny = ty + dy;
+          if (nx < x0 || nx > x1 || ny < y0 || ny > y1) continue;
+          if (!map.contains(nx, ny) || seen.contains(ny * w + nx)) continue;
+          if (!fits(nx, ny)) continue;
+          if (seen.add(ny * w + nx)) q.add(ny * w + nx);
+        }
+      }
+    }
+    if (best != null) return best;
+    return isSolid(map, gx, gy, gateOpen: gateOpen, blockVoid: true)
+        ? safeLanding(map, at, gateOpen: gateOpen, blockVoid: true)
+        : at;
+  }
+
   /// El tile ([tx], [ty]) es vacío.
   static bool isVoid(GameMap map, int tx, int ty) =>
       map.contains(tx, ty) && map.tileAt(tx, ty) == Tile.voidTile;
@@ -64,6 +126,20 @@ abstract final class WorldRules {
   /// El centro del personaje en (x, y) px está sobre el vacío (se cae).
   static bool overVoid(GameMap map, double x, double y) =>
       isVoid(map, (x / tileSize).floor(), (y / tileSize).floor());
+
+  /// The character box at (x, y) px touches a fence cell
+  /// ([GameMap.blocked]; town_editor.md § 5.1). The host checks moves
+  /// with it.
+  static bool hitsFence(GameMap map, double x, double y) {
+    if (map.blocked.isEmpty) return false;
+    for (final (ox, oy) in _probes) {
+      if (map.blocked.contains((((x + ox) / tileSize).floor(),
+          ((y + oy) / tileSize).floor()))) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   /// `hit`: la caja del personaje en (x, y) toca algo sólido.
   static bool collides(GameMap map, double x, double y,
@@ -98,6 +174,11 @@ abstract final class WorldRules {
     final l = math.sqrt(ix * ix + iy * iy);
     if (l == 0) return WorldPoint(x, y);
     final v = playerSpeed * speedMult * dt;
+    // Already inside something solid (a fence placed on top of the
+    // player): walk out freely instead of freezing.
+    if (collides(map, x, y, gateOpen: gateOpen)) {
+      return WorldPoint(x + ix / l * v, y + iy / l * v);
+    }
     return move(map, x, y, ix / l * v, iy / l * v,
         gateOpen: gateOpen);
   }
@@ -134,6 +215,19 @@ abstract final class WorldRules {
           ? null
           : TownSpot.stall;
     }
+    // Inside the player house (player_house.md § 3): beds and the door.
+    if (HomeInteriorRules.isHome(map?.place)) {
+      if (HomeInteriorRules.nearDoor(x, y)) return TownSpot.home;
+      final l = HomeInteriorRules.layoutOfMap(map);
+      return switch (furniture(
+          HomeInteriorRules.pieceNear(l, x, y)?.id ?? '')?.kind) {
+        FurnitureKind.bed => TownSpot.bed,
+        FurnitureKind.chest => TownSpot.homeStash,
+        FurnitureKind.kitchen => TownSpot.homeKitchen,
+        FurnitureKind.rack => TownSpot.homeRack,
+        _ => null,
+      };
+    }
     // Exterior de bioma: sin los lugares del pueblo.
     if (map?.place == null) {
       for (final l in map?.townMarks ?? TownLayout.landmarks) {
@@ -141,14 +235,10 @@ abstract final class WorldRules {
         if (d < bd) (bd, best) = (d, l.spot);
       }
     }
-    // Camino del borde sur: mapa de viaje (overworld_biomes.md § 1).
-    if (map != null && map.lobby) {
-      final tx = (x / tileSize).floor(), ty = (y / tileSize).floor();
-      if (ty >= map.height - 2 &&
-          map.contains(tx, ty) &&
-          map.tileAt(tx, ty) == Tile.path) {
-        return TownSpot.travel;
-      }
+    // Salida del borde sur: mapa de viaje (overworld_biomes.md § 1).
+    if (map != null &&
+        isTravelTile(map, (x / tileSize).floor(), (y / tileSize).floor())) {
+      return TownSpot.travel;
     }
     if (map == null) {
       for (final (fx, fy) in TownLayout.fishingSpots) {
@@ -169,6 +259,7 @@ abstract final class WorldRules {
           Tile.sign => TownSpot.sign,
           Tile.forage || Tile.forageUsed => TownSpot.forage,
           Tile.mineEntrance => TownSpot.mine,
+          Tile.homeDoor => TownSpot.home,
           Tile.stairsUp when map.lobby => TownSpot.mine,
           Tile.ore || Tile.oreUsed => TownSpot.ore,
           _ => null,
@@ -179,6 +270,18 @@ abstract final class WorldRules {
       }
     }
     return best;
+  }
+
+  /// Whether map tile ([tx], [ty]) is the south exit of a lobby map, where
+  /// E opens the travel map: in a biome, its path; in the town, the gap
+  /// in the trees (there may be no path).
+  static bool isTravelTile(GameMap map, int tx, int ty) {
+    if (!map.lobby || ty < map.height - 2 || !map.contains(tx, ty)) {
+      return false;
+    }
+    if (map.place != null) return map.tileAt(tx, ty) == Tile.path;
+    return Tile.isWalkable(map.tileAt(tx, ty)) &&
+        Tile.isWalkable(map.tileAt(tx, map.height - 1));
   }
 
   /// Distancia a la que la UI ofrece activar un sello (`nearSeal`). El

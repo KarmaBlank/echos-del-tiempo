@@ -137,6 +137,7 @@ class OverworldOverlay {
         OverworldMarkKind.mine => MapMark.mine,
         OverworldMarkKind.dock => MapMark.dock,
         OverworldMarkKind.resident => MapMark.resident,
+        OverworldMarkKind.rumor => MapMark.rumor,
       });
 }
 
@@ -455,6 +456,15 @@ class _MinimapPainter extends CustomPainter {
               Rect.fromLTWH(x * cell, y * cell, cell, cell), p);
         }
       }
+      // Miners of this level, where they are drawn (§ 1.11). Your own:
+      // bigger, with an outline (shape, not only colour).
+      for (final m in s.town.mine(map.place!).miners) {
+        final pos = MineWorkRules.minerPos(m, w.time);
+        final mx = (pos.x + 0.5) * _ts, my = (pos.y + 0.5) * _ts;
+        final own = who != null && m.owner == who;
+        if (own) dot(mx, my, MapPalette.mark(MapMark.outline), 4);
+        dot(mx, my, MapPalette.mark(MapMark.miner), own ? 3 : 2);
+      }
     }
 
     if (ow != null) _overworldMarks(canvas, p, ow, dk, dot);
@@ -584,10 +594,20 @@ class _MinimapPainter extends CustomPainter {
       canvas.drawRect(r.inflate(f), p);
       p.color = m.kind == OverworldMarkKind.echo
           ? MapPalette.mark(MapMark.echo)
-          : (ow.entranceOpen?.call(m.zone ?? -1) ?? true)
-              ? zoneColor(m.zone ?? 0)
-              : kLockedZoneColor;
+          : m.kind == OverworldMarkKind.rumor
+              ? MapPalette.mark(MapMark.rumor)
+              : (ow.entranceOpen?.call(m.zone ?? -1) ?? true)
+                  ? zoneColor(m.zone ?? 0)
+                  : kLockedZoneColor;
       canvas.drawRect(r, p);
+      if (m.kind != OverworldMarkKind.rumor) continue;
+      // A "!" in the square.
+      final u = r.width / 6;
+      p.color = MapPalette.mark(MapMark.outline);
+      canvas.drawRect(
+          Rect.fromLTWH(r.left + u * 2.5, r.top + u * 0.7, u, u * 2.8), p);
+      canvas.drawRect(
+          Rect.fromLTWH(r.left + u * 2.5, r.top + u * 4.2, u, u), p);
     }
   }
 

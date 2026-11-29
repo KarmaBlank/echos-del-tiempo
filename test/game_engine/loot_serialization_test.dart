@@ -141,7 +141,8 @@ void main() {
       expect(p.itemByUid('c#2')!.rarity, Rarity.epico,
           reason: 'legendario sin único válido');
       expect(p.equippedUid, 'c#2', reason: 'la inicial (Bronce)');
-      expect(p.material(CraftMaterial.esquirla), 99);
+      // Kept: the host sends what is over 99 to the stash (loot.md 14.2).
+      expect(p.material(CraftMaterial.esquirla), 500);
     });
   });
 

@@ -11,6 +11,7 @@ import '../../../../game_engine/rules/reflection_rules.dart';
 import 'map_themes.dart';
 import 'region_light_layer.dart';
 import 'tile_cache.dart';
+import 'tile_painter.dart';
 
 /// One actor to reflect: foot (px), moving, and how to draw it on any
 /// canvas (the same code that draws it on the map).
@@ -60,6 +61,9 @@ class WaterReflectionLayer {
   /// Water runs of the window: (y, x0, x1 exclusive, kind) in tiles.
   final _runs = <int>[];
   ui.Image? _shore;
+
+  /// Dock planks of the window (px): no reflection lands on them (§ 1.6).
+  final _planks = <Rect>[];
 
   // --- per-frame buffers ---
   final _xf = <WaterKind, Float32List>{};
@@ -147,7 +151,7 @@ class WaterReflectionLayer {
     final x1 = math.min(map.width, al((view.right / ts).ceil() + _margin) + _align);
     final y1 =
         math.min(map.height, al((view.bottom / ts).ceil() + _margin) + _align);
-    final key = (map, x0, y0, x1, y1, lampsKey, rows);
+    final key = (map, x0, y0, x1, y1, lampsKey, rows, tiles.tiles.season);
     if (key == _key) return _runs.isNotEmpty;
     _key = key;
     windowBuilds++;
@@ -159,12 +163,16 @@ class WaterReflectionLayer {
     _wh = math.max(0, y1 - y0);
     _kind = Uint8List(_ww * _wh);
     _runs.clear();
+    _planks.clear();
     var any = false;
     for (var y = y0; y < y1; y++) {
       final row = map.rows[y];
       for (var x = x0; x < x1; x++) {
         final ch = row[x];
-        if (ch != Tile.water && ch != Tile.fishing) continue;
+        if (!ReflectionRules.isWater(ch)) continue;
+        if (ch == Tile.fishing) {
+          _planks.add(TilePainter.dockPlanks.shift(Offset(x * ts, y * ts)));
+        }
         final k = ReflectionRules.kindOf(ch, map.theme, roofed: roofed(x, y));
         _kind[(y - y0) * _ww + x - x0] = k.index;
         any = true;
@@ -214,7 +222,7 @@ class WaterReflectionLayer {
         // Only the first water tile of a column run has a shore above.
         if (!map.contains(x, y - 1)) continue;
         final above = map.tileAt(x, y - 1);
-        if (above == Tile.water || above == Tile.fishing) continue;
+        if (ReflectionRules.isWater(above)) continue;
         final line = y * ts;
         c
           ..save()
@@ -238,12 +246,7 @@ class WaterReflectionLayer {
             final sx = x + dx, sy = y - row;
             if (!map.contains(sx, sy)) continue;
             final ch = map.tileAt(sx, sy);
-            if (ch == Tile.water ||
-                ch == Tile.fishing ||
-                ch == Tile.lava ||
-                _plain.contains(ch)) {
-              continue;
-            }
+            if (!ReflectionRules.mirrorsAsProp(ch, _plain)) continue;
             if (sy == y - 1) debugShoreProps.add((sx, sy));
             tiles.tiles.noGround = true;
             tiles.drawTileAt(c, map, sx, sy);
@@ -292,6 +295,15 @@ class WaterReflectionLayer {
     _fill.color = water.withValues(alpha: ReflectionRules.fadeBlend[2]);
     c.drawRect(Rect.fromLTWH(x, line + f2, w, math.max(0, len - f2)), _fill);
     _fill.blendMode = BlendMode.srcOver;
+  }
+
+  /// Leaves the dock planks in [view] out of what is drawn next on [c]
+  /// (§ 1.6). Pair with a save / restore.
+  void _clipPlanks(Canvas c, Rect view) {
+    for (final p in _planks) {
+      if (!p.overlaps(view)) continue;
+      c.clipRect(p, clipOp: ui.ClipOp.difference, doAntiAlias: false);
+    }
   }
 
   /// The reflection pass (§ 4): under the actors. [t] in seconds (0 with
@@ -457,6 +469,8 @@ class WaterReflectionLayer {
           water.withValues(alpha: tint.clamp(0.0, 1.0)), BlendMode.srcATop);
     }
     _atlas.colorFilter = _tintFilter;
+    c.save();
+    _clipPlanks(c, view);
     for (final kind in const [
       WaterKind.clear,
       WaterKind.murky,
@@ -476,6 +490,7 @@ class WaterReflectionLayer {
       ..colorFilter = null;
     img.dispose();
     _wakeFoam(c, movers, t);
+    c.restore();
   }
 
   void _strip(WaterKind k, double x0, double x1, int y, int sh, int dx,
@@ -594,6 +609,14 @@ class WaterReflectionLayer {
     required double darkness,
   }) {
     if (level == ReflectionLevel.off || _runs.isEmpty || _key == null) return;
+    c.save();
+    _clipPlanks(c, view);
+    _lights(c, view, lights, t, darkness);
+    c.restore();
+  }
+
+  void _lights(Canvas c, Rect view, List<ReflectedLight> lights, double t,
+      double darkness) {
     final r = kTuning[TuningId.regions]!;
     final len = r.i('reflGlowLen');
     final alpha = r.d('reflGlowAlpha');

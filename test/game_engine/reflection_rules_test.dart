@@ -14,6 +14,9 @@ void main() {
         WaterKind.none);
     expect(ReflectionRules.kindOf(Tile.water, 'pradera', roofed: false),
         WaterKind.clear);
+    expect(ReflectionRules.kindOf(Tile.water, 'bosque', roofed: false),
+        WaterKind.murky);
+    // Dock water is lake water; the layer clips out its planks.
     expect(ReflectionRules.kindOf(Tile.fishing, 'bosque', roofed: false),
         WaterKind.murky);
     expect(ReflectionRules.kindOf(Tile.water, 'pradera', roofed: true),

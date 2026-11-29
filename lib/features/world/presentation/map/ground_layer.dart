@@ -4,15 +4,17 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../game_engine/models/game_map.dart';
+import '../../../../game_engine/rules/biome_regions.dart';
 import '../../../../game_engine/rules/weather_rules.dart';
 import 'map_themes.dart';
 
-/// Seasonal and weather marks on the ground (weather_seasons.md § 6.3):
-/// frost / snow in winter, puddles while it rains, leaves in autumn and
-/// flowers in spring, over the same base tiles. Only in the town and the
+/// Seasonal and weather marks on the ground (weather_seasons.md § 5):
+/// flowers, straw, fallen leaves or frost over the season's own ground
+/// colours, and puddles on top while it rains. Only in the town and the
 /// outdoor biome lobbies whose climate turns them on; never in dungeons,
-/// caves or on hot ground. Cheap: one tint rect plus a few colored
-/// points per visible ground tile, written into buffers allocated once.
+/// caves or on hot ground. Cheap: a few coloured points per visible
+/// ground tile, written into buffers allocated once (one layer per mark
+/// drawn in a frame).
 class MapGroundLayer {
   static const ts = 16.0;
 
@@ -31,21 +33,37 @@ class MapGroundLayer {
     ..strokeCap = StrokeCap.square;
   static final _tint = Paint()..isAntiAlias = false;
 
-  /// Which overlay applies now (`null` = none), from the biome's climate,
-  /// the season and the weather on screen.
-  static GroundMark? markFor(
-      {required bool lobby,
-      required String? place,
-      required Season season,
-      required Weather weather}) {
+  /// The season that shows in [place] (`null` = none), from its climate.
+  static Season? seasonFor(
+      {required bool lobby, required String? place, required Season season}) {
     if (!lobby) return null;
     final fx = climateOf(place).groundShown;
-    if (weather.wet && fx.puddles) return GroundMark.puddles;
-    if (season == Season.winter && fx.snow) return GroundMark.snow;
-    if (season == Season.autumn && fx.leaves) return GroundMark.leaves;
-    if (season == Season.spring && fx.flowers) return GroundMark.flowers;
-    return null;
+    final shown = switch (season) {
+      Season.spring => fx.flowers,
+      Season.summer => fx.flowers || fx.leaves || fx.snow,
+      Season.autumn => fx.leaves,
+      Season.winter => fx.snow,
+    };
+    return shown ? season : null;
   }
+
+  /// What [season] leaves on the ground.
+  static GroundMark? seasonMark(Season? season) => switch (season) {
+        null => null,
+        Season.spring => GroundMark.flowers,
+        Season.summer => GroundMark.straw,
+        Season.autumn => GroundMark.leaves,
+        Season.winter => GroundMark.snow,
+      };
+
+  /// Puddles while it rains, on top of the season.
+  static GroundMark? wetMark(
+          {required bool lobby,
+          required String? place,
+          required Weather weather}) =>
+      lobby && weather.wet && climateOf(place).groundShown.puddles
+          ? GroundMark.puddles
+          : null;
 
   static bool _ground(String t) =>
       t == Tile.grass || t == Tile.floor || t == Tile.path;
@@ -72,17 +90,21 @@ class MapGroundLayer {
     }
 
     final (every, pa, pb) = switch (mark) {
-      GroundMark.snow => (2, 3, 0),
+      GroundMark.snow => (1, 2, 2),
       GroundMark.puddles => (9, 4, 0),
-      GroundMark.leaves => (4, 1, 1),
-      GroundMark.flowers => (6, 1, 1),
+      GroundMark.leaves => (1, 2, 1),
+      GroundMark.flowers => (2, 2, 2),
+      GroundMark.straw => (1, 2, 1),
     };
+    // Nothing falls inside a region's roofed caves.
+    final lay = biomeLayout(map.place);
     for (var ty = y0; ty <= y1; ty++) {
       final row = map.rows[ty];
       for (var tx = x0; tx <= x1; tx++) {
         if (!_ground(row[tx])) continue;
         final h = _hash(tx, ty);
         if (h % every != 0) continue;
+        if (lay != null && lay.isIndoor(tx, ty)) continue;
         final bx = tx * ts, by = ty * ts;
         for (var k = 0; k < pa && na < capA; k++) {
           final hk = h >> (4 + k * 5);
@@ -109,15 +131,23 @@ class MapGroundLayer {
   void draw(Canvas c, GameMap map, Rect view, GroundMark? mark) {
     if (mark == null) return;
     final (tint, ca, cb) = switch (mark) {
-      GroundMark.snow => (GroundPalette.snowTint, GroundPalette.frost, GroundPalette.frost),
+      GroundMark.snow => (null, GroundPalette.frost, GroundPalette.frostShade),
       GroundMark.puddles => (GroundPalette.wetTint, GroundPalette.puddle, GroundPalette.puddle),
       GroundMark.leaves => (null, GroundPalette.leaf, GroundPalette.leafDark),
       GroundMark.flowers => (null, GroundPalette.petal, GroundPalette.petalAlt),
+      GroundMark.straw => (null, GroundPalette.straw, GroundPalette.strawDark),
     };
     if (tint != null) {
       _tint.color = tint;
       c.drawRect(view, _tint);
     }
+    // Leaves and flowers read from afar: two pixels.
+    final w = switch (mark) {
+      GroundMark.leaves || GroundMark.flowers => 2.0,
+      _ => 1.0,
+    };
+    _pa.strokeWidth = w;
+    _pb.strokeWidth = w;
     final (na, nb) = fill(map, view, mark, _a, _b);
     if (na > 0) {
       if (na != _na || _va == null) {
@@ -138,4 +168,4 @@ class MapGroundLayer {
   }
 }
 
-enum GroundMark { snow, puddles, leaves, flowers }
+enum GroundMark { snow, puddles, leaves, flowers, straw }

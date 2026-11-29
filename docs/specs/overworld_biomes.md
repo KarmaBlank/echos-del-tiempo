@@ -13,9 +13,10 @@ Bosque, peces y semillas), `lib/game_engine/rules/biome_rules.dart`
 
 ## 1. Mapa de viaje
 
-- Se abre con E en el **camino del borde sur** (las dos últimas filas,
-  sobre tile de camino) del pueblo y de cada exterior, o con MAPA DE
-  VIAJE en la fuente rúnica (por si una ampliación tapa el camino).
+- Se abre con E en la **salida del borde sur** (las dos últimas filas):
+  en el pueblo, el claro entre los árboles, sin camino (town_editor.md
+  § 4.1); en cada exterior, el tile de camino. También con MAPA DE VIAJE
+  en la fuente rúnica.
 - Lista los lugares de `kBiomes`, en orden: PUEBLO, BOSQUE, RUINAS,
   CAVERNAS, GRIETA y ABISMO (v0.29.0). Un bioma todavía cerrado muestra el
   botón gris "ZONA N" con el tooltip "Se abre al llegar a la zona N".
@@ -189,6 +190,12 @@ beneficio que daría en el pueblo y sus semillas en la grilla de oficios
   anfitrión acepta una semilla que el agropecuario no vende solo si el
   grupo está en el bioma de quien la vende (`BiomeRules.vendorPrice`).
   Sin cambio de red.
+- **Compra rápida**: en AGROPECUARIO, los insumos (semillas, cebos,
+  abonos, antorchas, bombas y aceite) se compran de a ×1, ×5 y ×10,
+  cada botón con su total; gris si no alcanza el oro o el lugar. En la
+  tienda del habitante, ×1/×5/×10 eligen la cantidad. Las pociones
+  (tope 9) van de a ×1 y ×5. El anfitrión rechaza, sin cobrar, los
+  insumos de mina que pasarían `stackCap`.
 
 #### 9.1.1 Mercancía según el oficio
 
@@ -432,11 +439,14 @@ ver roles.md § 9.
   `resRequestRep` (2) de relación y se le pasa el descontento.
 - Ignorado `resUnhappyDays` (4) días: "descontento", el beneficio baja un
   nivel (nunca debajo de la base). Nunca se va.
-- Subir la casa (CASA → INVERTIR): `resHouseGold` × nivel de oro,
+- Subir la casa, en dos lugares con la misma acción y las mismas
+  reglas: la ficha del habitante (CASA → SUBIR NIVEL) y EDITAR PUEBLO
+  (clic en cualquier casa habitada: costo y SUBIR NIVEL). El botón
+  gris muestra en el tooltip qué falta. Costo: `resHouseGold` × nivel de oro,
   `resHouseMat` × nivel tablas y `resHouseLoot` × nivel del primer
   producto silvestre de su bioma. Cumple el pedido de casa. Sprite por
   nivel (`items.vida_casa_<n>`).
-- Los demás pedidos (camino: la casa tiene camino a la plaza; faro,
+- Los demás pedidos (camino: se llega a pie de la plaza a la casa; faro,
   huerta, lago: a menos de `resNearTiles` de la casa) se marcan con
   CUMPLIDO cuando ya están.
 - Tienda: la semilla común siempre; la rara en su bioma o desde el nivel

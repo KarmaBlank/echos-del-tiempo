@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:echos_del_tiempo/features/characters/data/account_repository.dart';
 import 'package:echos_del_tiempo/features/characters/data/account_store.dart';
 import 'package:echos_del_tiempo/features/characters/domain/account.dart';
@@ -7,6 +9,7 @@ import 'package:echos_del_tiempo/game_engine/models/game_session.dart';
 import 'package:echos_del_tiempo/game_engine/models/item.dart';
 import 'package:echos_del_tiempo/game_engine/models/loot.dart';
 import 'package:echos_del_tiempo/game_engine/models/player_profile.dart';
+import 'package:echos_del_tiempo/game_engine/rules/goods_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/inventory_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/loot_rules.dart';
 import 'package:echos_del_tiempo/netcode/contracts/net_session.dart';
@@ -110,14 +113,30 @@ void main() {
     // Lo que Mia soltó (compartido) y nadie levantó vuelve a ella.
     s.ground.add(GroundLoot(
         id: gid++, drop: sword(Rarity.raro), x: 0, y: 0, byId: ids[2]));
+    // Ore on the floor (goods) also comes back, to the bag.
+    final ore = GoodsRules.ore('ore_copper', 2);
+    final want = <String>[];
+    for (final id in ids) {
+      want.add(jsonEncode(
+          GoodsRules.give(s.players[id]!.profile, ore)!.life.toJson()));
+      s.ground.add(GroundLoot(id: gid++, drop: ore, x: 0, y: 0, ownerId: id));
+    }
     await tick();
-    expect(host.session!.ground, hasLength(7));
+    expect(host.session!.ground, hasLength(10));
     // v0.20.22: volver al pueblo manda el piso al Loot perdido; lo que
     // sigue recuperándose al alijo es lo propio al salir de la sala.
     for (final c in all) {
       c.dispose();
     }
     await pumpEventQueue();
+
+    for (final (i, name) in ['Ana', 'Leo', 'Mia'].indexed) {
+      final account = await AccountRepository(stores[i]).load();
+      final saved = account.characters
+          .firstWhere((c) => c.profile.name == name)
+          .profile;
+      expect(jsonEncode(saved.life.toJson()), want[i], reason: name);
+    }
 
     // Recargado desde el JSON guardado (como en disco).
     for (final (i, want) in [(0, 3), (1, 3), (2, 1)]) {

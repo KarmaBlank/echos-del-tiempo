@@ -74,11 +74,12 @@ class ForageAction extends SessionAction {
 }
 
 /// What a [CozyAction] does (cozy_life.md, protocol 91).
-enum CozyOp { search, raftDeco, compost }
+/// Append only (travels by index); `chop` / `buyAxe`: protocol 111.
+enum CozyOp { search, raftDeco, compost, chop, buyAxe }
 
 /// `cozy` (protocol 91, cozy_life.md): search the tree at ([x], [y]) of
 /// the biome exterior, buy / toggle raft decoration [id] or prepare the
-/// compost recipe [id].
+/// compost recipe [id]; cut what stands at ([x], [y]) or buy the axe.
 class CozyAction extends SessionAction {
   final CozyOp op;
   final String? id;
@@ -125,7 +126,8 @@ enum MineOp {
   hire,
   fire,
 
-  /// In town: unload the cart of mine level [id].
+  /// In town: unload the parked cart of mine level [id]. In that level,
+  /// next to its station: take what its cart has so far.
   unload,
 
   /// In town: buy [n] of [id] (trader), craft [id] with ore [mat]
@@ -147,7 +149,18 @@ class MineAction extends SessionAction {
 }
 
 /// Smithing operation (mining_smithing.md § 3–5).
-enum SmithOp { smelt, forge, brann, fishForge, forgeParts, fishSplit }
+enum SmithOp {
+  smelt,
+  forge,
+  brann,
+  fishForge,
+  forgeParts,
+  fishSplit,
+
+  /// Protocol 101 (animals.md § 10): Brann forges the legendary animal
+  /// product [SmithAction.material] into a unique weapon.
+  animalForge
+}
 
 /// `smith` (protocol 69): [SmithOp.smelt] smelts [n] ingots from the ore
 /// [material]; [SmithOp.forge] / [SmithOp.brann] forge [base] with the
@@ -810,6 +823,29 @@ class RaftAction extends SessionAction {
 }
 
 /// `wisp`: prender / apagar la Llama errante (lighting.md § 3.1.1).
+/// `sleep`: get into (or out of) a bed of the player house
+/// (player_house.md § 3). The host skips the time once every human is in
+/// bed.
+class SleepAction extends SessionAction {
+  final bool on;
+  const SleepAction(this.on);
+}
+
+/// What `HomeEditAction` does (player_house.md § 8).
+enum HomeOp { place, move, remove, surface, paint, rack }
+
+/// `hEd`: EDITAR CASA on the sender's own house layout (player_house.md
+/// § 8). [id]: furniture or surface id; [uid]: the piece; [x], [y]: the
+/// tile; [n]: the paint; [weapons]: what a rack shows.
+class HomeEditAction extends SessionAction {
+  final HomeOp op;
+  final String? id;
+  final int? uid, x, y, n;
+  final List<String> weapons;
+  const HomeEditAction(this.op,
+      {this.id, this.uid, this.x, this.y, this.n, this.weapons = const []});
+}
+
 class WispAction extends SessionAction {
   final bool on;
   const WispAction(this.on);
@@ -838,7 +874,9 @@ class BuyRodAction extends SessionAction {
 // ---- Cultivo, pueblo y oficios (v0.23.0, protocolo 44; farming.md § 10) ----
 
 /// Labor sobre un tile de la huerta.
-enum FarmOp { till, plant, water, fert, harvest }
+/// [clear] (protocol 113, farming.md § 2.7): the hoe empties one planted
+/// plot; `seed` is the crop the player saw there.
+enum FarmOp { till, plant, water, fert, harvest, clear }
 
 /// `farm`: una labor en el tile ([tx], [ty]); [seed] al plantar.
 class FarmTileAction extends SessionAction {
@@ -872,7 +910,19 @@ enum FarmShopOp {
   // key [id] to the player [FarmShopAction.to], or cook recipe [id] at
   // quality [n] as a feast for everyone in town.
   giveMeal,
-  feast
+  feast,
+  // Farm animals (animals.md § 2, protocol 99): buy [n] hay bales, a
+  // ranch tool [id], chop [n] of the crop key [id] into hay, sell the
+  // animal product key [id] (`null` = all of them).
+  buyHay,
+  buyRanchTool,
+  makeHay,
+  sellGoods,
+  // Protocol 101 (animals.md § 11): [n] of the animal product key [id]
+  // through its workshop machine (cheese / mayonnaise, same quality).
+  processGoods,
+  // Protocol 113 (farming.md § 19.4): sell [n] of the meal key [id].
+  sellMeal
 }
 
 /// `farmShop`: [id] = cultivo, herramienta o clave de cosecha.
@@ -945,7 +995,23 @@ enum TownOp {
 
   /// Protocol 80 (roles.md § 9): claim milestone [TownAction.n] of the
   /// resident [TownAction.id] (chest, materials, meal, weapon, Eco...).
-  claimMilestone
+  claimMilestone,
+
+  /// Protocol 99 (animals.md § 4): buy the species [TownAction.id] (goes
+  /// to the first home with room); feed / pet / collect the animal
+  /// [TownAction.n] of the coop or barn [TownAction.target]; put the
+  /// bag's hay into the store of [TownAction.target].
+  buyAnimal,
+  animalFeed,
+  animalPet,
+  animalCollect,
+  depositHay,
+
+  /// Protocol 113 (town_editor.md § 4.6): paint one tile of hand-drawn
+  /// path of material [TownAction.id] on map tile ([TownAction.x],
+  /// [TownAction.y]) / erase the hand-drawn path there.
+  paintPath,
+  erasePath
 }
 
 /// `town` (town_editor.md § 8): [id] = lado al ampliar (`n`/`s`/`e`/`o`),

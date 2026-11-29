@@ -260,6 +260,49 @@ class MineLayer {
     _drawParticles(c, (_) => null, (s, x, y, col, size) {}, t);
   }
 
+  /// Steps walked (two per tile) while miner [m] moves to its tile, or
+  /// `null` when it stands or digs. From its position, so every client
+  /// draws the same step and the feet never slide.
+  static double? minerGait(
+      MinerState m, ({double x, double y, bool work}) pos) {
+    if (pos.work || (m.fx == m.x && m.fy == m.y)) return null;
+    return ((pos.x - m.fx).abs() + (pos.y - m.fy).abs()) * 2;
+  }
+
+  /// Procedural walk of a one-frame sprite standing at ([x], [bottom]):
+  /// each half of its legs lifts in turn and the body bobs one pixel
+  /// (mining_smithing.md § 1.7). [phase] `null` = standing still.
+  static void drawWalker(Canvas c, ui.Image im, double x, double bottom,
+      {double? phase, bool left = false}) {
+    final w = im.width.toDouble(), h = im.height.toDouble();
+    final p = Paint()..filterQuality = FilterQuality.none;
+    c.save();
+    c.translate(x, bottom);
+    if (left) c.scale(-1, 1);
+    if (phase == null) {
+      c.drawImageRect(im, Rect.fromLTWH(0, 0, w, h),
+          Rect.fromLTWH(-w / 2, -h, w, h), p);
+    } else {
+      final legs = (h * 0.25).roundToDouble();
+      final half = (w / 2).floorToDouble();
+      final swing = math.sin(phase * math.pi);
+      final lift = (swing.abs() * 2).roundToDouble();
+      final bob = swing.abs() > 0.5 ? 1.0 : 0.0;
+      final first = phase.floor().isEven;
+      void leg(double sx, double sw, double up) => c.drawImageRect(
+          im,
+          Rect.fromLTWH(sx, h - legs, sw, legs),
+          Rect.fromLTWH(sx - w / 2, -legs - up, sw, legs),
+          p);
+      leg(0, half, first ? lift : 0);
+      leg(half, w - half, first ? 0 : lift);
+      // The body last, one row lower, so the bob never opens a gap.
+      c.drawImageRect(im, Rect.fromLTWH(0, 0, w, h - legs),
+          Rect.fromLTWH(-w / 2, -h - bob, w, h - legs + bob), p);
+    }
+    c.restore();
+  }
+
   /// The mine level: station and cart, miners, cracks, bombs, particles,
   /// pops. [cracks]: tile index → hits dealt (local prediction).
   /// [swing]: the local player's swing (target tile, ms since the last
@@ -270,6 +313,7 @@ class MineLayer {
     MineLevel lvl,
     MineLevelState st,
     double t, {
+    required double time,
     required Map<int, int> cracks,
     required (double, double)? Function(String id) playerAt,
     required ui.Image? minerSprite,
@@ -305,17 +349,17 @@ class MineLayer {
     // The rails are floor tiles (drawTrack), under the actors.
     // Miners at work.
     for (final m in st.miners) {
-      final mx = (m.x + 0.5) * ts, my = (m.y + 1) * ts;
+      // Same smooth walk as every helper (HelperMotion), from the host.
+      final pos = MineWorkRules.minerPos(m, time);
+      final mx = (pos.x + 0.5) * ts, my = (pos.y + 1) * ts;
       if (minerSprite != null) {
-        final w = minerSprite.width.toDouble(),
-            h = minerSprite.height.toDouble();
-        c.drawImageRect(minerSprite, Rect.fromLTWH(0, 0, w, h),
-            Rect.fromLTWH(mx - w / 2, my - h, w, h), Paint());
+        drawWalker(c, minerSprite, mx, my,
+            phase: minerGait(m, pos), left: m.x < m.fx);
       } else {
         _rect(c, MinePalette.timber, mx - 3, my - 10, 6, 10);
       }
-      // Pick going up and down.
-      final a = math.sin(t / 120 + m.x) * 0.8;
+      // The pick is held steady while walking; only the dig swings it.
+      final a = pos.work ? math.sin(t / 120 + m.x) * 0.8 : -0.4;
       _pick(c, mx + 4, my - 8, a);
     }
     // Cracks (with the impact shake on the tile just hit).

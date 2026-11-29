@@ -1,0 +1,223 @@
+import 'package:echos_del_tiempo/game_engine/data/biomes_catalog.dart';
+import 'package:echos_del_tiempo/game_engine/data/mine_catalog.dart';
+import 'package:echos_del_tiempo/game_engine/models/session_action.dart';
+import 'package:echos_del_tiempo/game_engine/rules/mine_work_rules.dart';
+import 'package:echos_del_tiempo/game_engine/rules/mining_rules.dart';
+import 'package:echos_del_tiempo/game_engine/rules/world_engine.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'session_test_helpers.dart';
+
+/// Crews (docs/specs/mining_smithing.md § 1.7): limit per player, bag,
+/// level changes.
+void main() {
+  final step = MiningRules.t.d('minerStepSec');
+  final max = MiningRules.t.i('minerMax');
+  String at(int l) => MiningRules.placeOf(kBosque, 0, l);
+  MineLevel lvl(int l) => MiningRules.level(at(l), worldId: 'w1')!;
+
+  /// Level [l] with every vein already mined, except [keep].
+  MineLevelState emptied(int l, {bool station = true, int keep = 0}) {
+    final v = [
+      for (var y = 0; y < lvl(l).height; y++)
+        for (var x = 0; x < lvl(l).width; x++)
+          if (MineTile.veins.contains(lvl(l).rows[y][x])) lvl(l).idx(x, y)
+    ];
+    return MineLevelState(
+        station: station, dug: v.take(v.length - keep).toSet());
+  }
+
+  MinerState miner(int l, {int id = 1, Map<String, int> bag = const {}}) {
+    final (x, y) = MineWorkRules.minerSpawn(lvl(l));
+    return MinerState(x, y, id: id, owner: 'Ana', tier: 4, bag: bag);
+  }
+
+  test('el minero lleva la bolsa llena a la vagoneta de su nivel', () {
+    var st = MineLevelState(station: true, miners: [miner(0)]);
+    var carried = 0;
+    for (var i = 1; i < 2000 && st.cart.total == 0; i++) {
+      carried = st.miners.single.bagTotal;
+      st = MineWorkRules.minerStep(lvl(0), st, i * step, () => 0.5);
+    }
+    expect(carried, greaterThanOrEqualTo(MiningRules.t.i('minerBag')));
+    expect(st.cart.total, carried, reason: 'nothing is lost on the way');
+    expect(st.miners.single.bag, isEmpty);
+    final m = st.miners.single;
+    expect(
+        (m.x - lvl(0).station.$1).abs() + (m.y - lvl(0).station.$2).abs(),
+        lessThanOrEqualTo(MineWorkRules.kMinerDropTiles));
+  });
+
+  test('con la vagoneta afuera espera con la bolsa y sigue al volver', () {
+    var st = MineLevelState(
+        station: true,
+        cart: const MineCart(phase: CartPhase.town),
+        miners: [miner(0, bag: const {'ore_copper': 50})]);
+    for (var i = 1; i < 10; i++) {
+      st = MineWorkRules.minerStep(lvl(0), st, i * step, () => 0.5);
+    }
+    expect(st.miners.single.bagTotal, 50);
+    st = st.copyWith(cart: const MineCart());
+    st = MineWorkRules.minerStep(lvl(0), st, 20, () => 0.5);
+    expect(st.miners.single.bag, isEmpty);
+    expect(st.cart.total, 50);
+    expect(st.cart.phase, CartPhase.toTown);
+    // What lands in a cart rolling back is still there when it arrives.
+    final back = MineWorkRules.cartTick(
+        const MineCart(phase: CartPhase.back, load: {'ore_copper': 4}), 9999);
+    expect((back.phase, back.total), (CartPhase.mine, 4));
+  });
+
+  test('sin vetas: vacía, saltea niveles sin estación y vuelve arriba', () {
+    var mines = {
+      at(0): emptied(0).copyWith(miners: [
+        miner(0, bag: const {'ore_copper': 3})
+      ]),
+      at(1): const MineLevelState(),
+      at(2): const MineLevelState(station: true),
+    };
+    final rest = <int, double>{};
+    var now = 0.0;
+    void run(int n) {
+      for (var i = 0; i < n; i++) {
+        now += step;
+        mines = MineWorkRules.crewStep(mines, now, () => 0.5,
+            worldId: 'w1', rest: rest);
+      }
+    }
+
+    run(5);
+    expect(MineWorkRules.find(mines, 1), (at(2), 0));
+    expect(mines[at(0)]!.cart.total, 3, reason: 'left in its own level');
+    expect(mines[at(2)]!.cart.total, 0);
+    // Nothing left below, veins above again: back to the top.
+    mines = {
+      at(0): const MineLevelState(station: true),
+      at(2): emptied(2).copyWith(miners: [miner(2)]),
+    };
+    run(5);
+    expect(MineWorkRules.find(mines, 1)!.$1, at(0));
+    // No work anywhere: it rests, it is never lost, and it goes on.
+    mines = {
+      at(0): emptied(0).copyWith(miners: [miner(0)])
+    };
+    run(5);
+    expect(rest.keys, [1]);
+    mines = {...mines, at(1): const MineLevelState(station: true)};
+    run((MiningRules.t.d('minerRestSec') / step).ceil() + 3);
+    expect(MineWorkRules.find(mines, 1)!.$1, at(1));
+  });
+
+  test('una veta con dueño no hace ir y venir a otro minero', () {
+    final busy = emptied(1, keep: 1);
+    var mines = {
+      at(0): emptied(0).copyWith(miners: [miner(0)]),
+      at(1): busy.copyWith(miners: [miner(1, id: 2)]),
+    };
+    if (MineWorkRules.route(lvl(1), busy, miner(1).x, miner(1).y, tier: 4) ==
+        null) {
+      fail('the vein kept must be reachable');
+    }
+    final rest = <int, double>{};
+    for (var i = 1; i < 6; i++) {
+      mines = MineWorkRules.crewStep(mines, i * step, () => 0.5,
+          worldId: 'w1', rest: rest);
+    }
+    expect(MineWorkRules.find(mines, 1)!.$1, at(0));
+    expect(rest.keys, contains(1));
+  });
+
+  test('por qué está parado: vetas, reservas, vagoneta', () {
+    MinerStatus? of(MineLevelState st, [int id = 1]) =>
+        MineWorkRules.statuses(lvl(0), st)[id];
+    const fresh = MineLevelState(station: true);
+    expect(of(fresh.copyWith(miners: [miner(0)])), MinerStatus.working);
+    expect(of(emptied(0).copyWith(miners: [miner(0)])), MinerStatus.noVeins);
+    // The only vein is already the first miner's.
+    final one =
+        emptied(0, keep: 1).copyWith(miners: [miner(0), miner(0, id: 2)]);
+    expect((of(one), of(one, 2)), (MinerStatus.working, MinerStatus.noVeins));
+    final full = fresh.copyWith(miners: [
+      miner(0, bag: {'ore_copper': MiningRules.t.i('minerBag')})
+    ]);
+    for (final (phase, want) in [
+      (CartPhase.mine, MinerStatus.unloading),
+      (CartPhase.toTown, MinerStatus.cartAway),
+      (CartPhase.town, MinerStatus.cartInTown),
+      (CartPhase.back, MinerStatus.cartAway),
+    ]) {
+      expect(of(full.copyWith(cart: MineCart(phase: phase))), want);
+    }
+  });
+
+  test('partidas viejas: cada minero recibe un id y nadie se pierde', () {
+    final mines = MineWorkRules.withIds({
+      at(0): const MineLevelState(
+          station: true, miners: [MinerState(1, 1), MinerState(2, 1)]),
+      at(1): const MineLevelState(
+          station: true, miners: [MinerState(1, 1, id: 5, owner: 'Ana')]),
+    });
+    final ids = [for (final s in mines.values) for (final m in s.miners) m.id];
+    expect(ids.toSet(), {5, 6, 7});
+    expect(MineWorkRules.owned(mines, 'Ana'), 1);
+    final m = miner(0, bag: const {'ore_copper': 2});
+    expect(MinerState.fromJson(m.toJson())!.toJson(), m.toJson());
+    // Dismissing: own first, never another player's; the bag is kept.
+    expect(MineWorkRules.toFire(mines, at(0), 'Ana')!.$2.id, 5);
+    expect(MineWorkRules.toFire(mines, at(0), 'Beto')!.$2.owner, '');
+    final out = MineWorkRules.fire({
+      at(0): MineLevelState(station: true, miners: [m])
+    }, 1);
+    expect(out[at(0)]!.miners, isEmpty);
+    expect(out[at(0)]!.cart.total, 2);
+  });
+
+  test('cooperativo: 3 por jugador en todo el mundo, en salas distintas', () {
+    final we = WorldEngine(sessionEngine(zones: true, freeMovement: true));
+    final w = we.create(we.engine.create());
+    for (final (id, name) in [('p0', 'Ana'), ('p1', 'Beto')]) {
+      we.addPlayer(w, id,
+          newProfile(name, 'guerrero').copyWith(level: 40, credits: 100000));
+    }
+    we.setAll(
+        w,
+        (s) => s
+          ..town = s.town.copyWith(mines: {
+            for (var l = 0; l < 2; l++)
+              at(l): const MineLevelState(station: true)
+          }));
+    bool go(String id, String to) => we.apply(w, id, TravelAction(to)) != null;
+    bool hire(String id) =>
+        we.apply(w, id, const MineAction(MineOp.hire)) != null;
+    for (final id in ['p0', 'p1']) {
+      expect(go(id, kBosque), isTrue);
+      expect(go(id, at(0)), isTrue);
+    }
+    expect(hire('p0'), isTrue);
+    expect(go('p0', at(1)), isTrue);
+    expect(w.roomOf('p0'), isNot(w.roomOf('p1')));
+    // The level does not matter: the total of the world does.
+    for (var i = 1; i < max; i++) {
+      expect(hire('p0'), isTrue);
+    }
+    expect(hire('p0'), isFalse);
+    // The other player has their own limit.
+    for (var i = 0; i < max; i++) {
+      expect(hire('p1'), isTrue);
+    }
+    expect(hire('p1'), isFalse);
+    for (var i = 0; i < 1200; i++) {
+      we.tick(w, 0.1);
+    }
+    for (final r in w.rooms.values) {
+      final ms = [for (final s in r.town.mines.values) ...s.miners];
+      expect(ms.map((m) => m.id).toSet().length, 2 * max);
+      expect(ms.length, 2 * max, reason: 'no one lost or doubled');
+    }
+    // Dismissing only takes your own, and frees one place.
+    expect(we.apply(w, 'p0', const MineAction(MineOp.fire)), isNotNull);
+    expect(MineWorkRules.owned(w.town.town.mines, 'Ana'), max - 1);
+    expect(MineWorkRules.owned(w.town.town.mines, 'Beto'), max);
+    expect(hire('p0'), isTrue);
+  });
+}

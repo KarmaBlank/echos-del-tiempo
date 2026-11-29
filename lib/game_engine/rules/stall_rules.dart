@@ -4,9 +4,11 @@ import '../data/fishing_catalog.dart';
 import '../data/tuning_catalog.dart';
 import '../models/player_profile.dart';
 import '../models/player_stall.dart';
+import 'cooking_rules.dart' show parseMealKey;
 import 'farming_rules.dart';
 import 'life_give_rules.dart';
 import 'life_time_rules.dart';
+import 'meal_price_rules.dart';
 import 'mining_rules.dart';
 import 'weather_rules.dart';
 
@@ -17,7 +19,7 @@ enum StallBlock { unknown, amount, missing, price, full, own, gold, bagFull }
 /// the owner's prices, teammates buying and the daily town visitors.
 /// Pure Dart; the host validates inside `SessionEngine`.
 abstract final class StallRules {
-  static const kinds = ['fish', 'crop', 'ore'];
+  static const kinds = ['fish', 'crop', 'ore', LifeGiveRules.stallKind];
 
   /// Price presets the UI offers over the reference (§ 3).
   static const priceSteps = [0.8, 1.0, 1.25, 1.5, 2.0];
@@ -46,6 +48,10 @@ abstract final class StallRules {
       'crop' => switch (parseCropKey(id)) {
           (final c, final q)? =>
             (c.price * FarmingRules.t.d('qualityMult${q.key}')).round(),
+          null => 0,
+        },
+      LifeGiveRules.stallKind => switch (parseMealKey(id)) {
+          (final m, final q)? => MealPriceRules.ref(m, q),
           null => 0,
         },
       _ => SmithCraftRules.sellPrice(id),

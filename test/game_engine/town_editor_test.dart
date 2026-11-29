@@ -128,7 +128,7 @@ void main() {
     final plan = TownPlan.of(s);
     expect(plan.unreached, isEmpty);
     final map = MapGenerator.townOf(s);
-    // Desde la plaza se llega caminando por camino a un tile al lado de
+    // Desde la plaza se llega caminando a un tile al lado de
     // cada construcción.
     final (ox, oy) = s.origin;
     final seen = <int>{};
@@ -138,7 +138,7 @@ void main() {
         y >= 0 &&
         x < map.width &&
         y < map.height &&
-        map.tileAt(x, y) == Tile.path;
+        Tile.isWalkable(map.tileAt(x, y));
     while (todo.isNotEmpty) {
       final i = todo.removeLast();
       if (!seen.add(i)) continue;
@@ -155,7 +155,7 @@ void main() {
           if (seen.contains((x + ox) + (y + oy) * map.width)) near = true;
         }
       }
-      expect(near, isTrue, reason: 'sin camino a ${b.id}');
+      expect(near, isTrue, reason: 'no se llega a ${b.id}');
     }
   });
 

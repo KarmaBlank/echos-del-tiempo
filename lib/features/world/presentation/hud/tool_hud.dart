@@ -68,6 +68,22 @@ class ToolHud extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tool = controller.activeTool;
+    if (tool == null && controller.axeHere) {
+      return SizedBox(
+        key: const ValueKey('hud-tool'),
+        width: columnWidth,
+        child: _row(
+            key: 'hud-tool-axe',
+            icon: _icon('hacha', LifeIconKind.herramienta),
+            label: context.t('ui.world.tools.axe'),
+            count: '[R]',
+            selected: controller.axeOut,
+            onTap: controller.toggleAxe,
+            tip: context.t(controller.axeOut
+                ? 'ui.world.tools.axe_stow'
+                : 'ui.world.tools.axe_take')),
+      );
+    }
     if (tool == null) return const SizedBox.shrink();
     return SizedBox(
       key: const ValueKey('hud-tool'),

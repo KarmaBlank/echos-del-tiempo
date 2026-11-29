@@ -1,13 +1,15 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../game_engine/data/cozy_catalog.dart' show kFarmDecos;
+import '../../../../game_engine/rules/tree_rules.dart';
 import '../../../../game_engine/rules/cozy_rules.dart';
 
 import '../../../../app/design/design.dart';
-import '../../../../app/theme/retro_type.dart';
 import '../../../../game_engine/data/construction_catalog.dart';
 import '../../../../game_engine/models/town_build.dart';
+import '../../../../game_engine/rules/animal_rules.dart';
+import '../../../../game_engine/rules/farming_rules.dart' show FarmingRules;
 import '../../../../game_engine/rules/helper_rules.dart';
+import '../../../../game_engine/rules/home_interior_rules.dart';
 import '../../../../game_engine/rules/resident_rules.dart';
 import '../../../../game_engine/rules/town_rules.dart';
 import '../session_controller.dart';
@@ -16,7 +18,7 @@ import 'item_source_text.dart';
 import 'town_piece_preview.dart';
 
 /// Filtro de la paleta (town_editor.md § 1.2).
-enum TownPieceCategory { farm, water, home, light }
+enum TownPieceCategory { farm, tree, water, home, light }
 
 /// Una pieza de la paleta: qué se pone, cuánto ocupa y si se puede pagar.
 class TownPiece {
@@ -29,6 +31,7 @@ class TownPiece {
     required this.detail,
     this.cost,
     this.costItems = const {},
+    this.flags = const [],
     this.why,
   });
 
@@ -44,6 +47,10 @@ class TownPiece {
   /// Items it costs (id → amount), shown as a cost grid.
   final Map<String, int> costItems;
 
+  /// Its own traits (lights up at night, blocks the way...), already
+  /// translated; only the ones that apply to this piece.
+  final List<String> flags;
+
   /// Por qué no se puede poner ahora (o `null`).
   final String? why;
 
@@ -52,67 +59,113 @@ class TownPiece {
   static TownPieceCategory categoryOf(BuildKind k) => switch (k) {
         BuildKind.huerta => TownPieceCategory.farm,
         BuildKind.lago => TownPieceCategory.water,
-        BuildKind.casa => TownPieceCategory.home,
+        BuildKind.casa || BuildKind.cocina || BuildKind.home =>
+          TownPieceCategory.home,
+        BuildKind.gallinero || BuildKind.establo => TownPieceCategory.farm,
       };
 }
 
-/// Organismo: la ventana CONSTRUIR de la edición del pueblo
-/// (town_editor.md § 1.2). Grilla de casillas estilo INVENTARIO con
-/// filtros por categoría y el detalle a la derecha, con la regla
-/// "elegir → detalle → acción fija" (design_system.md § "Grilla +
-/// detalle"): un clic ELIGE la pieza (queda marcada y su detalle fijo),
-/// el hover solo previsualiza mientras no hay nada elegido, y la pieza se
-/// coloca con el botón COLOCAR fijo abajo del detalle (atajos: doble clic
-/// en la casilla o Enter). Flechas mueven la selección, Esc cierra.
+/// Organismo: el panel CONSTRUIR de la edición del pueblo
+/// (town_editor.md § 1.2), al costado del mapa. Filtros, grilla estilo
+/// INVENTARIO y la ficha abajo, de alto fijo. Un clic toma la pieza (otro
+/// la suelta) y el panel queda abierto; el hover solo previsualiza
+/// mientras no hay nada elegido.
 class TownBuildPalette extends StatefulWidget {
   const TownBuildPalette({super.key, required this.controller, this.onClose});
 
   final SessionController controller;
 
-  /// Botón CERRAR de la cabecera (y Esc) (`null`: sin botón).
+  /// Botón CERRAR de la cabecera (`null`: sin botón).
   final VoidCallback? onClose;
 
-  /// Lado del cuadro de una casilla.
-  static const cell = 80.0;
-
-  /// Ancho de una casilla con su nombre (fijo: el hover no la mueve).
-  static const cellWidth = 116.0;
-
-  /// Alto de una casilla: cuadro + dos renglones de nombre.
-  static const cellHeight = cell + 44.0;
-
-  /// Separación entre casillas.
-  static const gap = 8.0;
-
   /// Lado de la miniatura grande del detalle.
-  static const detailPreview = 128.0;
+  static const detailPreview = 72.0;
 
-  /// Ancho de la columna de detalle para una ventana de ancho [w]: usa
-  /// el espacio (la grilla puede ser más angosta).
-  static double detailWidth(double w) => (w * 0.42).clamp(280.0, 460.0);
-
-  /// Ventana entre dos clics para el doble clic que coloca.
-  static const doubleClick = Duration(milliseconds: 400);
-
-  /// Tamaño de la ventana para un área de [box]: grande pero con margen.
-  static Size windowSize(Size box) => Size(
-        (box.width - 64).clamp(320.0, 1100.0),
-        (box.height - 48).clamp(240.0, 680.0),
-      );
+  /// Alto fijo de la ficha, abajo: el hover no mueve la grilla.
+  static const detailHeight = 260.0;
 
   /// Las piezas que se pueden poner, con su costo y motivo.
   static List<TownPiece> pieces(Strings s, SessionController c) {
     final p = c.view?.me?.profile;
+    String gold(int n) => s.t('ui.town.edit.gold', {'cost': n});
+    String? cantPay(int n) => p == null
+        ? s.t('ui.town.edit.no_character')
+        : p.credits < n
+            ? s.t('ui.town.edit.missing_gold', {'have': p.credits, 'need': n})
+            : null;
+    List<String> decorFlags(String id) => [
+          if (id == 'lamp') s.t('ui.town.edit.flag_light'),
+          if (id == 'fence' || TreeRules.treeBiome(id) != null)
+            s.t('ui.town.edit.flag_blocks'),
+          if (id == 'fence_gate') s.t('ui.town.edit.flag_passable'),
+          if (id == 'stone_path') s.t('ui.town.edit.flag_walkable'),
+        ];
     return [
       for (final d in kConstructions)
-        if (d.kind == BuildKind.casa)
+        if (animalHomeById(d.id) case final h?)
+          // Coop / barn (animals.md § 3): gold and a Cultivo level.
+          TownPiece(
+            id: d.id,
+            category: TownPieceCategory.farm,
+            name: s.t('ui.town.ranch.${d.kind.name}.name'),
+            w: d.w,
+            h: d.h,
+            detail: s.t('ui.town.ranch.${d.kind.name}.info',
+                {'cap': h.cap, 'level': h.level}),
+            cost: gold(h.price),
+            why: p != null && FarmingRules.level(p) < h.level
+                ? s.t('ui.town.ranch.need_level', {'n': h.level})
+                : cantPay(h.price),
+          )
+        else if (d.kind == BuildKind.cocina)
+          // The town kitchen (farming.md § 17): gold, one per town.
           TownPiece(
             id: d.id,
             category: TownPieceCategory.home,
-            name: d.name,
+            name: s.t('ui.town.build.${d.id}.name'),
             w: d.w,
             h: d.h,
-            detail: d.detail,
+            detail: s.t('ui.town.build.${d.id}.info'),
+            cost: gold(TownRules.kitchenCost),
+            flags: [
+              s.t('ui.town.edit.flag_cooking'),
+              s.t('ui.town.edit.flag_unique'),
+              s.t('ui.town.edit.flag_blocks'),
+            ],
+            why: TownRules.hasKitchen(c.town)
+                ? s.t('ui.town.edit.kitchen_built')
+                : cantPay(TownRules.kitchenCost),
+          )
+        else if (d.kind == BuildKind.home)
+          // Player house (player_house.md § 1): gold, one per town.
+          TownPiece(
+            id: d.id,
+            category: TownPieceCategory.home,
+            name: s.t('ui.town.home.name'),
+            w: d.w,
+            h: d.h,
+            detail: s.t('ui.town.home.info'),
+            cost: s.t('ui.town.home.cost', {'cost': HomeInteriorRules.price}),
+            why: p == null
+                ? s.t('ui.town.edit.no_character')
+                : HomeInteriorRules.housesOf(c.town).length >=
+                        HomeInteriorRules.maxHouses
+                    ? s.t('ui.town.home.only_one')
+                    : p.credits < HomeInteriorRules.price
+                        ? s.t('ui.town.edit.missing_gold', {
+                            'have': p.credits,
+                            'need': HomeInteriorRules.price
+                          })
+                        : null,
+          )
+        else if (d.kind == BuildKind.casa)
+          TownPiece(
+            id: d.id,
+            category: TownPieceCategory.home,
+            name: s.t('ui.town.build.${d.id}.name'),
+            w: d.w,
+            h: d.h,
+            detail: s.t('ui.town.build.${d.id}.info'),
             cost: HelperRules.costText(ResidentRules.placeCost()),
             costItems: ResidentRules.placeCost().mats,
             why: p == null
@@ -123,28 +176,41 @@ class TownBuildPalette extends StatefulWidget {
           TownPiece(
             id: d.id,
             category: TownPiece.categoryOf(d.kind),
-            name: d.name,
+            name: s.t('ui.town.build.${d.id}.name'),
             w: d.w,
             h: d.h,
-            detail: d.detail,
+            detail: s.t('ui.town.build.${d.id}.info'),
           ),
       // Farm decorations (cozy_life.md § 2): 1×1, cheap, cosmetic.
       for (final d in kFarmDecos.values)
         TownPiece(
           id: d.id,
-          category: TownPieceCategory.farm,
+          category: d.treeBiome == null
+              ? TownPieceCategory.farm
+              : TownPieceCategory.tree,
           name: s.t('ui.town.decor.${d.id}.name'),
           w: 1,
           h: 1,
-          detail: s.t('ui.town.decor.${d.id}.info'),
-          cost: s.t('ui.town.edit.lamp_detail',
-              {'cost': CozyRules.decorCost(d.id)}),
-          why: p == null
-              ? s.t('ui.town.edit.no_character')
-              : p.credits < CozyRules.decorCost(d.id)
-                  ? s.t('ui.town.edit.missing_gold',
-                      {'have': p.credits, 'need': CozyRules.decorCost(d.id)})
-                  : null,
+          detail: d.treeBiome == null
+              ? s.t('ui.town.decor.${d.id}.info',
+                  {'radius': CozyRules.lightningRodRadius})
+              : s.t('ui.town.decor.tree.info'),
+          cost: d.treeBiome == null
+              ? gold(CozyRules.decorCost(d.id))
+              : s.t('ui.town.edit.tree_seed_cost', {
+                  'n': p?.life.farm.treeSeedCount(d.treeBiome!) ?? 0,
+                }),
+          flags: decorFlags(d.id),
+          why: d.treeBiome == null
+              ? p != null && CozyRules.decorLocked(p, d.id) != null
+                  ? (CozyRules.t.i('lightningRodBuyable') == 0
+                      ? s.t('ui.town.decor.${d.id}.not_sold')
+                      : s.t('ui.town.decor.${d.id}.needs_level',
+                          {'n': CozyRules.lightningRodLevel}))
+                  : cantPay(CozyRules.decorCost(d.id))
+              : (p?.life.farm.treeSeedCount(d.treeBiome!) ?? 0) > 0
+                  ? null
+                  : s.t('ui.town.edit.missing_tree_seed'),
         ),
       TownPiece(
         id: kFaroId,
@@ -153,13 +219,9 @@ class TownBuildPalette extends StatefulWidget {
         w: 1,
         h: 1,
         detail: s.t('ui.town.edit.lamp_info'),
-        cost: s.t('ui.town.edit.lamp_detail', {'cost': TownRules.faroCost}),
-        why: p == null
-            ? s.t('ui.town.edit.no_character')
-            : p.credits < TownRules.faroCost
-                ? s.t('ui.town.edit.missing_gold',
-                    {'have': p.credits, 'need': TownRules.faroCost})
-                : null,
+        cost: gold(TownRules.faroCost),
+        flags: [s.t('ui.town.edit.flag_light')],
+        why: cantPay(TownRules.faroCost),
       ),
     ];
   }
@@ -172,37 +234,16 @@ class _TownBuildPaletteState extends State<TownBuildPalette> {
   /// Filtro elegido: `null` = TODO.
   TownPieceCategory? _filter;
 
-  /// Pieza elegida (fija): manda sobre el hover.
+  /// Pieza que se tocó y no se puede poner: su ficha queda fija.
   String? _selected;
 
   /// Pieza bajo el mouse (solo previsualiza si no hay elegida).
   String? _hover;
 
-  /// Último clic (para el doble clic que coloca).
-  String? _lastTapId;
-  DateTime? _lastTapAt;
-
-  /// Columnas de la grilla (para las flechas).
-  int _cols = 1;
-
-  final _focus = FocusNode(debugLabel: 'town-build-palette');
-
-  @override
-  void initState() {
-    super.initState();
-    final e = widget.controller.townEdit;
-    if (e != null && e.step == TownEditStep.placing) _selected = e.placeDef;
-  }
-
-  @override
-  void dispose() {
-    _focus.dispose();
-    super.dispose();
-  }
-
   static String _catKey(TownPieceCategory? c) => switch (c) {
         null => 'ui.town.edit.cat_all',
         TownPieceCategory.farm => 'ui.town.edit.cat_farm',
+        TownPieceCategory.tree => 'ui.town.edit.cat_tree',
         TownPieceCategory.water => 'ui.town.edit.cat_water',
         TownPieceCategory.home => 'ui.town.edit.cat_home',
         TownPieceCategory.light => 'ui.town.edit.cat_light',
@@ -210,6 +251,7 @@ class _TownBuildPaletteState extends State<TownBuildPalette> {
 
   static Color _catColor(TownPieceCategory c) => switch (c) {
         TownPieceCategory.farm => DsColors.success,
+        TownPieceCategory.tree => DsColors.success,
         TownPieceCategory.water => DsColors.mp,
         TownPieceCategory.home => DsColors.warning,
         TownPieceCategory.light => DsColors.reward,
@@ -220,67 +262,14 @@ class _TownBuildPaletteState extends State<TownBuildPalette> {
           if (_filter == null || p.category == _filter) p
       ];
 
-  void _select(String id) {
-    if (_selected != id) setState(() => _selected = id);
-  }
-
-  /// Coloca [p]: cierra la ventana y arranca la colocación.
-  void _place(TownPiece p) {
-    if (!p.enabled) return;
-    final c = widget.controller;
-    final e = c.townEdit;
-    if (e != null && e.step == TownEditStep.placing && e.placeDef == p.id) {
-      // Ya se está colocando esa pieza: solo cerrar (no la suelta).
-      c.setBuildOpen(false);
-    } else {
-      c.editChoose(p.id);
-    }
-  }
-
   void _tap(TownPiece p) {
-    final now = DateTime.now();
-    final dbl = _lastTapId == p.id &&
-        _lastTapAt != null &&
-        now.difference(_lastTapAt!) <= TownBuildPalette.doubleClick;
-    _lastTapId = dbl ? null : p.id;
-    _lastTapAt = dbl ? null : now;
-    _focus.requestFocus();
-    _select(p.id);
-    if (dbl) _place(p);
-  }
-
-  KeyEventResult _onKey(FocusNode node, KeyEvent ev) {
-    if (ev is! KeyDownEvent && ev is! KeyRepeatEvent) {
-      return KeyEventResult.ignored;
+    setState(() => _selected = p.enabled ? null : p.id);
+    if (p.enabled) {
+      widget.controller.editChoose(p.id);
+    } else if (widget.controller.townEdit?.step == TownEditStep.placing) {
+      // Su ficha manda: suelta la que estaba en la mano.
+      widget.controller.editBack();
     }
-    final k = ev.logicalKey;
-    if (k == LogicalKeyboardKey.escape) {
-      if (widget.onClose == null) return KeyEventResult.ignored;
-      widget.onClose!();
-      return KeyEventResult.handled;
-    }
-    final shown = _shown(
-        TownBuildPalette.pieces(worldStrings(context), widget.controller));
-    if (shown.isEmpty) return KeyEventResult.ignored;
-    final i = shown.indexWhere((p) => p.id == _selected);
-    if (ev is KeyDownEvent &&
-        (k == LogicalKeyboardKey.enter ||
-            k == LogicalKeyboardKey.numpadEnter)) {
-      if (i < 0) return KeyEventResult.ignored;
-      _place(shown[i]);
-      return KeyEventResult.handled;
-    }
-    final step = switch (k) {
-      LogicalKeyboardKey.arrowLeft => -1,
-      LogicalKeyboardKey.arrowRight => 1,
-      LogicalKeyboardKey.arrowUp => -_cols,
-      LogicalKeyboardKey.arrowDown => _cols,
-      _ => 0,
-    };
-    if (step == 0) return KeyEventResult.ignored;
-    final to = i < 0 ? 0 : (i + step).clamp(0, shown.length - 1);
-    _select(shown[to].id);
-    return KeyEventResult.handled;
   }
 
   @override
@@ -297,89 +286,52 @@ class _TownBuildPaletteState extends State<TownBuildPalette> {
     final shown = _shown(all);
     final placing =
         e != null && e.step == TownEditStep.placing ? e.placeDef : null;
-    final selected = all.where((p) => p.id == _selected).firstOrNull;
-    // Elegida fija; sin elegida, el hover previsualiza.
+    // La que está en la mano, o la que se tocó y no se puede poner; sin
+    // ninguna, el hover previsualiza.
+    final selected =
+        all.where((p) => p.id == (placing ?? _selected)).firstOrNull;
     final focus = selected ?? all.where((p) => p.id == _hover).firstOrNull;
-    return Focus(
-      focusNode: _focus,
-      autofocus: true,
-      onKeyEvent: _onKey,
-      child: Column(
-        key: const ValueKey('town-build-palette'),
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          DsSectionHeader(s.t('ui.town.edit.build'),
-              trailing: widget.onClose == null
-                  ? null
-                  : DsButton(s.t('ui.town.edit.build_close'),
-                      key: const ValueKey('town-build-close'),
-                      size: DsButtonSize.compact,
-                      onPressed: widget.onClose)),
-          DsTabBar(
-            key: const ValueKey('town-build-filters'),
-            tabs: [
-              for (final k in cats)
-                DsTab(s.t(_catKey(k)),
-                    key: ValueKey('town-build-filter-${k?.name ?? 'all'}'))
-            ],
-            index: cats.indexOf(_filter).clamp(0, cats.length - 1),
-            onChanged: (i) => setState(() => _filter = cats[i]),
+    return Column(
+      key: const ValueKey('town-build-palette'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DsSectionHeader(s.t('ui.town.edit.build'),
+            trailing: widget.onClose == null
+                ? null
+                : DsButton(s.t('ui.town.edit.build_close'),
+                    key: const ValueKey('town-build-close'),
+                    size: DsButtonSize.compact,
+                    onPressed: widget.onClose)),
+        DsTabBar(
+          key: const ValueKey('town-build-filters'),
+          tabs: [
+            for (final k in cats)
+              DsTab(s.t(_catKey(k)),
+                  key: ValueKey('town-build-filter-${k?.name ?? 'all'}'))
+          ],
+          index: cats.indexOf(_filter).clamp(0, cats.length - 1),
+          onChanged: (i) => setState(() => _filter = cats[i]),
+        ),
+        SizedBox(height: DsSpace.sm),
+        Expanded(
+          child: DsGridDetailLayout(
+            keyPrefix: 'town-build',
+            count: shown.length,
+            cell: (context, i, size) => _cell(s, shown[i], size,
+                shown[i].id == selected?.id, shown[i].id == placing),
           ),
-          SizedBox(height: DsSpace.sm),
-          // Grilla a la izquierda y detalle a la derecha, de tamaño fijo:
-          // el hover cambia el CONTENIDO del detalle, nunca el tamaño ni la
-          // posición de una casilla (así no parpadea).
-          Expanded(
-            child: LayoutBuilder(builder: (context, box) {
-              final paneW = TownBuildPalette.detailWidth(box.maxWidth);
-              final gridW = box.maxWidth - paneW - DsSpace.sm;
-              _cols = ((gridW + TownBuildPalette.gap) /
-                      (TownBuildPalette.cellWidth + TownBuildPalette.gap))
-                  .floor()
-                  .clamp(1, 99);
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: SingleChildScrollView(
-                      key: const ValueKey('town-build-grid'),
-                      child: Wrap(
-                        spacing: TownBuildPalette.gap,
-                        runSpacing: TownBuildPalette.gap,
-                        children: [
-                          for (final p in shown)
-                            _cell(s, p, p.id == selected?.id, p.id == placing)
-                        ],
-                      ),
-                    ),
-                  ),
-                  SizedBox(width: DsSpace.sm),
-                  SizedBox(
-                    width: paneW,
-                    child: DsDetailPane(
-                      key: const ValueKey('town-build-pane'),
-                      sunken: true,
-                      body: _detail(
-                          s, focus, placing != null && focus?.id == placing),
-                      actions: selected == null
-                          ? null
-                          : SizedBox(
-                              width: double.infinity,
-                              child: DsButton(s.t('ui.town.edit.build_place'),
-                                  key: const ValueKey('town-build-place'),
-                                  kind: DsButtonKind.primary,
-                                  onPressed: selected.enabled
-                                      ? () => _place(selected)
-                                      : null),
-                            ),
-                    ),
-                  ),
-                ],
-              );
-            }),
+        ),
+        SizedBox(height: DsSpace.sm),
+        // Fixed height: hover only changes its content (no flicker).
+        SizedBox(
+          key: const ValueKey('town-build-pane'),
+          height: TownBuildPalette.detailHeight,
+          child: DsDetailPane(
+            sunken: true,
+            body: _detail(s, focus, placing != null && focus?.id == placing),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -395,27 +347,34 @@ class _TownBuildPaletteState extends State<TownBuildPalette> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Center(
-          child: Padding(
-            padding: EdgeInsets.only(bottom: DsSpace.sm),
-            child: TownPiecePreview(p.id,
-                key: const ValueKey('town-build-detail-preview'),
-                size: TownBuildPalette.detailPreview),
+        Row(children: [
+          TownPiecePreview(p.id,
+              key: const ValueKey('town-build-detail-preview'),
+              size: TownBuildPalette.detailPreview),
+          SizedBox(width: DsSpace.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(p.name,
+                    key: const ValueKey('town-build-detail-name'),
+                    style: DsText.title()),
+                Text(s.t('ui.town.edit.size', {'w': p.w, 'h': p.h}),
+                    style: DsText.detail()),
+              ],
+            ),
           ),
-        ),
-        Text(p.name,
-            key: const ValueKey('town-build-detail-name'),
-            style: DsText.title(_catColor(p.category))),
-        Text(s.t('ui.town.edit.size', {'w': p.w, 'h': p.h}),
-            style: DsText.detail()),
+        ]),
         gap,
-        Text(p.detail, style: DsText.body()),
+        DsGoldText(p.detail, style: DsText.body()),
         gap,
-        Text(
+        DsGoldText(
             p.cost == null
                 ? s.t('ui.town.edit.free')
                 : s.t('ui.town.edit.cost', {'cost': p.cost}),
-            style: DsText.detail(p.enabled ? null : DsColors.danger)),
+            style: p.enabled ? DsText.detail() : DsText.key()),
+        for (final f in p.flags)
+          Text(f, style: DsText.detail(DsColors.reward)),
         if (p.costItems.isNotEmpty) ...[
           gap,
           itemCostGrid(context, widget.controller.view?.me?.profile,
@@ -425,7 +384,7 @@ class _TownBuildPaletteState extends State<TownBuildPalette> {
         if (p.why case final why?)
           Text(why,
               key: const ValueKey('town-build-why'),
-              style: DsText.detail(DsColors.danger)),
+              style: DsText.key()),
         if (placing)
           Text(err ?? s.t('ui.town.edit.placing_info'),
               key: const ValueKey('town-edit-ghost'),
@@ -434,10 +393,11 @@ class _TownBuildPaletteState extends State<TownBuildPalette> {
     );
   }
 
-  Widget _cell(Strings s, TownPiece p, bool selected, bool placing) {
+  Widget _cell(
+      Strings s, TownPiece p, double size, bool selected, bool placing) {
     final color = p.enabled ? _catColor(p.category) : DsColors.textDisabled;
-    // Casilla de tamaño fijo (DsItemCell + nombre): el hover solo cambia
-    // el detalle de la derecha, nunca mueve ni agranda la casilla.
+    // INVENTARIO cell: only the piece preview; name, footprint and cost
+    // go in the fixed-size tooltip (and the detail on the right).
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) {
@@ -446,95 +406,37 @@ class _TownBuildPaletteState extends State<TownBuildPalette> {
       onExit: (_) {
         if (_hover == p.id) setState(() => _hover = null);
       },
-      child: GestureDetector(
-        key: ValueKey('town-edit-build-${p.id}'),
-        behavior: HitTestBehavior.opaque,
-        onTap: () => _tap(p),
-        child: SizedBox(
-          width: TownBuildPalette.cellWidth,
-          height: TownBuildPalette.cellHeight,
-          child: Column(children: [
-            DsItemCell(
-              dimension: TownBuildPalette.cell,
-              // Miniatura de la pieza con el tamaño como etiqueta chica
-              // en la esquina (town_editor.md § 1.2).
-              icon: SizedBox.square(
-                dimension: TownBuildPalette.cell - 4,
-                child: Stack(children: [
-                  Center(
-                    child: Opacity(
-                      opacity: p.enabled ? 1 : 0.4,
-                      child: TownPiecePreview(p.id,
-                          size: TownBuildPalette.cell - 20),
-                    ),
-                  ),
-                  Positioned(
-                    right: 0,
-                    top: 0,
-                    child: Container(
-                      color: DsColors.surfaceSunken,
-                      padding: const EdgeInsets.symmetric(horizontal: 1),
-                      child: Text(
-                        s.t('ui.town.edit.footprint', {'w': p.w, 'h': p.h}),
-                        textScaler: RetroType.fixedScaler(context),
-                        style: DsText.detail(color)
-                            .copyWith(fontSize: RetroType.label),
-                      ),
-                    ),
-                  ),
-                ]),
-              ),
-              border: placing ? DsColors.reward : color,
-              selected: selected,
-            ),
-            Expanded(child: _PieceName(p.name, enabled: p.enabled)),
+      child: DsTooltip(
+        card: IgnorePointer(
+          child: DsTooltipCard(title: p.name, children: [
+            Text(s.t('ui.town.edit.size', {'w': p.w, 'h': p.h}),
+                style: DsText.detail()),
+            DsGoldText(
+                p.cost == null
+                    ? s.t('ui.town.edit.free')
+                    : s.t('ui.town.edit.cost', {'cost': p.cost}),
+                style: DsText.detail(p.enabled ? null : DsColors.danger)),
+            for (final f in p.flags) Text(f, style: DsText.detail()),
+            if (p.why case final why?)
+              Text(why, style: DsText.detail(DsColors.danger)),
           ]),
+        ),
+        child: GestureDetector(
+          key: ValueKey('town-edit-build-${p.id}'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _tap(p),
+          child: DsItemCell(
+            dimension: size,
+            icon: Opacity(
+              opacity: p.enabled ? 1 : 0.4,
+              child: TownPiecePreview(p.id,
+                  size: DsSizes.itemIcon * size / DsSizes.itemCell),
+            ),
+            border: placing ? DsColors.reward : color,
+            selected: selected,
+          ),
         ),
       ),
     );
-  }
-}
-
-/// Átomo: nombre de una casilla de la paleta. Hasta dos renglones,
-/// cortando solo entre palabras; si no entra, se acorta con "…" y el
-/// nombre completo va en un tooltip que no recibe el mouse.
-class _PieceName extends StatelessWidget {
-  const _PieceName(this.name, {required this.enabled});
-
-  final String name;
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = DsText.body(enabled ? null : DsColors.textDisabled);
-    final scaler = RetroType.fixedScaler(context);
-    final dir = Directionality.of(context);
-    return LayoutBuilder(builder: (context, box) {
-      bool fits(String text, int lines) {
-        final tp = TextPainter(
-            text: TextSpan(text: text, style: style),
-            maxLines: lines,
-            textScaler: scaler,
-            textDirection: dir)
-          ..layout(maxWidth: box.maxWidth);
-        final ok = !tp.didExceedMaxLines &&
-            tp.width <= box.maxWidth &&
-            tp.height <= box.maxHeight;
-        tp.dispose();
-        return ok;
-      }
-
-      final ok = fits(name, 2) && name.split(' ').every((w) => fits(w, 1));
-      final text = Text(name,
-          maxLines: ok ? 2 : 1,
-          softWrap: ok,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          textScaler: scaler,
-          style: style);
-      if (ok) return text;
-      return DsTooltip(
-          card: IgnorePointer(child: DsTooltipCard(title: name)), child: text);
-    });
   }
 }

@@ -2,6 +2,7 @@ import 'package:echos_del_tiempo/features/world/presentation/panels/town_build_p
 import 'package:echos_del_tiempo/features/world/presentation/session_controller.dart';
 import 'package:echos_del_tiempo/game_engine/data/construction_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/models/player_profile.dart';
+import 'package:echos_del_tiempo/game_engine/rules/town_plan.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,7 +15,6 @@ void main() {
   final window = find.byKey(const ValueKey('town-build-window'));
   final toggle = find.byKey(const ValueKey('town-build-toggle'));
   final cell = find.byKey(const ValueKey('town-edit-build-huerta_chica'));
-  final place = find.byKey(const ValueKey('town-build-place'));
 
   Future<FishingMapHarness> open(WidgetTester tester) async {
     tester.view.physicalSize = screen;
@@ -25,60 +25,89 @@ void main() {
             PlayerProfile(name: 'Ana', classId: 'guerrero', credits: 60000));
     expect(h.c.enterTownEdit(), isTrue);
     await h.frames(3);
+    expect(window, findsNothing);
+    await tester.tap(toggle);
+    await h.frames(2);
     return h;
   }
 
-  testWidgets('CONSTRUIR: ventana grande centrada al entrar', (tester) async {
-    final h = await open(tester);
-    expect(window, findsOneWidget);
-    expect(toggle, findsNothing);
-    final r = tester.getRect(window);
-    expect(r.width, greaterThan(screen.width * 0.6));
-    expect(r.height, greaterThan(screen.height * 0.5));
-    // Centrada a lo ancho (el alto descuenta la barra de arriba).
-    expect((r.center.dx - screen.width / 2).abs(), lessThan(2));
-    expect(cell, findsOneWidget);
-    h.c.exitTownEdit();
-    await h.frames(2);
-  });
+  for (final size in const [screen, Size(1920, 1080)]) {
+    testWidgets('CONSTRUIR: panel al costado, sin tapar el mapa, a $size',
+        (tester) async {
+      final h = await open(tester);
+      tester.view.physicalSize = size;
+      await h.frames(3);
+      expect(toggle, findsNothing);
+      final r = tester.getRect(window);
+      expect(r.left, lessThan(20));
+      expect(r.width, lessThan(size.width * 0.4));
+      expect(find.byKey(const ValueKey('town-build-barrier')), findsNothing);
+      expect(cell, findsOneWidget);
+      expect(tester.takeException(), isNull);
+      // The menu of something placed fits next to it, with no overlap.
+      final l = TownPlan.landmarksOf(h.c.town).first;
+      final (ox, oy) = h.c.town.origin;
+      h.c.editClick(l.x + ox, l.y + oy);
+      await h.frames(2);
+      final menu = find.byKey(const ValueKey('town-edit-menu'));
+      expect(menu, findsOneWidget);
+      expect(tester.getRect(menu).left,
+          greaterThan(tester.getRect(window).right));
+      h.c.exitTownEdit();
+      await h.frames(2);
+    });
+  }
 
-  testWidgets('CONSTRUIR: elegir una pieza la cierra; el botón la reabre',
+  testWidgets('CONSTRUIR: un clic toma la pieza; Esc la suelta, cierra, sale',
       (tester) async {
     final h = await open(tester);
     await tester.tap(cell);
     await h.frames(2);
-    // Un clic solo elige: la ventana sigue abierta.
-    expect(window, findsOneWidget);
-    expect(h.c.townEdit!.step, isNot(TownEditStep.placing));
-    await tester.tap(place);
+    expect(h.c.townEdit!.step, TownEditStep.placing);
+    expect(h.c.townEdit!.placeDef, 'huerta_chica');
+    expect(window, findsOneWidget, reason: 'the panel stays open');
+    // Same cell again drops it.
+    await tester.tap(cell);
     await h.frames(2);
-    final e = h.c.townEdit!;
-    expect(e.step, TownEditStep.placing);
-    expect(e.placeDef, 'huerta_chica');
+    expect(h.c.townEdit!.step, TownEditStep.browse);
+    await tester.tap(cell);
+    await h.frames(2);
+    // CERRAR keeps the piece in hand; the button opens it again.
+    await tester.tap(find.byKey(const ValueKey('town-build-close')));
+    await h.frames(2);
     expect(window, findsNothing);
-    expect(toggle, findsOneWidget);
-    // El botón queda en el borde derecho.
-    expect(tester.getRect(toggle).right, greaterThan(screen.width - 40));
-
+    expect(h.c.townEdit!.step, TownEditStep.placing);
+    expect(tester.getRect(toggle).left, lessThan(40));
     await tester.tap(toggle);
     await h.frames(2);
-    expect(window, findsOneWidget);
-    expect(h.c.townEdit!.step, TownEditStep.placing);
 
-    // Esc cierra primero la ventana, sin salir de la edición.
+    expect(h.c.handleKey(LogicalKeyboardKey.escape), isTrue);
+    await h.frames(2);
+    expect(h.c.townEdit!.step, TownEditStep.browse);
+    expect(h.c.townEdit!.placeDef, isNull);
+    expect(window, findsOneWidget);
+    // Free cursor: something placed can be picked and moved, and Esc
+    // goes back with the panel still open.
+    final l = TownPlan.landmarksOf(h.c.town).first;
+    final (ox, oy) = h.c.town.origin;
+    h.c.editClick(l.x + ox, l.y + oy);
+    await h.frames(2);
+    expect(h.c.townEdit!.step, TownEditStep.options);
+    h.c.editStartMove();
+    await h.frames(2);
+    expect(window, findsOneWidget);
+    expect(h.c.handleKey(LogicalKeyboardKey.escape), isTrue);
+    await h.frames(2);
+    expect(h.c.townEdit!.step, TownEditStep.browse);
+    expect(window, findsOneWidget);
+
     expect(h.c.handleKey(LogicalKeyboardKey.escape), isTrue);
     await h.frames(2);
     expect(window, findsNothing);
     expect(h.c.editingTown, isTrue);
-    expect(toggle, findsOneWidget);
-    // El botón CERRAR también.
-    await tester.tap(toggle);
+    expect(h.c.handleKey(LogicalKeyboardKey.escape), isTrue);
     await h.frames(2);
-    await tester.tap(find.byKey(const ValueKey('town-build-close')));
-    await h.frames(2);
-    expect(window, findsNothing);
-    h.c.exitTownEdit();
-    await h.frames(2);
+    expect(h.c.editingTown, isFalse);
   });
 
   testWidgets('CONSTRUIR: el hover repetido no mueve nada', (tester) async {
@@ -106,6 +135,7 @@ void main() {
     await tester.tap(cell, kind: PointerDeviceKind.mouse);
     await h.frames(2);
     expect(window, findsOneWidget);
+    expect(tester.getRect(cell), rect0);
     h.c.exitTownEdit();
     await h.frames(2);
   });
@@ -124,7 +154,11 @@ void main() {
               of: c, matching: find.byKey(ValueKey('town-piece-preview-$id'))),
           findsOneWidget,
           reason: id);
-      // El detalle muestra la miniatura grande de la pieza bajo el mouse.
+      // El detalle muestra la miniatura grande de la pieza bajo el mouse
+      // (afuera primero: la ficha de la casilla anterior no tapa).
+      await mouse.moveTo(Offset.zero);
+      await tester.pump(const Duration(seconds: 1));
+      await h.frames(2);
       await mouse.moveTo(tester.getRect(c).center);
       await h.frames(2);
       final big = find.byKey(const ValueKey('town-build-detail-preview'));
@@ -170,40 +204,7 @@ void main() {
     await h.frames(2);
   });
 
-  testWidgets('CONSTRUIR: doble clic coloca', (tester) async {
-    final h = await open(tester);
-    await tester.tap(cell);
-    await tester.pump(const Duration(milliseconds: 60));
-    await tester.tap(cell);
-    await h.frames(2);
-    expect(h.c.townEdit!.step, TownEditStep.placing);
-    expect(h.c.townEdit!.placeDef, 'huerta_chica');
-    expect(window, findsNothing);
-    h.c.exitTownEdit();
-    await h.frames(2);
-  });
-
-  testWidgets('CONSTRUIR: flechas eligen y Enter coloca', (tester) async {
-    final h = await open(tester);
-    final ids = [for (final d in kConstructions) d.id, kFaroId];
-    await tester.tap(find.byKey(ValueKey('town-edit-build-${ids[0]}')));
-    await h.frames(2);
-    final first = shownName(tester);
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-    await h.frames(2);
-    expect(shownName(tester), isNot(first));
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-    await h.frames(2);
-    expect(shownName(tester), first);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await h.frames(2);
-    expect(h.c.townEdit!.placeDef, ids[0]);
-    expect(window, findsNothing);
-    h.c.exitTownEdit();
-    await h.frames(2);
-  });
-
-  testWidgets('CONSTRUIR: sin oro, COLOCAR queda gris con el motivo',
+  testWidgets('CONSTRUIR: sin oro no se toma y la ficha dice el motivo',
       (tester) async {
     tester.view.physicalSize = screen;
     tester.view.devicePixelRatio = 1;
@@ -212,11 +213,11 @@ void main() {
         profile: PlayerProfile(name: 'Ana', classId: 'guerrero', credits: 0));
     expect(h.c.enterTownEdit(), isTrue);
     await h.frames(3);
+    h.c.setBuildOpen(true);
+    await h.frames(2);
     await tester.tap(find.byKey(const ValueKey('town-edit-build-$kFaroId')));
     await h.frames(2);
     expect(find.byKey(const ValueKey('town-build-why')), findsOneWidget);
-    await tester.tap(place, warnIfMissed: false);
-    await h.frames(2);
     expect(window, findsOneWidget);
     expect(h.c.townEdit!.step, isNot(TownEditStep.placing));
     h.c.exitTownEdit();
@@ -232,6 +233,7 @@ void main() {
       final h = await FishingMapHarness.pump(tester,
           profile: PlayerProfile(name: 'Ana', classId: 'guerrero', credits: 0));
       expect(h.c.enterTownEdit(), isTrue);
+      h.c.setBuildOpen(true);
       await h.frames(3);
       for (final id in [for (final d in kConstructions) d.id, kFaroId]) {
         await tester.tap(find.byKey(ValueKey('town-edit-build-$id')));

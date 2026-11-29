@@ -38,11 +38,32 @@ abstract final class ReflectionRules {
 
   /// Kind of tile [ch] on a map of [theme]; [roofed] = under a cave roof,
   /// a mine or a dark dungeon.
+  /// The water around the planks of a fishing dock ([Tile.fishing])
+  /// reflects like the rest of the lake; the layer clips the planks
+  /// themselves out (§ 1.6).
   static WaterKind kindOf(String ch, String theme, {required bool roofed}) {
-    if (ch != Tile.water && ch != Tile.fishing) return WaterKind.none;
+    if (!isWater(ch)) return WaterKind.none;
     if (roofed) return WaterKind.cave;
     return murkyThemes.contains(theme) ? WaterKind.murky : WaterKind.clear;
   }
+
+  /// Whether tile [ch] has a water surface (open or around a dock).
+  static bool isWater(String ch) => ch == Tile.water || ch == Tile.fishing;
+
+  /// Flat ground and decor lying on (or over) the water: never mirrored
+  /// as a shore prop (§ 1.6). Plain ground only leaves the short bank lip;
+  /// docks and bridges leave nothing.
+  static const flatTiles = {
+    Tile.fishing,
+    Tile.bridge,
+    Tile.water,
+    Tile.lava,
+  };
+
+  /// Whether the shore tile [ch] is mirrored as an upright prop (trees,
+  /// rocks, lamps, buildings...). Flat tiles and plain ground are not.
+  static bool mirrorsAsProp(String ch, Set<String> plain) =>
+      !flatTiles.contains(ch) && !plain.contains(ch);
 
   /// Reflection opacity of a water [kind] (0 for none; cave is dimmer).
   static double alphaOf(WaterKind kind) => switch (kind) {

@@ -310,6 +310,7 @@ items:
   vida_cana_roble: { idle: items/vida_cana_roble.png, size: [16, 16] }
   vida_cana_runica: { idle: items/vida_cana_runica.png, size: [16, 16] }
   vida_cana_eco: { idle: items/vida_cana_eco.png, size: [16, 16] }
+  vida_hacha: { idle: items/vida_hacha.png, size: [16, 16] }
   vida_azada_rama: { idle: items/vida_azada_rama.png, size: [16, 16] }
   vida_azada_hierro: { idle: items/vida_azada_hierro.png, size: [16, 16] }
   vida_azada_runica: { idle: items/vida_azada_runica.png, size: [16, 16] }
@@ -545,6 +546,8 @@ items:
   vida_comida_melon_glaseado: { idle: items/vida_comida_melon_glaseado.png, size: [16, 16] }
   vida_comida_ensalada_runica: { idle: items/vida_comida_ensalada_runica.png, size: [16, 16] }
   vida_comida_mojarra_nabo: { idle: items/vida_comida_mojarra_nabo.png, size: [16, 16] }
+  vida_comida_tortilla_campo: { idle: items/vida_comida_tortilla_campo.png, size: [16, 16] }
+  vida_comida_flan_leche: { idle: items/vida_comida_flan_leche.png, size: [16, 16] }
   vida_comida_trucha_cebolla: { idle: items/vida_comida_trucha_cebolla.png, size: [16, 16] }
   vida_cebo_lombriz: { idle: items/vida_cebo_lombriz.png, size: [16, 16] }
   vida_cebo_larva_brillante: { idle: items/vida_cebo_larva_brillante.png, size: [16, 16] }
@@ -563,7 +566,6 @@ items:
   vida_npc_granjero_trabajo: { idle: items/vida_npc_granjero_trabajo.png, size: [16, 16] }
   vida_npc_pescador: { idle: items/vida_npc_pescador.png, size: [16, 16] }
   vida_npc_pescador_trabajo: { idle: items/vida_npc_pescador_trabajo.png, size: [16, 16] }
-  vida_cofre_oficio: { idle: items/vida_cofre_oficio.png, size: [16, 16] }
   vida_balsa: { idle: items/vida_balsa.png, size: [32, 16] }
   vida_muelle_balsa: { idle: items/vida_muelle_balsa.png, size: [16, 16] }
   # Cozy life (cozy_life.md § 1-2): raft and farm decorations, 8-bit
@@ -573,6 +575,60 @@ items:
   vida_raft_posts: { idle: items/vida_raft_posts.png, size: [32, 17] }
   vida_raft_seat: { idle: items/vida_raft_seat.png, size: [16, 6] }
   vida_decor_fence: { idle: items/vida_decor_fence.png, size: [16, 16] }
+  # Town paths (town_editor.md § 4.6): one piece per material and N/E/S/W
+  # neighbour mask (bit 1 N, 2 E, 4 S, 8 W) plus the palette icon
+  # (tool/export_path_sprites.dart).
+  vida_path_dirt_0: { idle: items/vida_path_dirt_0.png, size: [16, 16] }
+  vida_path_dirt_1: { idle: items/vida_path_dirt_1.png, size: [16, 16] }
+  vida_path_dirt_2: { idle: items/vida_path_dirt_2.png, size: [16, 16] }
+  vida_path_dirt_3: { idle: items/vida_path_dirt_3.png, size: [16, 16] }
+  vida_path_dirt_4: { idle: items/vida_path_dirt_4.png, size: [16, 16] }
+  vida_path_dirt_5: { idle: items/vida_path_dirt_5.png, size: [16, 16] }
+  vida_path_dirt_6: { idle: items/vida_path_dirt_6.png, size: [16, 16] }
+  vida_path_dirt_7: { idle: items/vida_path_dirt_7.png, size: [16, 16] }
+  vida_path_dirt_8: { idle: items/vida_path_dirt_8.png, size: [16, 16] }
+  vida_path_dirt_9: { idle: items/vida_path_dirt_9.png, size: [16, 16] }
+  vida_path_dirt_10: { idle: items/vida_path_dirt_10.png, size: [16, 16] }
+  vida_path_dirt_11: { idle: items/vida_path_dirt_11.png, size: [16, 16] }
+  vida_path_dirt_12: { idle: items/vida_path_dirt_12.png, size: [16, 16] }
+  vida_path_dirt_13: { idle: items/vida_path_dirt_13.png, size: [16, 16] }
+  vida_path_dirt_14: { idle: items/vida_path_dirt_14.png, size: [16, 16] }
+  vida_path_dirt_15: { idle: items/vida_path_dirt_15.png, size: [16, 16] }
+  vida_path_dirt_icon: { idle: items/vida_path_dirt_icon.png, size: [16, 16] }
+  vida_path_stone_0: { idle: items/vida_path_stone_0.png, size: [16, 16] }
+  vida_path_stone_1: { idle: items/vida_path_stone_1.png, size: [16, 16] }
+  vida_path_stone_2: { idle: items/vida_path_stone_2.png, size: [16, 16] }
+  vida_path_stone_3: { idle: items/vida_path_stone_3.png, size: [16, 16] }
+  vida_path_stone_4: { idle: items/vida_path_stone_4.png, size: [16, 16] }
+  vida_path_stone_5: { idle: items/vida_path_stone_5.png, size: [16, 16] }
+  vida_path_stone_6: { idle: items/vida_path_stone_6.png, size: [16, 16] }
+  vida_path_stone_7: { idle: items/vida_path_stone_7.png, size: [16, 16] }
+  vida_path_stone_8: { idle: items/vida_path_stone_8.png, size: [16, 16] }
+  vida_path_stone_9: { idle: items/vida_path_stone_9.png, size: [16, 16] }
+  vida_path_stone_10: { idle: items/vida_path_stone_10.png, size: [16, 16] }
+  vida_path_stone_11: { idle: items/vida_path_stone_11.png, size: [16, 16] }
+  vida_path_stone_12: { idle: items/vida_path_stone_12.png, size: [16, 16] }
+  vida_path_stone_13: { idle: items/vida_path_stone_13.png, size: [16, 16] }
+  vida_path_stone_14: { idle: items/vida_path_stone_14.png, size: [16, 16] }
+  vida_path_stone_15: { idle: items/vida_path_stone_15.png, size: [16, 16] }
+  vida_path_stone_icon: { idle: items/vida_path_stone_icon.png, size: [16, 16] }
+  vida_path_rune_0: { idle: items/vida_path_rune_0.png, size: [16, 16] }
+  vida_path_rune_1: { idle: items/vida_path_rune_1.png, size: [16, 16] }
+  vida_path_rune_2: { idle: items/vida_path_rune_2.png, size: [16, 16] }
+  vida_path_rune_3: { idle: items/vida_path_rune_3.png, size: [16, 16] }
+  vida_path_rune_4: { idle: items/vida_path_rune_4.png, size: [16, 16] }
+  vida_path_rune_5: { idle: items/vida_path_rune_5.png, size: [16, 16] }
+  vida_path_rune_6: { idle: items/vida_path_rune_6.png, size: [16, 16] }
+  vida_path_rune_7: { idle: items/vida_path_rune_7.png, size: [16, 16] }
+  vida_path_rune_8: { idle: items/vida_path_rune_8.png, size: [16, 16] }
+  vida_path_rune_9: { idle: items/vida_path_rune_9.png, size: [16, 16] }
+  vida_path_rune_10: { idle: items/vida_path_rune_10.png, size: [16, 16] }
+  vida_path_rune_11: { idle: items/vida_path_rune_11.png, size: [16, 16] }
+  vida_path_rune_12: { idle: items/vida_path_rune_12.png, size: [16, 16] }
+  vida_path_rune_13: { idle: items/vida_path_rune_13.png, size: [16, 16] }
+  vida_path_rune_14: { idle: items/vida_path_rune_14.png, size: [16, 16] }
+  vida_path_rune_15: { idle: items/vida_path_rune_15.png, size: [16, 16] }
+  vida_path_rune_icon: { idle: items/vida_path_rune_icon.png, size: [16, 16] }
   # Fence autotile (town_editor.md § Cercos): one piece per N/E/S/W
   # neighbour mask (bit 1 N, 2 E, 4 S, 8 W) and the gate, E-W or N-S.
   vida_decor_fence_0: { idle: items/vida_decor_fence_0.png, size: [16, 16] }
@@ -595,6 +651,7 @@ items:
   vida_decor_fence_gate_h: { idle: items/vida_decor_fence_gate_h.png, size: [16, 16] }
   vida_decor_fence_gate_v: { idle: items/vida_decor_fence_gate_v.png, size: [16, 16] }
   vida_decor_scarecrow: { idle: items/vida_decor_scarecrow.png, size: [16, 16] }
+  vida_decor_lightning_rod: { idle: items/vida_decor_lightning_rod.png, size: [16, 16] }
   vida_decor_pot: { idle: items/vida_decor_pot.png, size: [16, 16] }
   vida_decor_stone_path: { idle: items/vida_decor_stone_path.png, size: [16, 16] }
   vida_decor_lamp: { idle: items/vida_decor_lamp.png, size: [16, 16] }
@@ -630,6 +687,49 @@ items:
   vida_casa_2: { idle: items/vida_casa_2.png, size: [48, 48] }
   vida_casa_3: { idle: items/vida_casa_3.png, size: [48, 48] }
   # vida:fin
+  # animales:inicio — animales de granja (tool/export_animal_sprites.dart)
+  vida_animal_gallina: { idle: items/vida_animal_gallina.png, size: [16, 16] }
+  vida_animal_gallina_b: { idle: items/vida_animal_gallina_b.png, size: [16, 16] }
+  vida_animal_pato: { idle: items/vida_animal_pato.png, size: [16, 16] }
+  vida_animal_pato_b: { idle: items/vida_animal_pato_b.png, size: [16, 16] }
+  vida_animal_vaca: { idle: items/vida_animal_vaca.png, size: [24, 20] }
+  vida_animal_vaca_b: { idle: items/vida_animal_vaca_b.png, size: [24, 20] }
+  vida_animal_cabra: { idle: items/vida_animal_cabra.png, size: [24, 20] }
+  vida_animal_cabra_b: { idle: items/vida_animal_cabra_b.png, size: [24, 20] }
+  vida_animal_oveja: { idle: items/vida_animal_oveja.png, size: [24, 20] }
+  vida_animal_oveja_b: { idle: items/vida_animal_oveja_b.png, size: [24, 20] }
+  vida_gallinero: { idle: items/vida_gallinero.png, size: [32, 32] }
+  vida_establo: { idle: items/vida_establo.png, size: [48, 48] }
+  vida_huevo: { idle: items/vida_huevo.png, size: [16, 16] }
+  vida_huevo_pato: { idle: items/vida_huevo_pato.png, size: [16, 16] }
+  vida_leche: { idle: items/vida_leche.png, size: [16, 16] }
+  vida_leche_cabra: { idle: items/vida_leche_cabra.png, size: [16, 16] }
+  vida_lana: { idle: items/vida_lana.png, size: [16, 16] }
+  vida_heno: { idle: items/vida_heno.png, size: [16, 16] }
+  vida_cubeta: { idle: items/vida_cubeta.png, size: [16, 16] }
+  vida_tijeras: { idle: items/vida_tijeras.png, size: [16, 16] }
+  vida_corazon: { idle: items/vida_corazon.png, size: [8, 8] }
+  vida_corazon_vacio: { idle: items/vida_corazon_vacio.png, size: [8, 8] }
+  vida_comedero: { idle: items/vida_comedero.png, size: [16, 16] }
+  vida_ap_gallina_pluma: { idle: items/vida_ap_gallina_pluma.png, size: [16, 16] }
+  vida_ap_pato_pluma: { idle: items/vida_ap_pato_pluma.png, size: [16, 16] }
+  vida_ap_vaca_cuerno: { idle: items/vida_ap_vaca_cuerno.png, size: [16, 16] }
+  vida_ap_vaca_pelaje: { idle: items/vida_ap_vaca_pelaje.png, size: [16, 16] }
+  vida_ap_cabra_cuerno: { idle: items/vida_ap_cabra_cuerno.png, size: [16, 16] }
+  vida_ap_cabra_pelaje: { idle: items/vida_ap_cabra_pelaje.png, size: [16, 16] }
+  vida_ap_oveja_lana_fina: { idle: items/vida_ap_oveja_lana_fina.png, size: [16, 16] }
+  vida_huevo_dorado: { idle: items/vida_huevo_dorado.png, size: [16, 16] }
+  vida_huevo_marea: { idle: items/vida_huevo_marea.png, size: [16, 16] }
+  vida_cuerno_ancestral: { idle: items/vida_cuerno_ancestral.png, size: [16, 16] }
+  vida_cuerno_risco: { idle: items/vida_cuerno_risco.png, size: [16, 16] }
+  vida_vellon_eco: { idle: items/vida_vellon_eco.png, size: [16, 16] }
+  vida_queso: { idle: items/vida_queso.png, size: [16, 16] }
+  vida_queso_cabra: { idle: items/vida_queso_cabra.png, size: [16, 16] }
+  vida_mayonesa: { idle: items/vida_mayonesa.png, size: [16, 16] }
+  vida_mayonesa_pato: { idle: items/vida_mayonesa_pato.png, size: [16, 16] }
+  vida_quesera: { idle: items/vida_quesera.png, size: [16, 16] }
+  vida_mayonesera: { idle: items/vida_mayonesera.png, size: [16, 16] }
+  # animales:fin
   # TALLER DE OFICIOS del pueblo (town_loop.md § 2.1): casa de entramado
   # con techo de pizarra, martillo y serrucho, barriles y yunque, en el
   # estilo de la ARMERÍA (tool/export_building_sprites.dart).
@@ -640,6 +740,10 @@ items:
   # TIENDA de los jugadores (player_shop.md § 6): casa de madera con
   # toldo y emblema de monedas (mismo tool).
   vida_tienda: { idle: items/vida_tienda.png, size: [48, 48] }
+  # COCINA del pueblo (farming.md § 17): casa de ladrillo y revoque con
+  # chimenea humeante, olla en el frontón y cartel de pan
+  # (tool/export_kitchen_sprites.dart).
+  vida_cocina: { idle: items/vida_cocina.png, size: [48, 48] }
   # Variantes de color de las casas de habitantes (town_editor.md § 3.4):
   # tejas de pizarra sobre tablas (v1) y de musgo sobre piedra (v2); la
   # v0 es `vida_casa_<nivel>`. Las pinta tool/export_house_sprites.dart.
@@ -655,6 +759,34 @@ items:
   # precio. Las pinta tool/export_shop_interior_sprites.dart.
   vida_shop_room: { idle: items/vida_shop_room.png, size: [256, 176] }
   vida_shop_tag: { idle: items/vida_shop_tag.png, size: [5, 6] }
+  # Casa propia (player_house.md): el exterior de 4 × 3 tiles y la sala
+  # entera de 12 × 8 tiles. Las pinta tool/export_player_house_sprites.dart.
+  vida_home_exterior: { idle: items/vida_home_exterior.png, size: [64, 48] }
+  vida_home_armor_stand: { idle: items/vida_home_armor_stand.png, size: [16, 20] }
+  vida_home_bed_basic: { idle: items/vida_home_bed_basic.png, size: [16, 32] }
+  vida_home_bed_canopy: { idle: items/vida_home_bed_canopy.png, size: [32, 36] }
+  vida_home_bed_quilted: { idle: items/vida_home_bed_quilted.png, size: [16, 32] }
+  vida_home_bookshelf: { idle: items/vida_home_bookshelf.png, size: [32, 20] }
+  vida_home_candelabra: { idle: items/vida_home_candelabra.png, size: [16, 20] }
+  vida_home_floor_carpet: { idle: items/vida_home_floor_carpet.png, size: [16, 16] }
+  vida_home_floor_planks: { idle: items/vida_home_floor_planks.png, size: [16, 16] }
+  vida_home_floor_stone: { idle: items/vida_home_floor_stone.png, size: [16, 16] }
+  vida_home_floor_tiles: { idle: items/vida_home_floor_tiles.png, size: [16, 16] }
+  vida_home_kitchen: { idle: items/vida_home_kitchen.png, size: [32, 16] }
+  vida_home_picture_clock: { idle: items/vida_home_picture_clock.png, size: [32, 16] }
+  vida_home_picture_meadow: { idle: items/vida_home_picture_meadow.png, size: [16, 16] }
+  vida_home_picture_portrait: { idle: items/vida_home_picture_portrait.png, size: [16, 16] }
+  vida_home_plant: { idle: items/vida_home_plant.png, size: [16, 20] }
+  vida_home_rug: { idle: items/vida_home_rug.png, size: [48, 32] }
+  vida_home_stash_chest: { idle: items/vida_home_stash_chest.png, size: [16, 16] }
+  vida_home_table: { idle: items/vida_home_table.png, size: [32, 16] }
+  vida_home_wall_brick: { idle: items/vida_home_wall_brick.png, size: [16, 16] }
+  vida_home_wall_plaster: { idle: items/vida_home_wall_plaster.png, size: [16, 16] }
+  vida_home_wall_stone: { idle: items/vida_home_wall_stone.png, size: [16, 16] }
+  vida_home_wall_wood: { idle: items/vida_home_wall_wood.png, size: [16, 16] }
+  vida_home_weapon_rack: { idle: items/vida_home_weapon_rack.png, size: [32, 16] }
+  vida_home_window: { idle: items/vida_home_window.png, size: [16, 16] }
+  vida_home_window_wide: { idle: items/vida_home_window_wide.png, size: [32, 16] }
   vida_shop_table_l_0: { idle: items/vida_shop_table_l_0.png, size: [16, 22] }
   vida_shop_table_l_1: { idle: items/vida_shop_table_l_1.png, size: [16, 22] }
   vida_shop_table_l_2: { idle: items/vida_shop_table_l_2.png, size: [16, 22] }
@@ -720,6 +852,16 @@ items:
   vida_mine_torch: { idle: items/vida_mine_mine_torch.png, size: [16, 16] }
   vida_mine_bomb: { idle: items/vida_mine_mine_bomb.png, size: [16, 16] }
   vida_vein_oil: { idle: items/vida_mine_vein_oil.png, size: [16, 16] }
+  # chest:start — the one chest sprite (tool/export_chest_sprites.dart, loot.md § 23)
+  chest_wood: { idle: items/chest_wood.png, size: [16, 16] }
+  chest_wood_open: { idle: items/chest_wood_open.png, size: [16, 16] }
+  chest_silver: { idle: items/chest_silver.png, size: [16, 16] }
+  chest_silver_open: { idle: items/chest_silver_open.png, size: [16, 16] }
+  chest_gold: { idle: items/chest_gold.png, size: [16, 16] }
+  chest_gold_open: { idle: items/chest_gold_open.png, size: [16, 16] }
+  chest_padlock: { idle: items/chest_padlock.png, size: [16, 16] }
+  vida_cofre_oficio: { idle: items/chest_wood.png, size: [16, 16] }
+  # chest:end
 tiles:
   suelo: { procedural: true, size: [16, 16] }
   pared: { procedural: true, size: [16, 16] }

@@ -33,7 +33,7 @@ PlayerProfile _profile({int credits = 100000, int ingots = 20}) {
 }
 
 Future<SessionController> _inMine(WidgetTester tester, PlayerProfile p,
-    {List<MinerState> miners = const [MinerState(5, 5)]}) async {
+    {List<MinerState> miners = const [MinerState(5, 5, id: 1)]}) async {
   final c = await pumpPanel(tester,
       profile: p,
       engine: sessionEngine(zones: true),
@@ -65,17 +65,17 @@ void main() {
   testWidgets('MINEROS: grilla, detalle con costo y MEJORAR sube el pico',
       (tester) async {
     final c = await _inMine(tester, _profile(), miners: const [
-      MinerState(5, 5),
-      MinerState(6, 5, tier: 4),
+      MinerState(5, 5, id: 1),
+      MinerState(6, 5, tier: 4, id: 2),
     ]);
     expect(c.view!.panel, WorldPanel.miners);
-    expect(find.byKey(const ValueKey('miner-0')), findsOneWidget);
     expect(find.byKey(const ValueKey('miner-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('miner-2')), findsOneWidget);
     // First miner selected: next tier cost as a cost chip.
-    expect(find.byKey(const ValueKey('miner-cost-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('miner-cost-1')), findsOneWidget);
     final cost = MineWorkRules.upgradeCost(1)!;
     final chip = tester.widget<CostChip>(
-        find.byKey(const ValueKey('miner-cost-0')));
+        find.byKey(const ValueKey('miner-cost-1')));
     expect(chip.parts.map((x) => x.ok), [true, true]);
     expect(chip.parts.first.text, '${cost.gold}');
     _noOverflow(tester);
@@ -93,19 +93,19 @@ void main() {
             .writeAsBytesSync(png!.buffer.asUint8List());
       });
     }
-    await tester.tap(find.byKey(const ValueKey('miner-up-0')));
+    await tester.tap(find.byKey(const ValueKey('miner-up-1')));
     await tester.pumpAndSettle();
     expect(c.mineState.miners[0].tier, 1);
     expect(c.session!.players.values.first.profile.credits,
         100000 - cost.gold);
 
     // The maxed miner: no cost, MÁXIMO disabled.
-    await tester.tap(find.byKey(const ValueKey('miner-1')));
+    await tester.tap(find.byKey(const ValueKey('miner-2')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('miner-cost-1')), findsNothing);
+    expect(find.byKey(const ValueKey('miner-cost-2')), findsNothing);
     expect(
         tester
-            .widget<DsButton>(find.byKey(const ValueKey('miner-up-1')))
+            .widget<DsButton>(find.byKey(const ValueKey('miner-up-2')))
             .onPressed,
         isNull);
   });
@@ -114,11 +114,11 @@ void main() {
       (tester) async {
     final c = await _inMine(tester, _profile(credits: 0));
     final chip = tester.widget<CostChip>(
-        find.byKey(const ValueKey('miner-cost-0')));
+        find.byKey(const ValueKey('miner-cost-1')));
     expect(chip.parts.first.ok, isFalse);
     expect(
         tester
-            .widget<DsButton>(find.byKey(const ValueKey('miner-up-0')))
+            .widget<DsButton>(find.byKey(const ValueKey('miner-up-1')))
             .onPressed,
         isNull);
     expect(c.mineState.miners[0].tier, 0);
@@ -148,5 +148,31 @@ void main() {
     expect(c.upgradeMiner(), isTrue);
     expect(c.mineState.miners.first.tier, 1);
     expect(kMineTools[1].ingot, 'ingot_copper');
+  });
+
+  testWidgets('E en la estación: primero recoge el mineral, después MINEROS',
+      (tester) async {
+    final c = await _inMine(tester, _profile());
+    c.closePanel();
+    final place = MiningRules.placeOf(kBosque, 0);
+    c.debugTown((t) => t.withMine(
+        place,
+        t.mine(place).copyWith(
+            cart: const MineCart(load: {'ore_copper': 12}))));
+    final (sx, sy) =
+        MiningRules.level(place, worldId: c.session!.worldId)!.station;
+    c.teleport((sx + 0.5) * 16, (sy + 1.5) * 16);
+    c.aimHover((sx, sy));
+    c.advance(0.02);
+    expect(c.mineHint(), '[E] Recoger mineral (12/30)');
+    c.interact();
+    c.advance(0.02);
+    expect(c.town.mine(place).cart.total, 0);
+    expect(
+        c.session!.players[c.localId]!.profile.life.ore('ore_copper'), 12);
+    expect(c.view!.panel, isNull);
+    expect(c.mineHint(), contains('[E] Mineros'));
+    c.interact();
+    expect(c.view!.panel, WorldPanel.miners);
   });
 }

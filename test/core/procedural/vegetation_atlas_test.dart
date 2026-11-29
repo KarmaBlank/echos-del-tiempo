@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:echos_del_tiempo/core/procedural/vegetation_atlas.dart';
 import 'package:echos_del_tiempo/features/combat/presentation/sprite_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/procedural/vegetation.dart';
+import 'package:echos_del_tiempo/game_engine/rules/weather_rules.dart';
 
 void main() {
   final doc = VegetationDoc.parse(
@@ -23,10 +24,18 @@ void main() {
       });
       final expected = doc.biomes.values
           .expand((b) => b.species.values)
-          .fold<int>(0, (a, p) => a + p.variants);
+          .fold<int>(0, (a, p) => a + p.variants) *
+          (1 + Season.values.length);
       expect(made, expected);
       for (var h = 0; h < 200; h++) {
         expect(atlas.tree('pradera', h * 104729), isNotNull);
+        // Another image every season.
+        expect(
+            {
+              null,
+              ...Season.values,
+            }.map((s) => atlas.tree('pradera', h * 104729, s)!.$1).toSet(),
+            hasLength(5));
       }
       expect(made, expected, reason: 'drawing never generates');
       expect(atlas.tree('no_such_theme', 1), isNull);
@@ -45,6 +54,7 @@ void main() {
           toImage: SpriteCatalog.vegetationImage);
       expect(atlas.isOverridden('meadow', VegetationSpecies.bush), isTrue);
       expect(atlas.bush('pradera', 12345), same(png));
+      expect(atlas.bush('pradera', 12345, Season.winter), same(png));
       expect(atlas.sprite('meadow', VegetationSpecies.bush, 0), isNull);
       // Others stay procedural.
       expect(atlas.isOverridden('meadow', VegetationSpecies.deciduous), isFalse);

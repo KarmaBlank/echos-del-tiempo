@@ -205,8 +205,9 @@ void main() {
         build: (v, c) =>
             ArmoryPanel(view: v, controller: c, initialTab: ArmoryTab.items));
     expect(button(tester, 'item-pot').reason, 'Máximo 9');
-    expect(button(tester, 'item-eter').reason, 'Faltan \$5');
-    expect(find.text('Máximo 9'), findsOneWidget);
+    expect(button(tester, 'item-eter').reason, 'Faltan ₵5');
+    // ×1 and ×5 both say why.
+    expect(find.text('Máximo 9'), findsNWidgets(2));
     await tapVisible(tester, find.byKey(const ValueKey('item-pot')));
     expect(c.view!.me!.profile.potions, 9);
   });

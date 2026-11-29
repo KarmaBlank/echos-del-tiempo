@@ -1,12 +1,14 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import '../../../../core/procedural/chest_sprites.dart';
 import '../../../../core/procedural/vegetation_atlas.dart';
 import '../../../../core/settings/graphics.dart';
 import '../../../../game_engine/data/biomes_catalog.dart' show kBiomeLayouts;
 import '../../../../game_engine/data/mine_catalog.dart';
 import '../../../../game_engine/models/game_map.dart';
 import '../../../../game_engine/rules/region_ambience_rules.dart';
+import '../../../../game_engine/rules/weather_rules.dart' show Season;
 import 'map_themes.dart';
 part 'mine_tiles.dart';
 part 'terrain_tiles.dart';
@@ -29,6 +31,10 @@ class TilePainter {
   /// Procedural trees and bushes (procedural_vegetation.md § 4); `null`
   /// keeps the fallback drawing (round canopy, two-disc bush).
   VegetationAtlas? vegetation;
+
+  /// The season the open-air tiles show (weather_seasons.md § 5);
+  /// `null` = none (indoors, caves, dungeons).
+  Season? season;
 
   /// Skip the ground under props (the water reflections draw only the
   /// prop; water_reflections.md § 1.2).
@@ -87,6 +93,18 @@ class TilePainter {
     c.drawCircle(Offset(x, y), r, _paint);
   }
 
+  final _chestPaint = Paint()
+    ..filterQuality = FilterQuality.none
+    ..isAntiAlias = false;
+
+  /// The one chest sprite (loot.md § 23) on the tile at [px], [py]; only
+  /// the floor while the sprite is not loaded.
+  void _chest(Canvas c, ChestKind kind, double px, double py,
+      {bool open = false}) {
+    final im = ChestSprites.of(kind, open: open);
+    if (im != null) c.drawImage(im, Offset(px, py), _chestPaint);
+  }
+
   void draw(
     Canvas c,
     String ch,
@@ -116,7 +134,7 @@ class TilePainter {
         themeId.startsWith('mina_')) {
       lobby = false;
     }
-    final th = mapTheme(themeId);
+    final th = seasonTheme(themeId, cave ? null : season);
     final h = tileHash(tx, ty);
 
     void floor() {
@@ -160,16 +178,14 @@ class TilePainter {
       return;
     }
     // A chest of the wilds (biome_exploration.md § 3.3): on the cave
-    // floor or the grass, the mine chest on top.
+    // floor or the grass, the one chest sprite on top (loot.md § 23).
     if (ch == MineTile.chest && !themeId.startsWith('mina_')) {
       if (cave) {
         _caveFloor(c, CavePalette.of(themeId), px, py, tx, ty, h, at);
       } else {
         floor();
       }
-      _rect(c, MinePalette.chestWood, px + 2, py + 6, 12, 8);
-      _rect(c, MinePalette.chestBand, px + 2, py + 9, 12, 1);
-      _rect(c, MinePalette.chestBand, px + 7, py + 8, 2, 3);
+      _chest(c, ChestKind.wilds, px, py);
       return;
     }
     // Mines v2 (mining_smithing.md § 1.2): natural rock, auto-tiled edges.
@@ -246,7 +262,7 @@ class TilePainter {
                 _paint);
             _rect(c, const Color(0x55FFFFFF), px + 7, py + 4, 1, 6);
         }
-      case Tile.water:
+      case Tile.water || Tile.fishing:
         if (!lobby && terrainDetailTheme(themeId)) {
           _waterDetail(c, th, px, py, tx, ty, h, at);
         } else {
@@ -260,6 +276,8 @@ class TilePainter {
           _rect(c, const Color(0x55DFF9FF), px + jsShiftMod(h, 5, 9).abs() + 1,
               py + jsShiftMod(h, 9, 9).abs() + 1, 5, 3);
         }
+        // The same water as the lake, then the planks on top.
+        if (ch == Tile.fishing) _fishingSpot(c, px, py, t);
       case Tile.gate:
         if (gateOpen) {
           _rect(c, th.path, px, py, ts, ts);
@@ -279,6 +297,7 @@ class TilePainter {
           _rect(c, i.isOdd ? const Color(0xFFFFFFFF) : const Color(0xFFE74C3C),
               px + i * 4, py - 2, 4, 5);
         }
+        _seasonCap(c, px, py - 2, ts);
         _rect(c, const Color(0xFF8A5A2B), px + (tx.isOdd ? ts - 2 : 0), py - 2,
             2, 9);
         if (tx.isEven) {
@@ -334,19 +353,17 @@ class TilePainter {
           _rect(c, LostTowerPalette.stone, px + 3, py - 14, 10, 20);
           _rect(c, LostTowerPalette.cap, px + 1, py - 18, 14, 4);
           _rect(c, LostTowerPalette.cap, px + 5, py - 20, 6, 2);
+          _seasonCap(c, px + 1, py - 18, 14);
           _rect(c, LostTowerPalette.glow.withValues(alpha: 0.5 + 0.5 * k),
               px + 6, py - 10, 4, 5);
         }
       case Tile.fountain:
         _grass(c, th, px, py, h);
         _fountain(c, px, py, tx, ty, t);
-      case Tile.fishing:
-        _rect(c, th.water, px, py, ts, ts);
-        _fishingSpot(c, px, py, t);
       case Tile.sign:
         _grass(c, th, px, py, h);
         _sign(c, px, py);
-      case Tile.house || Tile.workshop || Tile.shop:
+      case Tile.house || Tile.homeDoor || Tile.workshop || Tile.shop:
         _grass(c, th, px, py, h);
       case Tile.spikes:
         // Púas de la Prueba: placa de metal y púas que suben y bajan.
@@ -573,6 +590,7 @@ class TilePainter {
             Tile.rock ||
             Tile.sign ||
             Tile.house ||
+            Tile.homeDoor ||
             Tile.workshop ||
             Tile.shop ||
             Tile.forage ||
@@ -643,7 +661,12 @@ class TilePainter {
         Tile.lava =>
           (0, 0, 0, 0),
         Tile.tree => (0, 1, 0, 0),
-        Tile.sign || Tile.house || Tile.workshop || Tile.shop => (0, 0, 0, 0),
+        Tile.sign ||
+        Tile.house ||
+        Tile.homeDoor ||
+        Tile.workshop ||
+        Tile.shop =>
+          (0, 0, 0, 0),
         Tile.mineEntrance => (0, 0, 0, 0),
         _ when Tile.entranceZone(ch) != null => (0, 0, 0, 0),
         _ when !handles(ch) => (0, 0, 0, 0),
@@ -675,6 +698,7 @@ class TilePainter {
         Tile.fishing,
         Tile.sign,
         Tile.house,
+        Tile.homeDoor,
         Tile.workshop,
         Tile.shop,
         Tile.spikes,
@@ -859,9 +883,14 @@ class TilePainter {
         left ? cx + 1 : cx, top ? cy + 1 : cy, 2, 2);
   }
 
+  /// The wood of a fishing dock inside its tile (px): drawn here and
+  /// left out of the water reflections (water_reflections.md § 1.6).
+  static const dockPlanks = Rect.fromLTWH(2, 3, 12, 8);
+
   /// Punto de pesca: muellecito de tablas sobre el agua y una boya.
   void _fishingSpot(Canvas c, double px, double py, double t) {
-    _rect(c, TownPalette.plankDark, px + 2, py + 3, 12, 8);
+    _rect(c, TownPalette.plankDark, px + dockPlanks.left, py + dockPlanks.top,
+        dockPlanks.width, dockPlanks.height);
     for (var i = 0; i < 3; i++) {
       _rect(c, TownPalette.plank, px + 3 + i * 4, py + 4, 3, 6);
     }
@@ -880,7 +909,7 @@ class TilePainter {
             .map((f) => f.kind)
             .firstOrNull ??
         0;
-    final veg = used ? null : vegetation?.bush(themeId, tileHash(tx, ty));
+    final veg = used ? null : vegetation?.bush(themeId, tileHash(tx, ty), season);
     if (veg != null) {
       _image(c, veg, px, py);
     } else {
@@ -933,6 +962,28 @@ class TilePainter {
     }
   }
 
+  /// What the season leaves on a hand-drawn roof, [w] px wide
+  /// (weather_seasons.md § 5).
+  void _seasonCap(Canvas c, double x, double y, double w) {
+    switch (season) {
+      case null:
+        return;
+      case Season.winter:
+        _rect(c, GroundPalette.snow, x, y, w, 2);
+        for (var i = 1.0; i < w - 2; i += 5) {
+          _rect(c, GroundPalette.roofSnowShade, x + i, y + 2, 3, 1);
+        }
+      case Season.summer:
+        _rect(c, GroundPalette.roofSun, x, y, w, 1);
+      case Season.autumn || Season.spring:
+        final autumn = season == Season.autumn;
+        for (var i = 1.0; i < w - 1; i += 4) {
+          _rect(c, autumn ? GroundPalette.leaf : GroundPalette.petal, x + i,
+              y + i % 2, 2, 1);
+        }
+    }
+  }
+
   void _sign(Canvas c, double px, double py) {
     _rect(c, TownPalette.plankDark, px + 7, py + 8, 2, 8);
     _rect(c, TownPalette.plankDark, px + 2, py + 2, 12, 7);
@@ -954,7 +1005,7 @@ class TilePainter {
       _rect(c, th.grass2, px + jsShiftMod(h, 11, 13).abs(),
           py + jsShiftMod(h, 15, 13).abs(), 2, 2);
     }
-    if (h % 17 == 0) {
+    if (h % 17 == 0 && season != Season.winter) {
       _rect(
           c,
           h % 2 == 0 ? const Color(0xFFFFD166) : const Color(0xFFFF8FA3),
@@ -975,9 +1026,18 @@ class TilePainter {
     if (h % 4 == 0) _rect(c, const Color(0x33000000), px + 10, py + 9, 3, 2);
   }
 
+  /// A tree of [themeId] without its ground (town trees, cozy_life.md
+  /// § 3.1).
+  void tree(Canvas c, String themeId, double px, double py, int h) {
+    // Drawn outside the tile pass: the shared paint may still carry the
+    // alpha of the last effect.
+    _paint.color = const Color(0xFFFFFFFF);
+    _tree(c, seasonTheme(themeId, season), px, py, h, themeId);
+  }
+
   /// Procedural tree of [themeId]'s biome, if the atlas has one.
   bool _vegTree(Canvas c, String themeId, double px, double py, int h) {
-    final v = vegetation?.tree(themeId, h);
+    final v = vegetation?.tree(themeId, h, season);
     if (v == null) return false;
     _image(c, v.$1, px, py);
     return true;

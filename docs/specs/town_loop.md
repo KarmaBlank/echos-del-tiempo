@@ -71,9 +71,15 @@ restos del pasado magitec:
 | **Forja / Posada** | Mejorar, condensar y fusionar armas (v0.32.3: panel FORJA propio), descanso | Edificios mejorables (§ 4) |
 | **Armería** (v0.32.3) | Comprar y vender armas | Edificio propio, aparte de la forja |
 | **Taller de oficios** (v0.32.3) | Condensar y fabricar lo de los oficios: materiales de cultivo y pesca (fibra, cebo, tabla); más adelante semillas y herramientas de oficio | Banco de trabajo del presente para lo que dan el lago y la huerta |
-| **Caminos de tierra** | Navegación; uno lleva a la salida de expedición | — |
+| **Caminos** | Los pintan los jugadores (town_editor.md § 4.6) | — |
 
 Nombres finales de lugares y NPCs: **propuesta, esperan OK del dueño**.
+
+#### COCINA (protocolo 108)
+
+- Construcción de EDITAR PUEBLO → CONSTRUIR (`BuildKind.cocina`), 3 × 3,
+  con oro y una por pueblo. E abre la cocina (RECETAS / COMIDAS /
+  COLECCIÓN); "!" dorado hasta la primera vez. Todo en farming.md § 17.
 
 #### TALLER DE OFICIOS (v0.32.3)
 
@@ -90,7 +96,11 @@ Nombres finales de lugares y NPCs: **propuesta, esperan OK del dueño**.
   del pueblo base, al sur del camino norte, entre el portal y el lago.
   Sin cartel ni cofre (es un lugar, no una construcción).
 - `[E] Taller de oficios` abre `WorldPanel.workshop` (`WorkshopPanel`):
-  plantilla `DsCraftGridTemplate` (ui_minimal.md § 4.1). Hoy las
+  plantilla `DsCraftGridTemplate` (ui_minimal.md § 4.1); desde
+  v0.49.33 la pestaña CRAFTEO es `DsGridDetailLayout` (prefijo
+  `workshop`): filtros TODOS / CULTIVO / PESCA arriba, 6 casillas de
+  INVENTARIO arriba a la izquierda y el detalle con CRAFTEAR ocupando el
+  resto del ancho. El oro del costo se dibuja con la moneda. Hoy las
   recetas son las de materials_economy.md § 4.4; las recetas nuevas de
   oficio van acá, nunca en la armería.
 
@@ -351,11 +361,10 @@ Pueblo (`MapGenerator.town()`, datos en
 
 - 34 × 22 tiles, tema `pueblo` (al aire libre), `lobby = true`, sin
   entradas de zona. Borde de árboles (dos de grosor a los lados), pasto
-  y matas sueltas; spawn en el camino al sur de la fuente
+  y matas sueltas; spawn al sur de la fuente
   `(17×16, 14.5×16)`.
-- Caminos de tierra: el de los edificios (y = 5), el eje norte-sur
-  (x = 16..17) que llega al borde sur (salida de expedición), el anillo
-  de la fuente y el ramal y = 16 al lago y a la torre.
+- Sin caminos propios (town_editor.md § 4.1). La salida de expedición es
+  un claro entre los árboles del borde sur (x = 16..17).
 - Lugares (todos sólidos; E a menos de `WorldRules.townRange` = 12 px
   del borde, `WorldRules.townSpot`):
 

@@ -9,6 +9,9 @@ import '../../../../app/theme/panel_frame.dart';
 import '../../../../game_engine/data/fishing_catalog.dart';
 import '../../../../game_engine/data/mine_catalog.dart';
 import '../../../../game_engine/data/smithing_catalog.dart';
+import '../../../../game_engine/rules/cooking_rules.dart' show parseMealKey;
+import '../../../../game_engine/models/player_profile.dart';
+import '../../../../game_engine/rules/meal_price_rules.dart';
 import '../../../../game_engine/rules/mining_rules.dart';
 import '../../../../game_engine/rules/farming_rules.dart';
 import '../../../../game_engine/rules/fishing_rules.dart';
@@ -20,9 +23,12 @@ import '../session_controller.dart';
 import '../session_view.dart';
 import 'life_icon.dart';
 import 'life_item_grid.dart';
+import 'ranch_shop_rows.dart';
 import 'world_event_cells.dart' show eventSaleText;
 import 'seed_text.dart';
 import 'fishing_widgets.dart' show fishRarityColor;
+import 'buy_qty_buttons.dart';
+import 'cooking_view.dart' show mealQualityColor, mealTierName;
 import '../world_strings.dart';
 
 /// Puesto del AGROPECUARIO (fishing.md § 5, v0.23.2): solo consumibles e
@@ -73,22 +79,30 @@ class _TraderPanelState extends State<TraderPanel> {
         'basura' => 'ui.town.trader.kind.junk',
         'legendarios' => 'ui.town.trader.kind.legendary',
         'cultivos' => 'ui.town.trader.kind.crops',
+        'meals' => 'ui.town.trader.kind.meals',
         'mine_tools' => 'ui.town.trader.kind.mine_tools',
         'mine_supplies' => 'ui.town.trader.kind.mine_supplies',
         'mine_goods' => 'ui.town.trader.kind.mine_goods',
+        'animals' => 'ui.town.trader.kind.animals',
+        'hay' => 'ui.town.trader.kind.hay',
+        'ranch_tools' => 'ui.town.trader.kind.ranch_tools',
+        'ranch_homes' => 'ui.town.trader.kind.ranch_homes',
+        'animal_goods' => 'ui.town.trader.kind.animal_goods',
         _ => 'ui.town.trader.kind.all',
       });
 
   List<String> get _kinds => switch ((_mode, _tab)) {
         // Tools are sold at the crafts workshop (town_loop.md § 2.1,
         // v0.48.5): the farm shop only sells consumables and inputs.
+        // GRANJA (animals.md § 4.1, § 8).
+        (_, 3) => _mode == 0 ? kRanchBuyKinds : kRanchSellKinds,
         (_, 2) => _mode == 0
             ? const ['mine_supplies']
             : const ['mine_goods'],
         (0, 0) => const ['cebos'],
         (0, _) => const ['semillas', 'abonos'],
         (_, 0) => const ['peces', 'basura', 'legendarios'],
-        _ => const ['cultivos', 'legendarios'],
+        _ => const ['cultivos', 'meals', 'legendarios'],
       };
 
   SessionController get c => widget.controller;
@@ -115,6 +129,12 @@ class _TraderPanelState extends State<TraderPanel> {
                   ? () => _tab == 0
                       ? c.sellFish(materials: _materials)
                       : c.sellCrop(null, materials: _materials)
+                  : null),
+        if (_mode == 1 && _tab == 3)
+          PanelButton(context.t('ui.town.trader.sell_all'),
+              key: const ValueKey('trade-sell-all'),
+              onPressed: (p?.life.farm.goods.isNotEmpty ?? false)
+                  ? () => c.sellGoods()
                   : null),
         PanelButton(context.t('ui.town.trader.close'),
             key: const ValueKey('trade-close'), onPressed: c.closePanel),
@@ -147,6 +167,7 @@ class _TraderPanelState extends State<TraderPanel> {
               DsTab(context.t('ui.town.trader.tab_fishing'), key: const ValueKey('trade-tab-pesca')),
               DsTab(context.t('ui.town.trader.tab_crops'), key: const ValueKey('trade-tab-cultivo')),
               DsTab(context.t('ui.town.trader.tab_mining'), key: const ValueKey('trade-tab-mina')),
+              DsTab(context.t('ui.town.trader.tab_ranch'), key: const ValueKey('trade-tab-granja')),
             ],
             index: _tab,
             onChanged: (i) => setState(() {
@@ -161,7 +182,7 @@ class _TraderPanelState extends State<TraderPanel> {
                 hint: context.t('ui.town.trader.search'),
                 onChanged: (v) => setState(() => _query = v)),
             const Spacer(),
-            Text(context.t('ui.town.trader.gold', {'n': p?.credits ?? 0}),
+            DsGoldText(context.t('ui.town.trader.gold', {'n': p?.credits ?? 0}),
                 key: const ValueKey('trade-gold-have'), style: DsText.detail()),
           ]),
           SizedBox(height: DsSpace.xs),
@@ -195,7 +216,7 @@ class _TraderPanelState extends State<TraderPanel> {
                   selected: _materials,
                   onPressed: () => setState(() => _materials = true)),
             ]),
-            Text(
+            DsGoldText(
                 _materials
                     ? context.t('ui.town.trader.materials_note', {
                         'pct': ((FishingRules.t.d('matRate') - 1) * 100).round(),
@@ -212,14 +233,21 @@ class _TraderPanelState extends State<TraderPanel> {
               groups: _visible(switch (_tab) {
                 0 => _fishing(),
                 1 => _farming(),
-                _ => _mining(),
+                2 => _mining(),
+                _ => [
+                    for (final r in ranchShopRows(context, c, p, c.town,
+                        icon: _icon))
+                      _Row(r.kind, r.cell, sell: r.sell)
+                  ],
               }),
               empty: _query.isNotEmpty || _kind != null
                   ? context.t('ui.town.trader.no_match')
                   : _mode == 1
                       ? (_tab == 0
                           ? context.t('ui.town.trader.no_fish')
-                          : context.t('ui.town.trader.no_crops'))
+                          : _tab == 3
+                              ? context.t('ui.town.trader.no_goods')
+                              : context.t('ui.town.trader.no_crops'))
                       : context.t('ui.town.trader.nothing_to_buy'),
               emptyKey:
                   ValueKey(_tab == 0 ? 'trade-empty' : 'trade-crop-empty'),
@@ -348,15 +376,11 @@ class _TraderPanelState extends State<TraderPanel> {
                       {'n': BaitRules.price(b.id)}),
                 ],
                 actions: [
-                  for (final q in const [1, 5])
-                    DsButton(
-                        context.t('ui.town.trader.buy_qty',
-                            {'qty': q, 'n': BaitRules.price(b.id) * q}),
-                        key: ValueKey('trade-bait-buy$q-${b.id}'),
-                        size: DsButtonSize.compact,
-                        onPressed: (p?.credits ?? 0) >= BaitRules.price(b.id) * q
-                            ? () => c.buyBait(b.id, q)
-                            : null),
+                  ...buyQtyButtons(context,
+                      keyOf: (q) => 'trade-bait-buy$q-${b.id}',
+                      price: BaitRules.price(b.id),
+                      gold: p?.credits ?? 0,
+                      onBuy: (q) => c.buyBait(b.id, q)),
                 ],
               ),
             )),
@@ -452,17 +476,11 @@ class _TraderPanelState extends State<TraderPanel> {
                   context.t('ui.town.trader.price_each', {'n': s.seedPrice}),
                 ],
                 actions: [
-                  DsButton(context.t('ui.town.trader.buy_qty', {'qty': 1, 'n': s.seedPrice}),
-                      key: ValueKey('trade-seed-buy-${s.id}'),
-                      size: DsButtonSize.compact,
-                      onPressed:
-                          gold >= s.seedPrice ? () => c.buySeed(s.id) : null),
-                  DsButton(context.t('ui.town.trader.buy_qty', {'qty': 5, 'n': s.seedPrice * 5}),
-                      key: ValueKey('trade-seed-buy5-${s.id}'),
-                      size: DsButtonSize.compact,
-                      onPressed: gold >= s.seedPrice * 5
-                          ? () => c.buySeed(s.id, 5)
-                          : null),
+                  ...buyQtyButtons(context,
+                      keyOf: (q) => 'trade-seed-buy${q == 1 ? '' : q}-${s.id}',
+                      price: s.seedPrice,
+                      gold: gold,
+                      onBuy: (q) => c.buySeed(s.id, q)),
                 ],
               ),
             )),
@@ -492,11 +510,11 @@ class _TraderPanelState extends State<TraderPanel> {
                 ],
                 description: context.t('ui.town.trader.fert_desc'),
                 actions: [
-                  DsButton(context.t('ui.town.trader.buy_price', {'n': d.price}),
-                      key: ValueKey('trade-fert-buy-${d.id}'),
-                      size: DsButtonSize.compact,
-                      onPressed:
-                          gold >= d.price ? () => c.buyFert(d.id) : null),
+                  ...buyQtyButtons(context,
+                      keyOf: (q) => 'trade-fert-buy$q-${d.id}',
+                      price: d.price,
+                      gold: gold,
+                      onBuy: (q) => c.buyFert(d.id, q)),
                 ],
               ),
             )),
@@ -545,6 +563,56 @@ class _TraderPanelState extends State<TraderPanel> {
                 ],
               ),
             )),
+      if (p != null) ..._meals(p),
+    ];
+  }
+
+  /// Cooked meals (farming.md § 19.4): always for gold, by amount.
+  List<_Row> _meals(PlayerProfile p) {
+    final season = WeatherRules.season(c.town.sky.day);
+    return [
+      for (final MapEntry(:key, value: n) in p.life.farm.meals.entries)
+        if (parseMealKey(key) case (final m, final q)?)
+          if (n > 0)
+            if (MealPriceRules.unit(p, m, q, season) case final price)
+              _Row(
+                  'meals',
+                  sell: true,
+                  LifeItemCellData(
+                    id: 'trade-meal-$key',
+                    icon: LifeIcon('comida_${m.id}', LifeIconKind.cosecha,
+                        size: _icon),
+                    border: mealQualityColor(q),
+                    search: m.text,
+                    count: n,
+                    caption: context
+                        .t('ui.town.trader.price_short', {'n': price}),
+                    detail: LifeItemDetail(
+                      itemId: m.id,
+                      name: mealTierName(m, q),
+                      nameColor: mealQualityColor(q),
+                      tags: [
+                        (
+                          context.t('ui.town.trader.kind.meals'),
+                          DsColors.textSecondary
+                        ),
+                      ],
+                      lines: [
+                        context.t('ui.town.trader.have', {'n': n}),
+                        context.t('ui.town.trader.worth_each', {'n': price}),
+                        context.t('ui.town.trader.meal_note'),
+                      ],
+                      actions: [
+                        for (final k in {...kBuyQtys.where((k) => k < n), n})
+                          DsButton(
+                              context.t('ui.town.trader.sell_qty',
+                                  {'qty': k, 'n': price * k}),
+                              key: ValueKey('trade-meal-sell$k-$key'),
+                              size: DsButtonSize.compact,
+                              onPressed: () => c.sellMeal(key, k)),
+                      ],
+                    ),
+                  )),
     ];
   }
 
@@ -585,15 +653,12 @@ class _TraderPanelState extends State<TraderPanel> {
                   context.t('ui.town.trader.price', {'n': MiningRules.price(id)}),
                 ],
                 actions: [
-                  DsButton(
-                      context.t('ui.town.trader.buy_price',
-                          {'n': MiningRules.price(id)}),
-                      key: ValueKey('trade-mine-buy-$id'),
-                      size: DsButtonSize.compact,
-                      onPressed: gold >= MiningRules.price(id) &&
-                              !(mineTool(id) != null && have(id) > 0)
-                          ? () => c.buyMine(id)
-                          : null),
+                  ...buyQtyButtons(context,
+                      keyOf: (q) => 'trade-mine-buy$q-$id',
+                      price: MiningRules.price(id),
+                      gold: gold,
+                      room: MiningRules.t.i('stackCap') - have(id),
+                      onBuy: (q) => c.buyMine(id, q)),
                 ],
               ),
             )),

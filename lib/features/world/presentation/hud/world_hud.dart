@@ -24,6 +24,7 @@ import '../../../../game_engine/data/biomes_catalog.dart' show biomeLayout, kBio
 import '../../../../game_engine/rules/biome_regions.dart' show BiomeLayout;
 import '../../../../game_engine/rules/map_discovery_rules.dart';
 import '../../../../game_engine/rules/mining_rules.dart';
+import '../../../../game_engine/rules/home_interior_rules.dart';
 import '../../../../game_engine/models/game_map.dart';
 import '../../../../game_engine/models/game_session.dart';
 import '../../../../game_engine/models/loot_filter.dart';
@@ -241,6 +242,8 @@ class WorldHud extends StatelessWidget {
                         onExit != null,
                         onMenu != null,
                         controller.canEditParty,
+                        HomeInteriorRules.isHome(s.place),
+                        controller.cannotEditHome,
                         controller.stashBlock == null,
                         controller.isRun,
                         s.mode == SessionMode.battle,
@@ -287,6 +290,19 @@ class WorldHud extends StatelessWidget {
                                   child:
                                       Text(context.t('ui.world.hud.journal')),
                                 ),
+                              ],
+                              // EDITAR CASA, always inside the player house
+                              // (player_house.md § 8.3); grey with the reason.
+                              if (HomeInteriorRules.isHome(s.place)) ...[
+                                const SizedBox(width: 8),
+                                DsButton(context.t('ui.town.home.edit.button'),
+                                    key: const ValueKey('hud-edit-home'),
+                                    size: DsButtonSize.compact,
+                                    kind: DsButtonKind.primary,
+                                    tooltip: controller.cannotEditHome,
+                                    onPressed: controller.cannotEditHome == null
+                                        ? controller.enterHomeEdit
+                                        : null),
                               ],
                               // Party jugando solo, en el pueblo (solo_party.md § 2.3).
                               if (controller.canEditParty) ...[
@@ -447,7 +463,8 @@ class WorldHud extends StatelessWidget {
                             ],
                             // Herramienta en la mano (v0.49.21): columna
                             // fija bajo el reloj; el aviso sigue abajo.
-                            if (controller.activeTool != null)
+                            if (controller.activeTool != null ||
+                                controller.axeHere)
                               if (view.me?.profile case final prof?) ...[
                                 const SizedBox(height: 4),
                                 ToolHud(controller: controller, profile: prof),
@@ -486,6 +503,18 @@ class WorldHud extends StatelessWidget {
                 ],
               ),
             ),
+            // In bed waiting for the others (player_house.md § 4).
+            if (controller.sleepWaitText case final wait?)
+              Positioned(
+                top: _gap + 96,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: DsToast(wait,
+                      key: const ValueKey('home-sleep-wait'),
+                      closeFocusable: false),
+                ),
+              ),
             Positioned(
               left: _gap,
               bottom: _gap,
@@ -727,6 +756,11 @@ class WorldHud extends StatelessWidget {
                         (view.prompt == WorldPrompt.helper &&
                             controller.toolPrompt != null))
                       const SizedBox.shrink()
+                    else if (view.prompt == WorldPrompt.spent
+                        ? _pickPrompt(context, s)
+                        : null
+                        case final text?)
+                      _pickLabel(text)
                     else if ((view.promptText ??
                             switch (view.prompt) {
                               final p? => context.t(p.key),
@@ -749,13 +783,7 @@ class WorldHud extends StatelessWidget {
                                         : ProtoColors.sky),
                       )
                     else if (_pickPrompt(context, s) case final text?)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: _CanvasLabel(text,
-                            key: const ValueKey('hud-pickup-prompt'),
-                            fontSize: RetroType.title,
-                            color: ProtoColors.gold),
-                      ),
+                      _pickLabel(text),
                   ],
                 ),
               ),
@@ -867,6 +895,14 @@ class WorldHud extends StatelessWidget {
             .lootVerdict(me.profile, d, wants: controller.localWants),
         showAll: MapGame.altHeld());
   }
+
+  Widget _pickLabel(String text) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: _CanvasLabel(text,
+            key: const ValueKey('hud-pickup-prompt'),
+            fontSize: RetroType.title,
+            color: ProtoColors.gold),
+      );
 
   /// `[E] Recoger <objeto>` a <= 24 px de algo dibujado (sin otra
   /// interacción a mano; ver `MapGame.tryPickUp`).
@@ -1122,7 +1158,11 @@ OverworldOverlay? overworldOverlayFor(
   return OverworldOverlay(
     known: MapDiscoveryRules.known(town, lay),
     cacheKey: (lay.id, lay.seed, town.discovery[lay.id] ?? ''),
-    marks: MapDiscoveryRules.marks(lay),
+    marks: [
+      ...MapDiscoveryRules.marks(lay),
+      for (final (x, y) in controller.rumorSpots)
+        OverworldMark(OverworldMarkKind.rumor, x, y),
+    ],
     entranceOpen: _entranceOpen(view, controller),
     waystoneActive: controller.waystoneActive,
   );

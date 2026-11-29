@@ -25,6 +25,7 @@ import '../../../../game_engine/models/weapon.dart' show WeaponDef;
 import '../../../../game_engine/rules/life_tree_rules.dart' show SmithRules;
 import '../../../../game_engine/rules/mining_rules.dart' show SmithCraftRules;
 import '../../../inventory/presentation/item_widgets.dart';
+import '../../../../game_engine/rules/animal_rules.dart';
 import '../../../../game_engine/rules/farming_rules.dart';
 import '../../../../game_engine/rules/gear_v2_rules.dart';
 import '../../../../game_engine/rules/profession_gear_rules.dart';
@@ -46,6 +47,7 @@ import 'npc_talk.dart';
 import 'quest_entries.dart' show residentEntries;
 import 'resident_milestone_row.dart';
 import 'seed_text.dart';
+import 'buy_qty_buttons.dart';
 import '../world_strings.dart';
 
 /// Player-facing name of an item a resident asks for (quest step or
@@ -399,6 +401,9 @@ LifeItemCellData requestCell(Strings s, SessionController c, BiomeNpcDef n,
 /// Las opciones del diálogo con un habitante, en orden.
 enum NpcMenu { comprar, forja, encargos, pedidos, regalar, casa }
 
+/// The submenus of the dialogue, in order (ui_minimal.md § 10.2).
+enum NpcGroup { trade, quests, bond }
+
 /// One good of a resident's shop (seed or trade good).
 class _Good {
   const _Good(
@@ -440,6 +445,7 @@ class _BiomeNpcPanelState extends State<BiomeNpcPanel> {
   Strings get _s => worldStrings(context);
 
   NpcMenu? _menu;
+  NpcGroup? _group;
   String? _sel;
   String? _comIngot;
   Rarity _comRarity = Rarity.comun;
@@ -533,6 +539,7 @@ class _BiomeNpcPanelState extends State<BiomeNpcPanel> {
         }
       }
       _talk = NpcTalk(n.id);
+      _group = null;
       _sendInvite();
       // Recién le asignaron casa: agradece (frase según la hora).
       if (c.thanksNpc == n.id) {
@@ -585,6 +592,52 @@ class _BiomeNpcPanelState extends State<BiomeNpcPanel> {
         home ? RenownRules.proposals(town, n.id, day) : const <TownEventDef>[];
     final live = home ? RenownRules.live(town, n.id, day) : null;
     final offer = _offer;
+    final ready = _ready(n, r, p, town, home: home);
+    final house = DsChoice(_s.t('ui.town.npc.assign_house'),
+        key: const ValueKey('npc-assign-house'),
+        reason: houseWhy,
+        onSelected: houseWhy == null ? () => c.enterHousePick(n.id) : null);
+    // Something to do now goes on top, not inside its group.
+    final houseNow = offerHouse && houseWhy == null;
+    // One level of submenus (ui_minimal.md § 10.2).
+    final groups = <NpcGroup, List<DsChoice>>{
+      NpcGroup.trade: [
+        opt(NpcMenu.comprar, _s.t('ui.town.npc.menu_buy'),
+            stock.isEmpty ? _s.t('ui.town.npc.sells_nothing') : null),
+        if (n.role == NpcRole.forjador && home && r.invited && r.house > 0)
+          opt(NpcMenu.forja, _s.t('ui.town.npc.menu_forge'), null),
+      ],
+      NpcGroup.quests: [
+        opt(
+            NpcMenu.encargos,
+            _s.t('ui.town.npc.menu_quests'),
+            questCells(_s, c, n, r, p).isEmpty
+                ? _s.t('ui.town.npc.asked_nothing')
+                : null),
+        opt(NpcMenu.pedidos, _s.t('ui.town.npc.menu_requests'),
+            r.invited ? null : _s.t('ui.town.npc.requests_when_living')),
+      ],
+      NpcGroup.bond: [
+        opt(
+            NpcMenu.regalar,
+            _s.t('ui.town.npc.menu_gift'),
+            _gifts(c, n, p).isEmpty
+                ? _s.t('ui.town.npc.nothing_from_biome')
+                : null),
+        opt(NpcMenu.casa, _s.t('ui.town.npc.menu_house'),
+            r.invited ? null : _s.t('ui.town.npc.invite_first')),
+        if (offerHouse && !houseNow)
+          house
+        else if (!offerHouse)
+          DsChoice(_s.t('ui.town.npc.invite'),
+              key: const ValueKey('npc-invite'),
+              reason: inviteWhy,
+              onSelected: inviteWhy == null
+                  ? () => setState(() => _acceptedBy = n.id)
+                  : null),
+      ],
+    };
+    final group = _group;
     // Topic actions (npc_editor.md § 3.3): same rules as the menu.
     final actions = TalkActions(
       why: (a) => switch (a) {
@@ -623,7 +676,11 @@ class _BiomeNpcPanelState extends State<BiomeNpcPanel> {
                 : offer != null
                     ? (_offerSignup ? offer.signup.text : offer.propose.text)
                     : talk.text(_spoken ?? c.npcLine(n)),
-            onCancel: () => _close(c, n),
+            menuId: (n.id, group, offer, talk.active, _accepted),
+            onCancel:
+                group != null && !_accepted && offer == null && !talk.active
+                    ? () => setState(() => _group = null)
+                    : () => _close(c, n),
             skipLabel: _s.t('ui.town.npc.skip'),
             choices: _accepted
                 ? [
@@ -653,83 +710,86 @@ class _BiomeNpcPanelState extends State<BiomeNpcPanel> {
                     : talk.active
                         ? talk.choices(town, refresh,
                             inTown: home, strings: _s, actions: actions)
-                        : [
-                            talk.entry(town, refresh,
-                                inTown: home, strings: _s),
-                            if (live != null &&
-                                live.kind == TownEventKind.tournament)
-                              DsChoice(
-                                  _s.t('ui.town.npc.event_today',
-                                      {'title': live.title.text}),
-                                  key: ValueKey('npc-event-live-${live.id}'),
-                                  onSelected: () => setState(() {
-                                        _offer = live;
-                                        _offerSignup = true;
-                                      })),
-                            for (final d in proposals)
-                              DsChoice(d.title.text,
-                                  key: ValueKey('npc-event-${d.id}'),
-                                  onSelected: () => setState(() {
-                                        _offer = d;
-                                        _offerSignup = false;
-                                      })),
-                            opt(
-                                NpcMenu.comprar,
-                                _s.t('ui.town.npc.menu_buy'),
-                                stock.isEmpty
-                                    ? _s.t('ui.town.npc.sells_nothing')
-                                    : null),
-                            if (n.role == NpcRole.forjador &&
-                                home &&
-                                r.invited &&
-                                r.house > 0)
-                              opt(NpcMenu.forja, _s.t('ui.town.npc.menu_forge'),
-                                  null),
-                            opt(
-                                NpcMenu.encargos,
-                                _s.t('ui.town.npc.menu_quests'),
-                                questCells(_s, c, n, r, p).isEmpty
-                                    ? _s.t('ui.town.npc.asked_nothing')
-                                    : null),
-                            opt(
-                                NpcMenu.pedidos,
-                                _s.t('ui.town.npc.menu_requests'),
-                                r.invited
-                                    ? null
-                                    : _s.t('ui.town.npc.requests_when_living')),
-                            opt(
-                                NpcMenu.regalar,
-                                _s.t('ui.town.npc.menu_gift'),
-                                _gifts(c, n, p).isEmpty
-                                    ? _s.t('ui.town.npc.nothing_from_biome')
-                                    : null),
-                            opt(
-                                NpcMenu.casa,
-                                _s.t('ui.town.npc.menu_house'),
-                                r.invited
-                                    ? null
-                                    : _s.t('ui.town.npc.invite_first')),
-                            if (offerHouse)
-                              DsChoice(_s.t('ui.town.npc.assign_house'),
-                                  key: const ValueKey('npc-assign-house'),
-                                  reason: houseWhy,
-                                  onSelected: houseWhy == null
-                                      ? () => c.enterHousePick(n.id)
-                                      : null)
-                            else
-                              DsChoice(_s.t('ui.town.npc.invite'),
-                                  key: const ValueKey('npc-invite'),
-                                  reason: inviteWhy,
-                                  onSelected: inviteWhy == null
-                                      ? () => setState(() => _acceptedBy = n.id)
-                                      : null),
-                            DsChoice(_s.t('ui.town.npc.bye'),
-                                key: const ValueKey('npc-close'),
-                                onSelected: c.closePanel),
-                          ],
+                        : group != null
+                            ? [
+                                ...groups[group]!,
+                                DsChoice(_s.t('ui.town.npc.talk_back'),
+                                    key: const ValueKey('npc-group-back'),
+                                    pinned: true,
+                                    onSelected: () =>
+                                        setState(() => _group = null)),
+                              ]
+                            : [
+                                if (live != null &&
+                                    live.kind == TownEventKind.tournament)
+                                  DsChoice(
+                                      _s.t('ui.town.npc.event_today',
+                                          {'title': live.title.text}),
+                                      key:
+                                          ValueKey('npc-event-live-${live.id}'),
+                                      onSelected: () => setState(() {
+                                            _offer = live;
+                                            _offerSignup = true;
+                                          })),
+                                for (final d in proposals)
+                                  DsChoice(d.title.text,
+                                      key: ValueKey('npc-event-${d.id}'),
+                                      onSelected: () => setState(() {
+                                            _offer = d;
+                                            _offerSignup = false;
+                                          })),
+                                if (ready.quest)
+                                  DsChoice(_s.t('ui.town.npc.ready_quest'),
+                                      key: const ValueKey('npc-ready-quest'),
+                                      onSelected: () => open(NpcMenu.encargos)),
+                                if (ready.request)
+                                  DsChoice(_s.t('ui.town.npc.ready_request'),
+                                      key: const ValueKey('npc-ready-request'),
+                                      onSelected: () => open(NpcMenu.pedidos)),
+                                if (houseNow) house,
+                                talk.entry(town, refresh,
+                                    inTown: home, strings: _s),
+                                for (final g in NpcGroup.values)
+                                  if (groups[g]!.length == 1)
+                                    groups[g]!.single
+                                  else if (groups[g]!.isNotEmpty)
+                                    DsChoice(
+                                        _s.t('ui.town.npc.group_${g.name}'),
+                                        key: ValueKey('npc-group-${g.name}'),
+                                        onSelected: () =>
+                                            setState(() => _group = g)),
+                                DsChoice(_s.t('ui.town.npc.bye'),
+                                    key: const ValueKey('npc-close'),
+                                    pinned: true,
+                                    onSelected: c.closePanel),
+                              ],
           ),
         ),
       ),
+    );
+  }
+
+  /// What can be handed in to [n] right now: it goes on top.
+  ({bool quest, bool request}) _ready(
+      BiomeNpcDef n, ResidentState r, PlayerProfile? p, TownState town,
+      {required bool home}) {
+    if (p == null) return (quest: false, request: false);
+    final q = ResidentRules.currentQuest(r);
+    final o = r.order, req = r.request;
+    return (
+      quest: q != null &&
+          q.kind.delivered &&
+          (r.progress > 0 || QuestTrackRules.questSeen(p, r)) &&
+          ResidentRules.questHave(p, q) > 0,
+      request: home &&
+          (o != null &&
+                  (ResidentRules.isForgeOrder(o)
+                      ? ResidentRules.forgeOrderMatches(p, o, r.orderQ)
+                          .isNotEmpty
+                      : ResidentRules.orderHave(p, o, r.orderQ) >= r.orderN) ||
+              req != null &&
+                  req != ResidentRequest.casa &&
+                  ResidentRules.requestUnmet(town, n.id) == null),
     );
   }
 
@@ -1037,6 +1097,17 @@ class _BiomeNpcPanelState extends State<BiomeNpcPanel> {
                         : DsColors.danger)),
               ),
             ]),
+            SizedBox(height: DsSpace.xs),
+            // Quick amounts; the − N + above fine-tunes them.
+            Wrap(spacing: DsSpace.xs, runSpacing: DsSpace.xs, children: [
+              for (final q in kBuyQtys)
+                DsButton(_s.t('ui.town.npc.qty', {'n': q}),
+                    key: ValueKey('npc-shop-qty-$q'),
+                    size: DsButtonSize.compact,
+                    selected: qty == q,
+                    onPressed:
+                        q <= maxQ ? () => setState(() => _qty = q) : null),
+            ]),
             SizedBox(height: DsSpace.sm),
             DsButton(_s.t('ui.town.npc.buy'),
                 key: ValueKey('npc-seed-buy-${s.id}'),
@@ -1167,6 +1238,11 @@ class _BiomeNpcPanelState extends State<BiomeNpcPanel> {
                       f.rarity == FishRarity.epico) &&
                   p.life.count(f.id) > 0)
                 _fishForgeCell(c, p, f),
+            // Legendary animal products (animals.md § 10).
+            for (final a in kAnimalProducts.values)
+              if (a.legend &&
+                  p.life.farm.goodsCount(GearRules.animalLegendKey(a.id)) > 0)
+                _animalForgeCell(c, p, a),
             for (final w in bases) cell(w),
           ], _s.t('ui.town.npc.com.empty')),
         ),
@@ -1204,8 +1280,10 @@ class _BiomeNpcPanelState extends State<BiomeNpcPanel> {
         name: name,
         nameColor: RarityColors.of(r),
         tags: [
-          (_s.t('ui.town.forge.fish_other_time').toUpperCase(),
-              RarityColors.of(r)),
+          (
+            _s.t('ui.town.forge.fish_other_time').toUpperCase(),
+            RarityColors.of(r)
+          ),
         ],
         lines: [
           _s.t('ui.town.forge.fish_affinity',
@@ -1238,6 +1316,50 @@ class _BiomeNpcPanelState extends State<BiomeNpcPanel> {
               onPressed: splitWhy == null
                   ? () => c.smith(SmithAction(SmithOp.fishSplit, f.id))
                   : null),
+        ],
+      ),
+    );
+  }
+
+  LifeItemCellData _animalForgeCell(
+      SessionController c, PlayerProfile p, AnimalProductDef a) {
+    final why = GearRules.animalForgeBlock(p, a.id);
+    final whyText = switch (why) {
+      null => null,
+      FishForgeBlock.gold => _s.t('ui.inventory.smith.why.noGold'),
+      _ => _s.t('ui.inventory.smith.why.level'),
+    };
+    final gold = AnimalRules.t.i('animalForgeGold');
+    final name = _s.t('data.materials.animal_product.${a.id}.name');
+    final animal = animalOfLegend(a.id)!;
+    final n = p.life.farm.goodsCount(GearRules.animalLegendKey(a.id));
+    return LifeItemCellData(
+      id: 'brann-animal-${a.id}',
+      icon: LifeIcon(a.id, LifeIconKind.cosecha, size: 32),
+      border: RarityColors.of(Rarity.legendario),
+      search: name,
+      caption: 'x$n',
+      detail: LifeItemDetail(
+        name: name,
+        nameColor: RarityColors.of(Rarity.legendario),
+        tags: [
+          (
+            _s.t('ui.town.forge.animal_legend').toUpperCase(),
+            RarityColors.of(Rarity.legendario)
+          ),
+        ],
+        lines: [
+          _s.t('ui.town.forge.fish_affinity',
+              {'v': _s.t('data.elements.element.${animal.affinity.name}')}),
+          _s.t('ui.town.forge.animal_forge_hint', {'gold': gold}),
+        ],
+        actions: [
+          DsButton(_s.t('ui.town.forge.animal_forge'),
+              key: ValueKey('brann-animal-go-${a.id}'),
+              size: DsButtonSize.compact,
+              kind: DsButtonKind.primary,
+              tooltip: whyText,
+              onPressed: whyText == null ? () => c.animalForge(a.id) : null),
         ],
       ),
     );
@@ -1375,6 +1497,7 @@ class _BiomeNpcPanelState extends State<BiomeNpcPanel> {
               DsButton(_s.t('ui.town.npc.invest'),
                   key: ValueKey('house-invest-${n.id}'),
                   size: DsButtonSize.compact,
+                  tooltip: why,
                   onPressed: home && why == null
                       ? () => c.residentOp(TownOp.invest, n.id)
                       : null),

@@ -46,7 +46,7 @@ Código: `farming_catalog.dart`, `models/farm_skills.dart`,
 ### 2.2 Labores (tecla E, según la herramienta en la mano, v0.24.1)
 | Herramienta en la mano | Sirve en | Si no sirve, el aviso dice |
 |---|---|---|
-| Azada | Tierra sin arar (área según azada, § 4) | "Ya está arada" |
+| Azada | Tierra sin arar (área según azada, § 4); plantada: limpiarla (§ 2.7) | "Ya está arada" |
 | Semilla (la del carrusel) | Arada vacía | "Primero arala" / "Ya está plantada" / "Sin semillas: comprá en el agropecuario" |
 | Regadera | Plantada, creciendo (área según regadera) | "Primero arala" / "Primero plantá" |
 | Cualquiera | Madura: cosechar (pop + aviso + chat) | — |
@@ -127,6 +127,26 @@ cada casillero; la disposición en barra quedó reemplazada.
   EQUIPAR en cada azada / regadera (`farmShop` `equipTool`, ya autoritativo
   del anfitrión; no hace falta protocolo nuevo).
 
+### 2.7 Limpiar una parcela sembrada (protocolo 113)
+- Con la azada **elegida a mano** frente a una parcela plantada que no se
+  puede cosechar ahora, mantener E o el clic `clearPlotSec` (1 s,
+  Balance) la limpia, con la barra sobre la parcela. Soltar, alejarse,
+  cambiar de herramienta o que la parcela cambie corta sin hacer nada.
+- Una parcela por pulsación, aunque la azada tenga área: después hay que
+  soltar. Una tecla mantenida que venía arando nunca empieza a limpiar.
+- Queda arada, vacía y con la humedad que tenía.
+- Si todavía es semilla (no brotó), la semilla va a quien limpia; si ya
+  brotó se pierde. El abono se pierde siempre. No da XP. El aviso lo dice
+  antes: "[Mantené E/Clic] Limpiar parcela · vuelve la semilla · se
+  pierde el abono".
+- Lo maduro se cosecha como siempre. Lo maduro que solo se cosecha en
+  invierno se puede limpiar fuera de invierno, y el aviso lo avisa.
+- Las armas vivas (semillas de arma y armas replantadas) nunca se
+  limpian: recuadro naranja y "Arma viva: no se puede limpiar".
+- Huerta compartida: cualquiera limpia cualquier parcela. Manda el
+  anfitrión (`FarmOp.clear`, con el cultivo que vio quien limpia: si ya
+  es otro, no hace nada).
+
 ### 2.3 Crecimiento (elegido para co-op y para jugar afuera)
 - La huerta crece mientras la sala está abierta, en el pueblo y también
   durante las misiones (el host la avanza de a 1 s): regada a ritmo del
@@ -147,8 +167,15 @@ cada casillero; la disposición en barra quedó reemplazada.
 - Con el juego cerrado no crece nada (sin reloj real: nadie pierde ni
   gana por no conectarse, town_loop.md § 1).
 - Etapas visibles: semilla (< 20 %), brote, crecido (≥ 55 %), maduro
-  (100 %, con brillo). Arado con surcos; regado, tierra oscura y una gota;
-  abonado, granitos claros. Dibujado en `MapFarmLayer` (colores en
+  (100 %, con brillo). Arado seco: marrón claro (`tilled`) con surcos y
+  migas de polvo claras (`dust`). Regado (v0.13.5): marrón húmedo muy
+  oscuro y desaturado (`wet`, surcos `wetFurrow`), un borde húmedo
+  translúcido que oscurece el pasto alrededor (`wetRim`) y un brillo
+  mojado de reflejos fríos: trazos suaves (`wetShineSoft`) y píxeles
+  brillantes sobre los lomos (`wetShine`), legibles también de noche;
+  más una gota mientras no esté maduro. Abonado, granitos claros. La
+  vista previa (`PREVIEW=1`, `test/features/world/wet_soil_preview_test.dart`)
+  deja `docs/preview/wet_soil/wet_soil_{day,night}.png`. Dibujado en `MapFarmLayer` (colores en
   `FarmPalette`); registrado como procedural.
 - Aspecto por cultivo (v0.25.3): la semilla es un puntito del color de
   su tipo en un punto al azar del tile, determinista por parcela, cultivo
@@ -417,8 +444,9 @@ herramienta de área trabaja menos tiles.
   "Cofre lleno" (`HelperRules.chestText`). Sale del pueblo del estado,
   sin cambio de protocolo.
 - Pescador: cada vuelta saca `fisherCatch` (2) peces de la tabla de su
-  lago (+ «Red de pescador») al cofre; nunca legendarios; XP como la
-  vieja red (× `autoMult`) para quien recoge.
+  lago (+ «Red de pescador»); nunca legendarios. Desde v0.49.44 van
+  directo a la bolsa PESCA del dueño del pueblo (fishing.md § 2.4), con
+  la XP de recoger; el cofre del lago queda vacío.
 - Borrar la construcción: el cofre va a quien borra y las semillas de
   los granjeros vuelven.
 
@@ -461,7 +489,9 @@ Pueblo.
   último con lo suyo.
 - Clima (day_night_weather.md § 3): con lluvia no hay nada que regar; con
   tormenta los pescadores sacan `stormFisher` de lo de siempre y los
-  rayos pueden pegarle a una parcela.
+  rayos pueden pegarle a una parcela, salvo que un PARARRAYOS a
+  `lightningRodRadius` tiles la proteja: el rayo cae en el pararrayos y
+  no hace daño (cozy_life.md § 2.1).
 
 ### 8.6 Ayudante bloqueado (v0.33.1)
 
@@ -547,6 +577,10 @@ PLANTAR), abonos y COSECHAS por calidad.
 
 ## 13. Animales del bioma y CORRAL (especificado en v0.31.0, sin código)
 
+> **Reemplazado por `animals.md`** (gallinero y establo, protocolo 99):
+> los animales de granja, su cuidado, los ayudantes y la venta viven ahí.
+> Lo que sigue queda como idea para animales propios de cada bioma.
+
 Visión del dueño; nombres propuestos, esperan su OK (lore.md):
 - Un animal por bioma: Bosque ciervo de musgo (leche de musgo), Ruinas
   gallina de engranaje (huevo de cobre), Cavernas cabra de escarcha (lana
@@ -601,8 +635,34 @@ Visión del dueño; nombres propuestos, esperan su OK (lore.md):
 La olla del pueblo convierte cosechas (y a veces pescado) en comidas que
 dan un buff para las próximas misiones.
 
-- Dónde: OFICIOS → INVENTARIO → CULTIVO → COCINA (solo en el pueblo; el
-  host valida `_inTown`). Subtabs RECETAS / COMIDAS / COLECCIÓN; RECETAS
+- Dónde (protocolo 108): la COCINA es una construcción de EDITAR PUEBLO
+  → CONSTRUIR (`BuildKind.cocina`, `kKitchenId` = `cocina` en
+  `kConstructions`, filtro HOGAR). Su propia huella 3 × 3, su propio
+  sprite `items.vida_cocina` (`tool/export_kitchen_sprites.dart`:
+  ladrillo y revoque, chimenea humeante, olla en el frontón y cartel de
+  pan; miniatura de la paleta `LifeIcon('cocina')`), su propio costo en
+  oro (`TownRules.kitchenCost`, tuning `kitchenCost` = 400) y sus flags
+  (`TownPiece.flags`: "Abre la pantalla de cocina", "Una por pueblo",
+  "Bloquea el paso"). Una sola por pueblo (`TownRules.hasKitchen`: la
+  paleta la deja gris con "El pueblo ya tiene su cocina" y el host
+  rechaza la segunda); el host cobra el oro en `TownOp.place`. En el mapa
+  es una casa sólida (`Tile.house`, sin cofre ni cartel ni ayudantes:
+  `BuildKind.house`), id `k<n>`; se mueve y se borra como cualquier
+  construcción (borrarla no devuelve el oro). E al lado (cursor de
+  acción `kitchen:<id>`) abre el panel COCINA (`WorldPanel.kitchen`,
+  `KitchenPanel`) con el organismo `CookingView`. Sin interior.
+  Cualquier jugador del co-op la usa; el host valida cada acción
+  (`_inTown`).
+- Reutilizable: `SessionController.openKitchen()` es la única entrada a
+  la pantalla de cocina; cualquier otro lugar para cocinar (el mueble
+  cocina de la casa del jugador) la llama y muestra el mismo
+  `KitchenPanel`, sin duplicar la UI.
+- Aviso: "!" dorado (`NpcMark.news`) sobre la casa hasta que el jugador
+  la abre por primera vez (si todavía no hay cocina, no hay "!"): `TownOp.seen` con id `~kitchen`
+  (`QuestTrackRules.kitchenKey`) guarda la marca en `npcSeen` del perfil,
+  igual que la fuente rúnica (town_editor.md § 1.5).
+- Antes (v0.45.0–protocolo 101) vivía en OFICIOS → INVENTARIO → CULTIVO →
+  COCINA; ese filtro ya no existe. Subtabs RECETAS / COMIDAS / COLECCIÓN; RECETAS
   y COMIDAS usan la plantilla TALLER (`DsCraftGridTemplate`: grilla con
   el detalle a la derecha) con filtros TODAS / VIDA / ATAQUE /
   RESISTENCIA; COLECCIÓN usa `DsCollectionTemplate`. Arriba, la comida
@@ -718,6 +778,29 @@ diseño.
     la vida máx. al empezar la batalla, `mealShieldTurns` (3) turnos.
 - El tooltip de la comida y el chip COMIDA listan el extra.
 
+### 19.4 Vender comidas (protocolo 113)
+
+Las comidas cocinadas se venden en el AGROPECUARIO (VENDER → CULTIVO →
+COMIDAS, eligiendo cuántas) y en el puesto propio (`player_shop.md` § 2).
+Precio en `MealPriceRules`:
+
+- **Base:** lo que darían los ingredientes vendidos sueltos, con la
+  calidad usada, × `mealSellMult` (1.15, Balance → Granjero: cultivos),
+  redondeado hacia abajo. El pescado cuenta a su precio normal.
+- **La calidad cuenta una sola vez**, en cada cosecha o producto animal.
+  El escalón de la comida no suma nada más.
+- **Bonos del AGROPECUARIO** (estación y árbol): se aplican a cada
+  ingrediente que ya los tenía, según el momento de la venta, y nunca
+  otra vez sobre el plato. La referencia del puesto no los incluye; su
+  demanda es 1 y rigen el mismo tope de precio y los mismos visitantes.
+- Se cobra siempre en oro. **VENDER TODO nunca incluye comidas.** El
+  host revisa comida, cantidad y que el jugador esté en el pueblo.
+- **Sin oro infinito:** la comida gasta ingredientes que hay que
+  cultivar, pescar o juntar; ninguno se compra con oro en una tienda. Si
+  a futuro se vende alguno, comprarlos todos no puede costar menos que
+  la comida. Las comidas de regalo (hitos de habitantes y árbol) se
+  entregan una sola vez por jugador, así que también se venden.
+
 ## 20. Armas de madera viva y sub-caminos (v0.50, protocolo 92)
 Semillas de arma, cuidado con abonos que deciden afijos, calidad →
 rareza y replantar: profession_gear.md § 3. Nuevos abonos (sin precio,
@@ -728,3 +811,25 @@ Abono (más bolsas / abono en área), Madera viva (calidad / afijo) y
 Cocina (`mealPower` / comidas más largas): life_trees_v2.md § 2.1. Una
 comida guarda su potencia (`MealBuff.b`) y el ATK / MAG de pescado
 (`MealBuff.a`) al comerla.
+
+## 21. El oficio se llama GRANJERO (v0.50, protocolo 101)
+
+Reforma aprobada por el dueño (detalle en `animals.md`):
+
+- **Nombre:** el oficio Cultivo pasa a llamarse **GRANJERO** en la UI y
+  en los tres idiomas (Granjero / Farmer / 农夫). "Cultivo/cultivos"
+  sigue nombrando a las plantas. Los ids internos no cambian
+  (`LifeSkillKind.cultivo`, `life.farm`, `farm_*`, `kTuning['farming']`)
+  y los guardados cargan igual.
+- **Dos ramas:** **CULTIVOS** (todo lo de esta spec: huerta, abonos,
+  armas vivas, cocina) y **ANIMALES** (`animals.md`: gallinero, establo,
+  piezas de forja, productos legendarios, máquinas de queso y mayonesa).
+  En el árbol, las cinco ramas de siempre van bajo el título CULTIVOS y
+  la sexta (Corral, `farm_f*`) bajo ANIMALES (`life_trees_v2.md` § 8).
+- **Misma recompensa:** solo cultivos, solo animales o ambos rinden la
+  misma XP y el mismo oro por hora (± 15 %, `granjero_parity_test`,
+  `animals.md` § 7). Referencia de esta rama: 12 parcelas de cultivos
+  comunes ≈ 2 770 XP/h y ≈ 1 590 oro/h (≈ 46 XP/min, como § 18).
+- Los animales ya no tienen tope diario de XP (`xpDayCap` = 0).
+- En Balance, los grupos se llaman **Granjero: cultivos** (antes
+  Cultivo) y **Granjero: animales**.

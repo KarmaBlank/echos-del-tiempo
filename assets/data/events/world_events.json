@@ -134,7 +134,10 @@
             "en": "In my pages, the Caverns hold a vein no one has found yet. I marked it.",
             "zh-Hans": "在我的书页里，洞窟藏着一条还没人发现的矿脉。我替你标出来了。"
           },
-          "target": "cavernas"
+          "target": "cavernas",
+          "params": {
+            "find": 2
+          }
         }
       ]
     },
@@ -564,7 +567,10 @@
             "en": "There is a magitec relic buried in the Ruins mine. I marked it.",
             "zh-Hans": "遗迹的矿坑里埋着一件魔导遗物。我替你标出来了。"
           },
-          "target": "ruinas"
+          "target": "ruinas",
+          "params": {
+            "find": 1
+          }
         }
       ]
     },

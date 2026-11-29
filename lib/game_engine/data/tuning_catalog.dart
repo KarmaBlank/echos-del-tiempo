@@ -4,6 +4,7 @@
 // lee siempre [kTuning], que `BalanceRegistries.install` cambia en el
 // lugar y `restore` devuelve a estos valores.
 
+import 'animals_catalog.dart' show kAnimalTuning;
 import 'life_tree_catalog.dart' show kLifeTreeTuning;
 
 /// Un grupo de números con nombre (los valores del código o del parche).
@@ -43,6 +44,9 @@ abstract final class TuningId {
   static const ascension = 'ascension';
   static const gear = 'gear';
   static const gearV2 = 'gearV2';
+
+  /// Farm animals (animals.md): buildings, animals, products, helpers.
+  static const animals = 'animals';
 }
 
 /// Los valores del código.
@@ -70,11 +74,13 @@ const Map<String, TuningDef> kTuningDefaults = {
     'ambGapMaxSec': 20,
     // Lance largo: + chance de rareza con la carga al máximo.
     'distanceBonus': 0.3,
-    // × de XP de Pesca por rareza.
-    'xpComun': 1,
-    'xpRaro': 2.5,
-    'xpEpico': 6,
-    'xpLegendario': 15,
+    // × de XP de Pesca por rareza (paridad de oficios, animals.md § 7).
+    'xpComun': 0.82,
+    'xpRaro': 2.05,
+    'xpEpico': 4.9,
+    'xpLegendario': 12.3,
+    // × del precio de venta de los peces (paridad de oficios).
+    'sellMult': 0.6,
     // XP de personaje por rareza y tope por estadía en el pueblo.
     'charXpComun': 2,
     'charXpRaro': 5,
@@ -193,7 +199,7 @@ const Map<String, TuningDef> kTuningDefaults = {
     'legendPrismas': 1,
   }),
   // farming.md (v0.23.0): Cultivo, herramientas, huerta y agropecuario.
-  TuningId.farming: TuningDef('Cultivo', {
+  TuningId.farming: TuningDef('Granjero: cultivos', {
     // Afinidad de los cultivos con la hora y el clima (farming.md § 14).
     'affinityBonus': 0.25,
     'affinityMalus': 0.1,
@@ -201,7 +207,7 @@ const Map<String, TuningDef> kTuningDefaults = {
     'maxLevel': 30,
     'xpBase': 40,
     'xpExp': 1.5,
-    // × de XP de Cultivo por rareza del cultivo.
+    // × de XP de Granjero por rareza del cultivo.
     'xpComun': 1,
     'xpRaro': 2.5,
     'xpEpico': 6,
@@ -287,6 +293,8 @@ const Map<String, TuningDef> kTuningDefaults = {
     'mealBuffBase': 0.05,
     'mealBuffPerQuality': 0.03,
     'mealMissions': 2,
+    // × of what its ingredients sell for (farming.md § 19.4).
+    'mealSellMult': 1.15,
     // farming.md § 19: misiones extra por escalón, ingredientes del
     // festín y extras de la comida legendaria.
     'mealMissionsRaro': 0,
@@ -300,6 +308,8 @@ const Map<String, TuningDef> kTuningDefaults = {
     // Validación del host: alcance (px) y segundos entre labores.
     'reachPx': 30,
     'minWorkSec': 0.15,
+    // Holding the hoe on a planted plot to clear it (farming.md § 2.7).
+    'clearPlotSec': 1,
   }),
   // farming.md § 6–8 (v0.23.0): ampliaciones, lago y ayudante.
   TuningId.town: TuningDef('Pueblo', {
@@ -316,6 +326,71 @@ const Map<String, TuningDef> kTuningDefaults = {
     'stallSlots': 6,
     // Counters inside the shop house (player_shop.md § 6), at most 4.
     'shopCounters': 4,
+    // Player house (player_house.md § 1): gold and how many per town.
+    'playerHouseGold': 1500,
+    'playerHouseMax': 1,
+    // Player house interior (player_house.md § 8): town level (renown
+    // tier, 1 = the first) and gold of each piece; walls and floors also
+    // ask for craft material units (`_mat`).
+    'homePaintGold': 50,
+    'home_bed_basic_lvl': 1,
+    'home_bed_basic_gold': 100,
+    'home_bed_quilted_lvl': 2,
+    'home_bed_quilted_gold': 400,
+    'home_bed_canopy_lvl': 4,
+    'home_bed_canopy_gold': 1500,
+    'home_picture_meadow_lvl': 1,
+    'home_picture_meadow_gold': 150,
+    'home_picture_portrait_lvl': 2,
+    'home_picture_portrait_gold': 300,
+    'home_picture_clock_lvl': 3,
+    'home_picture_clock_gold': 600,
+    'home_window_lvl': 1,
+    'home_window_gold': 120,
+    'home_window_wide_lvl': 2,
+    'home_window_wide_gold': 300,
+    'home_weapon_rack_lvl': 2,
+    'home_weapon_rack_gold': 500,
+    'home_stash_chest_lvl': 1,
+    'home_stash_chest_gold': 200,
+    'home_kitchen_lvl': 2,
+    'home_kitchen_gold': 800,
+    'home_bookshelf_lvl': 2,
+    'home_bookshelf_gold': 350,
+    'home_armor_stand_lvl': 3,
+    'home_armor_stand_gold': 600,
+    'home_rug_lvl': 1,
+    'home_rug_gold': 150,
+    'home_plant_lvl': 1,
+    'home_plant_gold': 60,
+    'home_candelabra_lvl': 2,
+    'home_candelabra_gold': 250,
+    'home_table_lvl': 1,
+    'home_table_gold': 180,
+    'home_wall_plaster_lvl': 1,
+    'home_wall_plaster_gold': 0,
+    'home_wall_plaster_mat': 0,
+    'home_wall_wood_lvl': 2,
+    'home_wall_wood_gold': 300,
+    'home_wall_wood_mat': 4,
+    'home_wall_stone_lvl': 3,
+    'home_wall_stone_gold': 600,
+    'home_wall_stone_mat': 10,
+    'home_wall_brick_lvl': 4,
+    'home_wall_brick_gold': 900,
+    'home_wall_brick_mat': 8,
+    'home_floor_planks_lvl': 1,
+    'home_floor_planks_gold': 0,
+    'home_floor_planks_mat': 0,
+    'home_floor_stone_lvl': 2,
+    'home_floor_stone_gold': 300,
+    'home_floor_stone_mat': 10,
+    'home_floor_tiles_lvl': 3,
+    'home_floor_tiles_gold': 700,
+    'home_floor_tiles_mat': 6,
+    'home_floor_carpet_lvl': 2,
+    'home_floor_carpet_gold': 400,
+    'home_floor_carpet_mat': 8,
     'stallMaxMarkup': 3,
     'stallVisitors': 3,
     'stallBaseChance': 0.6,
@@ -454,12 +529,16 @@ const Map<String, TuningDef> kTuningDefaults = {
     // Auto-fishing (fishing.md § 6): × bite wait, × rod / tree bonuses,
     // × epic weight and × XP (Fishing and character).
     'autoWaitMult': 2.0,
+    // Floor of the weather bite chance for auto: wait / max(floor, chance).
+    'autoBiteFloor': 0.25,
     'autoPassiveMult': 0.5,
     'autoEpicMult': 0.25,
     'autoXpMult': 0.5,
     'faroCost': 300,
+    // Town kitchen (farming.md § 17): gold to build it (one per town).
+    'kitchenCost': 400,
     // Exteriores de bioma y refuerzos (overworld_biomes.md § 7): rebrote
-    // de cada recolectable (s), chance de semilla del bioma, XP de Cultivo
+    // de cada recolectable (s), chance de semilla del bioma, XP de Granjero
     // por recolectar, turnos de espera del refuerzo que llega a una pelea
     // (en intervalos propios) y peso de cada ausente en la dificultad.
     'forageRespawnSec': 240,
@@ -487,6 +566,17 @@ const Map<String, TuningDef> kTuningDefaults = {
     'resMaxTier': 5,
     'resMaxHouse': 3,
     'resHouseGold': 800,
+    // Town paths (town_editor.md § 4.6): per tile painted, gold, an
+    // optional material (smithing ore) and the town level needed
+    // (1 = Caserío, renown_town_growth.md § 5.1).
+    'pathDirtGold': 2,
+    'pathDirtLevel': 1,
+    'pathStoneGold': 6,
+    'pathStoneOre': 0,
+    'pathStoneLevel': 2,
+    'pathRuneGold': 15,
+    'pathRuneOre': 1,
+    'pathRuneLevel': 3,
     'resRequestEveryDays': 2,
     'resUnhappyDays': 4,
     'resRequestRep': 2,
@@ -555,6 +645,8 @@ const Map<String, TuningDef> kTuningDefaults = {
     'resvidenteBase': 3,
     'resvidenteStep': 2,
   }),
+  // animals.md: farm animals of Cultivo (values in animals_catalog.dart).
+  TuningId.animals: TuningDef('Granjero: animales', kAnimalTuning),
   // life_skill_trees.md (v0.23.0): puntos y valor de cada nodo.
   TuningId.lifeTree: TuningDef('Oficios: árboles', {
     'pointsPerLevel': 1,
@@ -676,7 +768,7 @@ const Map<String, TuningDef> kTuningDefaults = {
     'richOreBonus': 2,
     'richRareChance': 0.2,
     'crystalRareChance': 0.1,
-    'digXp': 1,
+    'digXp': 2,
     'tool0Power': 1,
     'tool0Swing': 0.38,
     'tool0Yield': 0.0,
@@ -719,6 +811,8 @@ const Map<String, TuningDef> kTuningDefaults = {
     'regrowSafeTiles': 12,
     'minerCost': 300,
     'minerMax': 3,
+    'minerBag': 10,
+    'minerRestSec': 15,
     'minerStepSec': 1.2,
     'minerPower': 1,
     'minerTorchEvery': 8,
@@ -750,13 +844,13 @@ const Map<String, TuningDef> kTuningDefaults = {
     'mineRareChance': 0.06,
     'mineBaitChance': 0.05,
     'mineNpcChance': 0.5,
-    'mineXp': 8,
+    'mineXp': 17,
     'dungeonOreChance': 0.5,
     'dungeonSchematicChance': 0.15,
     'bossCore': 1,
     'smeltOre': 3,
     'smeltGoldPerTier': 10,
-    'smeltXp': 4,
+    'smeltXp': 9,
     'ingotIlPerTier': 12,
     'craftIlGap': 3,
     'craftGoldPerIl': 4,
@@ -841,6 +935,23 @@ const Map<String, TuningDef> kTuningDefaults = {
     'parityRarityRaro': 1,
     'parityRarityEpico': 2.5,
     'parityRarityLegendario': 8,
+    // Income parity (animals.md § 7, test granjero_parity_test): what one
+    // hour of each profession looks like, for XP/h and gold/h. Fishing:
+    // catches per hour (bite, fight and walking). Mining: veins and other
+    // tiles broken per hour (ore smelted and sold as ingots). Crops:
+    // plots of the town's common crops and the seconds a round adds to
+    // the grow time (walk, plant, water, harvest). Animals: seconds of
+    // care per animal and world day (walk, feed, pet, collect, hay),
+    // their average hearts, and the band (± share of crops) both
+    // Granjero branches must stay in.
+    'incomeCatchesPerHour': 60,
+    'incomeVeinsPerHour': 100,
+    'incomeDigPerHour': 300,
+    'incomePlots': 12,
+    'incomeCropLoopSec': 75,
+    'incomeAnimalCareSec': 30,
+    'incomeHearts': 5,
+    'incomeBand': 0.15,
   }),
   // profession_gear_v2.md: forge by parts, fish taken apart, living
   // weapons of every type; quality, slots and the manual edge.
@@ -1005,10 +1116,15 @@ const Map<String, TuningDef> kTuningDefaults = {
     'decorFenceCost': 10,
     'decorScarecrowCost': 80,
     'decorPotCost': 20,
-    'decorPathCost': 5,
     'decorLampCost': 40,
     'scarecrowQualityBias': 0.05,
     'scarecrowRadius': 4,
+    // Lightning rod (§ 2.1): price, reach (tiles), Cultivo level to place
+    // it and whether the EDITAR PUEBLO farm palette sells it (1) or not (0).
+    'decorLightningRodCost': 150,
+    'lightningRodRadius': 5,
+    'lightningRodLevel': 3,
+    'lightningRodBuyable': 1,
     // Hold-to-gather (§ 3): base hold (s), speed per Cultivo level, floor.
     'gatherHoldSec': 1.2,
     'gatherSpeedPerLevel': 0.03,
@@ -1023,6 +1139,12 @@ const Map<String, TuningDef> kTuningDefaults = {
     'searchNestChance': 0.12,
     'searchRecipeChance': 0.05,
     'searchXp': 3,
+    // Axe (cozy_life.md § 3.1): price, hold (s), XP per cut and seeds.
+    'axeCost': 150,
+    'chopSec': 1,
+    'chopXp': 2,
+    'treeSeedPerTree': 1,
+    'bushTreeSeedChance': 0.25,
     // Share of exterior trees that can be searched each day (seeded by
     // biome + day; the rest show no prompt).
     'treeSearchFraction': 0.33,

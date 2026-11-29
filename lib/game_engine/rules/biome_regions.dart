@@ -93,6 +93,7 @@ class BiomeLayout {
     this.shrines = const [],
     this.chestSpots = const [],
     this.exploreSpots = const [],
+    this.looseTrees = const {},
     required List<String> baseRows,
     required IndoorMask indoor,
   })  : _rows = baseRows,
@@ -106,6 +107,10 @@ class BiomeLayout {
   /// The front plan and where it sits on the canvas.
   static const frontW = 60, frontH = 34;
   static const frontX = (width - frontW) ~/ 2, frontY = height - frontH;
+
+  /// Tiles kept free of bushes at each side of a door and in front of
+  /// it (biome_regions.md § 2.5).
+  static const doorClearX = 4, doorClearY = 3;
 
   /// Generator version (biome_exploration.md § 7): worlds saved with
   /// another one drop their layout-indexed state on load.
@@ -128,6 +133,14 @@ class BiomeLayout {
 
   /// Free ground deep in the wilds for exploration actors (§ 6).
   final List<(int, int)> exploreSpots;
+
+  /// Trees (`y × width + x`) the axe can cut (cozy_life.md § 3.1): all
+  /// but the frame ([isFrame]), which bounds the world.
+  final Set<int> looseTrees;
+
+  /// The solid frame around the map.
+  static bool isFrame(int x, int y) =>
+      x < 2 || x >= width - 2 || y < 2 || y >= height - 1;
 
   final BiomeBase base;
   final int seed;
@@ -222,9 +235,18 @@ class BiomeLayout {
   bool isIndoor(int x, int y) => _indoor.at(x, y);
 
   /// The map rows with the spots of [picked] already picked.
-  List<String> rows(Set<int> picked) {
-    if (picked.isEmpty) return _withForage(const {});
-    return _withForage(picked);
+  /// and the trees and bushes of [felled] (flat tiles) gone.
+  List<String> rows(Set<int> picked, [Set<int> felled = const {}]) {
+    final rows = _withForage(picked);
+    if (felled.isEmpty) return rows;
+    const cut = {Tile.tree, Tile.forage, Tile.forageUsed};
+    final g = [for (final r in rows) r.split('')];
+    for (final i in felled) {
+      final x = i % width, y = i ~/ width;
+      if (!cut.contains(g[y][x])) continue;
+      g[y][x] = isIndoor(x, y) ? Tile.floor : Tile.grass;
+    }
+    return [for (final r in g) r.join()];
   }
 
   List<String>? _fresh;
@@ -292,6 +314,7 @@ abstract final class BiomeRegions {
         waystones: const {},
         wild: const {},
         discovery: const {},
+        felled: const {},
         daily: WildLootRules.dropLoot(t.daily),
         layoutVersion: BiomeLayout.version);
   }
@@ -387,6 +410,8 @@ class _Gen {
 
   late final List<List<String>> g;
   final reserved = <(int, int)>{};
+
+  /// Decoration trees (cozy_life.md § 3.1).
   final IndoorMask indoor;
   final sidePaths = <List<(int, int)>>[];
   final lakeRoutes = <List<(int, int)>>[];
@@ -665,7 +690,9 @@ class _Gen {
       for (var x = 2; x < w - 2; x++) {
         if (g[y][x] != Tile.grass || reserved.contains((x, y))) continue;
         if (_nearReserved(x, y, 1)) continue;
-        if (r.d() < dens) g[y][x] = Tile.tree;
+        if (r.d() < dens) {
+          g[y][x] = Tile.tree;
+        }
       }
     }
 

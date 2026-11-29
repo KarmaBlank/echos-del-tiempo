@@ -3,6 +3,7 @@ import 'gear_v2_rules.dart';
 import 'profession_gear_rules.dart';
 import 'oficio_storage_rules.dart';
 import 'cooking_rules.dart';
+import 'meal_price_rules.dart';
 import 'weather_rules.dart';
 import 'bait_rules.dart';
 import 'renown_rules.dart';
@@ -61,6 +62,7 @@ import 'eco_rules.dart';
 import 'exploration_rules.dart';
 import 'wild_loot_rules.dart';
 import 'cozy_rules.dart';
+import 'path_rules.dart';
 import '../data/cozy_catalog.dart';
 import 'goods_rules.dart';
 import 'inventory_rules.dart';
@@ -95,14 +97,18 @@ import 'life_tree_rules.dart';
 import 'biome_fisher_rules.dart';
 import 'life_time_rules.dart';
 import 'helper_rules.dart';
+import 'animal_rules.dart';
 import 'light_rules.dart';
 import 'mining_rules.dart';
 import 'mine_work_rules.dart';
 import 'shop_interior_rules.dart';
+import 'home_interior_rules.dart';
 import '../data/mine_catalog.dart';
 import '../data/smithing_catalog.dart';
 import 'sky_rules.dart';
 import 'town_plan.dart';
+import 'tree_rules.dart';
+import 'rumor_rules.dart';
 import 'town_rules.dart';
 import 'biome_rules.dart';
 import 'map_discovery_rules.dart';
@@ -119,9 +125,11 @@ part 'session_engine_tutorial.dart';
 part 'session_engine_run.dart';
 part 'session_engine_fishing.dart';
 part 'session_engine_farming.dart';
+part 'session_engine_animals.dart';
 part 'session_engine_biome.dart';
 part 'session_engine_mining.dart';
 part 'session_engine_cozy.dart';
+part 'session_engine_home.dart';
 
 /// Genera la semilla de cada misión (`(Math.random() * 1e9) | 0`).
 typedef SeedSource = int Function();
@@ -356,6 +364,7 @@ class SessionEngine {
         s.place != null &&
         !MiningRules.isMine(s.place) &&
         !ShopInteriorRules.isShop(s.place) &&
+        !HomeInteriorRules.isHome(s.place) &&
         s.mission == null) {
       final sp = mapFor(s).spawn;
       var i = 0;
@@ -383,6 +392,9 @@ class SessionEngine {
 
   /// Huerta del anfitrión (farming.md § 10): tiempos y acumuladores.
   final farming = FarmingHostState();
+
+  /// Farm animals (animals.md): host-only XP bookkeeping.
+  final animals = AnimalHostState();
 
   /// Mining of the host (mining_smithing.md § 1): swings, cracks, bombs.
   final mining = MiningHostState();
@@ -549,6 +561,11 @@ class SessionEngine {
 
   final Map<String, GameMap> _maps = {};
 
+  /// Where each player stood before a roaming-elite duel (host memory
+  /// only): the duel sends them back there (world_events.md § 3.6).
+  final Map<String, (double, double)> _duelReturn = {};
+  String? _duelPlace;
+
   // ------------------------------------------------------------------
   // API pública
   // ------------------------------------------------------------------
@@ -583,10 +600,16 @@ class SessionEngine {
       // Exterior de bioma (overworld_biomes.md § 2): el grupo viajó.
       if (biomeLayout(s.place) case final lay?) {
         return MapGenerator.biome(
-            lay, BiomeRules.picked(s.town, lay.id, s.time));
+            lay,
+            BiomeRules.picked(s.town, lay.id, s.time),
+            s.town.felled[lay.id]);
       }
       // Shop interior (player_shop.md § 6).
       if (ShopInteriorRules.isShop(s.place)) return ShopInteriorRules.map();
+      // Player house interior (player_house.md § 2).
+      if (HomeInteriorRules.isHome(s.place)) {
+        return HomeInteriorRules.map(HomeInteriorRules.layoutOf(s));
+      }
       // Mine (mining_smithing.md § 1): a calm lobby map, no enemies.
       if (MiningRules.level(s.place, worldId: s.worldId) case final lvl?) {
         return MiningRules.mapOf(lvl, s.town.mine(s.place!));
@@ -853,6 +876,7 @@ class SessionEngine {
     op.settleOficios(snap);
     op.learnEarnedUlts(p);
     op.achievements(actor: p, action: action, before: before);
+    op.settleMaterials();
     return op.result;
   }
 
@@ -867,8 +891,26 @@ class SessionEngine {
     final op = _Op(this, session.copy());
     final snap = op.snapshot();
     op.tick(dt, world: world);
+    // One room (no instances): the beds are checked here; with instances
+    // `WorldEngine.tick` does it across rooms (player_house.md § 4).
+    if (world && !(freeMovement && gameMode == GameModeKind.mundo)) {
+      SessionEngine.guardRule('sleep', op.sleepCheck);
+    }
     op.settleOficios(snap);
     op.achievements();
+    op.settleMaterials();
+    return op.result;
+  }
+
+  /// Sleeps [session] forward [seconds] of world time with the normal
+  /// step (player_house.md § 4) and wakes everyone up.
+  SessionStep fastForward(GameSession session, double seconds) {
+    final op = _Op(this, session.copy());
+    final snap = op.snapshot();
+    op.fastForward(seconds);
+    op.settleOficios(snap);
+    op.achievements();
+    op.settleMaterials();
     return op.result;
   }
 
@@ -969,6 +1011,33 @@ class _Op {
             '${r.sold.map(OficioStorageRules.name).join(', ')} '
             '(+${r.gold} de oro).');
       }
+    }
+  }
+
+  /// Materials over the cap, wherever they came from, go to their
+  /// owner's stash (loot.md § 14.2). Not in the Travesía (no stash).
+  void settleMaterials() {
+    if (s.run != null) return;
+    const max = CraftMaterial.maxStack;
+    for (final p in humans) {
+      final over = [
+        for (final e in p.profile.materials.entries)
+          if (e.value > max) (StackKind.of(e.key), e.value - max)
+      ];
+      if (over.isEmpty) continue;
+      var prof = p.profile;
+      final drops = <LootDrop>[];
+      for (final (k, n) in over) {
+        prof = InventoryRules.withStack(prof, k, max);
+        // The stash and its box hold up to this much per stack.
+        for (var left = n; left > 0; left -= StashAck.maxStack) {
+          drops.add(LootDrop.stack(k, math.min(left, StashAck.maxStack)));
+        }
+      }
+      p.profile = prof;
+      _recover(p, drops);
+      say('${p.name}: al tope de $max, lo que sobra va al alijo '
+          '(${over.map((o) => '${o.$2} ${o.$1.label}').join(', ')}).');
     }
   }
 
@@ -1138,6 +1207,7 @@ class _Op {
           'y recuperaste ${raw.treeRefunded} '
           'punto${raw.treeRefunded == 1 ? '' : 's'}.');
     }
+    settleMaterials();
   }
 
   void admit(SessionPlayer p, {String? text}) {
@@ -1291,6 +1361,17 @@ class _Op {
           return false;
         }
         final ox = p.x, oy = p.y;
+        // Fences block (town_editor.md § 5.1): the host refuses a step
+        // into one (a player already inside may walk out).
+        {
+          final nx = a.x.isFinite && a.x != 0 ? a.x : p.x;
+          final ny = a.y.isFinite && a.y != 0 ? a.y : p.y;
+          final fm = e.mapFor(s);
+          if (WorldRules.hitsFence(fm, nx, ny) &&
+              !WorldRules.hitsFence(fm, ox, oy)) {
+            return false;
+          }
+        }
         if (a.x.isFinite && a.x != 0) p.x = a.x;
         if (a.y.isFinite && a.y != 0) p.y = a.y;
         // Encounter initiative: remember the last real step.
@@ -1520,6 +1601,12 @@ class _Op {
       case WispAction(:final on):
         p.wisp = on;
         return true;
+
+      case SleepAction(:final on):
+        return sleep(p, on);
+
+      case HomeEditAction():
+        return homeEdit(p, a);
 
       case RaftAction(:final on):
         return _raft(p, on);
@@ -1937,11 +2024,20 @@ class _Op {
         if (prof == null) return false;
         _profileChange(p, prof);
       case EventActionKind.rumor:
-        break;
+        // A find in the biome's mines: one for everyone (§ 3.6.1).
+        final key = WorldEventsState.doneKey(uid, i);
+        if (act.param('find') > 0 && !ev.finds.containsKey(key)) {
+          final r = RumorRules.pick(s.town, act, uid, s.worldId);
+          if (r == null) return false;
+          s.town = r.$2.copyWith(
+              events: ev.copyWith(
+                  finds: {...ev.finds, key: RumorRules.encode(r.$1)}));
+        }
       case EventActionKind.duel || EventActionKind.trade:
         return false;
     }
-    s.town = s.town.copyWith(events: ev.markDone(uid, i, p.id));
+    s.town =
+        s.town.copyWith(events: s.town.events.markDone(uid, i, p.id));
     return true;
   }
 
@@ -1962,6 +2058,15 @@ class _Op {
     final def = WorldEventRules.riftMission(rb);
     final z = WorldEventRules.riftZone(rb);
     final sp = map.floors.first.spawn;
+    e._duelReturn.clear();
+    e._duelPlace = null;
+    if (rb.duel) {
+      // A roaming elite: an elite fight, never the boss (bosses.md).
+      e._duelPlace = s.place;
+      for (final p in players) {
+        e._duelReturn[p.id] = (p.x, p.y);
+      }
+    }
     final boss = FieldEnemy(
       id: 0,
       x: sp.x + 24,
@@ -1969,7 +2074,8 @@ class _Op {
       homeX: sp.x + 24,
       homeY: sp.y,
       group: [rb.bossId],
-      boss: true,
+      boss: !rb.duel,
+      elite: rb.duel,
     );
     s.mission = MissionRun(
       missionId: def.id,
@@ -2647,11 +2753,19 @@ class _Op {
     // Desparramado en espiral, sin azar (determinístico).
     final ang = id * 2.4;
     final r = 6.0 + (id % 3) * 4;
+    var at = WorldPoint(x + math.cos(ang) * r, y + math.sin(ang) * r);
+    // Where whoever it is for can walk to (§ 4c): never inside a wall.
+    final to = s.players[owner ?? by];
+    if (to != null && s.run == null) {
+      at = WorldRules.dropSpot(
+          e.mapFor(s), at.x, at.y, WorldPoint(to.x, to.y),
+          gateOpen: s.gateOpen);
+    }
     final g = GroundLoot(
       id: id,
       drop: d,
-      x: x + math.cos(ang) * r,
-      y: y + math.sin(ang) * r,
+      x: at.x,
+      y: at.y,
       ownerId: owner,
       floor: s.groundFloor,
       byId: owner == null ? by : null,
@@ -2669,6 +2783,13 @@ class _Op {
   /// cuenta (loot.md § 4b). La Travesía no tiene alijo: no hace nada.
   void _recover(SessionPlayer p, List<LootDrop> drops, {bool box = false}) {
     if (drops.isEmpty || s.run != null) return;
+    // Above every one the player already has: each room counts on its
+    // own, and a repeated id would be taken as already stored.
+    for (final id in p.stashAcks.keys) {
+      if (!StashAck.isRecover(id)) continue;
+      final n = int.tryParse(id.substring(StashAck.recoverPrefix.length)) ?? 0;
+      if (n > s.groundSeq) s.groundSeq = n;
+    }
     p.addStashAck('${StashAck.recoverPrefix}${++s.groundSeq}',
         StashAck(put: true, drops: drops, box: box));
   }
@@ -3095,6 +3216,7 @@ class _Op {
     // rules after it (v0.49.32: a helper round froze the whole room).
     const g = SessionEngine.guardRule;
     g('townLock', releaseTownLock);
+    g('beds', leaveBedsOutside);
     // Mudanzas (overworld_biomes.md § 10.1): quien ya llegó al borde.
     g('departures',
         () => s.town = ResidentRules.settleDepartures(s.town, s.time));
@@ -3153,7 +3275,7 @@ class _Op {
           if (s.afterLevelUp == AfterLevelUp.result) {
             missionEnd(true);
           } else {
-            _backToField();
+            _fieldOrDuelEnd();
           }
         }
     }
@@ -4759,6 +4881,10 @@ class _Op {
       return;
     }
     if (!victory) {
+      if (_rift?.$2.duel ?? false) {
+        _duelLeave(won: false);
+        return;
+      }
       missionEnd(false);
       return;
     }
@@ -4822,7 +4948,44 @@ class _Op {
       missionEnd(true);
       return;
     }
+    _fieldOrDuelEnd();
+  }
+
+  /// After a won non-boss fight: back to the field, or, if it was a
+  /// roaming-elite duel, out of its arena to the same spot.
+  void _fieldOrDuelEnd() {
+    if (_rift?.$2.duel ?? false) {
+      _duelLeave(won: true);
+      return;
+    }
     _backToField();
+  }
+
+  /// A roaming-elite duel is over (world_events.md § 3.6): an elite
+  /// victory, never a mission end. The win pays the duel gold and marks
+  /// it cleared; loot left on the arena floor goes to the stash; the group
+  /// returns to the biome where each player stood. No [MissionResult], no
+  /// boss-defeated, no zone unlock, no barrier, no Ofrenda.
+  void _duelLeave({required bool won}) {
+    final r = _rift;
+    if (won && r != null) _riftCompleted(r.$1, r.$2);
+    if (!won) say('El élite errante ganó el duelo. Vuelven al camino.');
+    _recoverGround();
+    final back = Map.of(e._duelReturn);
+    final place = e._duelPlace;
+    e._duelReturn.clear();
+    e._duelPlace = null;
+    toLobby();
+    if (place == null) return;
+    s.place = place;
+    var i = 0;
+    for (final p in players) {
+      final pos = back[p.id];
+      final sp = spawnPos(i++);
+      p
+        ..x = pos?.$1 ?? sp.x
+        ..y = pos?.$2 ?? sp.y;
+    }
   }
 
   /// `missionEnd`.

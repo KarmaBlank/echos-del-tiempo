@@ -10,6 +10,7 @@ import '../../../../game_engine/models/game_session.dart';
 import '../../../ascension/presentation/ascension_aura.dart';
 import '../../../combat/presentation/game_sprites.dart';
 import '../../../combat/presentation/sprite_catalog.dart';
+import '../../../../core/procedural/chest_sprites.dart';
 import '../../../../core/procedural/weapon_look.dart';
 import '../../../combat/presentation/weapon_overlay.dart';
 
@@ -22,10 +23,6 @@ class ActorPainter {
   final GameSprites sprites;
 
   final _fill = Paint()..isAntiAlias = false;
-  final _stroke = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = 1
-    ..isAntiAlias = false;
   final _sprite = SpriteCatalog.pixelPaint();
 
   /// Px the body drops when seated.
@@ -215,6 +212,12 @@ class ActorPainter {
   // ------------------------------------------------------------------
 
   /// [locked]: cofre custodiado con su guardián vivo (worldgen.md § 11.5).
+  static Color _sparkOf(ChestTier tier) => switch (tier) {
+        ChestTier.madera => const Color(0xFFFFD166),
+        ChestTier.plata => const Color(0xFFDFE6E9),
+        ChestTier.oro => const Color(0xFFFFF3B0),
+      };
+
   void item(Canvas c, MissionItem it, double t, {bool locked = false}) {
     final x = it.x, y = it.y;
     switch (it.kind) {
@@ -250,52 +253,28 @@ class ActorPainter {
           c.drawCircle(Offset(x, y - 8), 12, _fill);
         }
       case MissionItemKind.chest:
-        // Calidad (loot.md § 23): madera, reforzado (plata) y dorado.
-        final (body, lid, band, edge) = switch (it.tier) {
-          ChestTier.madera => (
-              const Color(0xFF8A5A2B),
-              const Color(0xFFB3781F),
-              const Color(0xFFFFD166),
-              const Color(0xFF5A3A1A),
-            ),
-          ChestTier.plata => (
-              const Color(0xFF4A5A78),
-              const Color(0xFF7D8DAE),
-              const Color(0xFFDFE6E9),
-              const Color(0xFF2A3348),
-            ),
-          ChestTier.oro => (
-              const Color(0xFFB8860B),
-              const Color(0xFFFFC93C),
-              const Color(0xFFFFF3B0),
-              const Color(0xFF7A5200),
-            ),
-        };
+        // The one chest sprite (loot.md § 23) in its tier: wood, silver
+        // (reinforced) or gold. Bob, glow and spark are effects.
         final bob = locked ? 0.0 : math.sin(t / 300 + it.id) * 1.5;
         _oval(c, _shadow, x, y + 4, 8, 2.5);
         if (it.tier == ChestTier.oro && !locked) {
           final g = (0.18 + 0.12 * math.sin(t / 220)).clamp(0.0, 1.0);
           _oval(c, Color.fromRGBO(255, 209, 102, g), x, y - 2 + bob, 13, 10);
         }
-        _rect(c, body, x - 8, y - 6 + bob, 16, 10);
-        _rect(c, lid, x - 8, y - 9 + bob, 16, 5);
-        _rect(c, band, x - 1, y - 5 + bob, 2, 5);
-        if (it.tier != ChestTier.madera) {
-          _rect(c, band, x - 8, y - 4 + bob, 16, 1);
+        final top = (y - 11 + bob).roundToDouble();
+        if (ChestSprites.of(ChestKind.dungeon, tier: it.tier) case final im?) {
+          c.drawImage(im, Offset(x - 8, top), _sprite);
         }
-        _stroke.color = edge;
-        c.drawRect(Rect.fromLTWH(x - 7.5, y - 8.5 + bob, 15, 14), _stroke);
         if (locked) {
-          // Candado: el guardián vive.
-          _rect(c, const Color(0xFF2A2D38), x - 3, y - 4, 6, 5);
-          _stroke.color = const Color(0xFF2A2D38);
-          c.drawRect(Rect.fromLTWH(x - 2, y - 8, 4, 4), _stroke);
-          _rect(c, const Color(0xFFFF4757), x - 0.5, y - 3, 1, 2);
+          // Padlock: the guardian lives.
+          if (ChestSprites.image(ChestSprites.padlockId) case final im?) {
+            c.drawImage(im, Offset(x - 8, top - 2), _sprite);
+          }
           return;
         }
-        // Destello `✦`: rombo de 3 px (la fuente no tiene el glifo).
+        // Spark `✦`: a 3 px diamond (the font lacks the glyph).
         final a = (0.5 + 0.3 * math.sin(t / 180)).clamp(0.0, 1.0);
-        final spark = band.withValues(alpha: a);
+        final spark = _sparkOf(it.tier).withValues(alpha: a);
         final sy = (y - 16 + bob).roundToDouble();
         _rect(c, spark, x - 1, sy, 3, 1);
         _rect(c, spark, x, sy - 1, 1, 3);

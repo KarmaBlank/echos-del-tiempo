@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../data/construction_catalog.dart';
+import '../data/cozy_catalog.dart' show kFarmDecos;
 import '../data/fishing_catalog.dart';
 import '../data/town_layout.dart';
 import '../data/tuning_catalog.dart';
@@ -8,10 +9,13 @@ import '../models/game_map.dart' show Tile;
 import '../models/item.dart' show CraftMaterial;
 import '../models/player_profile.dart';
 import '../models/world_save.dart';
+import 'animal_rules.dart';
 import 'farming_rules.dart';
+import 'helper_motion.dart';
 import 'helper_rules.dart';
 import 'fishing_rules.dart';
 import 'life_tree_rules.dart';
+import 'town_access.dart';
 import 'town_plan.dart';
 
 //// Costo de una ampliación del pueblo.
@@ -37,7 +41,7 @@ abstract final class TownRules {
       );
 
   static String costText(ExpansionCost c) => [
-        '${c.gold} de oro',
+        '₵${c.gold}',
         if (c.esquirlas > 0) '${c.esquirlas} Esquirlas',
         if (c.cristales > 0) '${c.cristales} Cristales de Era',
       ].join(' · ');
@@ -125,6 +129,10 @@ abstract final class TownRules {
       BuildKind.lago => 'l',
       BuildKind.huerta => 'h',
       BuildKind.casa => 'c',
+      BuildKind.gallinero => 'g',
+      BuildKind.establo => 'e',
+      BuildKind.cocina => 'k',
+      BuildKind.home => 'p',
     }}$n';
   }
 
@@ -183,7 +191,9 @@ abstract final class TownRules {
       while (grew) {
         grew = false;
         for (final o in [...rest]) {
-          if (o.kind != b.kind || b.kind == BuildKind.casa) continue;
+          if (o.kind != b.kind || b.kind.house || b.kind.ranch) {
+            continue;
+          }
           final touch = o.parts
               .any((p) => merged.parts.any((q) => p.touches(q)));
           if (!touch) continue;
@@ -204,8 +214,8 @@ abstract final class TownRules {
   }
 
   /// Por qué [next] no es un pueblo válido tras cambiar [id] (o `null`):
-  /// dentro del pueblo, sin pisar caminos fijos, lugares, otras
-  /// construcciones ni carteles, y con camino a todo (§ 3.2).
+  /// dentro del pueblo, sin pisar la plaza, la salida, lugares, otras
+  /// construcciones ni carteles (§ 3.2).
   static String? _invalid(TownState next, String id) {
     final b = next.build(id);
     if (b == null) return 'No existe';
@@ -226,7 +236,7 @@ abstract final class TownRules {
     final sign = TownRect(sx, sy, 1, 1);
     for (final r in TownPlan.reserved(next)) {
       if (b.parts.any((p) => p.overlaps(r)) || sign.overlaps(r)) {
-        return 'Ahí hay un camino o un lugar del pueblo';
+        return 'Ahí está la plaza, la salida o un lugar del pueblo';
       }
     }
     for (final o in next.builds) {
@@ -239,11 +249,37 @@ abstract final class TownRules {
         return 'Se pisa con un cartel';
       }
     }
-    if (TownPlan.of(next).unreached.isNotEmpty) {
-      return 'Así queda algo sin camino';
-    }
     return null;
   }
+
+  /// Town trees of [s] under a building, sign, chest or path, or in
+  /// front of a door (cozy_life.md § 3.1).
+  static Set<(int, int)> _coveredTrees(TownState s) {
+    final trees = {
+      for (final d in s.decor)
+        if (kFarmDecos[d.$1]?.treeBiome != null) (d.$2, d.$3),
+    };
+    if (trees.isEmpty) return const {};
+    final (ox, oy) = s.origin;
+    final plan = TownPlan.of(s);
+    final doors = TownPlan.doorClearance(s);
+    return {
+      for (final (x, y) in trees)
+        if (doors.contains((x, y)) ||
+            plan.at(x + ox, y + oy) != Tile.grass ||
+            s.builds.any((b) =>
+                b.contains(x, y) ||
+                TownPlan.signOf(s, b) == (x, y) ||
+                chestOf(s, b) == (x, y)))
+          (x, y),
+    };
+  }
+
+  /// Why going from [s] to [next] is refused: it would cover a town tree.
+  static String? _coversTree(TownState s, TownState next) =>
+      _coveredTrees(next).difference(_coveredTrees(s)).isEmpty
+          ? null
+          : 'Tapa un árbol: movelo o sacalo primero';
 
   /// Poner una construcción del catálogo con su esquina en el tile del
   /// mapa ([mx], [my]). Devuelve el pueblo nuevo y el id, o el motivo.
@@ -251,11 +287,17 @@ abstract final class TownRules {
       TownState s, String defId, int mx, int my) {
     final def = construction(defId);
     if (def == null) return (town: null, id: null, error: 'No existe');
+    if (def.kind == BuildKind.cocina && hasKitchen(s)) {
+      return (town: null, id: null, error: 'Ya hay una cocina');
+    }
     final (ox, oy) = s.origin;
     final b = TownBuild(_newId(s, def.kind), def.kind,
         [TownRect(mx - ox, my - oy, def.w, def.h)]);
     final (next, id) = _put(s, b);
-    final err = _invalid(next, id);
+    final err = _invalid(next, id) ??
+        TownAccess.cutsOff(s, next, id) ??
+        _coversTree(s, next) ??
+        TownAccess.closesGate(s, next, id);
     return err == null
         ? (town: next, id: id, error: null)
         : (town: null, id: null, error: err);
@@ -270,7 +312,10 @@ abstract final class TownRules {
     if (b == null) return (town: null, id: null, error: 'No existe');
     final (ox, oy) = s.origin;
     final (next, nid) = _put(s, b.movedTo(mx - ox, my - oy));
-    final err = _invalid(next, nid);
+    final err = _invalid(next, nid) ??
+        TownAccess.cutsOff(s, next, nid) ??
+        _coversTree(s, next) ??
+        TownAccess.closesGate(s, next, nid);
     return err == null
         ? (town: next, id: nid, error: null)
         : (town: null, id: null, error: err);
@@ -286,6 +331,18 @@ abstract final class TownRules {
   // ---------------- faros (day_night_weather.md § 5) ----------------
 
   static int get faroCost => t.i('faroCost');
+
+  /// Gold for the town kitchen (farming.md § 17).
+  static int get kitchenCost => t.i('kitchenCost');
+
+  /// Whether [s] already has its kitchen (one per town).
+  static bool hasKitchen(TownState s) =>
+      s.builds.any((b) => b.kind == BuildKind.cocina);
+
+  /// [p] pays the kitchen, or `null` if short on gold.
+  static PlayerProfile? payKitchen(PlayerProfile p) => p.credits < kitchenCost
+      ? null
+      : p.copyWith(credits: p.credits - kitchenCost);
 
   /// El faro en el tile del mapa ([mx], [my]), o `null`.
   static (int, int)? lightAt(TownState s, int mx, int my) {
@@ -317,6 +374,8 @@ abstract final class TownRules {
     if (s.lights.any((l) => l != ignore && l == (x, y))) {
       return 'Ya hay un faro';
     }
+    // Nothing goes over a hand-drawn path (town_editor.md § 4.6).
+    if (s.paths.containsKey((x, y))) return 'Ahí hay un camino dibujado';
     if (ignore == null && s.decor.any((d) => d.$2 == x && d.$3 == y)) {
       return 'Ya hay una decoración';
     }
@@ -376,14 +435,17 @@ abstract final class TownRules {
     final marks = {...s.marks}..remove(id);
     if ((x, y) != (def.x, def.y)) marks[id] = (x, y);
     final next = s.copyWith(marks: marks);
-    final err = _invalidLandmarks(next, id);
+    final err = _invalidLandmarks(next, id) ??
+        TownAccess.cutsOff(s, next, id) ??
+        _coversTree(s, next) ??
+        TownAccess.closesGate(s, next);
     return err == null
         ? (town: next, id: id, error: null)
         : (town: null, id: null, error: err);
   }
 
   /// Por qué [next] no es válido tras mover el lugar [id] (o `null`).
-  /// Revisa todo el pueblo: al mover un lugar cambian los caminos fijos.
+  /// Revisa todo el pueblo: la plaza y la salida siguen a la fuente.
   static String? _invalidLandmarks(TownState next, String id) {
     final w = TownPlan.widthOf(next), h = TownPlan.heightOf(next);
     final (ox, oy) = next.origin;
@@ -396,11 +458,12 @@ abstract final class TownRules {
     final l = marks.firstWhere((m) => m.id == id);
     final lr = TownRect(l.x, l.y, l.w, l.h);
     if (!inside(lr)) return 'Fuera del pueblo: ampliá hacia ese lado';
-    final fixed = TownPlan.fixedPaths(next);
+    final fixed = TownPlan.plaza(next);
     if (l.spot == TownSpot.fountain) {
       // El anillo y el tile de aparición al sur tienen que entrar.
       if (!inside(fixed.first) ||
-          !inside(TownRect(l.x, l.y + 4, 2, 1))) {
+          !inside(fixed[1]) ||
+          fixed[1].overlaps(fixed[2])) {
         return 'La plaza de la fuente no entra ahí';
       }
     }
@@ -425,9 +488,6 @@ abstract final class TownRules {
         }
       }
     }
-    if (TownPlan.of(next).unreached.isNotEmpty) {
-      return 'Así queda algo sin camino';
-    }
     return null;
   }
 
@@ -436,7 +496,7 @@ abstract final class TownRules {
   static (PlayerProfile, TownState)? remove(
       PlayerProfile p, TownState s, String id) {
     final b = s.build(id);
-    if (b == null) return null;
+    if (b == null || AnimalRules.cannotRemove(b) != null) return null;
     // Lo del cofre va a quien borra.
     var prof = collectChest(p, s, id)?.$1 ?? p;
     if (b.kind == BuildKind.huerta) {
@@ -587,6 +647,7 @@ abstract final class TownRules {
   /// Cuántos ayudantes entran en [b]: uno cada `helperPlots` tiles de
   /// huerta o cada `fisherTiles` tiles de lago (redondeo para arriba).
   static int helperCap(TownBuild b) {
+    if (b.kind.ranch) return AnimalRules.helperCap;
     final per = math.max(1,
         b.kind == BuildKind.huerta ? t.i('helperPlots') : t.i('fisherTiles'));
     return (b.area + per - 1) ~/ per;
@@ -772,6 +833,18 @@ abstract final class TownRules {
     final (ax, ay) = b.anchor;
     // Bloqueado (§ 8.6): se queda quieto, sin trabajar.
     final stuck = HelperRules.blocked(b, i);
+    if (b.kind.ranch) {
+      // Ranch helper (animals.md § 6): strolls the yard tile by tile.
+      final yard = AnimalRules.pastureTiles(b);
+      if (yard.isEmpty) {
+        return (x: (ax + ox + 0.5) * 16, y: (ay + oy + 0.5) * 16, work: false);
+      }
+      final k = time / 5 + i * 2.3;
+      final n = yard.length;
+      final a = yard[(k.floor() * 7) % n], z = yard[((k.floor() + 1) * 7) % n];
+      final p = HelperMotion.workThenWalk(a, z, k - k.floor());
+      return (x: (p.x + ox + 0.5) * 16, y: (p.y + oy + 0.5) * 16, work: p.work);
+    }
     if (b.kind == BuildKind.lago) {
       final p = fisherAt(s, b, i, time);
       return (
@@ -792,14 +865,12 @@ abstract final class TownRules {
     final k = time / step + i * 1.7;
     final n = area.length;
     final a = area[k.floor() % n], z = area[(k.floor() + 1) % n];
-    final f = k - k.floor();
-    // Primero trabaja (60 %), después camina a la próxima parcela.
-    final m = f < 0.6 ? 0.0 : (f - 0.6) / 0.4;
-    final x = a.$1 + (z.$1 - a.$1) * m, y = a.$2 + (z.$2 - a.$2) * m;
+    // Works first, then walks to the next plot (HelperMotion).
+    final p = HelperMotion.workThenWalk(a, z, k - k.floor());
     return (
-      x: (ax + x + ox + 0.5) * 16,
-      y: (ay + y + oy + 0.5) * 16,
-      work: f < 0.6
+      x: (ax + p.x + ox + 0.5) * 16,
+      y: (ay + p.y + oy + 0.5) * 16,
+      work: p.work
     );
   }
 
@@ -821,9 +892,9 @@ abstract final class TownRules {
   /// El tile del cofre de [b] (coordenadas del pueblo base): siempre al
   /// lado del cartel, en la misma fila (nunca arriba ni abajo; v0.32.2).
   /// Primero del lado que no mira a la construcción; si ese lado sale del
-  /// pueblo, pisa otra construcción, otro cartel o un camino fijo, el
+  /// pueblo, pisa otra construcción, otro cartel o `signKeepOut`, el
   /// otro. Si los dos están tomados, el primero libre de construcciones y
-  /// carteles (aunque sea camino) y, en último caso, el de afuera.
+  /// carteles y, en último caso, el de afuera.
   static (int, int) chestOf(TownState s, TownBuild b) {
     final (sx, sy) = TownPlan.signOf(s, b);
     final bb = b.bounds;
@@ -838,7 +909,7 @@ abstract final class TownRules {
         inside(x, y) &&
         !s.builds.any((o) => o.contains(x, y)) &&
         !s.builds.any((o) => TownPlan.signOf(s, o) == (x, y));
-    final res = TownPlan.reserved(s);
+    final res = TownPlan.signKeepOut(s);
     for (final (x, y) in sides) {
       if (!free(x, y)) continue;
       final r = TownRect(x, y, 1, 1);
@@ -856,7 +927,7 @@ abstract final class TownRules {
       {double r = 18}) {
     final (ox, oy) = s.origin;
     for (final b in s.builds) {
-      if (b.kind == BuildKind.casa) continue;
+      if (b.kind.house) continue;
       final (cx, cy) = chestOf(s, b);
       final px = (cx + ox + 0.5) * 16, py = (cy + oy + 0.5) * 16;
       if ((px - x).abs() <= r && (py - y).abs() <= r) return b;
@@ -865,7 +936,10 @@ abstract final class TownRules {
   }
 
   /// "Ayudantes 1 / 3 · cada uno atiende 8 parcelas" (cartel y opciones).
-  static String helperLine(TownBuild b) => b.kind == BuildKind.huerta
+  static String helperLine(TownBuild b) => b.kind.ranch
+      ? 'Granjeros de corral ${b.helper} / ${helperCap(b)} · '
+          'dan de comer, acarician y juntan'
+      : b.kind == BuildKind.huerta
       ? 'Granjeros ${b.helper} / ${helperCap(b)} · cada uno atiende '
           '${t.i('helperPlots')} parcelas'
       : 'Pescadores ${b.helper} / ${helperCap(b)} · uno cada '
@@ -875,14 +949,16 @@ abstract final class TownRules {
   static String? cannotHire(PlayerProfile p, TownState s, String id) {
     final b = s.build(id);
     if (b == null) return 'No existe';
-    final farm = b.kind == BuildKind.huerta;
+    final farm = b.kind == BuildKind.huerta || b.kind.ranch;
+    if (b.kind.house) return 'No es una huerta ni un lago';
     if (b.helper >= helperCap(b)) {
+      if (b.kind.ranch) return 'Ya tiene su granjero de corral';
       return 'No hay más lugar: agrandá ${farm ? 'la huerta' : 'el lago'}';
     }
     final lvl = farm ? FarmingRules.level(p) : FishingRules.level(p);
     final c = HelperRules.hireCost(b.kind);
     if (lvl < c.level) {
-      return 'Necesitás subir tu oficio de ${farm ? 'Cultivo' : 'Pesca'} a nivel '
+      return 'Necesitás subir tu oficio de ${farm ? 'Granjero' : 'Pesca'} a nivel '
           '${c.level} (ahora: nivel $lvl)';
     }
     return HelperRules.cannotPay(p, c);
@@ -1122,7 +1198,22 @@ abstract final class TownRules {
     final b = s.build(id);
     if (b == null || b.chest.isEmpty) return null;
     var prof = p;
-    if (b.kind == BuildKind.huerta) {
+    if (b.kind.ranch) {
+      // Animal products (animals.md § 6): the bag and a share of the XP.
+      var f = p.life.farm;
+      var xp = 0;
+      for (final e in b.chest.entries) {
+        final pk = parseAnimalGoodsKey(e.key);
+        if (pk == null) continue;
+        f = f.addGoods(e.key, e.value);
+        xp += (pk.$1.xp *
+                AnimalRules.qualityMult(pk.$2) *
+                e.value *
+                t.d('helperXpShare'))
+            .round();
+      }
+      prof = p.copyWith(life: p.life.copyWith(farm: f.copyWith(xp: f.xp + xp)));
+    } else if (b.kind == BuildKind.huerta) {
       var f = p.life.farm;
       var xp = 0;
       for (final e in b.chest.entries) {

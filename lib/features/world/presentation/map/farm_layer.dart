@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../game_engine/models/world_save.dart';
 import '../../../../game_engine/data/biomes_catalog.dart';
 import '../../../../game_engine/data/npc_camp_catalog.dart';
+import '../../../../game_engine/data/town_layout.dart' show TownLandmark;
+import '../../../../game_engine/rules/animal_rules.dart' show AnimalRules;
 import '../../../../game_engine/rules/farming_rules.dart';
 import '../../../../game_engine/rules/helper_rules.dart';
 import '../../../../game_engine/rules/profession_gear_rules.dart';
@@ -18,6 +20,7 @@ import '../../../../game_engine/rules/town_rules.dart';
 import '../../../combat/presentation/sprite_catalog.dart';
 import 'fishing_layer.dart';
 import 'map_themes.dart';
+import 'season_roofs.dart';
 import 'tile_target.dart';
 
 class _Pop {
@@ -33,12 +36,20 @@ class _Pop {
 typedef MapText = void Function(
     String text, double x, double y, Color color, double size);
 
+/// Name plus quest mark stacked at one overhead anchor ([x], [y] = name
+/// baseline, world px; exploration.md § "Etiquetas sobre la cabeza").
+typedef OverheadText = void Function(
+    String name, NpcMark mark, double x, double y);
+
 /// La huerta dibujada en el mapa del pueblo (farming.md § 2.3, v0.23.0):
 /// surcos de lo arado, tierra oscura si está regada, abono, las etapas de
 /// cada cultivo (semilla, brote, crecido, maduro con brillo), el ayudante
 /// y el "pop" de la cosecha que salta hacia quien cosechó. Arte
 /// procedural; colores en [FarmPalette].
 class MapFarmLayer {
+  /// Season on screen, for the roofs (weather_seasons.md § 5).
+  Season? season;
+
   /// Life icon lookup (`items.vida_<id>` of the manifest): the living
   /// weapon plots draw `vivo_<stage>` (profession_gear.md § 3.2).
   ui.Image? Function(String id)? icon;
@@ -261,16 +272,37 @@ class MapFarmLayer {
     }
   }
 
-  /// Parcela arada sin cultivo en el tile de esquina ([px], [py]): la
-  /// usan el mapa y la vista previa de la paleta CONSTRUIR.
+  /// Tilled plot with no crop at tile corner ([px], [py]); used by the
+  /// map and the BUILD palette preview. Dry soil is a lighter brown with
+  /// dusty crumbs; watered soil is a deep, desaturated wet brown with a
+  /// damp rim and cool specular glints (farming.md § 2.3).
   static void drawTilled(Canvas c, double px, double py,
       {bool watered = false}) {
-    final paint = Paint()
-      ..color = watered ? FarmPalette.wet : FarmPalette.tilled;
-    c.drawRect(Rect.fromLTWH(px + 1, py + 1, ts - 2, ts - 2), paint);
-    paint.color = FarmPalette.furrow;
+    final paint = Paint();
+    void r(double dx, double dy, double w, double h, Color col) =>
+        c.drawRect(Rect.fromLTWH(px + dx, py + dy, w, h), paint..color = col);
+    if (watered) {
+      r(0, 0, ts, ts, FarmPalette.wetRim);
+      r(1, 1, ts - 2, ts - 2, FarmPalette.wet);
+      for (var i = 0; i < 3; i++) {
+        r(2, 3.0 + i * 5, ts - 4, 1, FarmPalette.wetFurrow);
+      }
+      // Wet sheen: soft streaks plus a few bright glints on the ridges.
+      for (final (dx, dy, w) in const [(3, 1, 3), (8, 6, 4), (4, 11, 3)]) {
+        r(dx.toDouble(), dy.toDouble(), w.toDouble(), 1,
+            FarmPalette.wetShineSoft);
+      }
+      for (final (dx, dy) in const [(4, 1), (10, 6), (5, 11), (12, 12)]) {
+        r(dx.toDouble(), dy.toDouble(), 1, 1, FarmPalette.wetShine);
+      }
+      return;
+    }
+    r(1, 1, ts - 2, ts - 2, FarmPalette.tilled);
     for (var i = 0; i < 3; i++) {
-      c.drawRect(Rect.fromLTWH(px + 2, py + 3 + i * 5, ts - 4, 1), paint);
+      r(2, 3.0 + i * 5, ts - 4, 1, FarmPalette.furrow);
+    }
+    for (final (dx, dy) in const [(3, 2), (9, 2), (6, 7), (12, 7), (4, 12)]) {
+      r(dx.toDouble(), dy.toDouble(), 1, 1, FarmPalette.dust);
     }
   }
 
@@ -407,6 +439,7 @@ class MapFarmLayer {
       String? selectedNpc,
       String? selectedChest,
       NpcMark Function(BiomeNpcDef n)? markOf,
+      OverheadText? overhead,
       double? period}) {
     final (ox, oy) = town.origin;
     final roundSec = period ?? TownRules.t.d('helperEverySec');
@@ -420,12 +453,30 @@ class MapFarmLayer {
       return dst;
     }
 
+    void house(String id, double cx, double bottom) {
+      final dst = img(id, cx, bottom);
+      if (dst != null) SeasonRoofs.draw(c, sprite(id)!, dst, season);
+    }
+
     for (final b in town.builds) {
+      if (b.kind == BuildKind.home) {
+        // Player house (player_house.md § 1): its own sprite.
+        final bb = b.bounds;
+        final cx = (bb.x + ox + bb.w / 2) * ts, bottom = (bb.bottom + oy) * ts;
+        house('home_exterior', cx, bottom);
+        continue;
+      }
       if (b.kind == BuildKind.casa) {
         // Casa de habitante (town_editor.md § 3.4): sprite por nivel.
         final bb = b.bounds;
         final cx = (bb.x + ox + bb.w / 2) * ts, bottom = (bb.bottom + oy) * ts;
-        img(houseSprite(b, (id) => sprite(id) != null), cx, bottom);
+        house(houseSprite(b, (id) => sprite(id) != null), cx, bottom);
+        continue;
+      }
+      if (b.kind == BuildKind.cocina) {
+        // The town kitchen (farming.md § 17): its own brick house sprite.
+        final bb = b.bounds;
+        house('cocina', (bb.x + ox + bb.w / 2) * ts, (bb.bottom + oy) * ts);
         continue;
       }
       // Cofre al lado del cartel, con cuántas cosas tiene.
@@ -469,7 +520,7 @@ class MapFarmLayer {
       }
       for (var i = 0; i < b.helper; i++) {
         final pos = TownRules.helperPos(town, b, i, time);
-        final farm = b.kind == BuildKind.huerta;
+        final farm = b.kind == BuildKind.huerta || b.kind.ranch;
         final stuck = HelperRules.blocked(b, i);
         if (farm) {
           final work = pos.work && (t ~/ 400) % 2 == 0;
@@ -538,11 +589,15 @@ class MapFarmLayer {
         }
       }
       img(n.sprite, pos.$1, pos.$2 + 6 + bob);
-      text(n.name, pos.$1, pos.$2 - 14, TownPalette.label, 6);
-      // Marca por jugador (roles.md § 8.4): "!" algo nuevo, "?" listo
-      // para entregar.
-      drawNpcMark(text, markOf?.call(n) ?? NpcMark.none, pos.$1,
-          pos.$2 - 17.5, t);
+      // Name and per-player mark (roles.md § 8.4: "!" news, "?" ready to
+      // hand in) share one anchor at the drawn position.
+      final mark = markOf?.call(n) ?? NpcMark.none;
+      if (overhead != null) {
+        overhead(n.name, mark, pos.$1, pos.$2 - 14);
+      } else {
+        text(n.name, pos.$1, pos.$2 - 14, TownPalette.label, 6);
+        drawNpcMark(text, mark, pos.$1, pos.$2 - 22, t);
+      }
     }
     final h = hover;
     if (h == null) return;
@@ -551,7 +606,9 @@ class MapFarmLayer {
       ..color = FarmPalette.targetOk
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
-    final tiles = b.kind == BuildKind.huerta
+    final tiles = b.kind.ranch
+        ? AnimalRules.pastureTiles(b)
+        : b.kind == BuildKind.huerta
         ? [
             for (final (x, y) in TownRules.helperArea(b, h.index))
               (x + b.anchor.$1, y + b.anchor.$2)
@@ -633,6 +690,20 @@ class MapFarmLayer {
 /// Marca de habitante sobre la cabeza (roles.md § 8.4): "!" dorado si
 /// tiene algo nuevo para contarte, "?" si tenés listo lo que pide; con un
 /// rebote chico. [t]: ms de animación.
+/// Where a structure's overhead mark goes (town_editor.md § 1.5): centred
+/// on the footprint of [l], baseline [kFootprintMarkGap] px above its top
+/// edge, so the boxed glyph touches the structure. [ox], [oy]: town
+/// origin in tiles. Returns (x, baseline y) in world px.
+(double, double) footprintMarkAnchor(TownLandmark l, int ox, int oy) =>
+    ((l.x + ox + l.w / 2) * 16.0, (l.y + oy) * 16.0 - kFootprintMarkGap);
+
+/// Gap between a footprint mark's baseline and the structure's top edge.
+const kFootprintMarkGap = 2.0;
+
+/// How far the structure's name rises while a footprint mark is shown,
+/// so it sits above the mark instead of under it.
+const kFootprintNameLift = 14.0;
+
 void drawNpcMark(MapText text, NpcMark mark, double x, double y, double t) {
   if (mark == NpcMark.none) return;
   // Fija sobre el nombre (sin rebote) y chica.

@@ -111,7 +111,7 @@ extension _TerrainTiles on TilePainter {
       _stone(c, th, px + 2 + _b(h, 7, 10), py + 2 + _b(h, 15, 10),
           2 + _b(h, 4, 2));
     }
-    if (h % 17 == 0) {
+    if (h % 17 == 0 && season != Season.winter) {
       final x = px + 2 + _b(h, 5, 11), y = py + 2 + _b(h, 13, 11);
       _rect(c, r.deep, x, y + 2, 2, 1);
       _rect(c, h % 2 == 0 ? const Color(0xFFFFD166) : const Color(0xFFFF8FA3),

@@ -19,6 +19,7 @@ import '../../../core/persistence/exit_guard.dart';
 import '../../../core/settings/settings_providers.dart';
 import '../../../game_engine/models/run_save.dart';
 import '../../../game_engine/models/travesia_meta.dart';
+import '../../../game_engine/rules/goods_rules.dart';
 import '../../../game_engine/rules/meta_progress_rules.dart';
 import '../../../game_engine/rules/run_rules.dart';
 import '../../../game_engine/rules/npc_talk_rules.dart';
@@ -36,11 +37,14 @@ import '../../../game_engine/rules/wild_loot_rules.dart';
 import '../../../game_engine/rules/action_targeting.dart';
 import '../../../game_engine/rules/cozy_rules.dart';
 import '../../../game_engine/data/cozy_catalog.dart' show kFarmDecos;
+import '../../../game_engine/data/path_catalog.dart';
+import '../../../game_engine/rules/path_rules.dart';
 import '../../../game_engine/rules/weather_rules.dart';
 import '../../../game_engine/rules/mine_work_rules.dart';
 import '../../../game_engine/data/mine_catalog.dart';
 import '../../../game_engine/rules/mining_rules.dart';
 import '../../../game_engine/rules/shop_interior_rules.dart';
+import '../../../game_engine/rules/home_interior_rules.dart';
 import '../../../game_engine/data/smithing_catalog.dart'
     show kMineNpcLines, kMineLoreLines;
 import '../../../game_engine/rules/eco_portal_rules.dart';
@@ -58,9 +62,18 @@ import '../../../game_engine/rules/biome_fisher_rules.dart';
 import '../../../game_engine/models/custom_npc.dart';
 import '../../../game_engine/rules/custom_npc_rules.dart';
 import '../../../game_engine/rules/npc_camp_rules.dart';
+import '../../../game_engine/rules/rumor_rules.dart';
 import '../../../game_engine/rules/town_rules.dart';
+import '../../../game_engine/rules/tree_rules.dart';
 import '../../../game_engine/rules/quest_track_rules.dart';
 import 'town_edit.dart';
+import 'home_edit.dart';
+import 'map/home_interior_layer.dart' show HomeGhost;
+import '../../../core/procedural/item_icons.dart' show ItemIconImages;
+import '../../../game_engine/data/home_furniture_catalog.dart';
+import '../../../game_engine/data/weapons_catalog.dart' show kWeapons;
+import '../../../game_engine/models/home_layout.dart';
+import '../../../game_engine/rules/life_craft_rules.dart' show kLifeMaterials;
 
 export 'town_edit.dart';
 import '../../../game_engine/serialization/json_read.dart';
@@ -105,6 +118,7 @@ import '../../../game_engine/rules/bait_rules.dart';
 import '../../../game_engine/rules/fishing_rules.dart';
 import '../../../game_engine/rules/fishing_minigame.dart';
 import '../../../game_engine/rules/map_fishing.dart';
+import '../../../game_engine/rules/animal_rules.dart';
 import '../../../game_engine/rules/farming_rules.dart';
 import '../../../game_engine/rules/life_time_rules.dart';
 import '../../../game_engine/rules/profession_gear_rules.dart';
@@ -1000,6 +1014,7 @@ class SessionController extends StateNotifier<SessionView?> {
     _disposing = true;
     _townSaveTimer?.cancel();
     _gatherTimer?.cancel();
+    _clearTimer?.cancel();
     _saveWorld();
     fog.reset();
     _saveFog();
@@ -1340,6 +1355,9 @@ class SessionController extends StateNotifier<SessionView?> {
   /// Frente al TALLER DE OFICIOS (town_loop.md § 2.1, v0.32.3).
   bool get nearWorkshop => townSpot == TownSpot.workshop;
 
+  /// Next to the town kitchen (farming.md § 17).
+  bool get nearKitchen => nearKitchenBuild != null;
+
   /// Frente al Portal del Eco del pueblo (ecos_atlas.md § 1).
   bool get nearPortal => townSpot == TownSpot.portal;
 
@@ -1417,6 +1435,305 @@ class SessionController extends StateNotifier<SessionView?> {
     return _apply(TravelAction(ShopInteriorRules.isShop(s.place)
         ? kPueblo
         : ShopInteriorRules.place));
+  }
+
+  /// Enters the player house from town, or leaves it back to town
+  /// (player_house.md § 2).
+  bool travelHome() {
+    final s = _s;
+    if (s == null || cannotTravel != null) return false;
+    closePanel();
+    stopFishing();
+    return _apply(TravelAction(
+        HomeInteriorRules.isHome(s.place) ? kPueblo : HomeInteriorRules.place));
+  }
+
+  /// The local player is lying in a bed of the house (§ 3).
+  bool get inBed => _s?.players[localId]?.inBed ?? false;
+
+  /// Gets into the bed in front (DORMIR) or out of it (§ 3).
+  bool toggleSleep() => _apply(SleepAction(!inBed));
+
+  /// "Esperando a los demás (x/n)" while in bed and others are not
+  /// (§ 4); `null` otherwise.
+  String? get sleepWaitText {
+    final w = _s?.sleepWait;
+    if (w == null || !inBed) return null;
+    return strings.t('ui.world.home.waiting', {'x': w.$1, 'n': w.$2});
+  }
+
+  // ---- EDITAR CASA (player_house.md § 8) ----
+
+  HomeEdit? _homeEdit;
+
+  /// The house edit in progress (`null` = playing).
+  HomeEdit? get homeEdit => _homeEdit != null &&
+          HomeInteriorRules.isHome(_s?.place) &&
+          _s?.mode == SessionMode.lobby
+      ? _homeEdit
+      : null;
+
+  bool get editingHome => homeEdit != null;
+
+  /// The layout the room shows (its owner's, § 8.1).
+  HomeLayout get homeLayout {
+    final s = _s;
+    return s == null ? kDefaultHomeLayout : HomeInteriorRules.layoutOf(s);
+  }
+
+  /// The local player's profile (for costs and gates).
+  PlayerProfile? get _homeMe => _s?.players[localId]?.profile;
+
+  /// Why EDITAR CASA is grey (`null` = it can open): only the player
+  /// whose layout the room shows, and only out of fights and votes.
+  String? get cannotEditHome {
+    final s = _s;
+    if (s == null || !HomeInteriorRules.isHome(s.place)) {
+      return strings.t('ui.town.home.edit.busy');
+    }
+    if (s.mode != SessionMode.lobby) return strings.t('ui.town.home.edit.busy');
+    final o = HomeInteriorRules.layoutOwner(s);
+    if (o != localId) {
+      return strings.t(
+          'ui.town.home.edit.not_owner', {'name': s.players[o]?.name ?? '?'});
+    }
+    return null;
+  }
+
+  bool enterHomeEdit() {
+    if (cannotEditHome != null) return false;
+    _panel = null;
+    _homeEdit = HomeEdit();
+    stopFishing();
+    _emit();
+    return true;
+  }
+
+  void exitHomeEdit() {
+    if (_homeEdit == null) return;
+    _homeEdit = null;
+    _emit();
+  }
+
+  /// Esc in the house edit: drop the piece, then the selection, then
+  /// close the palette, then leave.
+  void homeEditBack() {
+    final e = _homeEdit;
+    if (e == null) return;
+    if (e.step != HomeEditStep.browse || e.selected != null) {
+      e.reset();
+    } else if (e.paletteOpen) {
+      e.paletteOpen = false;
+    } else {
+      _homeEdit = null;
+    }
+    _emit();
+  }
+
+  void homeEditTogglePalette() {
+    final e = _homeEdit;
+    if (e == null) return;
+    e.paletteOpen = !e.paletteOpen;
+    _emit();
+  }
+
+  void homeEditFilter(String f) {
+    final e = _homeEdit;
+    if (e == null) return;
+    e.filter = f;
+    _emit();
+  }
+
+  void homeEditPick(String? id) {
+    final e = _homeEdit;
+    if (e == null) return;
+    e.picked = id;
+    _emit();
+  }
+
+  /// The localized reason behind an engine reason (§ 8.3).
+  String homeReason(String why) => switch (why) {
+        'Va en la pared del fondo' => strings.t('ui.town.home.why.wall'),
+        'Fuera de la casa' => strings.t('ui.town.home.why.outside'),
+        'Tapa la puerta' => strings.t('ui.town.home.why.door'),
+        'Se pisa con otro mueble' => strings.t('ui.town.home.why.overlap'),
+        'Así queda un rincón sin paso' => strings.t('ui.town.home.why.blocked'),
+        'Tiene que quedar una cama' => strings.t('ui.town.home.why.one_bed'),
+        'Ya está puesto' => strings.t('ui.town.home.why.already'),
+        _ => why,
+      };
+
+  /// Why the local player cannot buy [id] now (`null` = can): town level,
+  /// gold, craft material (§ 8.2, § 8.4).
+  String? homeBuyWhy(String id) {
+    final p = _homeMe;
+    if (p == null) return strings.t('ui.town.edit.no_character');
+    final need = HomeInteriorRules.levelOf(id);
+    final now = HomeInteriorRules.level(town);
+    if (now < need) {
+      return strings.t('ui.town.home.why.level', {'need': need, 'now': now});
+    }
+    final c = HomeInteriorRules.costOf(id);
+    if (p.credits < c.gold) {
+      return strings.t(
+          'ui.town.edit.missing_gold', {'have': p.credits, 'need': c.gold});
+    }
+    for (final m in c.mats.entries) {
+      final have = p.life.craft(m.key);
+      if (have < m.value) {
+        return strings.t('ui.town.home.why.mat', {
+          'name': kLifeMaterials[m.key]?.name ?? m.key,
+          'have': have,
+          'need': m.value
+        });
+      }
+    }
+    return null;
+  }
+
+  /// Starts placing furniture [id] (closes the palette, § 8.3).
+  bool homeStartPlacing(String id) {
+    final e = _homeEdit;
+    if (e == null || furniture(id) == null || homeBuyWhy(id) != null) {
+      return false;
+    }
+    e
+      ..reset()
+      ..step = HomeEditStep.placing
+      ..placeDef = id
+      ..paletteOpen = false;
+    _emit();
+    return true;
+  }
+
+  /// Wall or floor material, or paint `paint:<n>` (§ 8.4).
+  bool homeApplySurface(String id) {
+    if (id.startsWith('paint:')) {
+      final n = int.tryParse(id.substring(6));
+      return n != null && _apply(HomeEditAction(HomeOp.paint, n: n));
+    }
+    return _apply(HomeEditAction(HomeOp.surface, id: id));
+  }
+
+  /// The ghost under the mouse while placing or moving.
+  HomeGhost? get homeGhost {
+    final e = homeEdit;
+    final h = e?.hover;
+    if (e == null || h == null) return null;
+    final l = homeLayout;
+    String? id;
+    int? moving;
+    if (e.step == HomeEditStep.placing) id = e.placeDef;
+    if (e.step == HomeEditStep.moving) {
+      moving = e.selected;
+      id = l.piece(moving ?? -1)?.id;
+    }
+    if (id == null) return null;
+    final d = furniture(id)!;
+    final y = d.onWall ? 0 : h.$2;
+    return (
+      id: id,
+      x: h.$1,
+      y: y,
+      ok: HomeInteriorRules.cannotPlace(l, id, h.$1, y, moving: moving) == null
+    );
+  }
+
+  /// Why the ghost is red (localized), or `null`.
+  String? get homeGhostWhy {
+    final g = homeGhost;
+    final e = homeEdit;
+    if (g == null || e == null || g.ok) return null;
+    final why = HomeInteriorRules.cannotPlace(homeLayout, g.id, g.x, g.y,
+        moving: e.step == HomeEditStep.moving ? e.selected : null);
+    return why == null ? null : homeReason(why);
+  }
+
+  void homeHover((int, int)? tile) {
+    final e = _homeEdit;
+    if (e == null || e.hover == tile) return;
+    e.hover = tile;
+    _emit();
+  }
+
+  /// A click on the room while editing (§ 8.3).
+  void homeClick(int tx, int ty) {
+    final e = homeEdit;
+    if (e == null) return;
+    e.hover = (tx, ty);
+    final g = homeGhost;
+    switch (e.step) {
+      case HomeEditStep.placing:
+        if (g == null || !g.ok) return;
+        _apply(HomeEditAction(HomeOp.place, id: g.id, x: g.x, y: g.y));
+        // The piece stays picked to place another, while it can be paid.
+        if (homeBuyWhy(g.id) != null) e.reset();
+      case HomeEditStep.moving:
+        if (g == null || !g.ok) return;
+        _apply(HomeEditAction(HomeOp.move, uid: e.selected, x: g.x, y: g.y));
+        e.reset();
+      case HomeEditStep.browse:
+        e.selected = HomeInteriorRules.pieceAt(homeLayout, tx, ty)?.uid;
+    }
+    _emit();
+  }
+
+  void homeStartMove() {
+    final e = homeEdit;
+    if (e == null || e.selected == null) return;
+    e.step = HomeEditStep.moving;
+    _emit();
+  }
+
+  /// Why the selected piece cannot be removed (localized), or `null`.
+  String? get homeRemoveWhy {
+    final uid = homeEdit?.selected;
+    if (uid == null) return null;
+    final why = HomeInteriorRules.cannotRemove(homeLayout, uid);
+    return why == null ? null : homeReason(why);
+  }
+
+  bool homeRemoveSelected() {
+    final e = homeEdit;
+    final uid = e?.selected;
+    if (e == null || uid == null || homeRemoveWhy != null) return false;
+    final ok = _apply(HomeEditAction(HomeOp.remove, uid: uid));
+    e.reset();
+    _emit();
+    return ok;
+  }
+
+  /// The icon shape key of weapon [uid] of the room owner (racks, § 8.2).
+  String? homeWeaponShape(String uid) {
+    final s = _s;
+    if (s == null) return null;
+    final owner = s.players[HomeInteriorRules.layoutOwner(s)]?.profile;
+    final it = owner?.items.where((i) => i.uid == uid).firstOrNull;
+    final type = it == null ? null : kWeapons[it.baseId]?.type;
+    return type == null ? null : ItemIconImages.keyOf(type.split('+').first);
+  }
+
+  /// The rack whose panel is open (§ 8.2).
+  int? homeRackUid;
+
+  bool openHomeRack() {
+    final s = _s;
+    if (s == null || HomeInteriorRules.layoutOwner(s) != localId) {
+      addLocalNotice(strings.t('ui.town.home.rack.not_owner'));
+      return false;
+    }
+    final p = HomeInteriorRules.pieceNear(homeLayout, local.x, local.y,
+        kind: FurnitureKind.rack);
+    if (p == null) return false;
+    homeRackUid = p.uid;
+    openPanel(WorldPanel.homeRack);
+    return true;
+  }
+
+  bool setHomeRack(List<String> weapons) {
+    final uid = homeRackUid;
+    if (uid == null) return false;
+    return _apply(HomeEditAction(HomeOp.rack, uid: uid, weapons: weapons));
   }
 
   /// Lo que dice el cartel del lago: especies y tu nivel de Pesca.
@@ -1553,6 +1870,62 @@ class SessionController extends StateNotifier<SessionView?> {
     stopFishing();
     return _apply(ProposeTourneyAction(id));
   }
+
+  // ---------------- rumor marks (world_events.md § 3.6.1) ----------------
+
+  (WorldEventsState, Object, List<RumorFind>)? _rumorMemo;
+
+  /// Finds in the mines the rumors I heard point at (memoized: it reads
+  /// mine levels).
+  List<RumorFind> get rumorFinds {
+    final s = _s;
+    if (s == null ||
+        s.mode != SessionMode.lobby ||
+        s.town.events.finds.isEmpty) {
+      return const [];
+    }
+    final ev = s.town.events, mines = s.town.mines;
+    final hit = _rumorMemo;
+    if (hit != null && identical(hit.$1, ev) && identical(hit.$2, mines)) {
+      return hit.$3;
+    }
+    final out = RumorRules.finds(s.town, localId, s.worldId);
+    _rumorMemo = (ev, mines, out);
+    return out;
+  }
+
+  /// Mine mouths of this exterior with a find: tile → mine level (0 = the
+  /// first one).
+  Map<(int, int), int> get rumorMouths {
+    final lay = biomeLayout(_s?.place);
+    if (lay == null) return const {};
+    final mouths = MiningRules.entrances(lay);
+    return {
+      for (final f in rumorFinds)
+        if (MiningRules.parse(f.place) case (final b, final i, final l)?
+            when b == lay.id)
+          mouths[i]: l
+    };
+  }
+
+  /// Every rumor tile of this exterior: mine mouths and told rifts.
+  Set<(int, int)> get rumorSpots {
+    final lay = biomeLayout(_s?.place);
+    if (lay == null) return const {};
+    return {
+      ...rumorMouths.keys,
+      for (final (x, y) in RumorRules.rifts(town, localId, lay.id))
+        ((x / 16).floor(), (y / 16).floor()),
+    };
+  }
+
+  /// Tiles marked in the current mine level: the finds, or the way there.
+  Set<(int, int)> get rumorGuides => !inMine
+      ? const {}
+      : {
+          for (final f in rumorFinds)
+            if (RumorRules.guide(f, _s?.place, _s?.worldId) case final t?) t
+        };
 
   /// Gift or rumor [i] of the event NPC [uid] (world_events.md § 3.6;
   /// the host checks and keeps it once per player).
@@ -1999,7 +2372,11 @@ class SessionController extends StateNotifier<SessionView?> {
       case MineTile.station when !mineState.station:
         return _apply(MineAction(MineOp.use, x: x, y: y));
       case MineTile.station:
-        // Built station: the miners panel (§ 1.7).
+        // Built station: what its cart has (§ 1.8); if nothing, the
+        // miners panel (§ 1.7).
+        if (mineCartReady) {
+          return _apply(MineAction(MineOp.unload, id: _s!.place));
+        }
         openMiners();
         return true;
       default:
@@ -2060,7 +2437,15 @@ class SessionController extends StateNotifier<SessionView?> {
   int get boostLeft => math.max(
       0, ((boostUntilMs - mineClock.elapsedMilliseconds) / 1000).ceil());
 
-  /// Hire / dismiss a miner on this level (needs its station).
+  /// This player's miners in the whole world (§ 1.7).
+  int get myMiners =>
+      MineWorkRules.owned(town.mines, _me);
+
+  /// Miners of the panel, this level's first (`MineWorkRules.crew`).
+  List<(String, MinerState)> get minerCrew => MineWorkRules.crew(
+      town.mines, _s?.place ?? '', _me);
+
+  /// Hire a miner at this level's station / dismiss one of yours.
   bool hireMiner() => _apply(const MineAction(MineOp.hire));
 
   /// The miner with the weakest pick that can still improve, or `null`.
@@ -2078,13 +2463,13 @@ class SessionController extends StateNotifier<SessionView?> {
   bool upgradeMiner() {
     final k = _minerToUpgrade;
     if (k == null) return false;
-    return _apply(MineAction(MineOp.upgrade, n: k));
+    return upgradeMinerById(mineState.miners[k].id);
   }
   bool fireMiner() => _apply(const MineAction(MineOp.fire));
 
-  /// Raise the pick of miner [k] of this level by one tier (§ 1.7; the
-  /// host validates gold and ingots).
-  bool upgradeMinerAt(int k) => _apply(MineAction(MineOp.upgrade, n: k));
+  /// Raise the pick of the miner [id] by one tier, whatever level it is
+  /// on by now (§ 1.7; the host validates gold and ingots).
+  bool upgradeMinerById(int id) => _apply(MineAction(MineOp.upgrade, n: id));
 
   /// Miner selected when the miners panel opens (G next to a miner).
   int minerPanelFocus = 0;
@@ -2114,6 +2499,9 @@ class SessionController extends StateNotifier<SessionView?> {
     return _tileDist(local.x, local.y, lvl.station.$1, lvl.station.$2) < 30;
   }
 
+  /// The cart of this level is here with something to take (§ 1.8).
+  bool get mineCartReady => MineWorkRules.collect(mineState) != null;
+
   /// Hint in front of the target (prompt line).
   String? mineHint() {
     final lvl = mineLevel;
@@ -2130,9 +2518,15 @@ class SessionController extends StateNotifier<SessionView?> {
     }
     if (c == MineTile.mushroom) return strings.t('ui.world.mine.prompt_mushroom');
     if (c == MineTile.lore) return strings.t('ui.world.mine.prompt_lore');
+    if (c == MineTile.station && mineCartReady) {
+      return strings.t('ui.world.mine.prompt_collect', {
+        'n': mineState.cart.total,
+        'max': MiningRules.t.i('cartCap'),
+      });
+    }
     if (nearMineStation) {
       final base = '${strings.t('ui.world.mine.prompt_open_miners')} · ${strings.t('ui.world.mine.prompt_miners', {
-        'n': mineState.miners.length,
+        'n': myMiners,
         'max': MiningRules.t.i('minerMax'),
         'gold': MiningRules.t.i('minerCost'),
       })}';
@@ -2212,7 +2606,7 @@ class SessionController extends StateNotifier<SessionView?> {
       final f = lay.forage[i];
       final d = WorldRules.distance(
           local.x, local.y, (f.x + 0.5) * 16, (f.y + 0.5) * 16);
-      if (d >= 24) continue;
+      if (d >= 24 || TreeRules.isFelled(town, lay.id, f.x, f.y)) continue;
       final score = d +
           (BiomeRules.regrowIn(town, lay.id, i, s.time) > 0 ? 1e6 : 0);
       if (score < bestScore) {
@@ -2393,9 +2787,26 @@ class SessionController extends StateNotifier<SessionView?> {
     final r = CozyRules.actionReach;
     final map = engine.mapFor(s);
     final out = <ActionTarget>[];
+    // Axe in hand (cozy_life.md § 3.1): every tree and bush; blocked if
+    // it cannot be cut.
+    if (axeOut) {
+      for (var dy = -r; dy <= r; dy++) {
+        for (var dx = -r; dx <= r; dx++) {
+          final tx = px + dx, ty = py + dy;
+          final why = TreeRules.chopBlock(town, lay, map, tx, ty);
+          if (why == null && TreeRules.choppable(town, lay, tx, ty) == null) {
+            continue;
+          }
+          out.add(ActionTarget(tx, ty, ActionTargetKind.tree,
+              ok: why == null, key: why ?? ''));
+        }
+      }
+      return out;
+    }
     for (var i = 0; i < lay.forage.length; i++) {
       final f = lay.forage[i];
       if (!ActionTargeting.inReach(px, py, f.x, f.y, reach: r)) continue;
+      if (TreeRules.isFelled(town, lay.id, f.x, f.y)) continue;
       out.add(ActionTarget(f.x, f.y, ActionTargetKind.forage,
           ok: BiomeRules.regrowIn(town, lay.id, i, s.time) <= 0, id: i));
     }
@@ -2439,9 +2850,12 @@ class SessionController extends StateNotifier<SessionView?> {
         reach: CozyRules.actionReach);
   }
 
-  void _gatherStart(ActionTarget g) => g.kind == ActionTargetKind.forage
-      ? gatherHoldStart(forage: g.id)
-      : gatherHoldStart(tree: g.tile);
+  void _gatherStart(ActionTarget g) {
+    if (axeOut && !g.ok) return addLocalNotice(strings.t(g.key));
+    return g.kind == ActionTargetKind.forage
+        ? gatherHoldStart(forage: g.id)
+        : gatherHoldStart(tree: g.tile);
+  }
 
   /// I already searched the tree [t] today.
   bool searchedToday((int, int) t) {
@@ -2450,8 +2864,39 @@ class SessionController extends StateNotifier<SessionView?> {
         CozyRules.searched(town, _me, lay.id, t.$1, t.$2);
   }
 
-  /// Seconds the local player holds E to gather (by Cultivo level).
+  // ---------------- axe (cozy_life.md § 3.1) ----------------
+
+  /// Where the axe was taken out: leaving that place puts it away.
+  String? _axePlace;
+
+  /// The local player owns the axe and stands in a biome exterior.
+  bool get axeHere {
+    final s = _s;
+    return s != null &&
+        s.mode == SessionMode.lobby &&
+        !onRaft &&
+        biomeLayout(s.place) != null &&
+        (s.players[localId]?.profile.life.farm.axe ?? false);
+  }
+
+  /// The axe is in hand: hold E / click cuts.
+  bool get axeOut => axeHere && _axePlace == _s?.place;
+
+  /// Takes the axe out or puts it away.
+  bool toggleAxe() {
+    if (!axeHere) return false;
+    gatherHoldEnd();
+    _axePlace = axeOut ? null : _s?.place;
+    _emit();
+    return true;
+  }
+
+  bool buyAxe() => _apply(const CozyAction(CozyOp.buyAxe));
+
+  /// Seconds the local player holds E to gather (by Cultivo level), or to
+  /// cut with the axe.
   double get gatherSec {
+    if (axeOut) return TreeRules.chopSec;
     final p = _s?.players[localId]?.profile;
     return CozyRules.gatherHoldSec(p == null ? 1 : FarmingRules.level(p));
   }
@@ -2461,8 +2906,61 @@ class SessionController extends StateNotifier<SessionView?> {
   int? _gatherForage;
   (int, int)? _gatherTree;
 
+  // ---------------- clearing a plot (farming.md § 2.7) ----------------
+
+  Timer? _clearTimer;
+  final _clearClock = Stopwatch();
+
+  /// The plot this hold is clearing, or already cleared: until release
+  /// the hold does nothing else.
+  (int, int)? _clearTile;
+
+  Season get _season => WeatherRules.season(townState.sky.day);
+
+  /// The hoe, picked by hand, can clear [pl].
+  bool _clearable(FarmPlot? pl) =>
+      pl != null &&
+      farmHand == FarmHand.hoe &&
+      _handManual &&
+      FarmingRules.canClear(pl, _season);
+
+  void _clearStart((int, int) at) {
+    if (_clearTile != null) return;
+    final seed = plotAt(at.$1, at.$2)?.seed;
+    _clearTile = at;
+    _clearClock
+      ..reset()
+      ..start();
+    _clearTimer = Timer.periodic(const Duration(milliseconds: 30), (_) {
+      if (_panel != null ||
+          farmTile != at ||
+          farmOp != FarmOp.clear ||
+          plotAt(at.$1, at.$2)?.seed != seed) {
+        return _clearStop();
+      }
+      if (_clearClock.elapsedMilliseconds < FarmingRules.clearSec * 1000) {
+        return;
+      }
+      _clearStop();
+      if (_apply(FarmTileAction(FarmOp.clear, at.$1, at.$2, seed: seed))) {
+        fishSfx?.call(Sfx.farmHoe);
+      }
+    });
+  }
+
+  void _clearStop() {
+    _clearTimer?.cancel();
+    _clearTimer = null;
+    _clearClock.stop();
+  }
+
   /// The hold in progress: (tile, 0..1), or `null`.
   ((int, int), double)? get gatherProgress {
+    if ((_clearTimer, _clearTile) case (_?, final at?)) {
+      final k =
+          _clearClock.elapsedMilliseconds / (FarmingRules.clearSec * 1000);
+      return (at, k.clamp(0.0, 1.0));
+    }
     if (_gatherTimer == null) return null;
     final at = _gatherTree ??
         switch (_gatherForage) {
@@ -2484,7 +2982,7 @@ class SessionController extends StateNotifier<SessionView?> {
   /// gathers (cozy_life.md § 3). Repeats while held are ignored.
   void gatherHoldStart({int? forage, (int, int)? tree}) {
     if (_gatherTimer != null) return;
-    if (tree != null && searchedToday(tree)) {
+    if (tree != null && !axeOut && searchedToday(tree)) {
       addLocalNotice(strings.t('ui.world.cozy.searched'));
       return;
     }
@@ -2512,7 +3010,8 @@ class SessionController extends StateNotifier<SessionView?> {
                 ? (lay2.forage[f].x, lay2.forage[f].y)
                 : (-1, f!)));
         if (t != null) {
-          _apply(CozyAction(CozyOp.search, x: t.$1, y: t.$2));
+          _apply(CozyAction(axeOut ? CozyOp.chop : CozyOp.search,
+              x: t.$1, y: t.$2));
         } else if (f != null) {
           _apply(ForageAction(f));
         }
@@ -2597,6 +3096,8 @@ class SessionController extends StateNotifier<SessionView?> {
     _holdTimer = null;
     _holdDone.clear();
     _holdInteracted = false;
+    _clearStop();
+    _clearTile = null;
     mineHoldEnd();
   }
 
@@ -2612,7 +3113,7 @@ class SessionController extends StateNotifier<SessionView?> {
         onRaft) {
       return;
     }
-    if (gathering) return;
+    if (gathering || _clearTile != null) return;
     // A hold that began by talking, opening or travelling never repeats
     // (controls.md § Cursor de acción).
     if (_holdInteracted) return;
@@ -2645,6 +3146,11 @@ class SessionController extends StateNotifier<SessionView?> {
     // Farm plots: the one in front, once per hold.
     final t = farmTile;
     if (t != null && !_holdDone.contains(t)) {
+      // Clearing only starts with its own press, never while holding on.
+      if (farmOp == FarmOp.clear) {
+        _holdDone.add(t);
+        return;
+      }
       if (_holdPointer && activeTool == null && farmOp != FarmOp.harvest) {
         return;
       }
@@ -2689,6 +3195,11 @@ class SessionController extends StateNotifier<SessionView?> {
     // the nearest; a held E moves on to the next one.
     final (px, py) = _myTile;
     final r = CozyRules.actionReach;
+    // The plot being cleared stays the target for the whole hold.
+    if (_clearTile case final at?
+        when ActionTargeting.inReach(px, py, at.$1, at.$2, reach: r)) {
+      return at;
+    }
     return ActionTargeting.select(
       px: px,
       py: py,
@@ -2825,7 +3336,11 @@ class SessionController extends StateNotifier<SessionView?> {
     final pl = plotAt(t.$1, t.$2);
     if (pl != null && pl.planted && FarmingRules.ripe(pl)) return null;
     return switch (farmHand) {
-      FarmHand.hoe => pl == null ? null : strings.t('ui.world.ctl.farm.already_tilled'),
+      FarmHand.hoe => pl == null || _clearable(pl)
+          ? null
+          : strings.t(GearRules.isLiving(pl.seed) || pl.held != null
+              ? 'ui.world.ctl.farm.living_no_clear'
+              : 'ui.world.ctl.farm.already_tilled'),
       FarmHand.seed => pl == null
           ? strings.t('ui.world.ctl.farm.till_first')
           : pl.planted
@@ -2864,6 +3379,7 @@ class SessionController extends StateNotifier<SessionView?> {
     final p = _s?.players[localId]?.profile;
     if (t == null || p == null) return null;
     final pl = plotAt(t.$1, t.$2);
+    if (_clearable(pl)) return FarmOp.clear;
     // Madura: se cosecha con cualquier herramienta en la mano.
     if (pl != null && pl.planted && FarmingRules.ripe(pl)) {
       return FarmOp.harvest;
@@ -2882,6 +3398,10 @@ class SessionController extends StateNotifier<SessionView?> {
     final t = farmTile;
     final op = farmOp;
     if (t == null || op == null) return false;
+    if (op == FarmOp.clear) {
+      _clearStart(t);
+      return true;
+    }
     final p = _s!.players[localId]!.profile;
     final ok = _apply(FarmTileAction(op, t.$1, t.$2,
         seed: op == FarmOp.plant
@@ -2897,6 +3417,7 @@ class SessionController extends StateNotifier<SessionView?> {
         FarmOp.water => Sfx.farmWater,
         FarmOp.fert => Sfx.potion,
         FarmOp.harvest => Sfx.lootPickup,
+        FarmOp.clear => Sfx.farmHoe,
       });
     }
     return ok;
@@ -3027,6 +3548,16 @@ class SessionController extends StateNotifier<SessionView?> {
             farmHand != FarmHand.fert
         ? ' · ${strings.t('ui.world.ctl.farm.fert_key')}'
         : '';
+    if (pl != null && _clearable(pl)) {
+      return [
+        strings.t('ui.world.ctl.farm.clear'),
+        if (FarmingRules.ripe(pl)) strings.t('ui.world.ctl.farm.clear_winter'),
+        strings.t(FarmingRules.clearReturnsSeed(pl)
+            ? 'ui.world.ctl.farm.clear_back'
+            : 'ui.world.ctl.farm.clear_lost'),
+        if (pl.fert != null) strings.t('ui.world.ctl.farm.clear_fert'),
+      ].join(' · ');
+    }
     // Corto (una línea): el detalle completo está en el tooltip del mouse.
     if (pl != null && pl.planted && FarmingRules.ripe(pl)) {
       final o = FarmingRules.odds(p, pl);
@@ -3113,6 +3644,10 @@ class SessionController extends StateNotifier<SessionView?> {
   bool giveMeal(String key, String to) =>
       _apply(FarmShopAction(FarmShopOp.giveMeal, id: key, to: to));
 
+  /// Sell [n] of the meal bag key [key] (farming.md § 19.4).
+  bool sellMeal(String key, int n) =>
+      _apply(FarmShopAction(FarmShopOp.sellMeal, id: key, n: n));
+
   /// Cook [meal] at [quality] as a feast for everyone in town.
   bool feastMeal(String meal, int quality) =>
       _apply(FarmShopAction(FarmShopOp.feast, id: meal, n: quality));
@@ -3162,7 +3697,7 @@ class SessionController extends StateNotifier<SessionView?> {
     }
     final (ox, oy) = town.origin;
     for (final b in town.builds) {
-      if (b.kind == BuildKind.casa) continue;
+      if (b.kind.house) continue;
       if (TownRules.chestOf(town, b) == (tx - ox, ty - oy)) return b;
     }
     return null;
@@ -3224,6 +3759,210 @@ class SessionController extends StateNotifier<SessionView?> {
     );
   }
 
+  // ---- Farm animals (docs/specs/animals.md) ----
+
+  /// The world day animals count by.
+  int get animalDay => math.max(1, town.sky.day);
+
+  /// Night: the animals sleep inside (animals.md § 4.4).
+  bool get animalsAsleep => SkyRules.isNight(town.sky);
+
+  /// The animal under the mouse (outlined on the map).
+  ({String build, int uid})? hoverAnimal;
+
+  /// The coop / barn whose panel is open, and the animal picked in it.
+  String? animalPanelBuild;
+  int? animalPanelUid;
+
+  /// Animal care targets in reach of the local player: each animal on
+  /// its tile and each egg on its nest (`id` = index in [_animalRefs]).
+  final List<(String, int)> _animalRefs = [];
+
+  List<ActionTarget> _animalCandidates() {
+    _animalRefs.clear();
+    final p = _s?.players[localId]?.profile;
+    if (!_townFree() || _s?.place != null || p == null || animalsAsleep) {
+      return const [];
+    }
+    final (px, py) = _myTile;
+    final (ox, oy) = town.origin;
+    final r = CozyRules.actionReach;
+    final out = <ActionTarget>[];
+    for (final b in town.builds) {
+      if (!b.kind.ranch || b.animals.isEmpty) continue;
+      if (!b.bounds.inflate(r + 1).contains(px - ox, py - oy)) continue;
+      for (final a in b.animals) {
+        final pos = AnimalRules.animalPos(b, a, sessionTime);
+        final tile = (pos.x.floor() + ox, pos.y.floor() + oy);
+        final step = AnimalRules.next(p, b, a, animalDay);
+        final ok = step != AnimalCare.done &&
+            !(step == AnimalCare.collect &&
+                AnimalRules.collectBlock(p, a) == AnimalBlock.noTool);
+        _animalRefs.add((b.id, a.uid));
+        out.add(ActionTarget(tile.$1, tile.$2, ActionTargetKind.animal,
+            ok: ok, id: _animalRefs.length - 1));
+        if (a.ready != null && a.def.tool == null) {
+          final (nx, ny) = AnimalRules.nestOf(b, a);
+          _animalRefs.add((b.id, a.uid));
+          out.add(ActionTarget(nx + ox, ny + oy, ActionTargetKind.animal,
+              id: _animalRefs.length - 1));
+        }
+      }
+    }
+    return out;
+  }
+
+  /// The animal (or egg) E / a click cares for now.
+  ActionTarget? get animalTarget {
+    final (px, py) = _myTile;
+    return ActionTargeting.select(
+        px: px,
+        py: py,
+        candidates: _animalCandidates(),
+        hover: _hover,
+        facing: _facingStep,
+        reach: CozyRules.actionReach);
+  }
+
+  ({TownBuild build, FarmAnimal animal})? _animalOf(ActionTarget t) {
+    if (t.id < 0 || t.id >= _animalRefs.length) return null;
+    final (id, uid) = _animalRefs[t.id];
+    final b = town.build(id);
+    final a = b?.animal(uid);
+    return b == null || a == null ? null : (build: b, animal: a);
+  }
+
+  /// The animal under the map tile ([tx], [ty]) (hover outline, tooltip).
+  ({TownBuild build, FarmAnimal animal})? animalAt(int tx, int ty) {
+    if (animalsAsleep) return null;
+    final (ox, oy) = town.origin;
+    for (final b in town.builds) {
+      if (!b.kind.ranch) continue;
+      for (final a in b.animals) {
+        final pos = AnimalRules.animalPos(b, a, sessionTime);
+        if (pos.x.floor() + ox == tx && pos.y.floor() + oy == ty) {
+          return (build: b, animal: a);
+        }
+      }
+    }
+    return null;
+  }
+
+  /// The town kitchen next to the local player (farming.md § 17; E opens
+  /// the cooking screen).
+  TownBuild? get nearKitchenBuild {
+    if (!_townFree() || _s?.place != null) return null;
+    final (px, py) = _myTile;
+    final (ox, oy) = town.origin;
+    for (final b in town.builds) {
+      if (b.kind != BuildKind.cocina) continue;
+      if (b.bounds.inflate(1).contains(px - ox, py - oy)) return b;
+    }
+    return null;
+  }
+
+  /// Opens the cooking screen (farming.md § 17). The one entry point for
+  /// every cooking spot: the town kitchen and any furniture that reuses it
+  /// (the player house's stove calls this too).
+  void openKitchen() => openPanel(WorldPanel.kitchen);
+
+  /// The coop / barn whose house is next to the local player (E: panel).
+  TownBuild? get nearRanchHouse {
+    if (!_townFree() || _s?.place != null) return null;
+    final (px, py) = _myTile;
+    final (ox, oy) = town.origin;
+    for (final b in town.builds) {
+      if (!b.kind.ranch) continue;
+      if (AnimalRules.houseOf(b).inflate(1).contains(px - ox, py - oy)) {
+        return b;
+      }
+    }
+    return null;
+  }
+
+  /// What E does on [a] of [b] for the local player, as a prompt line.
+  String animalPrompt(TownBuild b, FarmAnimal a) {
+    final p = _s?.players[localId]?.profile;
+    final name = animalPetText(a);
+    if (p == null) return name;
+    if (a.ready != null) {
+      if (AnimalRules.collectBlock(p, a) == AnimalBlock.noTool) {
+        return strings.t('ui.town.ranch.prompt_need_tool',
+            {'name': name, 'tool': a.def.tool!.text});
+      }
+      return strings.t('ui.town.ranch.prompt_collect',
+          {'name': name, 'item': a.def.productDef.text});
+    }
+    return switch (AnimalRules.next(p, b, a, animalDay)) {
+      AnimalCare.feed => strings.t('ui.town.ranch.prompt_feed', {'name': name}),
+      AnimalCare.pet => strings.t('ui.town.ranch.prompt_pet', {'name': name}),
+      AnimalCare.done || AnimalCare.collect =>
+        strings.t('ui.town.ranch.prompt_done', {'name': name}),
+    };
+  }
+
+  /// E on an animal: the first missing step (animals.md § 4.2).
+  bool careAnimal(String buildId, int uid) {
+    final b = town.build(buildId);
+    final a = b?.animal(uid);
+    final p = _s?.players[localId]?.profile;
+    if (b == null || a == null || p == null) return false;
+    if (a.ready != null) {
+      if (AnimalRules.collectBlock(p, a) != AnimalBlock.noTool) {
+        return collectAnimal(buildId, uid);
+      }
+      addLocalNotice(
+          strings.t('ui.town.ranch.need_tool', {'tool': a.def.tool!.text}));
+      return false;
+    }
+    switch (AnimalRules.next(p, b, a, animalDay)) {
+      case AnimalCare.feed:
+        return feedAnimal(buildId, uid);
+      case AnimalCare.pet:
+        return petAnimal(buildId, uid);
+      case AnimalCare.collect:
+        return collectAnimal(buildId, uid);
+      case AnimalCare.done:
+        if (AnimalRules.feedBlock(p, b, a, animalDay) == AnimalBlock.noHay) {
+          addLocalNotice(strings.t('ui.town.ranch.no_hay'));
+        }
+        return false;
+    }
+  }
+
+  bool feedAnimal(String id, int uid) =>
+      _apply(TownAction(TownOp.animalFeed, target: id, n: uid));
+  bool petAnimal(String id, int uid) =>
+      _apply(TownAction(TownOp.animalPet, target: id, n: uid));
+  bool collectAnimal(String id, int uid) =>
+      _apply(TownAction(TownOp.animalCollect, target: id, n: uid));
+  bool depositHay(String id) =>
+      _apply(TownAction(TownOp.depositHay, target: id));
+  bool buyAnimal(String species) =>
+      _apply(TownAction(TownOp.buyAnimal, id: species));
+  bool buyHay(int n) => _apply(FarmShopAction(FarmShopOp.buyHay, n: n));
+  bool buyRanchTool(String id) =>
+      _apply(FarmShopAction(FarmShopOp.buyRanchTool, id: id));
+  bool makeHay(String cropKey, int n) =>
+      _apply(FarmShopAction(FarmShopOp.makeHay, id: cropKey, n: n));
+  bool sellGoods([String? key]) =>
+      _apply(FarmShopAction(FarmShopOp.sellGoods, id: key));
+
+  /// Cheese / mayonnaise machine (animals.md § 11): [n] of [key].
+  bool processGoods(String key, int n) =>
+      _apply(FarmShopAction(FarmShopOp.processGoods, id: key, n: n));
+
+  /// Brann forges the legendary animal product [id] (animals.md § 10).
+  bool animalForge(String id) =>
+      _apply(SmithAction(SmithOp.animalForge, id));
+
+  /// Opens the panel of the coop / barn [buildId] (animal [uid] picked).
+  void openAnimals(String buildId, {int? uid}) {
+    animalPanelBuild = buildId;
+    animalPanelUid = uid;
+    openPanel(WorldPanel.animals);
+  }
+
   // ---- Edición del pueblo (town_editor.md § 1) ----
 
   TownEdit? _edit;
@@ -3268,6 +4007,13 @@ class SessionController extends StateNotifier<SessionView?> {
     return p != null && !QuestTrackRules.seenFountain(p);
   }
 
+  /// Gold "!" over the town kitchen until the local player opens it once
+  /// (farming.md § 17).
+  bool get kitchenAlert {
+    final p = _s?.players[localId]?.profile;
+    return p != null && !QuestTrackRules.seenKitchen(p);
+  }
+
   /// Why the local player can't hire a [kind] helper yet because of the
   /// PROFESSION level (or `null`), with the current level
   /// (town_editor.md § 1.6).
@@ -3275,7 +4021,7 @@ class SessionController extends StateNotifier<SessionView?> {
     final p = _s?.players[localId]?.profile;
     if (p == null) return null;
     final need = HelperRules.hireCost(kind).level;
-    final farm = kind == BuildKind.huerta;
+    final farm = kind == BuildKind.huerta || kind.ranch;
     final now = farm ? FarmingRules.level(p) : FishingRules.level(p);
     if (now >= need) return null;
     return strings.t(
@@ -3287,6 +4033,18 @@ class SessionController extends StateNotifier<SessionView?> {
   String? cannotPickHire(BuildKind kind) {
     if (cannotEditTown case final why?) return why;
     if (hireLevelWhy(kind) case final why?) return why;
+    if (kind.ranch) {
+      // Ranch helper (animals.md § 6): any coop or barn.
+      if (!town.builds.any((b) => b.kind.ranch)) {
+        return strings.t('ui.world.ctl.no_ranch');
+      }
+      final p = _s?.players[localId]?.profile;
+      if (p != null && FarmingRules.level(p) < AnimalRules.helperLevel) {
+        return strings.t('ui.town.ranch.helper_level',
+            {'n': AnimalRules.helperLevel});
+      }
+      return null;
+    }
     if (!town.builds.any((b) => b.kind == kind)) {
       return kind == BuildKind.huerta
           ? strings.t('ui.world.ctl.no_farms')
@@ -3361,6 +4119,10 @@ class SessionController extends StateNotifier<SessionView?> {
     return hireWhy(b);
   }
 
+  /// A pick for [hire] accepts [k] (any coop or barn for a ranch helper).
+  static bool hireKindMatches(BuildKind hire, BuildKind k) =>
+      hire.ranch ? k.ranch : hire == k;
+
   /// Por qué no se puede contratar en [b] en el modo de elegir (o `null`).
   String? hireWhy(TownBuild b) {
     final p = _s?.players[localId]?.profile;
@@ -3386,11 +4148,99 @@ class SessionController extends StateNotifier<SessionView?> {
       _emit();
       return;
     }
-    if (e.step == TownEditStep.browse || e.pick != null) {
-      return exitTownEdit();
+    if (e.pick != null) return exitTownEdit();
+    if (e.step == TownEditStep.browse) {
+      // Esc comes back to CONSTRUIR, then closes (town_editor.md § 1.7).
+      if (e.mode == TownEditMode.build) return exitTownEdit();
+      return setEditMode(TownEditMode.build, open: false);
     }
     e.reset();
     _emit();
+  }
+
+  /// Switch the editor tool (town_editor.md § 1.7): drops what was in
+  /// progress; CONSTRUIR opens its window unless [open] is false;
+  /// CAMINOS starts on the best material the town level unlocks.
+  void setEditMode(TownEditMode m, {bool open = true}) {
+    final e = _edit;
+    if (e == null || e.pick != null) return;
+    e
+      ..reset()
+      ..mode = m
+      ..buildOpen = m == TownEditMode.build && open;
+    if (m == TownEditMode.paths) {
+      e.pathMat ??= PathRules.bestUnlocked(town).id;
+    }
+    _emit();
+  }
+
+  /// CAMINOS: pick the material to paint (and leave the erase sub-mode).
+  void setPathMaterial(String id) {
+    final e = _edit;
+    if (e == null || townPath(id) == null) return;
+    e
+      ..pathMat = id
+      ..pathErase = false;
+    _emit();
+  }
+
+  /// CAMINOS: PINTAR / BORRAR sub-mode.
+  void setPathErase(bool erase) {
+    final e = _edit;
+    if (e == null || e.pathErase == erase) return;
+    e.pathErase = erase;
+    _emit();
+  }
+
+  /// Why the local player can't paint [d] (or `null`), for its tooltip
+  /// (town_editor.md § 4.6).
+  String? pathLockText(TownPathDef d) {
+    final p = _s?.players[localId]?.profile;
+    if (p == null) return strings.t('ui.town.edit.no_character');
+    final l = PathRules.lock(p, town, d);
+    if (l == null) return null;
+    return switch (l.kind) {
+      PathLockKind.level =>
+        strings.t('ui.town.paths.need_level', {'need': l.need, 'now': l.have}),
+      PathLockKind.gold =>
+        strings.t('ui.town.paths.need_gold', {'have': l.have, 'need': l.need}),
+      PathLockKind.ore => strings.t('ui.town.paths.need_item', {
+          'item': strings.t('ui.town.paths.ore.${l.item}'),
+          'have': l.have,
+          'need': l.need
+        }),
+    };
+  }
+
+  /// Why the CAMINOS brush can't act on map tile ([tx], [ty]) now (or
+  /// `null`).
+  String? pathBrushError(int tx, int ty, {bool erase = false}) {
+    final e = _edit;
+    if (e == null) return null;
+    final (ox, oy) = town.origin;
+    if (erase || e.pathErase) return PathRules.eraseError(town, tx, ty);
+    final d = townPath(e.pathMat);
+    if (d == null) return null;
+    if (pathLockText(d) case final why?) return why;
+    if (town.paths[(tx - ox, ty - oy)] == d.id) return null;
+    return PathRules.tileError(town, tx - ox, ty - oy);
+  }
+
+  /// CAMINOS brush on map tile ([tx], [ty]): paints the chosen material
+  /// or, with [erase] (Shift / right button) or the BORRAR sub-mode,
+  /// erases the hand-drawn path there. Each tile is one host action.
+  bool pathBrush(int tx, int ty, {bool erase = false}) {
+    final e = _edit;
+    if (e == null || e.mode != TownEditMode.paths) return false;
+    final (ox, oy) = town.origin;
+    if (erase || e.pathErase) {
+      if (PathRules.eraseError(town, tx, ty) != null) return false;
+      return _apply(TownAction(TownOp.erasePath, x: tx, y: ty));
+    }
+    final id = e.pathMat;
+    if (id == null || town.paths[(tx - ox, ty - oy)] == id) return false;
+    if (pathBrushError(tx, ty) != null) return false;
+    return _apply(TownAction(TownOp.paintPath, id: id, x: tx, y: ty));
   }
 
   /// El lado del pueblo cuya franja fantasma ocupa el tile ([tx], [ty]).
@@ -3433,6 +4283,8 @@ class SessionController extends StateNotifier<SessionView?> {
   void editHover(int tx, int ty) {
     final e = _edit;
     if (e == null) return;
+    final tileChanged = e.hoverTile != (tx, ty);
+    e.hoverTile = (tx, ty);
     if (e.step != TownEditStep.moving && e.step != TownEditStep.placing) {
       final side = editSideAt(tx, ty);
       final light = _pinAt(tx, ty);
@@ -3443,7 +4295,7 @@ class SessionController extends StateNotifier<SessionView?> {
                       TownRules.buildAtSign(town, tx, ty))
                   ?.id ??
               TownRules.landmarkAt(town, tx, ty)?.id;
-      if (side == e.hoverSide && b == e.hoverBuild) return;
+      if (side == e.hoverSide && b == e.hoverBuild && !tileChanged) return;
       e
         ..hoverSide = side
         ..hoverBuild = b;
@@ -3465,14 +4317,26 @@ class SessionController extends StateNotifier<SessionView?> {
     if (e.step == TownEditStep.placing && kFarmDecos.containsKey(e.placeDef)) {
       final p = _s?.players[localId]?.profile;
       final cost = CozyRules.decorCost(e.placeDef!);
+      final biome = TreeRules.treeBiome(e.placeDef);
+      if (biome != null &&
+          p != null &&
+          p.life.farm.treeSeedCount(biome) < 1) {
+        return strings.t('ui.town.edit.missing_tree_seed');
+      }
       if (p != null && p.credits < cost) {
         return 'Falta oro (${p.credits}/$cost)';
       }
-      return CozyRules.decorError(town, g.$1 - ox, g.$2 - oy);
+      return CozyRules.decorError(town, g.$1 - ox, g.$2 - oy,
+          id: e.placeDef);
     }
     if (TownState.parseDecorId(e.selected) case final from?
         when e.step == TownEditStep.moving) {
-      return CozyRules.decorError(town, g.$1 - ox, g.$2 - oy, ignore: from);
+      return CozyRules.decorError(town, g.$1 - ox, g.$2 - oy,
+          ignore: from,
+          id: town.decor
+              .where((d) => (d.$2, d.$3) == from)
+              .firstOrNull
+              ?.$1);
     }
     if (e.step == TownEditStep.placing && e.placeDef == kFaroId) {
       final p = _s?.players[localId]?.profile;
@@ -3508,7 +4372,7 @@ class SessionController extends StateNotifier<SessionView?> {
     if (e.hire case final kind?) {
       final b = TownRules.buildAt(town, tx, ty) ??
           TownRules.buildAtSign(town, tx, ty);
-      if (b != null && b.kind == kind && hireWhy(b) == null) {
+      if (b != null && hireKindMatches(kind, b.kind) && hireWhy(b) == null) {
         if (hireHelper(b.id)) return exitTownEdit();
       }
       return;
@@ -3524,6 +4388,35 @@ class SessionController extends StateNotifier<SessionView?> {
           // Poner deja la pieza elegida para poner otra (town_editor.md
           // § 1.2); mover termina.
           if (ok && e.step == TownEditStep.moving) e.reset();
+        }
+      case TownEditStep.browse when e.mode == TownEditMode.paths:
+        pathBrush(tx, ty);
+      case TownEditStep.browse when e.mode == TownEditMode.move:
+        // MOVER (§ 1.7): a click lifts what is under the mouse.
+        final id = _thingAt(tx, ty);
+        if (id == null) break;
+        e.selected = id;
+        editStartMove();
+        return;
+      case TownEditStep.browse when e.mode == TownEditMode.erase:
+        // BORRAR (§ 1.7): decorations, lighthouses and hand-drawn paths
+        // go at once; a building asks first; places never go.
+        final pin = _pinAt(tx, ty);
+        final b = pin != null
+            ? null
+            : TownRules.buildAt(town, tx, ty) ??
+                TownRules.buildAtSign(town, tx, ty);
+        if (pin != null) {
+          e.selected = pin;
+          editRemove();
+          return;
+        }
+        if (b != null) {
+          e
+            ..selected = b.id
+            ..step = TownEditStep.confirmDelete;
+        } else if (PathRules.eraseError(town, tx, ty) == null) {
+          _apply(TownAction(TownOp.erasePath, x: tx, y: ty));
         }
       default:
         final side = editSideAt(tx, ty);
@@ -3571,14 +4464,12 @@ class SessionController extends StateNotifier<SessionView?> {
         ..reset()
         ..step = TownEditStep.placing
         ..placeDef = defId
-        ..ghost = ghost
-        // Elegir una pieza cierra la ventana: el mapa queda libre.
-        ..buildOpen = false;
+        ..ghost = ghost;
     }
     _emit();
   }
 
-  /// Abre o cierra la ventana CONSTRUIR (town_editor.md § 1.2); sin
+  /// Abre o cierra el panel CONSTRUIR (town_editor.md § 1.2); sin
   /// [open], la alterna.
   void setBuildOpen([bool? open]) {
     final e = _edit;
@@ -3616,6 +4507,33 @@ class SessionController extends StateNotifier<SessionView?> {
     if (e == null) return;
     e.step = step;
     _emit();
+  }
+
+  /// What MOVER / BORRAR pick on map tile ([tx], [ty]): a 1×1 piece, a
+  /// building (or its sign) or a place; `null` = nothing.
+  String? _thingAt(int tx, int ty) =>
+      _pinAt(tx, ty) ??
+      (TownRules.buildAt(town, tx, ty) ?? TownRules.buildAtSign(town, tx, ty))
+          ?.id ??
+      TownRules.landmarkAt(town, tx, ty)?.id;
+
+  /// What the hovered tool would act on (cursor feedback, § 1.7): the id
+  /// under the mouse in MOVER / BORRAR, `null` otherwise or if nothing.
+  String? get editHoverTarget {
+    final e = _edit;
+    final t = e?.hoverTile;
+    if (e == null || t == null || e.step != TownEditStep.browse) return null;
+    if (e.mode != TownEditMode.move && e.mode != TownEditMode.erase) {
+      return null;
+    }
+    final id = _thingAt(t.$1, t.$2);
+    // Places are never erased (§ 3.3).
+    if (e.mode == TownEditMode.erase &&
+        id != null &&
+        TownLayout.byId(id) != null) {
+      return null;
+    }
+    return id;
   }
 
   /// The id of the 1×1 piece on map tile ([tx], [ty]): a lighthouse or a
@@ -3658,6 +4576,22 @@ class SessionController extends StateNotifier<SessionView?> {
           'Nivel ${b.level}'
               '${b.resident == null ? ' · vacía' : ' · vive ${biomeNpcName(b.resident!)}'}'
         ),
+        BuildKind.cocina => (
+            strings.t('ui.town.build.cocina.name'),
+            strings.t('ui.town.build.cocina.info')
+          ),
+        BuildKind.home => (
+            strings.t('ui.town.home.name'),
+            strings.t('ui.town.home.info')
+          ),
+        BuildKind.gallinero || BuildKind.establo => (
+            strings.t('ui.town.ranch.${b.kind.name}.name'),
+            strings.t('ui.town.ranch.sign', {
+              'n': b.animals.length,
+              'max': AnimalRules.homeOf(b)!.cap,
+              'hay': b.hay,
+            })
+          ),
     };
   }
 
@@ -3676,6 +4610,10 @@ class SessionController extends StateNotifier<SessionView?> {
 
   /// Sonidos de la pesca (los conecta `sessionSfxProvider`).
   void Function(String sfxId)? fishSfx;
+
+  /// Whether E could pick up visible ground loot (the map knows the
+  /// filter; it also does the pick up).
+  bool Function()? lootInReach;
 
   /// La pesca del jugador local en el mapa (`null` = sin caña afuera).
   MapFishing? get mapFishing => _fishing;
@@ -3779,9 +4717,14 @@ class SessionController extends StateNotifier<SessionView?> {
     }.contains(f.phase)) {
       return false;
     }
-    if (!_apply(const FishAutoAction(true))) return false;
+    // On before applying: on the host the refusal (`fAutoOff refused`)
+    // arrives inside _apply and must win over this.
     _autoFish = true;
     _autoCaught = 0;
+    if (!_apply(const FishAutoAction(true))) {
+      _autoFish = false;
+      return false;
+    }
     _emit();
     return true;
   }
@@ -4153,6 +5096,36 @@ class SessionController extends StateNotifier<SessionView?> {
               () => ShopInteriorRules.isShop(_s?.place)
                   ? (WorldPrompt.poi, strings.t('ui.world.shop.prompt_exit'))
                   : (WorldPrompt.shop, null));
+        case TownSpot.home:
+          add(at(ActionTargetKind.travel), () => travelHome(),
+              () => (
+                    WorldPrompt.poi,
+                    strings.t(HomeInteriorRules.isHome(_s?.place)
+                        ? 'ui.world.home.prompt_exit'
+                        : 'ui.world.home.prompt_enter')
+                  ));
+        case TownSpot.bed:
+          add(at(ActionTargetKind.shop), () => toggleSleep(), () {
+            final night = SkyRules.isNight(town.sky);
+            return (
+              WorldPrompt.poi,
+              strings.t(inBed
+                  ? 'ui.world.home.prompt_wake'
+                  : night
+                      ? 'ui.world.home.prompt_sleep_morning'
+                      : 'ui.world.home.prompt_sleep_night')
+            );
+          });
+        case TownSpot.homeStash:
+          add(at(ActionTargetKind.shop), () => openStash(),
+              () => (WorldPrompt.poi, strings.t('ui.town.home.prompt_stash')));
+        case TownSpot.homeKitchen:
+          // Same cooking screen as the COCINA building (farming.md § 17).
+          add(at(ActionTargetKind.shop), openKitchen,
+              () => (WorldPrompt.poi, strings.t('ui.town.home.prompt_kitchen')));
+        case TownSpot.homeRack:
+          add(at(ActionTargetKind.shop), () => openHomeRack(),
+              () => (WorldPrompt.poi, strings.t('ui.town.home.prompt_rack')));
         case TownSpot.trader:
           add(at(ActionTargetKind.shop), () => openPanel(WorldPanel.trader),
               () => (WorldPrompt.trader, null));
@@ -4318,6 +5291,12 @@ class SessionController extends StateNotifier<SessionView?> {
       // Bushes and searchable trees (hold to gather).
       for (final g in _gatherCandidates()) {
         add(g, () => _gatherStart(g), () {
+          if (axeOut) {
+            return (
+              g.ok ? WorldPrompt.poi : WorldPrompt.spent,
+              strings.t(g.ok ? 'ui.world.cozy.chop_prompt' : g.key)
+            );
+          }
           if (g.kind == ActionTargetKind.forage) {
             return (WorldPrompt.poi, forageHint(g.id));
           }
@@ -4405,6 +5384,50 @@ class SessionController extends StateNotifier<SessionView?> {
         });
       }
     }
+    // Farm animals, their eggs and the coop / barn house (animals.md
+    // § 4.2): the white sprite outline (controls.md § Cursor de acción).
+    if (!isRun && s.place == null) {
+      for (final t in _animalCandidates()) {
+        final r = _animalOf(t);
+        if (r == null) continue;
+        final b = r.build, a = r.animal;
+        add(
+            ActionTarget(t.x, t.y, ActionTargetKind.animal,
+                ok: t.ok,
+                id: t.id,
+                key: 'animal:${b.id}:${a.uid}:${t.x},${t.y}'),
+            () => careAnimal(b.id, a.uid),
+            () => (
+                  t.ok ? WorldPrompt.poi : WorldPrompt.spent,
+                  animalPrompt(b, a)
+                ));
+      }
+      if (nearKitchenBuild case final b?) {
+        final (ox, oy) = town.origin;
+        final (px, py) = _myTile;
+        final r = b.bounds;
+        final tx = (px - ox).clamp(r.x, r.x + r.w - 1) + ox;
+        final ty = (py - oy).clamp(r.y, r.y + r.h - 1) + oy;
+        add(ActionTarget(tx, ty, ActionTargetKind.shop, key: 'kitchen:${b.id}'),
+            openKitchen, () => (WorldPrompt.kitchen, null));
+      }
+      if (nearRanchHouse case final b?) {
+        final (ox, oy) = town.origin;
+        final (px, py) = _myTile;
+        final h = AnimalRules.houseOf(b);
+        final tx = (px - ox).clamp(h.x, h.x + h.w - 1) + ox;
+        final ty = (py - oy).clamp(h.y, h.y + h.h - 1) + oy;
+        add(
+            ActionTarget(tx, ty, ActionTargetKind.animal,
+                key: 'ranch:${b.id}'),
+            () => openAnimals(b.id),
+            () => (
+                  WorldPrompt.poi,
+                  strings.t('ui.town.ranch.prompt_house',
+                      {'name': strings.t('ui.town.ranch.${b.kind.name}.name')})
+                ));
+      }
+    }
     // Mission entrances (zone arches).
     if (nearEntrance case final e?) {
       add(
@@ -4442,13 +5465,17 @@ class SessionController extends StateNotifier<SessionView?> {
     if (best == null) {
       final want = switch (spot) {
         TownSpot.sign => Tile.sign,
-        TownSpot.travel => Tile.path,
         _ => null,
       };
-      if (want != null) {
+      if (want != null || spot == TownSpot.travel) {
         for (var y = py - 2; y <= py + 2; y++) {
           for (var x = px - 2; x <= px + 2; x++) {
-            if (map.contains(x, y) && map.tileAt(x, y) == want) consider(x, y);
+            if (map.contains(x, y) &&
+                (want == null
+                    ? WorldRules.isTravelTile(map, x, y)
+                    : map.tileAt(x, y) == want)) {
+              consider(x, y);
+            }
           }
         }
       }
@@ -4651,6 +5678,11 @@ class SessionController extends StateNotifier<SessionView?> {
       // fixed priority between kinds. Talking, opening and travelling
       // never repeat while E is held.
       if (_selectedAct case final a?) {
+        // Nothing left to do there: E picks up the loot (loot.md § 4c).
+        if (_prompt().$1 == WorldPrompt.spent &&
+            (lootInReach?.call() ?? false)) {
+          return;
+        }
         _holdInteracted = !_toolKinds.contains(a.target.kind);
         a.run();
       } else if (inMine) {
@@ -4677,22 +5709,48 @@ class SessionController extends StateNotifier<SessionView?> {
     }
   }
 
+  /// The editor tool [key] picks (digit row or numpad 1-4), or `null`.
+  static TownEditMode? editModeKey(LogicalKeyboardKey key) => switch (key) {
+        LogicalKeyboardKey.digit1 || LogicalKeyboardKey.numpad1 =>
+          TownEditMode.build,
+        LogicalKeyboardKey.digit2 || LogicalKeyboardKey.numpad2 =>
+          TownEditMode.move,
+        LogicalKeyboardKey.digit3 || LogicalKeyboardKey.numpad3 =>
+          TownEditMode.erase,
+        LogicalKeyboardKey.digit4 || LogicalKeyboardKey.numpad4 =>
+          TownEditMode.paths,
+        _ => null,
+      };
+
   /// Teclas del mapa (no de batalla). Devuelve si la tecla es del juego
   /// (para que no mueva el foco entre botones). Ver la tabla del spec.
   bool handleKey(LogicalKeyboardKey key) {
     final s = _s;
     if (s == null) return false;
+    // EDITAR CASA (player_house.md § 8.3): Esc goes back one step.
+    if (editingHome) {
+      if (key == LogicalKeyboardKey.escape) homeEditBack();
+      return key == LogicalKeyboardKey.escape;
+    }
     // Edición del pueblo: Esc vuelve un paso o sale; el resto no juega.
     if (editingTown) {
       if (key == LogicalKeyboardKey.escape) {
-        // Esc cierra primero la ventana CONSTRUIR (town_editor.md § 1.2).
-        if (_edit?.buildShown ?? false) {
+        // Esc suelta primero la pieza o cierra el menú; después cierra el
+        // panel CONSTRUIR y al final sale (town_editor.md § 1.1).
+        final e = _edit!;
+        if (e.step == TownEditStep.browse && e.buildShown) {
           setBuildOpen(false);
         } else {
           editBack();
         }
+        return true;
       }
-      return key == LogicalKeyboardKey.escape;
+      // Tool hotkeys 1-4 (town_editor.md § 1.7).
+      if (editModeKey(key) case final m?) {
+        setEditMode(m);
+        return true;
+      }
+      return false;
     }
     // Travesía: no hay pueblo ni campo; solo cerrar y abrir el personaje.
     if (isRun) {
@@ -4801,6 +5859,13 @@ class SessionController extends StateNotifier<SessionView?> {
         prevSeedPick();
         return true;
       }
+    }
+    // R in an exterior, away from the water: the axe.
+    if (_panel == null &&
+        key == LogicalKeyboardKey.keyR &&
+        activeTool == null &&
+        axeHere) {
+      return toggleAxe();
     }
     // R: otra mano en la huerta (Tab abre PERSONAJE desde v0.32.4).
     if (_panel == null && nearFarm && key == LogicalKeyboardKey.keyR) {
@@ -4914,6 +5979,9 @@ class SessionController extends StateNotifier<SessionView?> {
     // First visit clears the fountain's onboarding "!" (town_editor.md § 1.5).
     if (panel == WorldPanel.fountain && fountainAlert) {
       markNpcSeen(QuestTrackRules.fountainKey);
+    }
+    if (panel == WorldPanel.kitchen && kitchenAlert) {
+      markNpcSeen(QuestTrackRules.kitchenKey);
     }
     _emit();
   }
@@ -5609,6 +6677,12 @@ class SessionController extends StateNotifier<SessionView?> {
           if (d == null) continue;
           final r = StashRules.recover(next, d, box: a.box);
           next = r.stash;
+          final st = d.stack;
+          if (st != null && r.boxed > 0 && r.boxed < d.count) {
+            notes.add('${d.count - r.boxed} ${st.label} se guardó en el '
+                'alijo y ${r.boxed} en Objetos sin recoger');
+            continue;
+          }
           notes.add('${_recoverName(d)} se guardó '
               '${r.toBox ? 'en Objetos sin recoger' : 'en el alijo'}');
         }
@@ -5638,6 +6712,12 @@ class SessionController extends StateNotifier<SessionView?> {
     for (final g in s.ground) {
       final to = s.players[g.recoverTo];
       if (to == null || !controls(to.id)) continue;
+      // Goods have no stash slot: straight to their bags, like the host.
+      if (g.drop.isGoods) {
+        to.profile = GoodsRules.give(to.profile, g.drop) ?? to.profile;
+        left.add(g);
+        continue;
+      }
       // Lo que el filtro oculta también vuelve, a Objetos sin recoger.
       final hidden = g.ownerId != null &&
           !engine.lootVerdict(to.profile, g.drop, wants: to.buildWants).visible;
@@ -5932,8 +7012,16 @@ class SessionController extends StateNotifier<SessionView?> {
             when playerId == localId:
           _messages.add(strings.t('ui.world.ctl.caught', {'what': label}));
           if (_messages.length > maxMessages) _messages.removeAt(0);
-        case LightningEvent():
+        case LightningEvent(:final redirected):
           fishSfx?.call(Sfx.impactBolt);
+          if (redirected) {
+            _messages.add(strings.t('ui.world.ctl.rod_redirect'));
+            if (_messages.length > maxMessages) _messages.removeAt(0);
+          }
+        case SleptEvent(:final toMorning):
+          addLocalNotice(strings.t(toMorning
+              ? 'ui.world.home.slept_morning'
+              : 'ui.world.home.slept_night'));
         case FishAutoStoppedEvent(:final playerId, :final reason, :final caught)
             when playerId == localId:
           _autoFish = false;
@@ -6268,6 +7356,7 @@ class SessionController extends StateNotifier<SessionView?> {
     if ((_panel == WorldPanel.missionBoard ||
             _panel == WorldPanel.armory ||
             _panel == WorldPanel.workshop ||
+            _panel == WorldPanel.kitchen ||
             _panel == WorldPanel.forge ||
             _panel == WorldPanel.ecoPortal ||
             _panel == WorldPanel.ecoZone ||

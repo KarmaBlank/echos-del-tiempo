@@ -26,11 +26,11 @@ void main() {
       expect(WeatherRules.hasSky(kCavernas), isFalse);
       for (final s in Season.values) {
         expect(
-            MapGroundLayer.markFor(
-                lobby: true,
-                place: kCavernas,
-                season: s,
-                weather: Weather.lluvia),
+            MapGroundLayer.seasonFor(
+                lobby: true, place: kCavernas, season: s),
+            isNull);
+        expect(
+            MapGroundLayer.seasonFor(lobby: true, place: kGrieta, season: s),
             isNull);
       }
     });
@@ -57,20 +57,25 @@ void main() {
     });
 
     test('outdoor biomes: ground marks follow season and weather', () {
-      GroundMark? m(Season s, Weather w) => MapGroundLayer.markFor(
-          lobby: true, place: kBosque, season: s, weather: w);
-      expect(m(Season.winter, Weather.despejado), GroundMark.snow);
-      expect(m(Season.summer, Weather.lluvia), GroundMark.puddles);
-      expect(m(Season.autumn, Weather.despejado), GroundMark.leaves);
-      expect(m(Season.spring, Weather.despejado), GroundMark.flowers);
-      expect(m(Season.summer, Weather.despejado), isNull);
+      GroundMark? m(Season s) => MapGroundLayer.seasonMark(
+          MapGroundLayer.seasonFor(lobby: true, place: kBosque, season: s));
+      GroundMark? wet(Weather w) =>
+          MapGroundLayer.wetMark(lobby: true, place: kBosque, weather: w);
+      expect(m(Season.winter), GroundMark.snow);
+      expect(m(Season.summer), GroundMark.straw);
+      expect(m(Season.autumn), GroundMark.leaves);
+      expect(m(Season.spring), GroundMark.flowers);
+      // Puddles go on top: they never replace the season.
+      expect(wet(Weather.lluvia), GroundMark.puddles);
+      expect(wet(Weather.snow), isNull);
       // Dungeons and mines: never.
       expect(
-          MapGroundLayer.markFor(
-              lobby: false,
-              place: null,
-              season: Season.winter,
-              weather: Weather.snow),
+          MapGroundLayer.seasonFor(
+              lobby: false, place: null, season: Season.winter),
+          isNull);
+      expect(
+          MapGroundLayer.wetMark(
+              lobby: false, place: null, weather: Weather.lluvia),
           isNull);
     });
 

@@ -33,6 +33,8 @@
   "ui.world.map.legend.enemy": "",
   "ui.world.map.legend.portal": "地牢传送门",
   "ui.world.map.legend.echo": "回响传送门",
+  "ui.world.map.legend.rumor": "传闻",
+  "ui.world.rumor.level": "第{n}层",
   "ui.world.map.legend.mine": "矿洞",
   "ui.world.map.legend.dock": "码头",
   "ui.world.map.legend.resident": "居民",
@@ -63,6 +65,9 @@
   "ui.world.hud.use_item": "",
   "ui.world.tools.next_rod": "",
   "ui.world.tools.hoe": "",
+  "ui.world.tools.axe": "斧头",
+  "ui.world.tools.axe_take": "R：拿出斧头",
+  "ui.world.tools.axe_stow": "R：收起斧头",
   "ui.world.tools.can": "",
   "ui.world.tools.fert": "",
   "ui.world.tools.hoe_tip": "",
@@ -138,6 +143,12 @@
   "ui.world.ctl.farm.till_first": "",
   "ui.world.ctl.farm.already_planted": "",
   "ui.world.ctl.farm.plant_first": "",
+  "ui.world.ctl.farm.living_no_clear": "活体武器：无法清理",
+  "ui.world.ctl.farm.clear": "[按住E/点击] 清理地块",
+  "ui.world.ctl.farm.clear_back": "返还种子",
+  "ui.world.ctl.farm.clear_lost": "作物会丢失",
+  "ui.world.ctl.farm.clear_fert": "肥料会丢失",
+  "ui.world.ctl.farm.clear_winter": "已成熟，但只能在冬季收获",
   "ui.world.ctl.farm.already_fert": "",
   "ui.world.ctl.farm.untilled": "",
   "ui.world.ctl.farm.empty_plot": "",
@@ -156,10 +167,10 @@
   "ui.world.ctl.farm.water": "",
   "ui.world.ctl.helper.fisher_title": "",
   "ui.world.ctl.helper.fisher_line": "",
-  "ui.world.ctl.helper.fisher_catch": "",
+  "ui.world.ctl.helper.fisher_catch": "每轮 {n} 条鱼 · **没有传说品质**",
   "ui.world.ctl.helper.chest_next": "",
   "ui.world.ctl.helper.farmer_title": "",
-  "ui.world.ctl.helper.farmer_area": "",
+  "ui.world.ctl.helper.farmer_area": "只照料 **{n} 块田地**，以绿色标出。",
   "ui.world.ctl.helper.farmer_seeds": "",
   "ui.world.ctl.helper.farmer_tasks": "",
   "ui.world.ctl.helper.none": "",
@@ -180,15 +191,17 @@
   "ui.world.ctl.fish.lost": "",
   "ui.world.ctl.fish.escaped": "",
   "ui.world.ctl.caught": "",
+  "ui.world.ctl.rod_redirect": "避雷针引开了一道雷电：地块安然无恙。",
   "ui.world.ctl.caught_cm": "",
   "ui.world.ctl.fish.auto": "自动钓鱼：站着不动时自己钓 · [R] 停止",
-  "ui.world.ctl.autofish.tag": "",
-  "ui.world.ctl.autofish.label": "",
-  "ui.world.ctl.autofish.stop.key": "",
-  "ui.world.ctl.autofish.stop.moved": "",
-  "ui.world.ctl.autofish.stop.menu": "",
-  "ui.world.ctl.autofish.stop.battle": "",
-  "ui.world.ctl.autofish.stop.left": "",
+  "ui.world.ctl.autofish.tag": "自动钓鱼 · {n}",
+  "ui.world.ctl.autofish.label": "自动钓鱼",
+  "ui.world.ctl.autofish.stop.key": "自动钓鱼已关闭（{n} 条鱼）。",
+  "ui.world.ctl.autofish.stop.moved": "自动钓鱼已停止：你移动了（{n} 条鱼）。",
+  "ui.world.ctl.autofish.stop.menu": "自动钓鱼已停止：你打开了菜单（{n} 条鱼）。",
+  "ui.world.ctl.autofish.stop.battle": "自动钓鱼已停止：你进入了战斗（{n} 条鱼）。",
+  "ui.world.ctl.autofish.stop.left": "自动钓鱼已停止：你离开了水边（{n} 条鱼）。",
+  "ui.world.ctl.autofish.stop.refused": "这里无法开始自动钓鱼：请在岸边拿出鱼竿再试。",
   "ui.world.ctl.achievement": "",
   "ui.world.ctl.save_failed": "",
   "ui.world.ctl.prompt_travel": "",
@@ -201,6 +214,10 @@
   "ui.world.prompt.armory": "",
   "ui.world.prompt.forge": "",
   "ui.world.prompt.workshop": "",
+  "ui.world.prompt.kitchen": "[E] 厨房",
+  "ui.world.kitchen.title": "厨房",
+  "ui.world.kitchen.help": "<b>城镇厨房</b><br>食谱：选择菜肴和作物品质；由房主校验并烹饪。餐点：食用或赠送做好的菜。收藏：你尝过的菜肴。队伍里任何人都能免费使用。",
+  "ui.world.kitchen.close": "关闭",
   "ui.world.prompt.seal": "",
   "ui.world.prompt.merchant": "",
   "ui.world.prompt.ecoPortal": "",
@@ -447,7 +464,7 @@
     "status": "draft"
   },
   "ui.world.mine.prompt_miners": {
-    "text": "[G] 雇佣矿工（{n}/{max}，{gold} 金币）· [Shift+G] 解雇",
+    "text": "[G] 雇佣矿工（{n}/{max}，₵{gold}）· [Shift+G] 解雇",
     "status": "draft"
   },
   "ui.world.mine.prompt_mushroom": {
@@ -470,6 +487,7 @@
     "text": "[E] 放置火把",
     "status": "draft"
   },
+  "ui.world.mine.prompt_collect": "[E] 取走矿石（{n}/{max}）",
   "ui.world.mine.prompt_unload": {
     "text": "[E] 卸下矿车：{name}",
     "status": "draft"
@@ -539,13 +557,21 @@
     "status": "draft"
   },
   "ui.world.mine.prompt_miner_up": {
-    "text": "[U] 将矿工的镐升级到等级 {tier}（{gold} 金币，{n} × {ingot}）",
+    "text": "[U] 将矿工的镐升级到等级 {tier}（₵{gold}，{n} × {ingot}）",
     "status": "draft"
   },
   "ui.world.mine.prompt_open_miners": {
     "text": "[E] 矿工",
     "status": "draft"
   },
+  "ui.world.miners.owner": "雇主：{name}",
+  "ui.world.miners.no_owner": "无雇主",
+  "ui.world.miners.bag": "背包：{n}/{max}",
+  "ui.world.miners.status.working": "工作中",
+  "ui.world.miners.status.unloading": "正把背包里的矿石运往矿车",
+  "ui.world.miners.status.cartAway": "正在等待矿车返回",
+  "ui.world.miners.status.cartInTown": "请在城镇卸空矿车，让它返回",
+  "ui.world.miners.status.noVeins": "本层没有它的镐能开采的空闲矿脉",
   "ui.world.miners.title": {
     "text": "矿工",
     "status": "draft"
@@ -554,14 +580,8 @@
     "text": "这里没有矿工站。",
     "status": "draft"
   },
-  "ui.world.miners.none": {
-    "text": "你还没有在这一层雇用矿工。在矿工站按 [G] 雇用。",
-    "status": "draft"
-  },
-  "ui.world.miners.count": {
-    "text": "本层矿工：{n}/{max}",
-    "status": "draft"
-  },
+  "ui.world.miners.none": "这座矿井里没有矿工，你在其他矿井也没有。在矿工站按 [G] 雇用。",
+  "ui.world.miners.count": "你在这个世界的矿工：{n}/{max}",
   "ui.world.miners.have": {
     "text": "你有 ₵{gold}",
     "status": "draft"
@@ -574,10 +594,7 @@
     "text": "{tier}级",
     "status": "draft"
   },
-  "ui.world.miners.rock": {
-    "text": "本层的岩石和矿脉",
-    "status": "draft"
-  },
+  "ui.world.miners.rock": "所在层的岩石和矿脉",
   "ui.world.miners.deep": {
     "text": "深层矿脉和宝石",
     "status": "draft"
@@ -665,20 +682,26 @@
     "text": "今天已经搜索过这棵树",
     "status": "draft"
   },
+  "ui.world.cozy.chop_bloom": "回响之花无法砍伐",
+  "ui.world.cozy.chop_border": "这棵树是世界的边界，无法砍伐",
+  "ui.world.cozy.chop_prompt": "[按住E/点击] 砍伐",
   "ui.world.prompt.spent": {
     "text": "已经用过了",
     "status": "draft"
   },
   "ui.world.loot.gold": {
-    "text": "{n} 金币",
+    "text": "₵{n}",
     "status": "draft"
   },
-  "ui.world.offering.offer_eco": {
-    "text": "回响供奉",
-    "status": "draft"
-  },
-  "ui.world.offering.eco_asks": {
-    "text": "回响：需要 {n}（首领更强，掉落更多）",
-    "status": "draft"
-  }
+  "ui.world.ctl.no_ranch": "城镇里没有鸡舍或畜棚",
+  "ui.world.home.prompt_enter": "[E] 进入你的家",
+  "ui.world.home.prompt_exit": "[E] 返回城镇",
+  "ui.world.home.prompt_sleep_morning": "[E] 睡到早上",
+  "ui.world.home.prompt_sleep_night": "[E] 睡到天黑",
+  "ui.world.home.prompt_wake": "[E] 起床",
+  "ui.world.home.waiting": "等待其他人（{x}/{n}）",
+  "ui.world.home.slept_morning": "你睡得很沉。天亮了。",
+  "ui.world.home.slept_night": "好好睡了一觉。夜幕已降临。",
+  "ui.world.offering.offer_eco": "回响供奉",
+  "ui.world.offering.eco_asks": "回响：需要 {n}（首领更强，掉落更多）"
 }

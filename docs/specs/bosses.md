@@ -426,7 +426,7 @@ un jefe con fases. Visual agnóstico a la lógica: recibe textos y números.
 
 ### 4. Red
 
-Protocolo 100: `OfferBossAction` lleva `eco` (`{'t':'offer','eco':true}`)
+Protocolo 114: `OfferBossAction` lleva `eco` (`{'t':'offer','eco':true}`)
 y la misión manda `be` (el jefe revivido es Eco) para la barra.
 
 ### 5. Tuning (`kTuning[bosses]`)
@@ -454,3 +454,10 @@ postura…). Falta, por jefe: su definición de fases en
 la rotación), su material de jefe (afinidad del bioma) con ícono, los
 sprites de fase y sus textos. El Eco, el escalado por grupo y la barra
 ya valen para cualquiera que tenga definición.
+
+## Solo el jefe real cuenta
+
+Jefe vencido (Ofrenda activa, barrera, `missionEnd`, desbloqueo de
+zona) sale solo de un `FieldEnemy` con `boss: true` de la misión de la
+zona. Un élite errante (world_events.md § 3.6) pelea como élite
+(`elite: true`, `boss: false`) aunque use el mapa de la zona del jefe.

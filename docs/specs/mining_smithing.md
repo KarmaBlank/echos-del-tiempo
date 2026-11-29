@@ -133,7 +133,12 @@ Los túneles quedan abiertos para siempre. Una veta original picada
 "hace eco" y vuelve: tras `regrowSec` aparece en roca intacta a
 ≤ `regrowRadius` tiles de donde estaba, **solo donde nadie la ve**: fuera
 de la pantalla de cada jugador del nivel (`regrowSafeTiles`) y de la luz
-de cada antorcha. Si no hay lugar oculto, espera. (Lore: el futuro
+de cada antorcha que un jugador del nivel podría ver (a ≤ `kViewAcross`
+× `kViewDown` tiles, la pantalla entera contra el borde del mapa). Una
+antorcha que nadie ve no frena nada: si no, las que ponen los mineros
+agotaban el nivel para siempre. Si hay roca intacta pero ningún lugar
+oculto, espera; si ya no queda roca intacta en ese radio, busca en el
+doble, y así hasta todo el nivel (nunca en el marco). (Lore: el futuro
 inmutable "recuerda" la veta.) La roca no se vuelve a cerrar.
 
 ### 1.6 Herramientas, luz e insumos
@@ -161,12 +166,60 @@ rueda/R): **PICO/TALADRO**, **ANTORCHA**, **BOMBA**, **ACEITE**.
 ### 1.7 Mineros
 
 En la estación del nivel (`Z`, se arma por `stationGold` + `stationIngots`
-lingotes de cobre) se contratan hasta `minerMax` mineros (`minerCost`; G
-contrata, Shift+G despide; usan `HelperStat` del sistema de ayudantes).
+lingotes de cobre) se contratan mineros (`minerCost`; G contrata,
+Shift+G despide; usan `HelperStat` del sistema de ayudantes).
+
+**Límite por jugador (protocolo 110).** Cada jugador tiene hasta
+`minerMax` (3) mineros **en todo el mundo**, sumando todas las minas,
+contrate en la estación del nivel que contrate. El dueño es el nombre del
+perfil (`MinerState.owner`, JSON `o`), como en § 1.11. El límite sigue
+contando a los mineros de quien no está conectado. Cada uno despide solo
+a los suyos (primero los de este nivel, después los de esta mina, después
+los demás); cualquiera puede mejorar un pico. Los mineros de partidas
+viejas no tienen dueño: siguen trabajando, no cuentan para nadie y
+cualquiera los despide desde su mina.
+
+**Id fijo.** `MinerState.id` (JSON `id`, > 0, único en el mundo) lo pone
+el anfitrión al contratar, y a los viejos en su primer paso. `upgrade`
+manda ese id, no la posición en la lista: si el minero cambió de nivel
+mientras el panel estaba abierto, mejora al que se eligió.
+
+**Bolsa.** Lo picado va a la bolsa del minero (`MinerState.bag`, JSON
+`b`). Con `minerBag` (10) unidades o más camina hasta la vagoneta de
+**su nivel** y la vacía ahí (a `kMinerDropTiles` de la estación). Si la
+vagoneta no está, sigue picando hasta llenar la bolsa, y entonces espera
+junto a la estación; al volver la vagoneta sigue solo.
+
+**De nivel en nivel.** Sin vetas que su pico alcance y pueda romper,
+vacía la bolsa, va a la estación y aparece en la del nivel siguiente más
+profundo de la misma mina que tenga **estación armada** y una veta para
+él; los niveles sin estación se saltean (no habría vagoneta). Si más
+abajo no queda nada, vuelve al nivel más alto con vetas. Si no hay en
+ninguno, descansa `minerRestSec` (15) y vuelve a buscar. Las vetas de los
+niveles con estación también vuelven sin nadie en la mina; en un nivel
+que alguien mira, la sala de ese jugador sigue cuidando que no crezcan a
+la vista (§ 1.5). Al despedir un minero, su bolsa va a la vagoneta de su
+nivel.
+
+**Por qué está parado.** El panel MINEROS dice en el detalle de cada uno
+qué hace (`MineWorkRules.statuses`, calculado en cada equipo con el estado
+que ya llega a todos): `Trabajando`, `Lleva su bolsa a la vagoneta`,
+`Espera a que vuelva la vagoneta` (si ya está en el pueblo: `Descargá la
+vagoneta en el pueblo para que vuelva`) o `Sin vetas libres para su pico
+en este nivel`.
+
+**Costo.** Los mineros de un nivel comparten los costos de cada baldosa
+(`MineGrid`, por nivel de pico) en cada paso, y la ruta usa cubetas por
+distancia. Lo mide `test/perf/miner_coop_perf_test.dart` (1, 4 y 8
+jugadores por el protocolo real, en un solo proceso).
+
+**Sin trabarse.** Dos mineros de frente en un túnel se cruzan
+intercambiando baldosas si el otro no está picando.
+
 Cada `minerStepSec` cada minero va a la veta más cercana por la ruta más
 barata (caminar 1, cavar según golpes): si no hay camino, **cava túnel**
 (más lento, `minerPower`), pone una antorcha cada `minerTorchEvery`
-tiles, y lo picado va a la vagoneta. Corre en la sala del mundo, aunque
+tiles, y lo picado va a su bolsa. Corre en la sala del mundo, aunque
 nadie esté en la mina; se ven trabajando.
 
 **Armar la estación (v0.49.19).** A `stationReachTiles` (1.5) tiles o
@@ -187,13 +240,39 @@ cortan con "…": la caja crece y el texto baja de renglón.
   el anfitrión). Al máximo pica todo.
 - **Panel MINEROS** (`WorldPanel.miners`): E sobre la estación armada, o
   G al lado de un minero (como cualquier ayudante), lo abre. Grilla de
-  los mineros del nivel (ícono del pico, `N<nivel>`) con el detalle a la
-  derecha: pico actual y nivel, si rompe la roca/vetas de este nivel y
+  los mineros de este nivel, los del resto de la mina y los propios de
+  otras minas (ícono del pico, `N<nivel>`), con «Tus mineros en el
+  mundo: n/máx» arriba y el detalle a la derecha: mina y nivel donde
+  está, dueño, bolsa, pico actual y nivel, si rompe la roca/vetas de este nivel y
   las vetas profundas/gemas (con el nivel que piden), rinde `minerYield`
   en % contra un jugador, el siguiente pico y su costo (chip de costo:
   oro y lingotes, en rojo lo que falta) y MEJORAR (gris si no alcanza;
   MÁXIMO al tope). U en la estación queda como atajo: mejora el pico más
   bajo con la misma operación.
+- **Movimiento y reservas (protocolo 107).** Lo decide el
+  anfitrión en `MineWorkRules.minerStep` (Dart puro) y viaja en el
+  snapshot:
+  - **Reservas.** En cada paso los mineros eligen en orden; cada uno
+    reserva su veta destino y la baldosa a la que entra (camina o pica).
+    El siguiente saltea las vetas reservadas y nunca entra a una baldosa
+    ocupada o reservada por otro minero, así que van a vetas distintas.
+  - **Nunca comparten baldosa.** Al contratar, el minero aparece en la
+    baldosa libre caminable más cercana a la estación. Sin veta libre,
+    el minero queda quieto cerca; si comparte baldosa (partidas viejas),
+    se corre a una vecina libre.
+  - **Interpolación.** `MinerState` guarda la baldosa de origen
+    (`fx`/`fy`, JSON `fx`/`fy`) y el segundo del paso (`at`, JSON `at`).
+    La posición dibujada sale de `HelperMotion.walkThenWork` (la misma
+    curva de caminar/trabajar que usan granjeros y ayudantes de corral
+    vía `HelperMotion.workThenWalk`): camina de origen a destino en el
+    primer 40 % del paso y después trabaja. Todos los clientes calculan
+    lo mismo con la hora de la sala.
+  - **Caminata procedural.** Mientras avanza, cada mitad de las
+    piernas del sprite se levanta por turno (dos pasos por baldosa),
+    el cuerpo sube 1 px y mira hacia donde va. Sale de la posición:
+    los pies no patinan y todos ven el mismo paso (`drawWalker`).
+  - **Herramienta.** Mientras camina el pico queda quieto en la mano;
+    solo se balancea al picar.
 - **Rinde menos que un jugador**: cada veta da `minerYield` (< 1) de lo
   normal, sin bonus de herramienta, aceite de veta, pasivas ni nodos de
   oficio.
@@ -206,6 +285,12 @@ junto a la salida), rotulada con mina, nivel y bioma. E la descarga
 (todo al que descarga) y vuelve vacía (`cartBackSec`). Todo lo decide el
 anfitrión; en cooperativo cualquiera descarga.
 
+- **Recoger en la mina** (protocolo 113): frente a la estación del nivel,
+  con la vagoneta ahí y al menos 1 unidad, E (`MineOp.unload` con ese
+  nivel) pasa toda la carga a la bolsa de quien la recoge, sin esperar a
+  que se llene: `[E] Recoger mineral (n/max)`. La vagoneta queda vacía en
+  su lugar, sin viaje. Cualquiera puede; lo que los mineros llevan encima
+  no se toca. Con la vagoneta vacía o de viaje, E abre MINEROS.
 - **Estación chica junto a la salida**: 2 × 1 tiles en (14, 19) del
   pueblo base, pegada al oeste del camino de salida sur (el eje de la
   fuente). Es un lugar fijo tardío (`TownLayout.lateSpots`): reservado
@@ -265,6 +350,13 @@ El minimapa de ese jugador las pinta del color de la veta mientras sigan
 siendo veta; en la base del minimapa la roca, las vetas y los hallazgos
 sellados se ven como roca. Una veta que vuelve (§ 1.5) aparece en otro
 tile: hay que redescubrirla.
+
+**Mineros en el minimapa.** Dentro de una mina, el minimapa marca a cada
+minero del nivel (`MapMark.miner`) con la misma posición con la que se
+dibuja (`MineWorkRules.minerPos`). Se ven los de todos: los propios son
+más grandes y llevan borde; los ajenos y los que no tienen dueño, más
+chicos y sin borde. Siempre están sobre suelo abierto, que la base ya
+muestra, así que la marca no revela nada más.
 
 ### 1.12 Controles
 

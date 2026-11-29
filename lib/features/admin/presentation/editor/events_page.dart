@@ -758,6 +758,8 @@ class _ActionFields extends StatelessWidget {
         EventActionKind.rumor => [
             text('Lugar (rift = la grieta activa, o id de bioma)', 'target',
                 'event-action-target'),
+            num0('find', 'Marca en sus minas (1 = reliquia, 2 = veta)',
+                integer: true),
           ],
         EventActionKind.duel => [
             text('Enemigo (id)', 'target', 'event-action-target'),

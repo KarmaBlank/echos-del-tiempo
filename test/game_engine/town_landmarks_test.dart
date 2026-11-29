@@ -91,22 +91,16 @@ void main() {
         isNull);
   });
 
-  test('mover la forja rearma los caminos; volver la deja como siempre', () {
+  test('mover la forja no crea caminos; volver la deja como siempre', () {
     const s = TownState();
     final r = TownRules.move(s, '@forge', 26, 8);
     expect(r.error, isNull);
     final t = r.town!;
     expect(TownPlan.rearranged(t), isTrue);
     final m = MapGenerator.townOf(t);
-    // La fila de caminos del frente ya no es fija.
     expect(m.tileAt(20, 3), Tile.grass);
-    // La forja tiene camino al lado.
-    final near = [
-      for (var x = 25; x <= 31; x++) ...[m.tileAt(x, 7), m.tileAt(x, 9)],
-      m.tileAt(25, 8),
-      m.tileAt(31, 8),
-    ];
-    expect(near, contains(Tile.path));
+    expect(TownPlan.of(t).hand, isEmpty);
+    expect(TownPlan.of(t).unreached, isEmpty);
     // No se puede construir encima de la forja nueva.
     expect(TownRules.place(t, 'huerta_chica', 26, 8).error, isNotNull);
     final back = TownRules.move(t, '@forge', 19, 3).town!;
@@ -181,8 +175,8 @@ void main() {
       const s = TownState();
       final st = TownPlan.landmarkOf(s, TownSpot.carts);
       final m = MapGenerator.townOf(s);
-      // The exit: the south-axis path at the bottom edge.
-      expect(m.tileAt(16, m.height - 1), Tile.path);
+      // The exit: the gap in the trees at the bottom edge.
+      expect(m.tileAt(16, m.height - 1), Tile.grass);
       expect(st.w * st.h, lessThanOrEqualTo(2));
       expect(st.x + st.w, 16, reason: 'right next to the exit path');
       expect(st.y + st.h, m.height - 2);

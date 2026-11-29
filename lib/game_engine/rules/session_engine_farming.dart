@@ -121,6 +121,21 @@ extension _FarmingOp on _Op {
       _fa.lastRound = k;
       if (due) _helperRound();
     }
+    if (humans.firstOrNull case final owner?) _fishChestsToBag(owner);
+  }
+
+  /// Fish only ever live in the life bag (fishing.md § 2.4): what the
+  /// lake fishers catch goes straight into the town owner's bag, with
+  /// the usual `helperXpShare`. It also empties fish left in a lake chest
+  /// by an older save (idempotent: an empty chest is skipped).
+  void _fishChestsToBag(SessionPlayer owner) {
+    for (final b in s.town.builds) {
+      if (b.kind != BuildKind.lago || b.chest.isEmpty) continue;
+      final r = TownRules.collectChest(owner.profile, s.town, b.id);
+      if (r == null) continue;
+      s.town = r.$2;
+      _profileChange(owner, r.$1, gain: true);
+    }
   }
 
   /// El reloj del mundo y los rayos de la tormenta (day_night_weather.md
@@ -145,6 +160,7 @@ extension _FarmingOp on _Op {
       });
       _worldEventsDay(sky.day);
       _stallDay(sky.day);
+      animalsDay(sky.day);
     }
     if (SkyRules.now(sky) != Weather.tormenta) {
       _fa.boltAcc = 0;
@@ -162,6 +178,13 @@ extension _FarmingOp on _Op {
           .clamp(0, keys.length - 1)];
       final xy = parsePlotKey(k);
       if (xy == null) continue;
+      // A lightning rod in reach catches it (cozy_life.md § 2.1).
+      if (CozyRules.lightningRodFor(s.town, xy.$1, xy.$2) case (final rx, final ry)) {
+        // Every peer adds the chat line in its own language
+        // (SessionController).
+        events.add(LightningEvent(rx, ry, from: xy));
+        continue;
+      }
       final hit = s.town.plots[k]!;
       s.town = TownRules.strike(s.town, k);
       events.add(LightningEvent(xy.$1, xy.$2, lost: hit.planted));
@@ -228,9 +251,11 @@ extension _FarmingOp on _Op {
         0.0, (a, h) => math.max(a, LifeTreeRules.fish(h.profile, LifeFx.auto)));
     for (final b0 in s.town.builds) {
       if (b0.helper <= 0) continue;
-      s.town = s.town.withBuild(b0.kind == BuildKind.huerta
-          ? _farmerRound(owner, b0)
-          : _fisherRound(b0, net));
+      s.town = s.town.withBuild(b0.kind.ranch
+          ? animalHelperRound(b0)
+          : b0.kind == BuildKind.huerta
+              ? _farmerRound(owner, b0)
+              : _fisherRound(b0, net));
     }
   }
 
@@ -419,6 +444,30 @@ extension _FarmingOp on _Op {
         s.town = s.town.copyWith(plots: {...plots, key: const FarmPlot()});
         _grantHarvest(p, pl, a.tx, a.ty);
         return true;
+      case FarmOp.clear:
+        // Just this plot, and only the crop the player saw (§ 2.7).
+        final pl = plots[key];
+        if (pl == null ||
+            pl.seed != a.seed ||
+            !FarmingRules.canClear(pl, WeatherRules.season(s.town.sky.day))) {
+          return false;
+        }
+        _fa.lastWork[p.id] = s.time;
+        s.town =
+            s.town.copyWith(plots: {...plots, key: FarmingRules.clear(pl)});
+        if (FarmingRules.clearReturnsSeed(pl)) {
+          final f = prof.life.farm;
+          _profileChange(
+              p,
+              prof.copyWith(
+                  life: prof.life.copyWith(
+                      farm: f.copyWith(seeds: {
+                ...f.seeds,
+                pl.seed!: f.seedCount(pl.seed!) + 1,
+              }))),
+              gain: true);
+        }
+        return true;
     }
     if (!done) return false;
     _fa.lastWork[p.id] = s.time;
@@ -506,7 +555,7 @@ extension _FarmingOp on _Op {
     }
     final lvl1 = FarmingRules.level(p.profile);
     if (lvl1 > lvl0) {
-      say('${p.name} subió Cultivo a nivel $lvl1.');
+      say('${p.name} subió Granjero a nivel $lvl1.');
       lifeLevelXp(p, lvl1);
     }
   }
@@ -530,7 +579,7 @@ extension _FarmingOp on _Op {
     _deliver(p, [d], LootSource.mission, p.x, p.y, stashOverflow: true);
     final lvl1 = FarmingRules.level(p.profile);
     if (lvl1 > lvl0) {
-      say('${p.name} subió Cultivo a nivel $lvl1.');
+      say('${p.name} subió Granjero a nivel $lvl1.');
       lifeLevelXp(p, lvl1);
     }
   }
@@ -713,6 +762,21 @@ extension _FarmingOp on _Op {
             '${r.esquirlas > 0 ? '${r.credits > 0 ? ' y' : ' por'} '
                 '${r.esquirlas} Esquirla${r.esquirlas == 1 ? '' : 's'}' : ''}.');
         return true;
+      case FarmShopOp.sellMeal:
+        if (id == null || s.place != null) return false;
+        final r = MealPriceRules.sell(
+            prof, id, a.n, WeatherRules.season(s.town.sky.day));
+        if (r == null) return false;
+        _profileChange(p, r.profile);
+        say('${p.name} vendió ${a.n} × ${parseMealKey(id)!.$1.name} por '
+            '${r.gold} de oro.');
+        return true;
+      case FarmShopOp.buyHay ||
+            FarmShopOp.buyRanchTool ||
+            FarmShopOp.makeHay ||
+            FarmShopOp.sellGoods ||
+            FarmShopOp.processGoods:
+        return animalShop(p, a);
       case FarmShopOp.exchange:
         if (id == null ||
             !_profileChange(p, FarmingRules.exchangeLegendary(prof, id))) {
@@ -972,6 +1036,37 @@ extension _FarmingOp on _Op {
   }
 
   bool _townAction(SessionPlayer p, TownAction a) {
+    final before = s.town;
+    if (!_townApply(p, a)) return false;
+    if (!identical(before, s.town)) _freeFromFences(before);
+    return true;
+  }
+
+  /// Whoever the change from [before] left on a fence (a corral's gate
+  /// moved, a new piece) steps onto the nearest free tile.
+  void _freeFromFences(TownState before) {
+    if ((s.place ?? kPueblo) != kPueblo) return;
+    final added = MapGenerator.fenceSolids(s.town)
+        .difference(MapGenerator.fenceSolids(before));
+    if (added.isEmpty) return;
+    final m = e.mapFor(s);
+    final (ox, oy) = s.town.origin;
+    for (final p in s.playerList) {
+      if (!added.any((c) =>
+          (p.x - (c.$1 + ox + 0.5) * 16).abs() < 16 &&
+          (p.y - (c.$2 + oy + 0.5) * 16).abs() < 16)) {
+        continue;
+      }
+      if (!WorldRules.collides(m, p.x, p.y)) continue;
+      final to = WorldRules.safeLanding(m, WorldPoint(p.x, p.y));
+      p.x = to.x;
+      p.y = to.y;
+      p.fishLine = null;
+      p.epoch++;
+    }
+  }
+
+  bool _townApply(SessionPlayer p, TownAction a) {
     if (!_inTown(p)) return false;
     switch (a.op) {
       case TownOp.lock:
@@ -994,11 +1089,28 @@ extension _FarmingOp on _Op {
         _profileChange(p, r.$1);
         say('${p.name} amplió el pueblo al ${side.label.toLowerCase()}.');
         return true;
+      case TownOp.paintPath:
+        // Hand-drawn paths (town_editor.md § 4.6): the host checks the
+        // lock, the town level, the purse and the tile.
+        final x = a.x, y = a.y, id = a.id;
+        if (!_mayEdit(p) || x == null || y == null || id == null) return false;
+        final r = PathRules.paint(p.profile, s.town, id, x, y);
+        if (r == null) return false;
+        s.town = r.$2;
+        _profileChange(p, r.$1);
+        return true;
+      case TownOp.erasePath:
+        final x = a.x, y = a.y;
+        if (!_mayEdit(p) || x == null || y == null) return false;
+        final r = PathRules.erase(s.town, x, y);
+        if (r == null) return false;
+        s.town = r;
+        return true;
       case TownOp.place when kFarmDecos.containsKey(a.id):
         final x = a.x, y = a.y;
         if (!_mayEdit(p) || x == null || y == null) return false;
         final r = CozyRules.placeDecor(p.profile, s.town, a.id!, x, y);
-        if (r == null) return false;
+        if (r == null || _onTree(r.$2)) return false;
         s.town = r.$2;
         _profileChange(p, r.$1);
         return true;
@@ -1006,14 +1118,28 @@ extension _FarmingOp on _Op {
         final x = a.x, y = a.y;
         if (!_mayEdit(p) || x == null || y == null) return false;
         final r = CozyRules.moveDecor(s.town, a.target!, x, y);
-        if (r == null) return false;
+        if (r == null || _onTree(r)) return false;
         s.town = r;
         return true;
       case TownOp.remove when TownState.parseDecorId(a.target) != null:
         if (!_mayEdit(p)) return false;
         final r = CozyRules.removeDecor(s.town, a.target!);
         if (r == null) return false;
+        // A town tree gives its seed back (cozy_life.md § 3.1).
+        final at = TownState.parseDecorId(a.target);
+        final biome = TreeRules.treeBiome(s.town.decor
+            .where((d) => (d.$2, d.$3) == at)
+            .firstOrNull
+            ?.$1);
         s.town = r;
+        if (biome != null) {
+          final life = p.profile.life;
+          _profileChange(
+              p,
+              p.profile.copyWith(
+                  life: life.copyWith(
+                      farm: life.farm.addTreeSeed(biome, 1))));
+        }
         return true;
       case TownOp.place when a.id == kFaroId:
         final x = a.x, y = a.y;
@@ -1042,13 +1168,37 @@ extension _FarmingOp on _Op {
         final id = a.id, x = a.x, y = a.y;
         if (!_mayEdit(p) || id == null || x == null || y == null) return false;
         final casa = id == kCasaId;
-        final paid =
-            casa ? HelperRules.pay(p.profile, ResidentRules.placeCost()) : null;
-        if (casa && paid == null) return false;
+        final ranch = animalHomeById(id) != null;
+        final kitchen = id == kKitchenId;
+        // Player house (player_house.md § 1): gold, one per town.
+        if (id == kPlayerHouseId) {
+          if (HomeInteriorRules.cannotBuild(p.profile, s.town) != null) {
+            return false;
+          }
+          final r = TownRules.place(s.town, id, x, y);
+          if (r.town == null) return false;
+          s.town = r.town!;
+          _profileChange(p, p.profile.copyWith(
+              credits: p.profile.credits - HomeInteriorRules.price));
+          say('${p.name} construyó su casa.');
+          return true;
+        }
+        final paid = casa
+            ? HelperRules.pay(p.profile, ResidentRules.placeCost())
+            : ranch
+                ? AnimalRules.payBuild(p.profile, id)
+                : kitchen
+                    ? TownRules.payKitchen(p.profile)
+                    : null;
+        if ((casa || ranch || kitchen) && paid == null) return false;
         final r = TownRules.place(s.town, id, x, y);
         if (r.town == null) return false;
-        s.town = r.town!;
-        if (paid != null) _profileChange(p, paid);
+        // Hand-drawn paths under it go, refunded (town_editor.md § 4.6).
+        final (town, gone) = PathRules.dropCovered(r.town!);
+        s.town = town;
+        var after = paid ?? p.profile;
+        if (gone.isNotEmpty) after = PathRules.refund(after, gone);
+        if (paid != null || gone.isNotEmpty) _profileChange(p, after);
         say('${p.name} construyó ${construction(id)!.name}.');
         return true;
       case TownOp.move:
@@ -1056,7 +1206,11 @@ extension _FarmingOp on _Op {
         if (!_mayEdit(p) || id == null || x == null || y == null) return false;
         final r = TownRules.move(s.town, id, x, y);
         if (r.town == null) return false;
-        s.town = r.town!;
+        final (town, gone) = PathRules.dropCovered(r.town!);
+        s.town = town;
+        if (gone.isNotEmpty) {
+          _profileChange(p, PathRules.refund(p.profile, gone));
+        }
         if (TownLayout.byId(id) case final l?) {
           _unstuckTown();
           say('${p.name} movió ${l.name.toLowerCase()}.');
@@ -1074,6 +1228,10 @@ extension _FarmingOp on _Op {
           BuildKind.lago => 'un lago',
           BuildKind.huerta => 'una huerta',
           BuildKind.casa => 'una casa',
+          BuildKind.gallinero => 'un gallinero',
+          BuildKind.establo => 'un establo',
+          BuildKind.cocina => 'la cocina',
+          BuildKind.home => 'la casa propia',
         }}.');
         return true;
       case TownOp.track:
@@ -1168,7 +1326,7 @@ extension _FarmingOp on _Op {
         _profileChange(p, r.$1);
         final b = s.town.build(id)!;
         say('${p.name} contrató un '
-            '${b.kind == BuildKind.huerta ? 'granjero' : 'pescador'}.');
+            '${b.kind.ranch ? 'granjero de corral' : b.kind == BuildKind.huerta ? 'granjero' : 'pescador'}.');
         return true;
       case TownOp.fireHelper:
         final id = a.target;
@@ -1194,6 +1352,12 @@ extension _FarmingOp on _Op {
         s.town = r.$2;
         _profileChange(p, r.$1);
         return true;
+      case TownOp.buyAnimal ||
+            TownOp.animalFeed ||
+            TownOp.animalPet ||
+            TownOp.animalCollect ||
+            TownOp.depositHay:
+        return animalAction(p, a);
       case TownOp.helperUpgrade:
         final id = a.target, i = a.x, u = HelperUpgrade.fromName(a.id);
         if (!_mayEdit(p) || id == null || i == null || u == null) return false;

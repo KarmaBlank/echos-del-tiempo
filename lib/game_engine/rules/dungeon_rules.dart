@@ -38,7 +38,11 @@ abstract final class DungeonRules {
       s.trial == null &&
       s.abyss == null &&
       s.run == null &&
-      s.tutorial == null;
+      s.tutorial == null &&
+      // A rift / roaming-elite duel or a tournament only borrows the
+      // zone's map: no Ofrenda, no saved dungeon (persistent_dungeons.md).
+      s.rift == null &&
+      s.tourney == null;
 
   /// Al volver a entrar: si estuvo vacía [respawnDays] días o más, los
   /// enemigos normales y élite vencidos reviven en su lugar. El jefe no

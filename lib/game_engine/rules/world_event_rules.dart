@@ -57,8 +57,14 @@ class EchoRiftBoss {
       required this.hpMult,
       required this.atkMult,
       required this.levelBonus,
-      required this.rewardMult});
+      required this.rewardMult,
+      this.duel = false});
   final String bossId;
+
+  /// A roaming foe's duel (§ 3.6, biome_exploration.md § 6), not an echo
+  /// portal: [bossId] is an elite, never the zone boss. Its win is an
+  /// elite victory (no mission end, no results, back to the same spot).
+  final bool duel;
   final int zone;
   final String missionId;
   final double hpMult, atkMult, rewardMult;
@@ -503,7 +509,8 @@ abstract final class WorldEventRules {
         hpMult: a.param('hpMult'),
         atkMult: a.param('atkMult'),
         levelBonus: a.param('levelBonus').round(),
-        rewardMult: a.param('rewardMult'));
+        rewardMult: a.param('rewardMult'),
+        duel: true);
   }
 
   /// Every item id a gift can carry: smithing materials, baits, seeds.

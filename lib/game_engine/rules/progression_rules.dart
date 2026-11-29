@@ -330,7 +330,9 @@ class ProgressionRules {
       aethers: raw.aethers.clamp(0, maxItems),
       materials: {
         for (final e in raw.materials.entries)
-          e.key: e.value.clamp(0, CraftMaterial.maxStack),
+          // Over the cap is kept: the host sends it to the stash when
+          // the player joins (loot.md § 14.2).
+          e.key: math.max(0, e.value),
       },
       grid: raw.grid,
       lootFilter: raw.lootFilter,
@@ -365,6 +367,8 @@ class ProgressionRules {
       ],
       // Pesca v0.22.0 (fishing.md § 3): el constructor ya limpia ids.
       life: raw.life,
+      // The house interior (player_house.md § 8).
+      home: raw.home,
       // Jefes del Abismo vencidos (v0.8): solo 1..5.
       abyssKills: {
         for (final n in raw.abyssKills)

@@ -168,9 +168,19 @@ sigue con su panel y ENTRAR.
     enemigo `target` por el camino de la grieta (`ProposeRiftAction`
     con el uid del evento; `WorldEventRules.duel` arma el `EchoRiftBoss`
     con la arena de la última zona del bioma y `hpMult`, `atkMult`,
-    `levelBonus`, `rewardMult`). Cooperativo igual que la grieta. Al
-    ganar: oro × `rewardMult`, +1 grieta de renombre y queda ganado en
-    `cleared`.
+    `levelBonus`, `rewardMult`; `EchoRiftBoss.duel = true`). Cooperativo
+    igual que la grieta. **El duelo es una pelea de élite, no una
+    misión** (v0.49.44): el enemigo del campo es `elite: true`,
+    `boss: false`; al ganar NO hay `missionEnd` ni pantalla MISIÓN
+    COMPLETADA ni nombre del jefe de zona: el loot de élite de la pelea,
+    oro × `rewardMult`, +1 grieta de renombre y queda ganado en
+    `cleared`; lo que quedó en el piso va al alijo y el grupo vuelve al
+    bioma, cada uno al lugar donde estaba (posición recordada solo en la
+    memoria del anfitrión; si se perdió, el punto de aparición del
+    bioma). Perder tampoco es una misión fallida: vuelven igual. Nunca
+    marca jefe vencido, ni abre barrera, ni activa la Ofrenda, ni
+    desbloquea zona. Las grietas de eco (§ 3.3) siguen terminando como
+    misión con su jefe.
   - `trade` (COMERCIAR, solo pueblo): el puesto con el descuento.
   - Pedidos (mostrar un arma, vencer al jefe) quedan para cuando haya
     seguimiento con sistemas existentes.
@@ -179,6 +189,24 @@ sigue con su panel y ENTRAR.
   duelo usa `cleared`. Lo hecho se ve atenuado con "(hecho)".
   `EventNpcActAction(uid, índice)` (`wevAct`): el anfitrión valida
   lobby, lugar, frente al NPC y que no lo haya hecho.
+- **A qué apunta un rumor (§ 3.6.1, protocolo 111):** `params.find`
+  dice qué hay en las minas del bioma `target`: 1 = reliquia magitec,
+  2 = veta. Al escucharlo, el anfitrión elige (`RumorRules.pick`) el
+  nivel más alto que todavía tenga una, siempre igual para ese evento, y
+  guarda `<nivel>#<tile>` en `WorldEventsState.finds` (JSON `fd`), el
+  mismo para todos los que lo escuchen. Si ya no queda ninguna reliquia,
+  entierra una en el lugar de una veta sin picar (`grown`); al abrirla se
+  quita, así que no se abre dos veces. Si no hay nada para marcar, la
+  acción se rechaza. Solo quien lo escuchó ve las marcas, mientras dure
+  el evento y siga ahí:
+  - Mapa y minimapa del bioma: la boca de la mina, o la grieta de un
+    rumor `rift`, con marco dorado y "!", **también con niebla**. No
+    descubre el mapa. La leyenda la muestra solo si hay una.
+  - En el exterior: "!" y "NIVEL n" sobre esa boca.
+  - Dentro de esa mina: "!" sobre lo buscado; en otro nivel, sobre el
+    pozo o la subida que acerca.
+  - Los rumores escuchados antes del protocolo 111 no tienen lugar
+    guardado y solo conservan la insignia RUMOR.
 - **Marca:** "!" sobre el NPC (mismo `NpcMark` y lugar que los
   habitantes) mientras le quede un regalo, rumor o duelo por hacer
   (`WorldEventRules.mark`). Comerciar no cuenta.

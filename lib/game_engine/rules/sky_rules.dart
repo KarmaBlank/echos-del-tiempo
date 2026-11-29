@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../data/tuning_catalog.dart';
+import 'shop_interior_rules.dart' show ShopInteriorRules;
 import 'weather_rules.dart';
 
 export '../models/sky.dart';
@@ -29,9 +30,31 @@ abstract final class SkyRules {
     'mina_abismo',
   };
 
+  /// Interiors (player_house.md § 2): no sky, clouds, rain or night.
+  static const indoorThemes = {'interior'};
+
   static bool outdoor(String theme, {bool town = false}) =>
       !undergroundThemes.contains(theme) &&
+      !indoorThemes.contains(theme) &&
       (town || outdoorThemes.contains(theme));
+
+  /// Place ids that are roofed rooms even on a town-themed lobby map:
+  /// the shop interior (player_shop.md § 6.5).
+  static const roofedPlaces = {ShopInteriorRules.place};
+
+  /// [place] (with its map [theme]) is under a roof (day_night_weather.md
+  /// § 1.4): no cloud shadows, rain, snow, lightning, wind or weather
+  /// tint there. Day / night light through windows and the room's own
+  /// lamps still apply. Roofed caves inside an open region are per tile
+  /// (`BiomeLayout.isIndoor`), not a whole place.
+  static bool roofed(String? place, {String? theme}) =>
+      roofedPlaces.contains(place) ||
+      (theme != null &&
+          (undergroundThemes.contains(theme) || indoorThemes.contains(theme)));
+
+  /// The sky (clouds, weather, wind) shows on this map.
+  static bool skyOpen(String theme, String? place, {bool town = false}) =>
+      outdoor(theme, town: town) && !roofed(place, theme: theme);
 
   /// El primer día: arranca a media mañana, despejado, con pronóstico.
   /// The host picks the world weather seed once ([rand] only here); the

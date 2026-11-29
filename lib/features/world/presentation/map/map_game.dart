@@ -17,6 +17,7 @@ import '../../../../game_engine/rules/profession_gear_rules.dart';
 import 'light_layer.dart';
 import 'mine_layer.dart';
 import '../../../../game_engine/rules/town_plan.dart';
+import 'path_layer.dart';
 import '../../../../game_engine/data/mine_catalog.dart' show MineTile;
 import '../../../../app/theme/pixel_label.dart';
 import '../../../../core/perf/perf_log.dart';
@@ -25,7 +26,7 @@ import '../../../../core/settings/graphics.dart';
 import '../../../../game_engine/models/build_wants.dart';
 import '../../../../game_engine/data/town_layout.dart';
 import '../../../../game_engine/data/biomes_catalog.dart'
-    show BiomeNpcDef, biomeLayout, kPueblo;
+    show BiomeNpcDef, biomeLayout, kBiomeBases, kPueblo;
 import '../../../../game_engine/rules/light_shaft_rules.dart';
 import '../../../../game_engine/rules/waystone_rules.dart';
 import 'ambient_life_layer.dart';
@@ -39,7 +40,7 @@ import 'world_frame.dart';
 import 'region_light_layer.dart';
 import '../../../../game_engine/rules/quest_track_rules.dart';
 import '../../../../game_engine/models/game_map.dart';
-import '../../../../game_engine/models/town_build.dart' show kTownStrip;
+import '../../../../game_engine/models/town_build.dart' show BuildKind, kTownStrip;
 import '../../../../game_engine/models/game_session.dart';
 import '../../../../game_engine/data/world_events_catalog.dart';
 import '../../../../game_engine/rules/world_event_rules.dart';
@@ -60,6 +61,8 @@ import '../../../combat/presentation/game_sprites.dart';
 import '../../../combat/presentation/sprite_catalog.dart';
 import '../../../../game_engine/rules/shop_interior_rules.dart';
 import 'shop_interior_layer.dart';
+import '../../../../game_engine/rules/home_interior_rules.dart';
+import 'home_interior_layer.dart';
 import '../../../missions/domain/mission_text.dart';
 import '../session_controller.dart';
 import '../session_view.dart';
@@ -71,12 +74,14 @@ import 'ground_layer.dart';
 import 'sky_layer.dart';
 import 'town_edit_layer.dart';
 import 'tile_cache.dart';
+import 'season_roofs.dart';
 import 'tree_rustle_layer.dart';
 import 'vegetation_sway_layer.dart';
 import 'water_reflection_layer.dart';
 import 'tile_painter.dart';
 import 'void_painter.dart';
 import 'fishing_layer.dart';
+import 'animal_layer.dart';
 import 'farm_layer.dart';
 import 'life_level_layer.dart';
 import '../../../../core/audio/sfx_catalog.dart';
@@ -166,6 +171,7 @@ class MapGame extends Game {
     };
     // Para la línea de rendimiento de ecos.log (FPS Y PING prendido).
     PerfLog.probes['mapa'] = _perfProbe;
+    controller.lootInReach = _lootInReach;
   }
 
   String _perfProbe() =>
@@ -202,17 +208,24 @@ class MapGame extends Game {
   /// Huerta del pueblo (farming.md § 2.3).
   late final farm = MapFarmLayer()..icon = ((id) => sprites.lifeIcon(id, ''));
 
+  /// Coops and barns (animals.md).
+  final animals = AnimalLayer();
+
   /// Cozy life art (cozy_life.md): fireflies, raft and farm decorations.
   late final cozy = CozyLayer((id) => sprites.lifeIcon(id, ''));
 
   /// Ground marks of the seasons and the weather.
   final ground = MapGroundLayer();
+  final puddles = MapGroundLayer();
 
   /// Mines: cracks, debris, bombs, carts (mining_smithing.md § 1.9).
   final mine = MineLayer();
 
   /// Shop interior room and counters (player_shop.md § 6).
   late final shopRoom = ShopInteriorLayer(sprites.lifeIcon);
+
+  /// Player house interior room (player_house.md § 2).
+  late final homeRoom = HomeInteriorLayer(sprites.lifeIcon);
 
   /// Noche, lluvia y rayos (day_night_weather.md § 4).
   final sky = MapSkyLayer();
@@ -428,10 +441,13 @@ class MapGame extends Game {
     // La columna de la derecha (paleta, menú) tapa parte del mapa: se
     // descuenta para poder ver la franja este (town_editor.md § 1.2).
     final r = viewRect(Size(size.x, size.y));
-    final pad = r.width > 0 && TownEditOverlay.sideOpen(controller)
-        ? (TownEditOverlay.sideWidth(size.x) + 16) * vw / r.width * zoom
-        : 0.0;
-    camX = clamp(camX, -m, mw + m - (vwz - pad));
+    double pad(bool open, double w) =>
+        r.width > 0 && open ? (w + 16) * vw / r.width * zoom : 0.0;
+    final right = pad(TownEditOverlay.sideOpen(controller),
+        TownEditOverlay.sideWidth(size.x));
+    // Y el panel CONSTRUIR, a la izquierda, para la franja oeste.
+    final left = pad(e.buildShown, TownEditOverlay.dockWidth(size.x));
+    camX = clamp(camX, -m - left, mw + m - (vwz - right));
     camY = clamp(camY, -m, mh + m - vhz);
   }
 
@@ -682,8 +698,8 @@ class MapGame extends Game {
       farm.addPop(playerId, tx, ty, label, RarityColors.of(r),
           RarityColors.of(r), t + 250);
     }
-    if (e case LightningEvent(:final tx, :final ty)) {
-      sky.addBolt(tx, ty, t);
+    if (e case LightningEvent(:final tx, :final ty, :final redirected)) {
+      sky.addBolt(tx, ty, t, rod: redirected);
     }
     if (e case QuestDoneEvent(:final kind)) {
       _questT0 = t;
@@ -700,6 +716,7 @@ class MapGame extends Game {
   @override
   void onRemove() {
     tileLayer.dispose();
+    if (controller.lootInReach == _lootInReach) controller.lootInReach = null;
     if (PerfLog.probes['mapa'] == _perfProbe) PerfLog.probes.remove('mapa');
     unawaited(_events.cancel());
     super.onRemove();
@@ -713,17 +730,26 @@ class MapGame extends Game {
     if (view == null ||
         s == null ||
         view.panel != null ||
-        view.prompt != null ||
+        (view.prompt != null && view.prompt != WorldPrompt.spent) ||
         controller.typing ||
         (s.mode != SessionMode.field && s.mode != SessionMode.lobby) ||
         s.players[controller.localId] == null) {
       return null;
     }
-    final target =
-        nearestPickable(_visible(s), controller.local.x, controller.local.y);
+    final target = _pickable(s);
     if (target == null) return null;
     controller.pickUp(target.ground.id);
     return target.ground.id;
+  }
+
+  LootOnFloor? _pickable(GameSession s) =>
+      nearestPickable(_visible(s), controller.local.x, controller.local.y);
+
+  bool _lootInReach() {
+    final s = controller.session;
+    return s != null &&
+        s.players[controller.localId] != null &&
+        _pickable(s) != null;
   }
 
   List<LootOnFloor> _visible(GameSession s) =>
@@ -755,8 +781,9 @@ class MapGame extends Game {
     final editing = controller.editingTown;
     // Edición del pueblo: el personaje se queda quieto y WASD mueve la
     // cámara.
+    final still = editing || controller.editingHome;
     controller.updateLocal(
-        math.min(0.05, dt), editing ? 0 : ix, editing ? 0 : iy);
+        math.min(0.05, dt), still ? 0 : ix, still ? 0 : iy);
     if (!editing && _pickEdge.poll(_pickKey())) tryPickUp();
     final view = controller.view;
     if (view != null) {
@@ -983,16 +1010,10 @@ class MapGame extends Game {
         c.drawImageRect(
             im, Rect.fromLTWH(0, 0, w, h), dst, SpriteCatalog.pixelPaint());
       }
-      _placeText(c, d.title.text.toUpperCase(), x, bottom - 20,
-          TownPalette.label, 6, 899);
-      // Same mark and place as residents (world_events.md § 3.6).
-      drawNpcMark(
-          (txt, mx, my, col, size) =>
-              _rankedText(c, txt, mx, my, col, size, 901),
+      // Same overhead stack as residents (world_events.md § 3.6).
+      _overhead(c, d.title.text.toUpperCase(),
           WorldEventRules.mark(s.town.events, a, d, controller.localId),
-          x,
-          bottom - 23,
-          t);
+          x, bottom - 20);
     }
   }
 
@@ -1015,6 +1036,32 @@ class MapGame extends Game {
     if (a <= 0) return;
     _rankedText(
         c, s, x, y, color.withValues(alpha: color.a * a), size, priority);
+  }
+
+  /// An actor's overhead stack (exploration.md § "Etiquetas sobre la
+  /// cabeza"): [name] with its baseline at ([x], [y]) and [mark] one line
+  /// above it, both at the same snapped anchor and never ranked, so the
+  /// layout pass cannot move them away from their owner.
+  void _overhead(Canvas c, String name, NpcMark mark, double x, double y) {
+    final at = overheadAnchor(x, y);
+    final stack = overheadLabels(
+        c.getTransform(),
+        name,
+        switch (mark) {
+          NpcMark.none => null,
+          NpcMark.news => '!',
+          NpcMark.ready => '?',
+        },
+        x,
+        y,
+        nameColor: TownPalette.label,
+        markColor: TownPalette.request,
+        nameAlpha: _placeAlpha(at.dx, at.dy));
+    if (screenLabels) return labels.addAll(stack);
+    for (final l in stack) {
+      final lift = l.stackedOn == null ? 0.0 : l.stackedOn! + 1;
+      actors.text(c, l.text, l.x, l.y - lift, l.color, l.worldSize);
+    }
   }
 
   /// Etiqueta del mundo con prioridad. Todas van un paso más chicas que
@@ -1067,6 +1114,19 @@ class MapGame extends Game {
     // "Rendimiento").
     final worldView = Rect.fromLTWH(
         camDrawX, camDrawY, vw * z, vh * z);
+    // The season shows in the ground, trees and roofs
+    // (weather_seasons.md § 5).
+    final underRoof = SkyRules.roofed(map.place, theme: map.theme);
+    final season = underRoof || !s.town.sky.started
+        ? null
+        : MapGroundLayer.seasonFor(
+            lobby: map.lobby,
+            place: map.place,
+            season: WeatherRules.season(s.town.sky.day));
+    tiles.season = season;
+    sway.season = season;
+    farm.season = season;
+    animals.season = season;
     tileLayer.draw(c, map, worldView,
         theme: map.theme,
         backdrop: abyss,
@@ -1075,7 +1135,7 @@ class MapGame extends Game {
         density: particleDensity,
         pulse: pulse);
     // Wind in the vegetation (biome_regions.md § 7.2.2).
-    if (map.lobby && !controller.editingTown) {
+    if (map.lobby && !underRoof && !controller.editingTown) {
       sway.draw(c, map, x0, y0, x1, y1, t / 1000,
           motion: !reduceMotion, themeId: map.theme);
       // Searchable trees rustle and drop leaves (cozy_life.md § 3).
@@ -1087,16 +1147,19 @@ class MapGame extends Game {
                 who != null && CozyRules.searched(s.town, who, lay.id, x, y));
       }
     }
-    // Season and weather marks on the ground (weather_seasons.md § 6.3).
-    if (map.lobby && s.town.sky.started && !controller.editingTown) {
-      ground.draw(
+    // Season marks on the ground, puddles on top (weather_seasons.md § 5).
+    if (map.lobby &&
+        !underRoof &&
+        s.town.sky.started &&
+        !controller.editingTown) {
+      ground.draw(c, map, worldView, MapGroundLayer.seasonMark(season));
+      puddles.draw(
           c,
           map,
           worldView,
-          MapGroundLayer.markFor(
+          MapGroundLayer.wetMark(
               lobby: true,
               place: map.place,
-              season: WeatherRules.season(s.town.sky.day),
               weather: SkyRules.nowIn(s.town.sky, map.place)));
     }
     // Region waystones the local player activated (biome_regions.md § 4).
@@ -1162,17 +1225,33 @@ class MapGame extends Game {
       // Con prioridad: no se pisan (ui_style.md § "Etiquetas en el
       // mundo"); primero los lugares, después los carteles.
       var rank = 0;
+      final alert = controller.fountainAlert;
       for (final l in map.townMarks ?? TownLayout.landmarks) {
-        _placeText(c, l.name, l.center.x + ox * ts, (l.y + oy) * ts - 8,
-            TownPalette.label, 6, rank++);
+        // With the fountain mark showing, its name goes above the mark.
+        final lift =
+            alert && l.spot == TownSpot.fountain ? kFootprintNameLift : 0.0;
+        _placeText(c, l.name, l.center.x + ox * ts,
+            (l.y + oy) * ts - 8 - lift, TownPalette.label, 6, rank++);
       }
-      // Onboarding (town_editor.md § 1.5): gold "!" over the rune
-      // fountain until this player opens its panel once.
-      if (controller.fountainAlert) {
+      // Onboarding (town_editor.md § 1.5): gold "!" on top of the rune
+      // fountain's footprint until this player opens its panel once.
+      if (alert) {
         for (final l in map.townMarks ?? TownLayout.landmarks) {
           if (l.spot != TownSpot.fountain) continue;
+          final (mx, my) = footprintMarkAnchor(l, ox, oy);
           drawNpcMark((s, x, y, col, size) => actors.text(c, s, x, y, col, size),
-              NpcMark.news, l.center.x + ox * ts, (l.y + oy) * ts - 20, t);
+              NpcMark.news, mx, my, t);
+        }
+      }
+      // Same gold "!" over the kitchen until its first open (farming.md
+      // § 17), over the built kitchen's roof.
+      if (controller.kitchenAlert) {
+        final (tox, toy) = s.town.origin;
+        for (final b in s.town.builds) {
+          if (b.kind != BuildKind.cocina) continue;
+          final r = b.bounds;
+          drawNpcMark((s, x, y, col, size) => actors.text(c, s, x, y, col, size),
+              NpcMark.news, (r.x + tox + r.w / 2) * ts, (r.y + toy) * ts - 12, t);
         }
       }
       farm.drawZoneLabels(
@@ -1209,11 +1288,26 @@ class MapGame extends Game {
             c, map, _dressing!, map.townOrigin, reduceMotion ? 0.0 : t / 1000,
             night: SkyRules.darkness(s.town.sky) > 0.25);
       }
+      // Hand-drawn paths (town_editor.md § 4.6): one autotiled piece per
+      // tile and material, over the base path and the tier dressing.
+      if (map.place == null) {
+        PathLayer.draw(c, s.town, worldView, (id) => sprites.lifeIcon(id, ''));
+      }
       // Shop interior (player_shop.md § 6): room and one counter per player.
       if (ShopInteriorRules.isShop(map.place)) {
         shopRoom.drawRoom(c);
         shopRoom.drawCounters(c, s.players, controller.strings.t('ui.world.shop.free'),
             (txt, x, y, col, size) => _placeText(c, txt, x, y, col, size, 900));
+      }
+      // Player house interior (player_house.md § 2).
+      if (HomeInteriorRules.isHome(map.place)) {
+        homeRoom.drawRoom(c,
+            layout: HomeInteriorRules.layoutOfMap(map),
+            sky: s.town.sky,
+            weaponShape: controller.homeWeaponShape,
+            stashLabel: controller.strings.t('ui.town.home.stash_tag'),
+            ghost: controller.homeGhost,
+            selected: controller.homeEdit?.selected);
       }
       // La huerta y los ayudantes son del pueblo, no de los exteriores.
       if (map.place == null) {
@@ -1230,7 +1324,21 @@ class MapGame extends Game {
             selectedNpc: controller.selectedOf('npc:'),
             selectedChest: controller.selectedOf('chest:'),
             markOf: _npcMark,
+            overhead: (name, mark, x, y) => _overhead(c, name, mark, x, y),
             period: controller.helperPeriod);
+        animals.draw(c, s.town, s.time, reduceMotion ? 0.0 : t,
+            (id) => sprites.lifeIcon(id, 'herramienta'),
+            asleep: controller.animalsAsleep,
+            text: (txt, x, y, col, size) =>
+                _placeText(c, txt, x, y, col, size, 900),
+            hover: controller.hoverAnimal,
+            selectedHouse: controller.selectedOf('ranch:'),
+            selectedAnimal: switch (controller.selectedOf('animal:')
+                ?.split(':')) {
+              [final b, final u, ...] when int.tryParse(u) != null =>
+                (build: b, uid: int.parse(u)),
+              _ => null,
+            });
         _drawLandmarkSprite(c, map, TownSpot.workshop, 'taller_oficios');
         _drawLandmarkSprite(c, map, TownSpot.armory, 'armeria');
         _drawLandmarkSprite(c, map, TownSpot.shop, 'tienda');
@@ -1270,14 +1378,8 @@ class MapGame extends Game {
           ));
         }
         if (at.busy) _drawSparks(c, lay.npc, cx, bottom, t);
-        _placeText(c, lay.npc.name.toUpperCase(), cx, bottom - ts - 4,
-            TownPalette.label, 6, 899);
-        drawNpcMark(
-            (txt, x, y, col, size) => _rankedText(c, txt, x, y, col, size, 901),
-            _npcMark(lay.npc),
-            cx,
-            bottom - ts - 7,
-            t);
+        _overhead(c, lay.npc.name.toUpperCase(), _npcMark(lay.npc), cx,
+            bottom - ts - 4);
       } else if (biomeLayout(map.place) case final lay?) {
         // Se está mudando (§ 10.1): baja por el camino del sur y se
         // desvanece en el borde. Sale del reloj de la sala: todos lo ven.
@@ -1316,13 +1418,22 @@ class MapGame extends Game {
             _refl.add(
                 (x: fx, y: fy + 8, moving: true, onWater: false, draw: draw));
           }
-          _placeText(
-              c, f.name.toUpperCase(), fx, fy - 12, TownPalette.label, 6, 898);
+          _overhead(c, f.name.toUpperCase(), NpcMark.none, fx, fy - 12);
         }
       }
       // World event actors (world_events.md § 3): visitors, wanderers,
       // caravans and echo rift portals, for their days.
       _drawWorldEvents(c, s, map.place ?? kPueblo, t);
+      // Rumors I heard (world_events.md § 3.6.1): over the mine's mouth,
+      // and inside over the find or the way there.
+      for (final MapEntry(key: (rx, ry), value: lv)
+          in controller.rumorMouths.entries) {
+        _overhead(c, controller.strings.t('ui.world.rumor.level', {'n': lv + 1}),
+            NpcMark.news, (rx + 0.5) * ts, ry * ts - 22);
+      }
+      for (final (rx, ry) in controller.rumorGuides) {
+        _overhead(c, '', NpcMark.news, (rx + 0.5) * ts, ry * ts);
+      }
       // NPC hechos con datos (npc_editor.md § 6): quietos, con su nombre.
       for (final n in controller.customNpcsHere) {
         final im = sprites.lifeIcon(n.def.sprite, 'herramienta');
@@ -1342,8 +1453,8 @@ class MapGame extends Game {
           _refl.add(
               (x: n.x, y: bottom, moving: false, onWater: false, draw: draw));
         }
-        _placeText(c, n.def.name.text.toUpperCase(), n.x, bottom - ts - 6,
-            TownPalette.label, 6, 897);
+        _overhead(c, n.def.name.text.toUpperCase(), NpcMark.none, n.x,
+            bottom - ts - 6);
       }
       // PNJ de la mina (mining_smithing.md § 1.2): quieto, con su nombre.
       if (controller.mineLevel?.npc case (final id, final nx, final ny)?) {
@@ -1358,14 +1469,12 @@ class MapGame extends Game {
           c.drawImageRect(
               im, Rect.fromLTWH(0, 0, w, h), dst, SpriteCatalog.pixelPaint());
         }
-        _placeText(
+        _overhead(
             c,
             controller.strings.t('ui.world.mine.npc.$id.name').toUpperCase(),
+            NpcMark.none,
             cx,
-            bottom - ts - 6,
-            TownPalette.label,
-            6,
-            897);
+            bottom - ts - 6);
       }
       // Objetivo del próximo E / clic (solo el jugador local).
       if (controller.farmTarget case final ft? when controller.toolCursor) {
@@ -1379,6 +1488,9 @@ class MapGame extends Game {
         ents.add((y, ents.length, draw));
     // Faros del pueblo (day_night_weather.md § 5): prendidos de noche.
     final outdoor = SkyRules.outdoor(map.theme, town: map.lobby);
+    // Under a roof (day_night_weather.md § 1.4): day / night still shows
+    // through the windows, but no clouds, weather, wind or bolts.
+    final skyOpen = SkyRules.skyOpen(map.theme, map.place, town: map.lobby);
     final night = outdoor && SkyRules.darkness(s.town.sky) > 0.25;
     final lights = <Offset>[];
     // Mazmorra oscura (lighting.md § 5): solo con misión en curso. Las
@@ -1415,13 +1527,20 @@ class MapGame extends Game {
           lights.add(Offset(px + 8, py + 3));
           placed.add((dx + ox + 0.5, dy + oy + 0.2));
         }
+        // Town trees (cozy_life.md § 3.1): their biome's vegetation.
+        if (kFarmDecos[id]?.treeBiome case final biome?) {
+          final theme = kBiomeBases[biome]!.theme;
+          add(py + 15,
+              () => tiles.tree(c, theme, px, py, TilePainter.tileHash(dx, dy)));
+          continue;
+        }
         final im = !kFarmDecos.containsKey(id)
             ? null
             : sprites.lifeIcon(
                 CozyRules.decorSprite(id, dx, dy, _fences), '');
         if (im == null) continue;
         add(
-            id == 'stone_path' ? py : py + 14,
+            py + 14,
             () => c.drawImageRect(
                 im,
                 Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()),
@@ -1710,7 +1829,7 @@ class MapGame extends Game {
     if (reflOn) {
       final rlay = map.lobby ? biomeLayout(map.place) : null;
       final rdark = outdoor ? SkyRules.darkness(s.town.sky) : 1.0;
-      final rsky = outdoor && !darkMap;
+      final rsky = skyOpen && !darkMap;
       final (ox, oy) = map.townOrigin;
       final lamps = map.lobby && map.place == null
           ? [for (final (fx, fy) in s.town.lights) (fx + ox, fy + oy)]
@@ -1725,7 +1844,7 @@ class MapGame extends Game {
           field: Size(map.width * ts, map.height * ts),
           actors: _refl,
           roofed: (x, y) =>
-              !outdoor || darkMap || (rlay?.isIndoor(x, y) ?? false),
+              !skyOpen || darkMap || (rlay?.isIndoor(x, y) ?? false),
           sky: rsky,
           lamps: lamps,
           lampsKey: map.place == null ? s.town.lights : null);
@@ -1767,6 +1886,7 @@ class MapGame extends Game {
       // The pick shows through a swing, and stays raised while held.
       final swinging = ms < period + 150 || controller.mineHolding;
       mine.drawMine(c, lvl, s.town.mine(map.place!), t,
+          time: s.time,
           cracks: controller.mineCracks,
           playerAt: (id) => _lastDrawn[id],
           minerSprite: sprites.lifeIcon('npc_mina_miner', 'herramienta'),
@@ -1840,7 +1960,7 @@ class MapGame extends Game {
         life.draw(c, worldView, secs, region.base.style.critter,
             density: particleDensity, night: dayDark > 0.5);
       }
-      if (outdoor && WeatherRules.hasSky(map.place)) {
+      if (skyOpen && WeatherRules.hasSky(map.place)) {
         final cover = LightShaftRules.cloudCover(
             SkyRules.nowIn(s.town.sky, s.place).name, dayDark);
         // Over water the same cloud shows as its reflection instead
@@ -1849,7 +1969,10 @@ class MapGame extends Game {
             c, worldView, secs, cover, map.width * ts, map.height * ts,
             onWater: reflections.level == ReflectionLevel.off
                 ? null
-                : (x, y) => reflections.reflectsSky(x, y));
+                : (x, y) => reflections.reflectsSky(x, y),
+            roofed: region == null
+                ? null
+                : (x, y) => region.isIndoor((x / ts).floor(), (y / ts).floor()));
       }
       if (region != null) {
         regionLight
@@ -1872,7 +1995,7 @@ class MapGame extends Game {
       // Luz por tile multiplicada sobre el mapa (lighting.md § 4).
       final dk = outdoor ? SkyRules.darkness(s.town.sky) : 1.0;
       final w = SkyRules.nowIn(s.town.sky, s.place);
-      final overcast = !outdoor
+      final overcast = !skyOpen
           ? 0.0
           : switch (w) {
               Weather.tormenta => 1.0,
@@ -1884,9 +2007,10 @@ class MapGame extends Game {
       final ambient = darkMap
           ? (inMine ? MapLightLayer.mineAmbient : MapLightLayer.dungeonAmbient)
           : MapLightLayer.outdoorAmbient(dk,
-              overcast: overcast, bolt: sky.boltLight(t) * flashFactor);
+              overcast: overcast,
+              bolt: skyOpen ? sky.boltLight(t) * flashFactor : 0.0);
       final lit = darkMap || dk > 0.05;
-      if (lit && outdoor) {
+      if (lit && skyOpen) {
         for (final (o, b) in sky.fireflies(worldView, t, particleDensity)) {
           movingLights.add(LightSource(
               o.dx / ts, o.dy / ts, kLightDefs[LightId.luciernaga]!,
@@ -1946,7 +2070,7 @@ class MapGame extends Game {
       } else {
         controller.fog.reset();
       }
-      if (outdoor) {
+      if (skyOpen) {
         sky.draw(c, s.town.sky, worldView, t,
             lights: lights,
             density: particleDensity,
@@ -2075,7 +2199,7 @@ class MapGame extends Game {
           worldSize: labelPx(p.loot.style.size)));
     }
     c.restore();
-    if (outdoor && !controller.editingTown) {
+    if (skyOpen && !controller.editingTown) {
       _drawSkyNotice(c, s.town.sky, SkyRules.nowIn(s.town.sky, s.place));
     }
     if (showingFallToast) {
@@ -2348,7 +2472,7 @@ class MapGame extends Game {
     final entrance = map.entrances
         .where((e) => blank.contains((e.tx, e.ty)))
         .firstOrNull;
-    final key = '${map.place}|${g.key}|$x0,$y0,$x1,$y1|$codes';
+    final key = '${map.place}|${tiles.season?.name}|${g.key}|$x0,$y0,$x1,$y1|$codes';
     // The plain ground under each object tile: grass under an outdoor
     // waystone (tile_painter draws it on grass), floor elsewhere.
     String ground(int x, int y) {
@@ -2396,6 +2520,7 @@ class MapGame extends Game {
     }
     c.drawImageRect(
         im, Rect.fromLTWH(0, 0, w, h), dst, SpriteCatalog.pixelPaint());
+    SeasonRoofs.draw(c, im, dst, tiles.season);
   }
 
   final Paint _campPaint = Paint();

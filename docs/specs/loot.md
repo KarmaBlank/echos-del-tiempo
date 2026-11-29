@@ -223,7 +223,8 @@ el arma adentro. Regla: **un jugador nunca pierde loot que era suyo**.
 - Desconexión / salir de la sala / cerrar el juego: el dispositivo que
   sale guarda en su cuenta lo suyo que estaba en el piso según el último
   estado (`SessionController._recoverLocalGround`, incluido lo que su
-  filtro oculta, a Objetos sin recoger); el host, al ver la
+  filtro oculta, a Objetos sin recoger; la mercancía de § 4c no tiene
+  casilla en el alijo: va directo a las bolsas del personaje); el host, al ver la
   salida, saca ese loot del piso (`removePlayer`), así no queda doble.
 - Travesía: no hay alijo ni piso (las acciones de piso están cerradas,
   `runGate`); `_recover` no hace nada con una run activa y la entrega de
@@ -261,6 +262,18 @@ aviso `+` a la izquierda. El host decide todo.
 - **Imán**: los bienes de cosecha (todo menos `gold` y `ore`) se levantan
   solos dentro de `magnetRange` (40 px), así cosechar no es tedioso; el
   oro y el mineral esperan en el piso como el botín de un cofre.
+- **Dónde cae** (`WorldRules.dropSpot`, todo lo que cae al piso, también
+  en mazmorras): la espiral de siempre si su destinatario (`ownerId` o
+  quien lo soltó) puede llegar caminando hasta ese tile. Si no (pared,
+  roca, cerca, agua, vacío, un hueco cerrado), va al tile alcanzable más
+  cercano a `dropSearch` tiles o menos (los rodeos se buscan hasta
+  `dropDetour` tiles alrededor de ambos). Si no hay ninguno (p. ej. una
+  puerta cerrada lo separa del grupo), queda en su lugar si no es
+  sólido; si lo es, en el tile libre más cercano.
+- **E junto a algo ya usado** (aviso apagado, `WorldPrompt.spent`: cofre
+  abierto, árbol ya buscado...): si hay botín visible a ≤ `pickReach`,
+  el aviso es `[E] Recoger` y E lo levanta. Algo que todavía se puede
+  usar va primero.
 - Un compañero (o un motor sin `groundLoot`) los recibe directo, con
   aviso.
 - **Cerrar el mapa** (viajar a otro lugar, empezar una misión, volver de
@@ -971,6 +984,24 @@ piso y todo eso viajaba en cada snapshot (más ping).
   queda en el piso para otro. Dar materiales (`give`) sigue rechazándose
   si el otro no tiene lugar.
 - Pociones y éter no cambian.
+
+**Lo que no pasa por el loot (v0.49.45).** Vender pescado o cosecha por
+Esquirlas, los canjes de legendarios y cualquier otra forma de ganar
+materiales tampoco dejan más de 99 en el personaje: el anfitrión deja 99
+y manda **lo que sobra al alijo** (`_Op.settleMaterials`, al final de
+cada acción y cada tick, con el mismo camino `rec:N` del § 4b.1). Avisa
+en el chat. El botín propio sigue igual (arriba): lo que pasa de 99 se
+descarta.
+- **Partidas con más de 99:** `normalize` ya no los recorta (antes se
+  perdían al volver a entrar); al entrar a la sala, el sobrante va al
+  alijo.
+- Va en pilas de hasta 999. En el alijo entra lo que haya lugar (999 por
+  material) y solo el resto va a Objetos sin recoger, sumado a la pila
+  de ese material.
+- Los compañeros y la Travesía (sin alijo) no cambian.
+- El número de `rec:N` es siempre mayor que los que ya tiene el jugador:
+  cada sala lleva su propia cuenta y al cambiar de sala se repetía, así
+  que el cliente tomaba la entrega nueva por una ya guardada.
 
 ### 14.3 Botín valioso con el inventario lleno (v0.20.11)
 
@@ -1787,6 +1818,17 @@ Raro siempre el suyo. Se tira antes que los mods (consume una tirada
 desde Raro) y un Épico con elemento rueda 1 mod menos. Es una pasiva
 fija: no se quita ni se cambia. `sanitize` migra los legendarios viejos
 y descarta el elemento en Común/Mágico.
+
+### 23.4 Un solo arte de cofre (v0.49.44)
+
+Todos los cofres (mazmorra, exteriores, mina y cofre de oficio del
+pueblo) usan el mismo diseño: `chest_<wood|silver|gold>[_open]` del
+manifest, elegido por `ChestSprites.id(kind, tier:, open:)`. Solo los de
+mazmorra cambian con la calidad; los demás son de madera. El custodiado
+lleva encima `chest_padlock`. Brillo, sombra y destello son efectos
+aparte. Mientras la imagen no cargó se ve solo el piso. La reliquia de
+la mina conserva su propio dibujo. El arte lo genera
+`tool/export_chest_sprites.dart`.
 
 ## 24. Equipo de oficios (v0.50)
 Armas únicas de cada oficio, con marca de uid `gear-<id>-` que el

@@ -38,6 +38,7 @@ import '../../endgame/presentation/eco_zone_portal_panel.dart';
 import '../../inventory/domain/item_text.dart';
 import '../../inventory/presentation/armory_panel.dart';
 import '../../inventory/presentation/workshop_panel.dart';
+import '../../inventory/presentation/item_grid.dart';
 import '../../inventory/presentation/item_widgets.dart';
 import '../../inventory/presentation/shop_sections.dart';
 import '../../missions/domain/mission_text.dart';
@@ -50,7 +51,10 @@ import 'hud/pause_banner.dart';
 import 'hud/cozy_hud_dim.dart';
 import 'hud/world_hud.dart';
 import 'map/map_game.dart';
+import 'panels/kitchen_panel.dart';
 import 'panels/trader_panel.dart';
+import 'panels/home_edit_overlay.dart';
+import 'panels/home_panels.dart';
 import 'panels/player_stall_panel.dart';
 import 'panels/fountain_panel.dart';
 import 'panels/house_assign_panel.dart';
@@ -82,6 +86,7 @@ import 'session_view.dart';
 import '../../run/presentation/run_character_panel.dart';
 import '../../run/presentation/run_screen.dart';
 import 'hud/map_hover_tip.dart';
+import 'panels/animal_panel.dart';
 import '../../../core/i18n/i18n_providers.dart';
 import '../domain/player_locations.dart';
 
@@ -105,6 +110,36 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
   /// Edición del pueblo: dónde arrancó el clic y si ya es un arrastre.
   Offset? _editDown;
   bool _editDragged = false;
+
+  /// CAMINOS stroke in progress (town_editor.md § 1.7): last tile painted
+  /// and whether it erases (Shift or the right button).
+  (int, int)? _brushAt;
+  bool _brushErase = false;
+
+  /// Paints (or erases) every tile from [_brushAt] to [to], so a fast
+  /// drag leaves no gaps (Bresenham).
+  void _brushTo(SessionController c, (int, int) to) {
+    final from = _brushAt ?? to;
+    var (x, y) = from;
+    final (x1, y1) = to;
+    final dx = (x1 - x).abs(), dy = -(y1 - y).abs();
+    final sx = x < x1 ? 1 : -1, sy = y < y1 ? 1 : -1;
+    var err = dx + dy;
+    while (true) {
+      if ((x, y) != _brushAt) c.pathBrush(x, y, erase: _brushErase);
+      if (x == x1 && y == y1) break;
+      final e2 = 2 * err;
+      if (e2 >= dy) {
+        err += dy;
+        x += sx;
+      }
+      if (e2 <= dx) {
+        err += dx;
+        y += sy;
+      }
+    }
+    _brushAt = to;
+  }
   final _focus = FocusNode(debugLabel: 'world');
   final _chatFocus = FocusNode(debugLabel: 'chat');
   final _battleKey = GlobalKey<BattleViewState>();
@@ -302,7 +337,8 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
       } else if (view.mode != SessionMode.battle &&
           (view.panel != null ||
               controller.isFishing ||
-              controller.editingTown)) {
+              controller.editingTown ||
+              controller.editingHome)) {
         controller.handleKey(event.logicalKey);
       } else {
         _openPause();
@@ -464,16 +500,40 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
               child: Listener(
                 behavior: HitTestBehavior.translucent,
                 onPointerDown: (e) {
+                  final ed = controller.townEdit;
+                  if (ed != null &&
+                      ed.mode == TownEditMode.paths &&
+                      ed.step == TownEditStep.browse) {
+                    // CAMINOS: click-drag paints; Shift or the right
+                    // button erases (town_editor.md § 1.7).
+                    final t = game.tileAtScreen(e.localPosition);
+                    if (t == null) return;
+                    _brushErase = HardwareKeyboard.instance.isShiftPressed ||
+                        e.buttons == kSecondaryMouseButton;
+                    _brushAt = null;
+                    _brushTo(controller, t);
+                    return;
+                  }
                   _editDown = e.localPosition;
                   _editDragged = false;
                 },
                 onPointerMove: (e) {
+                  if (_brushAt != null) {
+                    final t = game.tileAtScreen(e.localPosition);
+                    if (t != null) controller.editHover(t.$1, t.$2);
+                    if (t != null && t != _brushAt) _brushTo(controller, t);
+                    return;
+                  }
                   final d = _editDown;
                   if (d == null) return;
                   if ((e.localPosition - d).distance > 4) _editDragged = true;
                   if (_editDragged) game.panBy(e.delta);
                 },
                 onPointerUp: (e) {
+                  if (_brushAt != null) {
+                    _brushAt = null;
+                    return;
+                  }
                   final dragged = _editDragged;
                   _editDown = null;
                   _editDragged = false;
@@ -560,6 +620,8 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
                     final tile = game.tileAtScreen(e.localPosition);
                     // The mouse is the action cursor (controls.md).
                     controller.aimHover(tile);
+                    controller.townEdit?.hoverScreen =
+                        (e.localPosition.dx, e.localPosition.dy);
                     if (tile != null) controller.editHover(tile.$1, tile.$2);
                     final helper = tile == null
                         ? null
@@ -583,6 +645,9 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
                   game: game,
                   controller: controller,
                   top: TownEditOverlay.barHeight,
+                  left: (controller.townEdit?.buildShown ?? false)
+                      ? TownEditOverlay.dockWidth(box.maxWidth) + 16
+                      : 0,
                   right: TownEditOverlay.sideOpen(controller)
                       ? TownEditOverlay.sideWidth(box.maxWidth) + 16
                       : 0,
@@ -591,6 +656,11 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
             ),
           if (controller.editingTown)
             Positioned.fill(child: TownEditOverlay(controller: controller)),
+          // EDITAR CASA (player_house.md § 8.3).
+          if (controller.editingHome)
+            Positioned.fill(
+                child: HomeEditOverlay(
+                    controller: controller, tileAt: game.tileAtScreen)),
           // Pesca en el mapa: clic mantenido = E mantenida (sin ventana).
           if (controller.isFishing)
             Positioned.fill(
@@ -670,8 +740,7 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
                         return DsTooltipCard(
                           title: title,
                           children: [
-                            for (final l in lines)
-                              Text(l, style: DsText.detail())
+                            for (final l in lines) DsRichText(l)
                           ],
                         );
                       }(),
@@ -939,7 +1008,7 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
         return [
           // Edición del pueblo: solo su barra y su panel (town_editor.md
           // § 1); el HUD normal se oculta para que nada se pise.
-          if (!controller.editingTown)
+          if (!controller.editingTown && !controller.editingHome)
             Positioned.fill(
                 child: CozyHudDim(
               calm: controller.isFishing,
@@ -1044,6 +1113,11 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
                   controller.engine
                       .lootVerdict(me.profile, d, wants: controller.localWants),
                   exclusive: kUniques[d.item?.uniqueId]?.exclusive ?? false,
+                  cell: (size, selected) => ItemSlot(
+                      rules: controller.engine.progression,
+                      size: size,
+                      data: ItemSlotData(
+                          content: dropCellContent(d), selected: selected)),
                   tooltip: d.eco != null
                       ? ecoTooltipMarkup(controller.engine.progression, d.eco!)
                       : d.item == null
@@ -1166,6 +1240,8 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
         return ForgePanel(view: view, controller: controller);
       case WorldPanel.workshop:
         return WorkshopPanel(view: view, controller: controller);
+      case WorldPanel.kitchen:
+        return KitchenPanel(view: view, controller: controller);
       case WorldPanel.party:
         return PartyPanel(view: view, controller: controller);
       case WorldPanel.lostLoot:
@@ -1202,6 +1278,8 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
         return OfferingPanel(view: view, controller: controller);
       case WorldPanel.stash:
         return StashPanel(view: view, controller: controller);
+      case WorldPanel.homeRack:
+        return HomeRackPanel(controller: controller, profile: me.profile);
       case WorldPanel.map:
         return fullMapPanel(view, controller,
             strings: ref.strings,
@@ -1232,6 +1310,11 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
             view: view,
             controller: controller,
             initialTab: RunCharacterTab.inventory);
+      case WorldPanel.animals:
+        return AnimalPanel(
+            key: const ValueKey('panel-animals-root'),
+            view: view,
+            controller: controller);
       case WorldPanel.character:
         return CharacterPanel(
             key: const ValueKey('panel-character'),

@@ -37,6 +37,10 @@ escritorio, tienda, jefes e invocaciones.
   (`raftRoofCost`) y pintura (`raftPaintCost`, 4 colores). Comprar una pieza
   la prende; tocar una comprada la prende/apaga (la pintura es una sola a
   la vez). Se guarda en el perfil (`life.rd` compradas, `life.ro` puestas).
+  Pantalla (v0.49.33): grilla de INVENTARIO (`LifeItemGrid`), sin precio
+  debajo de la casilla; el precio (`₵`), si la tenés y si está puesta
+  van en la ficha del mouse y en el detalle. COMPRAR gris sin oro, con
+  el motivo en el tooltip.
 
 ## 2. Huerta cozy
 
@@ -44,12 +48,48 @@ escritorio, tienda, jefes e invocaciones.
   agua al regar (eventos), pájaros de día, grillos de noche y lluvia sobre
   los cultivos cuando llueve (`amb.rain`).
 - **Decoraciones** en EDITAR PUEBLO, como el faro (mismo flujo: elegir,
-  apoyar, mover, borrar): cerco, espantapájaros, maceta, caminito de piedra
-  y farolito. 1×1, no sólidas, en pasto o camino. Costo `decor<Id>Cost`.
+  apoyar, mover, borrar): cerco, espantapájaros, maceta y farolito. El
+  caminito de piedra pasó a ser un camino de Piedra de la herramienta
+  CAMINOS (town_editor.md § 4.6); los saves viejos se migran solos. 1×1, no sólidas, en pasto o camino. Costo `decor<Id>Cost`.
   Viajan en `town.dc` (`[[id, x, y], ...]`). Id estable `deco@x,y`.
 - **Espantapájaros:** +`scarecrowQualityBias` de sesgo de calidad en las
   parcelas a `scarecrowRadius` tiles o menos (no se acumula). Opcional y
   chico (pilar 4).
+
+### 2.1 Pararrayos (decoración magitec; protocolo Mundo 113)
+
+Un mástil de bronce con un cristal de eco: un resto magitec del pasado
+que todavía guarda la tormenta. Decoración nueva (`lightning_rod`), no un
+nivel del espantapájaros: el espantapájaros no tiene niveles y el
+pararrayos hace otra cosa (proteger, no sesgar la calidad).
+
+- **Dónde se consigue:** en EDITAR PUEBLO, categoría huerta, como las
+  demás decoraciones (mismo flujo: elegir, apoyar, mover, borrar). Precio
+  `decorLightningRodCost` (150 de oro). Pide nivel `lightningRodLevel`
+  (3) de Cultivo (`FarmingRules.level`); si no, la ficha queda gris con
+  `Pide Cultivo N`. `lightningRodBuyable` (1): 0 lo saca de la venta
+  (`No se vende todavía`) para una futura receta de taller.
+- **Qué hace:** con tormenta, el rayo que iba a caer en una parcela a
+  `lightningRodRadius` tiles o menos (5; distancia euclídea, como el
+  espantapájaros) de un pararrayos cae en el pararrayos más cercano
+  (empate: el primero puesto) y no hace daño: la parcela queda como
+  estaba. Varios pararrayos no se suman: alcanza con uno en el radio.
+  `CozyRules.lightningRodFor`.
+- **Lo dice explícitamente:** la ficha dice "Protege las parcelas de los
+  rayos en un radio de N tiles" (N = `lightningRodRadius`; en `main` no
+  hay markup `**…**`, va en texto plano). Al ponerlo o moverlo, y con el
+  cursor encima o elegido en EDITAR PUEBLO, los tiles que cubre se marcan
+  en verde como el área de un ayudante (`TownEditLayer.drawRodCoverage`).
+- **Al desviar:** el rayo se dibuja cayendo en la punta del pararrayos con
+  un anillo de chispas celestes, suena el trueno y cada par agrega en el
+  chat, en su idioma, "El pararrayos desvió un rayo: la parcela está a
+  salvo." (`ui.world.ctl.rod_redirect`).
+- **Red:** el evento `bolt` lleva `f: [x, y]` (la parcela a la que iba)
+  cuando lo desvió un pararrayos; `x, y` son entonces el pararrayos.
+  Protocolo Mundo 113.
+- **Arte:** `items.vida_decor_lightning_rod` (16×16) en
+  sprite_manifest.yaml, generado por
+  `tool/export_lightning_rod_sprite.dart`.
 
 ## 3. Recolectar manteniendo E
 
@@ -101,6 +141,43 @@ escritorio, tienda, jefes e invocaciones.
 - **Recetas de abono** (`kCompostRecipes`): cosechas → bolsas de abono.
   Se preparan desde el diario de Cultivo (PREPARAR). Se guardan en
   `life.farm.rc`.
+
+### 3.1 Hacha, semillas de árbol y árboles del pueblo (protocolo 111)
+
+- **Hacha:** una sola, se compra una vez en HERRAMIENTAS (`axeCost`) y
+  queda en el perfil (`farm.ax`). En un exterior, **R** la saca o la
+  guarda (cerca del agua R sigue siendo la pesca). Se guarda sola al
+  salir del exterior. Con el hacha en la mano, mantener E / clic tala en
+  vez de recolectar o buscar. Todo árbol o mata al alcance tiene cursor y
+  aviso: verde si se tala; naranja y con el motivo si no (árbol del
+  borde o flor del eco, protocolo 112).
+- **Qué se tala:** las matas y los **árboles sueltos**
+  (`BiomeLayout.looseTrees`): todos los que están dentro del marco del
+  mapa, también los bosquecillos, el claro de la flor del eco y los
+  huecos rellenos (protocolo 112; se ven iguales que los demás). Solo
+  el marco (2 tiles a los lados y arriba, 1 abajo:
+  `BiomeLayout.isFrame`) delimita el mundo: no se tala. La flor del
+  eco tampoco. La lista no cambia el azar ni el plano: los
+  índices de matas y piedras guardados siguen valiendo.
+- **Host:** `cozy` con `op: chop` y el tile. Valida el hacha, el alcance
+  y que siga en pie. Lo talado queda en `TownState.felled` (JSON `fl`:
+  bioma → base64, un bit por tile), compartido por todos y **no vuelve a
+  crecer**. El estado de la sala solo manda el bioma del grupo; el
+  guardado, todos. Cambiar la versión del plano lo borra (§ 7 de
+  biome_exploration.md). Una mata talada conserva su índice, pero no se
+  recolecta ni vuelve.
+- **Semillas:** un árbol da `treeSeedPerTree` semillas del árbol de su
+  bioma; una mata, una con `bushTreeSeedChance`. Caen como botín con
+  imán (`tseed:<bioma>`) y van a `farm.ts`. Cada tala da `chopXp` de
+  Cultivo. Tarda `chopSec`.
+- **Árboles del pueblo:** EDITAR PUEBLO → filtro ÁRBOLES, uno por bioma
+  (`tree_<bioma>` en `kFarmDecos`), dibujado con la vegetación de ese
+  bioma. Cuesta 1 semilla, no oro; borrarlo la devuelve a quien lo borra.
+  Es sólido: solo en pasto libre (nunca en caminos ni frente a una
+  puerta) y nunca sobre un jugador. Crece al instante.
+- Tampoco se puede poner o mover una construcción o un lugar si tapa
+  un árbol (edificio, cartel, cofre o frente de puerta):
+  hay que moverlo o sacarlo primero.
 
 ## 4. Diarios de oficio (DIARIO [J] → pestaña OFICIOS)
 

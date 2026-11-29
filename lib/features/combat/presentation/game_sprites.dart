@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flame/components.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/procedural/chest_sprites.dart';
 import '../../../core/procedural/item_icons.dart';
 import '../../../core/procedural/vegetation_atlas.dart';
 import 'sprite_catalog.dart';
@@ -97,6 +98,14 @@ class GameSprites {
             if (b != null) {
               ItemIconImages.putLayer(e.key, b.buffer.asUint8List());
             }
+          }),
+    ]);
+    // The one chest sprite (loot.md § 23): every chest of the game.
+    await Future.wait([
+      for (final e in catalog.entries)
+        if (e.section == 'items' && ChestSprites.ids.contains(e.key))
+          catalog.image(e).then((img) {
+            if (img != null) ChestSprites.put(e.key, img);
           }),
     ]);
     // Procedural trees and bushes (procedural_vegetation.md § 4): cached

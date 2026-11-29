@@ -11,9 +11,6 @@ import 'tile_painter.dart';
 /// Muted palette for the town dressing: worn wood, cold stone, faded
 /// cloth, warm but low lantern light (renown_town_growth.md § 5.2, § 6.4).
 abstract final class DressingPalette {
-  static const gravel = Color(0xFF8C8578);
-  static const gravelDark = Color(0xFF6B655B);
-  static const cobble = Color(0xFF7A7670);
   static const cobbleEdge = Color(0xFF55524D);
   static const plaza = Color(0xFF8E8A82);
   static const wood = Color(0xFF6B4A32);
@@ -81,35 +78,6 @@ class TownDressingLayer {
   }
 
   void _paintGround(Canvas c, GameMap map, TownDressing d, (int, int) o) {
-    final x1 = math.min(map.width, o.$1 + 26), y1 = math.min(map.height, o.$2 + 14);
-    // Path material (§ 5.2): dirt is the base tile; gravel and cobble on top.
-    if (d.tier.path != PathMaterial.dirt) {
-      for (var y = math.max(0, o.$2); y < y1; y++) {
-        for (var x = math.max(0, o.$1); x < x1; x++) {
-          if (map.tileAt(x, y) != Tile.path) continue;
-          final px = x * ts, py = y * ts, h = _hash(x, y);
-          if (d.tier.path == PathMaterial.gravel) {
-            for (var k = 0; k < 6; k++) {
-              final v = (h >> (k * 4)) & 0xff;
-              _r(c, k.isEven ? DressingPalette.gravel : DressingPalette.gravelDark,
-                  px + (v % 14) + 1, py + ((v >> 3) % 14) + 1, 2, 1);
-            }
-          } else {
-            _r(c, DressingPalette.cobbleEdge, px, py, ts, ts);
-            final shift = y.isEven ? 0.0 : 4.0;
-            for (var r = 0; r < 2; r++) {
-              for (var k = -1; k < 2; k++) {
-                final sx = px + k * 8 + shift + (r.isOdd ? 4 : 0);
-                final l = math.max(px, sx + 1), rr = math.min(px + ts, sx + 8);
-                if (rr > l) {
-                  _r(c, DressingPalette.cobble, l, py + r * 8 + 1, rr - l, 6);
-                }
-              }
-            }
-          }
-        }
-      }
-    }
     for (final (x, y) in layout.plaza) {
       final px = x * ts, py = y * ts;
       if (map.tileAt(x, y) == Tile.fountain) continue;
