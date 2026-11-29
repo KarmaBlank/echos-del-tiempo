@@ -231,7 +231,6 @@ void main() {
     }
     await h.frames(2);
     expect(moved, isTrue);
-    await _shot(tester, 'mover_reroute');
     h.c.editBack();
 
     // A grown town (Aldea): stone and dirt hand paths beside the auto

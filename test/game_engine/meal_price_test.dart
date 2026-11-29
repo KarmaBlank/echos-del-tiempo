@@ -8,6 +8,7 @@ import 'package:echos_del_tiempo/game_engine/rules/cooking_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/farming_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/fishing_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/life_give_rules.dart';
+import 'package:echos_del_tiempo/game_engine/rules/life_tree_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/meal_price_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/stall_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -67,6 +68,28 @@ void main() {
         expect(kSmithMaterials.containsKey(id), isFalse);
         expect(kFertilizers.containsKey(id), isFalse);
         expect(kMeals.containsKey(id), isFalse);
+      }
+    }
+  });
+
+  test('the farm tree bonus counts once, on each crop', () {
+    final base = newProfile('Ana', 'guerrero');
+    final p = base.copyWith(
+        life: base.life.copyWith(
+            farm: base.life.farm.copyWith(tree: [
+      for (final n in kLifeTrees[LifeSkillKind.cultivo]!)
+        if (n.effects.containsKey(LifeFx.sell)) n.id
+    ])));
+    expect(LifeTreeRules.farm(p, LifeFx.sell), greaterThan(0));
+    for (final m in kMeals.values) {
+      for (final q in CropQuality.values) {
+        if (m.goods.isNotEmpty && q == CropQuality.legendario) continue;
+        for (final s in Season.values) {
+          final v = loose(p, m, q, s);
+          final price = MealPriceRules.unit(p, m, q, s);
+          expect(price, inInclusiveRange(v, v * 1.15 + 1e-6),
+              reason: '${m.id} $q $s');
+        }
       }
     }
   });

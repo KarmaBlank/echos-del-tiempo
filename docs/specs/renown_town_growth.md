@@ -152,7 +152,8 @@ jugable ni es sólida; va sobre pasto, nunca sobre camino.
   evento de hoy (§ 6.4). `layout(map, dressing)` elige los lugares en el
   rectángulo del pueblo base (26 × 14 desde `townOrigin`): faroles en
   pasto junto a las puertas de los lugares, repartidos (pintar caminos no
-  los mueve); cercas en el borde (con huecos junto
+  los mueve); cercas en el borde (con huecos frente
+  a la fuente por los cuatro lados y junto
   a los caminos); estandartes junto a los caminos que salen o, si
   no hay, a la salida sur; pozo y tablón
   lo más cerca posible de la fuente; techos sobre cada grupo de tiles de

@@ -60,11 +60,6 @@ Future<void> _maybeWrite(ui.Image img, String name) async {
     ..writeAsBytesSync(png!.buffer.asUint8List());
 }
 
-Future<int> _pixel(ui.Image img, int x, int y) async {
-  final b = (await img.toByteData())!;
-  return b.getUint32((y * img.width + x) * 4);
-}
-
 void main() {
   final map = dressingTestMap();
 

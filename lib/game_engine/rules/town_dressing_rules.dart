@@ -172,9 +172,9 @@ abstract final class TownDressingRules {
       final cand = <(int, int)>[
         ...doors,
         if (doors.isEmpty)
-         for (var y = y0; y < y1; y++)
-          for (var x = x0; x < x1; x++)
-            if (free(x, y) && nearPath(x, y)) (x, y)
+          for (var y = y0; y < y1; y++)
+            for (var x = x0; x < x1; x++)
+              if (free(x, y) && nearPath(x, y)) (x, y)
       ];
       if (cand.isNotEmpty) {
         final n = d.tier.lampPosts.clamp(0, cand.length);
@@ -186,17 +186,22 @@ abstract final class TownDressingRules {
       }
     }
 
-    // Fences: the grass border of the town rectangle, every other tile
-    // left open next to paths (gaps for the roads out).
+    // Fences: the grass border of the town rectangle, left open in front
+    // of the fountain on every side and next to painted paths.
+    bool wayOut(int x, int y) =>
+        (x >= mid.$1 - 1 && x <= mid.$1 + 2) ||
+        (y >= mid.$2 - 1 && y <= mid.$2 + 2);
     final fences = <(int, int)>[];
     if (d.tier.fences) {
       for (var x = x0; x < x1; x++) {
         for (final y in [y0, y1 - 1]) {
+          if (wayOut(x, mid.$2 - 2)) continue;
           if (free(x, y) && !nearPath(x, y)) fences.add((x, y));
         }
       }
       for (var y = y0 + 1; y < y1 - 1; y++) {
         for (final x in [x0, x1 - 1]) {
+          if (wayOut(mid.$1 - 2, y)) continue;
           if (free(x, y) && !nearPath(x, y)) fences.add((x, y));
         }
       }
@@ -205,15 +210,16 @@ abstract final class TownDressingRules {
 
     // Entrance banners: next to the path tiles on the town border.
     final banners = <(int, int)>[];
+    bool edge(int x, int y) =>
+        x == x0 || y == y0 || x == x1 - 1 || y == y1 - 1;
     if (d.tier.banners > 0) {
       for (var y = y0; y < y1 && banners.length < d.tier.banners; y++) {
         for (var x = x0; x < x1 && banners.length < d.tier.banners; x++) {
-          final edge = x == x0 || y == y0 || x == x1 - 1 || y == y1 - 1;
-          if (!edge || at(x, y) != Tile.path) continue;
+          if (!edge(x, y) || at(x, y) != Tile.path) continue;
           for (final o in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
             if (banners.length >= d.tier.banners) break;
             final q = (x + o.$1, y + o.$2);
-            if (free(q.$1, q.$2)) {
+            if (edge(q.$1, q.$2) && free(q.$1, q.$2)) {
               banners.add(q);
               used.add(q);
             }
