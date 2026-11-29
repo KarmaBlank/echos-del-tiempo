@@ -24,6 +24,9 @@ enum MapTerrain {
 /// forma ayuda: ★ el jefe, cofres de oro más grandes, íconos del loot).
 enum MapMark {
   me,
+
+  /// A rumor (world_events.md § 3.6.1).
+  rumor,
   ally,
   stairs,
   boss,

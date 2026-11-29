@@ -59,6 +59,7 @@ import '../../../game_engine/rules/biome_fisher_rules.dart';
 import '../../../game_engine/models/custom_npc.dart';
 import '../../../game_engine/rules/custom_npc_rules.dart';
 import '../../../game_engine/rules/npc_camp_rules.dart';
+import '../../../game_engine/rules/rumor_rules.dart';
 import '../../../game_engine/rules/town_rules.dart';
 import '../../../game_engine/rules/tree_rules.dart';
 import '../../../game_engine/rules/quest_track_rules.dart';
@@ -1865,6 +1866,62 @@ class SessionController extends StateNotifier<SessionView?> {
     stopFishing();
     return _apply(ProposeTourneyAction(id));
   }
+
+  // ---------------- rumor marks (world_events.md § 3.6.1) ----------------
+
+  (WorldEventsState, Object, List<RumorFind>)? _rumorMemo;
+
+  /// Finds in the mines the rumors I heard point at (memoized: it reads
+  /// mine levels).
+  List<RumorFind> get rumorFinds {
+    final s = _s;
+    if (s == null ||
+        s.mode != SessionMode.lobby ||
+        s.town.events.finds.isEmpty) {
+      return const [];
+    }
+    final ev = s.town.events, mines = s.town.mines;
+    final hit = _rumorMemo;
+    if (hit != null && identical(hit.$1, ev) && identical(hit.$2, mines)) {
+      return hit.$3;
+    }
+    final out = RumorRules.finds(s.town, localId, s.worldId);
+    _rumorMemo = (ev, mines, out);
+    return out;
+  }
+
+  /// Mine mouths of this exterior with a find: tile → mine level (0 = the
+  /// first one).
+  Map<(int, int), int> get rumorMouths {
+    final lay = biomeLayout(_s?.place);
+    if (lay == null) return const {};
+    final mouths = MiningRules.entrances(lay);
+    return {
+      for (final f in rumorFinds)
+        if (MiningRules.parse(f.place) case (final b, final i, final l)?
+            when b == lay.id)
+          mouths[i]: l
+    };
+  }
+
+  /// Every rumor tile of this exterior: mine mouths and told rifts.
+  Set<(int, int)> get rumorSpots {
+    final lay = biomeLayout(_s?.place);
+    if (lay == null) return const {};
+    return {
+      ...rumorMouths.keys,
+      for (final (x, y) in RumorRules.rifts(town, localId, lay.id))
+        ((x / 16).floor(), (y / 16).floor()),
+    };
+  }
+
+  /// Tiles marked in the current mine level: the finds, or the way there.
+  Set<(int, int)> get rumorGuides => !inMine
+      ? const {}
+      : {
+          for (final f in rumorFinds)
+            if (RumorRules.guide(f, _s?.place, _s?.worldId) case final t?) t
+        };
 
   /// Gift or rumor [i] of the event NPC [uid] (world_events.md § 3.6;
   /// the host checks and keeps it once per player).

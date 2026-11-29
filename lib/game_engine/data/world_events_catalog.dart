@@ -17,11 +17,12 @@ final _trade = EventNpcAction(EventActionKind.trade,
     line: _t('Mirá lo que traje.', 'Have a look at what I brought.',
         '看看我带来了什么。'));
 
-EventNpcAction _rumor(String target, LocalizedText line) =>
+EventNpcAction _rumor(String target, LocalizedText line, [int find = 0]) =>
     EventNpcAction(EventActionKind.rumor,
         label: _t('¿Algún rumor?', 'Any rumors?', '有什么传闻吗？'),
         line: line,
-        target: target);
+        target: target,
+        params: {if (find > 0) 'find': find});
 
 final WorldEventsConfig kWorldEventsDefaults = WorldEventsConfig(
   interval: 5,
@@ -86,7 +87,8 @@ final WorldEventsConfig kWorldEventsDefaults = WorldEventsConfig(
             'cavernas',
             _t('En mis páginas, las Cavernas guardan una veta que nadie encontró todavía. Te la marco.',
                 'In my pages, the Caverns hold a vein no one has found yet. I marked it.',
-                '在我的书页里，洞窟藏着一条还没人发现的矿脉。我替你标出来了。')),
+                '在我的书页里，洞窟藏着一条还没人发现的矿脉。我替你标出来了。'),
+            2),
       ],
       weight: 2,
       duration: 2,
@@ -329,7 +331,8 @@ final WorldEventsConfig kWorldEventsDefaults = WorldEventsConfig(
             'ruinas',
             _t('En la mina de las Ruinas hay una reliquia magitec enterrada. Te la marco.',
                 'There is a magitec relic buried in the Ruins mine. I marked it.',
-                '遗迹的矿坑里埋着一件魔导遗物。我替你标出来了。')),
+                '遗迹的矿坑里埋着一件魔导遗物。我替你标出来了。'),
+            1),
       ],
 
       weight: 2,

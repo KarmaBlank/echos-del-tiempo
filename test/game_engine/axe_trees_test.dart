@@ -4,7 +4,6 @@ import 'package:echos_del_tiempo/game_engine/models/farm_skills.dart';
 import 'package:echos_del_tiempo/game_engine/models/game_map.dart';
 import 'package:echos_del_tiempo/game_engine/models/session_action.dart';
 import 'package:echos_del_tiempo/game_engine/models/world_save.dart';
-import 'package:echos_del_tiempo/game_engine/rules/biome_regions.dart';
 import 'package:echos_del_tiempo/game_engine/rules/cozy_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/goods_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/map_generator.dart';

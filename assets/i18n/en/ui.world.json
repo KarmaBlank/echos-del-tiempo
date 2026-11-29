@@ -33,6 +33,8 @@
   "ui.world.map.legend.enemy": "Enemies",
   "ui.world.map.legend.portal": "Dungeon portal",
   "ui.world.map.legend.echo": "Echo portal",
+  "ui.world.map.legend.rumor": "Rumor",
+  "ui.world.rumor.level": "LEVEL {n}",
   "ui.world.map.legend.mine": "Mine",
   "ui.world.map.legend.dock": "Dock",
   "ui.world.map.legend.resident": "Resident",

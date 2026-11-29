@@ -1151,7 +1151,11 @@ OverworldOverlay? overworldOverlayFor(
   return OverworldOverlay(
     known: MapDiscoveryRules.known(town, lay),
     cacheKey: (lay.id, lay.seed, town.discovery[lay.id] ?? ''),
-    marks: MapDiscoveryRules.marks(lay),
+    marks: [
+      ...MapDiscoveryRules.marks(lay),
+      for (final (x, y) in controller.rumorSpots)
+        OverworldMark(OverworldMarkKind.rumor, x, y),
+    ],
     entranceOpen: _entranceOpen(view, controller),
     waystoneActive: controller.waystoneActive,
   );

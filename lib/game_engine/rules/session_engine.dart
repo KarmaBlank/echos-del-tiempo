@@ -105,6 +105,7 @@ import '../data/smithing_catalog.dart';
 import 'sky_rules.dart';
 import 'town_plan.dart';
 import 'tree_rules.dart';
+import 'rumor_rules.dart';
 import 'town_rules.dart';
 import 'biome_rules.dart';
 import 'map_discovery_rules.dart';
@@ -2020,11 +2021,20 @@ class _Op {
         if (prof == null) return false;
         _profileChange(p, prof);
       case EventActionKind.rumor:
-        break;
+        // A find in the biome's mines: one for everyone (§ 3.6.1).
+        final key = WorldEventsState.doneKey(uid, i);
+        if (act.param('find') > 0 && !ev.finds.containsKey(key)) {
+          final r = RumorRules.pick(s.town, act, uid, s.worldId);
+          if (r == null) return false;
+          s.town = r.$2.copyWith(
+              events: ev.copyWith(
+                  finds: {...ev.finds, key: RumorRules.encode(r.$1)}));
+        }
       case EventActionKind.duel || EventActionKind.trade:
         return false;
     }
-    s.town = s.town.copyWith(events: ev.markDone(uid, i, p.id));
+    s.town =
+        s.town.copyWith(events: s.town.events.markDone(uid, i, p.id));
     return true;
   }
 

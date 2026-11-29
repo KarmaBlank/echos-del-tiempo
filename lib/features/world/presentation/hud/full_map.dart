@@ -145,6 +145,7 @@ class FullMap extends StatefulWidget {
       [
         ('ui.world.map.legend.portal', MapMark.goal, true),
         ('ui.world.map.legend.echo', MapMark.echo, true),
+        ('ui.world.map.legend.rumor', MapMark.rumor, true),
       ]
     ),
     (
@@ -253,6 +254,7 @@ class FullMap extends StatefulWidget {
         OverworldMarkKind.mine => MapMark.mine,
         OverworldMarkKind.dock => MapMark.dock,
         OverworldMarkKind.resident => MapMark.resident,
+        OverworldMarkKind.rumor => MapMark.rumor,
       };
 
   /// Every label key of the legend of [mode].

@@ -1393,6 +1393,16 @@ class MapGame extends Game {
       // World event actors (world_events.md § 3): visitors, wanderers,
       // caravans and echo rift portals, for their days.
       _drawWorldEvents(c, s, map.place ?? kPueblo, t);
+      // Rumors I heard (world_events.md § 3.6.1): over the mine's mouth,
+      // and inside over the find or the way there.
+      for (final MapEntry(key: (rx, ry), value: lv)
+          in controller.rumorMouths.entries) {
+        _overhead(c, controller.strings.t('ui.world.rumor.level', {'n': lv + 1}),
+            NpcMark.news, (rx + 0.5) * ts, ry * ts - 10);
+      }
+      for (final (rx, ry) in controller.rumorGuides) {
+        _overhead(c, '', NpcMark.news, (rx + 0.5) * ts, ry * ts);
+      }
       // NPC hechos con datos (npc_editor.md § 6): quietos, con su nombre.
       for (final n in controller.customNpcsHere) {
         final im = sprites.lifeIcon(n.def.sprite, 'herramienta');

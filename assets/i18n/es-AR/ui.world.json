@@ -33,6 +33,8 @@
   "ui.world.map.legend.enemy": "Enemigos",
   "ui.world.map.legend.portal": "Portal de mazmorra",
   "ui.world.map.legend.echo": "Portal de Eco",
+  "ui.world.map.legend.rumor": "Rumor",
+  "ui.world.rumor.level": "NIVEL {n}",
   "ui.world.map.legend.mine": "Mina",
   "ui.world.map.legend.dock": "Muelle",
   "ui.world.map.legend.resident": "Habitante",

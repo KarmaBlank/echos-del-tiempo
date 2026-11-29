@@ -189,6 +189,24 @@ sigue con su panel y ENTRAR.
   duelo usa `cleared`. Lo hecho se ve atenuado con "(hecho)".
   `EventNpcActAction(uid, índice)` (`wevAct`): el anfitrión valida
   lobby, lugar, frente al NPC y que no lo haya hecho.
+- **A qué apunta un rumor (§ 3.6.1, protocolo 111):** `params.find`
+  dice qué hay en las minas del bioma `target`: 1 = reliquia magitec,
+  2 = veta. Al escucharlo, el anfitrión elige (`RumorRules.pick`) el
+  nivel más alto que todavía tenga una, siempre igual para ese evento, y
+  guarda `<nivel>#<tile>` en `WorldEventsState.finds` (JSON `fd`), el
+  mismo para todos los que lo escuchen. Si ya no queda ninguna reliquia,
+  entierra una en el lugar de una veta sin picar (`grown`); al abrirla se
+  quita, así que no se abre dos veces. Si no hay nada para marcar, la
+  acción se rechaza. Solo quien lo escuchó ve las marcas, mientras dure
+  el evento y siga ahí:
+  - Mapa y minimapa del bioma: la boca de la mina, o la grieta de un
+    rumor `rift`, con marco dorado y "!", **también con niebla**. No
+    descubre el mapa. La leyenda la muestra solo si hay una.
+  - En el exterior: "!" y "NIVEL n" sobre esa boca.
+  - Dentro de esa mina: "!" sobre lo buscado; en otro nivel, sobre el
+    pozo o la subida que acerca.
+  - Los rumores escuchados antes del protocolo 111 no tienen lugar
+    guardado y solo conservan la insignia RUMOR.
 - **Marca:** "!" sobre el NPC (mismo `NpcMark` y lugar que los
   habitantes) mientras le quede un regalo, rumor o duelo por hacer
   (`WorldEventRules.mark`). Comerciar no cuenta.

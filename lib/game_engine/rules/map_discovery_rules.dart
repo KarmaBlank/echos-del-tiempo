@@ -20,6 +20,9 @@ enum OverworldMarkKind {
   mine,
   dock,
   resident,
+
+  /// A rumor the player heard (world_events.md § 3.6.1): always drawn.
+  rumor,
 }
 
 /// One mark of the overworld map, in tiles.
@@ -36,7 +39,9 @@ class OverworldMark {
 
   /// Story goal (mandatory) vs optional content.
   bool get goal =>
-      kind == OverworldMarkKind.portal || kind == OverworldMarkKind.echo;
+      kind == OverworldMarkKind.portal ||
+      kind == OverworldMarkKind.echo ||
+      kind == OverworldMarkKind.rumor;
 }
 
 /// Overworld discovery (biome_exploration.md § 11.4): the region is split

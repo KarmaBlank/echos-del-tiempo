@@ -33,6 +33,8 @@
   "ui.world.map.legend.enemy": "",
   "ui.world.map.legend.portal": "地牢传送门",
   "ui.world.map.legend.echo": "回响传送门",
+  "ui.world.map.legend.rumor": "传闻",
+  "ui.world.rumor.level": "第{n}层",
   "ui.world.map.legend.mine": "矿洞",
   "ui.world.map.legend.dock": "码头",
   "ui.world.map.legend.resident": "居民",

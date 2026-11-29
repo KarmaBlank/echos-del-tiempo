@@ -273,7 +273,8 @@ import '../../game_engine/serialization/session_json.dart';
 /// the miner's id in `n`, no longer its index.
 /// 111: axe (cozy_life.md § 3.1): `cozy` ops `chop` / `buyAxe`, town `fl`
 /// (felled tiles change collisions), solid `tree_<biome>` decorations,
-/// `tseed` goods and profile `farm.ax` / `farm.ts`.
+/// `tseed` goods and profile `farm.ax` / `farm.ts`. Events `fd`: what
+/// each heard rumor points at (world_events.md § 3.6.1).
 const kProtocolVersion = 111;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en
