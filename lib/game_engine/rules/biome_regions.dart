@@ -107,6 +107,10 @@ class BiomeLayout {
   static const frontW = 60, frontH = 34;
   static const frontX = (width - frontW) ~/ 2, frontY = height - frontH;
 
+  /// Tiles kept free of bushes at each side of a door and in front of
+  /// it (biome_regions.md § 2.5).
+  static const doorClearX = 4, doorClearY = 3;
+
   /// Generator version (biome_exploration.md § 7): worlds saved with
   /// another one drop their layout-indexed state on load.
   static const version = 4;

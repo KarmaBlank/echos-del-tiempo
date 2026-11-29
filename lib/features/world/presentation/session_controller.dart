@@ -2371,7 +2371,15 @@ class SessionController extends StateNotifier<SessionView?> {
   int get boostLeft => math.max(
       0, ((boostUntilMs - mineClock.elapsedMilliseconds) / 1000).ceil());
 
-  /// Hire / dismiss a miner on this level (needs its station).
+  /// This player's miners in the whole world (§ 1.7).
+  int get myMiners =>
+      MineWorkRules.owned(town.mines, _me);
+
+  /// Miners of the panel, this level's first (`MineWorkRules.crew`).
+  List<(String, MinerState)> get minerCrew => MineWorkRules.crew(
+      town.mines, _s?.place ?? '', _me);
+
+  /// Hire a miner at this level's station / dismiss one of yours.
   bool hireMiner() => _apply(const MineAction(MineOp.hire));
 
   /// The miner with the weakest pick that can still improve, or `null`.
@@ -2389,13 +2397,13 @@ class SessionController extends StateNotifier<SessionView?> {
   bool upgradeMiner() {
     final k = _minerToUpgrade;
     if (k == null) return false;
-    return _apply(MineAction(MineOp.upgrade, n: k));
+    return upgradeMinerById(mineState.miners[k].id);
   }
   bool fireMiner() => _apply(const MineAction(MineOp.fire));
 
-  /// Raise the pick of miner [k] of this level by one tier (§ 1.7; the
-  /// host validates gold and ingots).
-  bool upgradeMinerAt(int k) => _apply(MineAction(MineOp.upgrade, n: k));
+  /// Raise the pick of the miner [id] by one tier, whatever level it is
+  /// on by now (§ 1.7; the host validates gold and ingots).
+  bool upgradeMinerById(int id) => _apply(MineAction(MineOp.upgrade, n: id));
 
   /// Miner selected when the miners panel opens (G next to a miner).
   int minerPanelFocus = 0;
@@ -2443,7 +2451,7 @@ class SessionController extends StateNotifier<SessionView?> {
     if (c == MineTile.lore) return strings.t('ui.world.mine.prompt_lore');
     if (nearMineStation) {
       final base = '${strings.t('ui.world.mine.prompt_open_miners')} · ${strings.t('ui.world.mine.prompt_miners', {
-        'n': mineState.miners.length,
+        'n': myMiners,
         'max': MiningRules.t.i('minerMax'),
         'gold': MiningRules.t.i('minerCost'),
       })}';
@@ -4109,14 +4117,12 @@ class SessionController extends StateNotifier<SessionView?> {
         ..reset()
         ..step = TownEditStep.placing
         ..placeDef = defId
-        ..ghost = ghost
-        // Elegir una pieza cierra la ventana: el mapa queda libre.
-        ..buildOpen = false;
+        ..ghost = ghost;
     }
     _emit();
   }
 
-  /// Abre o cierra la ventana CONSTRUIR (town_editor.md § 1.2); sin
+  /// Abre o cierra el panel CONSTRUIR (town_editor.md § 1.2); sin
   /// [open], la alterna.
   void setBuildOpen([bool? open]) {
     final e = _edit;
@@ -5322,8 +5328,10 @@ class SessionController extends StateNotifier<SessionView?> {
     // Edición del pueblo: Esc vuelve un paso o sale; el resto no juega.
     if (editingTown) {
       if (key == LogicalKeyboardKey.escape) {
-        // Esc cierra primero la ventana CONSTRUIR (town_editor.md § 1.2).
-        if (_edit?.buildShown ?? false) {
+        // Esc suelta primero la pieza o cierra el menú; después cierra el
+        // panel CONSTRUIR y al final sale (town_editor.md § 1.1).
+        final e = _edit!;
+        if (e.step == TownEditStep.browse && e.buildShown) {
           setBuildOpen(false);
         } else {
           editBack();
@@ -6249,6 +6257,12 @@ class SessionController extends StateNotifier<SessionView?> {
           if (d == null) continue;
           final r = StashRules.recover(next, d, box: a.box);
           next = r.stash;
+          final st = d.stack;
+          if (st != null && r.boxed > 0 && r.boxed < d.count) {
+            notes.add('${d.count - r.boxed} ${st.label} se guardó en el '
+                'alijo y ${r.boxed} en Objetos sin recoger');
+            continue;
+          }
           notes.add('${_recoverName(d)} se guardó '
               '${r.toBox ? 'en Objetos sin recoger' : 'en el alijo'}');
         }

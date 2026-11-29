@@ -46,6 +46,7 @@ void main() {
         profile:
             PlayerProfile(name: 'Ana', classId: 'guerrero', credits: 60000));
     expect(h.c.enterTownEdit(), isTrue);
+    h.c.setBuildOpen(true);
     await h.frames(3);
     return h;
   }

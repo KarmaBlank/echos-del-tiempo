@@ -13,6 +13,7 @@ import '../../../../game_engine/rules/resident_rules.dart';
 import '../../../../game_engine/rules/town_rules.dart';
 import '../session_controller.dart';
 import 'fishing_widgets.dart' show fishRarityColor;
+import 'item_source_text.dart' show itemCostGrid;
 import 'life_icon.dart';
 import 'life_item_grid.dart';
 import 'town_build_palette.dart';
@@ -35,11 +36,14 @@ class TownEditOverlay extends StatelessWidget {
   /// Ancho de la columna de la derecha para una pantalla de [w] px.
   static double sideWidth(double w) => (w * 0.3).clamp(240.0, 320.0);
 
+  /// Ancho del panel CONSTRUIR, a la izquierda, en una pantalla de [w] px.
+  static double dockWidth(double w) => (w * 0.3).clamp(340.0, 440.0);
+
   /// Hay algo en la columna de la derecha (menú o info).
   static bool sideOpen(SessionController c) {
     final e = c.townEdit;
-    // La ventana CONSTRUIR va centrada y el botón del borde es chico:
-    // mirando o poniendo, el mapa queda libre salvo el panel de info.
+    // CONSTRUIR va a la izquierda: mirando o poniendo, la derecha queda
+    // libre salvo el panel de info.
     if (e == null) return false;
     return switch (e.step) {
       TownEditStep.browse => e.hoverBuild != null,
@@ -54,7 +58,7 @@ class TownEditOverlay extends StatelessWidget {
     final e = c.townEdit;
     if (e == null) return const SizedBox.shrink();
     final s = worldStrings(context);
-    final menu = _menu(s, c, e);
+    final menu = _menu(context, s, c, e);
     final info = _info(s, c, e);
     // Barra de arriba a todo el ancho y, debajo a la derecha, una sola
     // columna: el menú del paso y el panel de info de lo que está bajo
@@ -105,32 +109,6 @@ class TownEditOverlay extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        // Botón fijo arriba: lo de abajo (menú, info)
-                        // nunca lo corre ni lo tapa.
-                        if (e.buildAvailable && !e.buildOpen) ...[
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: DsButton(
-                                switch (c.townEdit?.placeDef) {
-                                  final id? when
-                                      e.step == TownEditStep.placing =>
-                                    s.t('ui.town.edit.build_toggle_piece', {
-                                      'name': TownBuildPalette.pieces(s, c)
-                                              .where((p) => p.id == id)
-                                              .firstOrNull
-                                              ?.name ??
-                                          id
-                                    }),
-                                  _ => s.t('ui.town.edit.build_toggle'),
-                                },
-                                key: const ValueKey('town-build-toggle'),
-                                size: DsButtonSize.compact,
-                                kind: DsButtonKind.primary,
-                                onPressed: () => c.setBuildOpen(true)),
-                          ),
-                          if (menu != null || info != null)
-                            SizedBox(height: DsSpace.xs),
-                        ],
                         Flexible(
                           child: SingleChildScrollView(
                             child: Column(
@@ -160,38 +138,47 @@ class TownEditOverlay extends StatelessWidget {
                 ),
               ),
             ),
-            // Ventana CONSTRUIR centrada (town_editor.md § 1.2): un clic
-            // afuera o Esc la cierra.
-            if (e.buildShown) ...[
-              Positioned.fill(
-                child: GestureDetector(
-                  key: const ValueKey('town-build-barrier'),
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => c.setBuildOpen(false),
-                  child: ColoredBox(
-                      color: DsColors.background.withValues(alpha: 0.4)),
+            // CONSTRUIR pegado a la izquierda, sin tapar el resto del
+            // mapa (town_editor.md § 1.2).
+            if (e.buildShown)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  key: const ValueKey('town-build-window'),
+                  width: dockWidth(box.maxWidth),
+                  margin: EdgeInsets.all(DsSpace.sm),
+                  decoration: BoxDecoration(
+                    color: DsColors.background,
+                    border: Border.all(color: DsColors.border, width: 2),
+                  ),
+                  padding: EdgeInsets.all(DsSpace.sm),
+                  child: TownBuildPalette(
+                      controller: c, onClose: () => c.setBuildOpen(false)),
+                ),
+              )
+            else if (e.buildAvailable)
+              Align(
+                alignment: Alignment.topLeft,
+                child: Padding(
+                  padding: EdgeInsets.all(DsSpace.sm),
+                  child: DsButton(
+                      switch (e.placeDef) {
+                        final id? when e.step == TownEditStep.placing =>
+                          s.t('ui.town.edit.build_toggle_piece', {
+                            'name': TownBuildPalette.pieces(s, c)
+                                    .where((p) => p.id == id)
+                                    .firstOrNull
+                                    ?.name ??
+                                id
+                          }),
+                        _ => s.t('ui.town.edit.build_toggle'),
+                      },
+                      key: const ValueKey('town-build-toggle'),
+                      size: DsButtonSize.compact,
+                      kind: DsButtonKind.primary,
+                      onPressed: () => c.setBuildOpen(true)),
                 ),
               ),
-              Center(
-                child: LayoutBuilder(builder: (context, area) {
-                  final size = TownBuildPalette.windowSize(
-                      Size(area.maxWidth, area.maxHeight));
-                  return Container(
-                    key: const ValueKey('town-build-window'),
-                    width: size.width,
-                    height: size.height,
-                    decoration: BoxDecoration(
-                      color: DsColors.background,
-                      border: Border.all(color: DsColors.border, width: 2),
-                    ),
-                    padding: EdgeInsets.all(DsSpace.md),
-                    child: TownBuildPalette(
-                        controller: c,
-                        onClose: () => c.setBuildOpen(false)),
-                  );
-                }),
-              ),
-            ],
           ]),
         ),
       ]);
@@ -301,7 +288,42 @@ class TownEditOverlay extends StatelessWidget {
         _ => s.t('ui.town.edit.hint_browse'),
       };
 
-  Widget? _menu(Strings s, SessionController c, TownEdit e) {
+  /// Cost and SUBIR NIVEL of [npc]'s house: the same action and rules as
+  /// the resident's CASA card (overworld_biomes.md § 10.4).
+  List<Widget> _houseUpgrade(BuildContext context, String npc) {
+    final s = worldStrings(context);
+    final c = controller;
+    final p = c.view?.me?.profile;
+    final n = biomeNpc(npc);
+    final h = c.town.houseOf(npc);
+    if (p == null || n == null || h == null) return const [];
+    if (h.level >= ResidentRules.t.i('resMaxHouse')) {
+      return [Text(s.t('ui.town.edit.house_max'), style: DsText.detail())];
+    }
+    final cost = ResidentRules.investCost(n, h.level + 1);
+    final why = ResidentRules.cannotInvest(p, c.town, npc);
+    return [
+      SizedBox(height: DsSpace.xs),
+      DsGold(cost.cost.gold,
+          style: DsText.body(p.credits >= cost.cost.gold
+              ? DsColors.reward
+              : DsColors.danger)),
+      SizedBox(height: DsSpace.xs),
+      itemCostGrid(context, p, {...cost.cost.mats, cost.loot: cost.lootN},
+          key: ValueKey('town-edit-house-cost-$npc')),
+      SizedBox(height: DsSpace.xs),
+      DsButton(s.t('ui.town.npc.invest'),
+          key: ValueKey('town-edit-house-up-$npc'),
+          size: DsButtonSize.compact,
+          kind: DsButtonKind.primary,
+          tooltip: why,
+          onPressed: why == null
+              ? () => c.residentOp(TownOp.invest, npc)
+              : null),
+    ];
+  }
+
+  Widget? _menu(BuildContext context, Strings s, SessionController c, TownEdit e) {
     final town = c.town;
     final b = c.editSelected;
     Widget cancel() => DsButton(s.t('ui.town.edit.cancel'),
@@ -421,6 +443,7 @@ class TownEditOverlay extends StatelessWidget {
                     : s.t('ui.town.edit.house_lives', {'name': biomeNpcName(b.resident!)}),
                 key: const ValueKey('town-edit-info'),
                 style: DsText.detail()),
+            if (b.resident != null) ..._houseUpgrade(context, b.resident!),
             SizedBox(height: DsSpace.xs),
             Wrap(spacing: DsSpace.xs, runSpacing: DsSpace.xs, children: [
               for (final n in living)

@@ -771,6 +771,8 @@ const Map<String, TuningDef> kTuningDefaults = {
     'regrowSafeTiles': 12,
     'minerCost': 300,
     'minerMax': 3,
+    'minerBag': 10,
+    'minerRestSec': 15,
     'minerStepSec': 1.2,
     'minerPower': 1,
     'minerTorchEvery': 8,

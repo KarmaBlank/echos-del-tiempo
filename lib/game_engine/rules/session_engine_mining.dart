@@ -25,6 +25,13 @@ class MiningHostState {
   final bombs = <PendingBomb>[];
   double stepAcc = 0;
   double seenAcc = 0;
+
+  /// Miner id → room second until which it rests (§ 1.7).
+  final rest = <int, double>{};
+
+  /// Mine level → last room second a room showed it: the world clock
+  /// grows no veins there, that room does (it knows who looks).
+  final viewed = <String, double>{};
 }
 
 extension _MiningOp on _Op {
@@ -105,20 +112,33 @@ extension _MiningOp on _Op {
       case MineOp.use:
         return _useTile(p, place, lvl, st, a.x, a.y);
       case MineOp.hire:
-        if (!st.station || st.miners.length >= _mt.i('minerMax')) return false;
+        if (!st.station ||
+            MineWorkRules.owned(s.town.mines, p.profile.name) >=
+                _mt.i('minerMax')) {
+          return false;
+        }
         if (p.profile.credits < _mt.i('minerCost')) return false;
         _profileChange(
             p, p.profile.copyWith(credits: p.profile.credits - _mt.i('minerCost')));
         final (mx, my) = MineWorkRules.minerSpawn(lvl, st);
-        s.town = s.town.withMine(place,
-            st.copyWith(miners: [...st.miners, MinerState(mx, my, at: s.time)]));
+        s.town = s.town.withMine(
+            place,
+            st.copyWith(miners: [
+              ...st.miners,
+              MinerState(mx, my,
+                  at: s.time,
+                  id: MineWorkRules.nextId(s.town.mines),
+                  owner: p.profile.name)
+            ]));
         say('${p.name} contrató un minero para ${MiningRules.placeName(place)}.');
         return true;
       case MineOp.upgrade:
-        // Raise the pick of the miner [a.n] by one tier (§ 1.7).
-        final k = a.n;
-        if (k < 0 || k >= st.miners.length) return false;
-        final m = st.miners[k];
+        // Raise the pick of the miner with id [a.n] by one tier (§ 1.7).
+        final at = MineWorkRules.find(s.town.mines, a.n);
+        if (at == null) return false;
+        final (where, k) = at;
+        final ws = s.town.mine(where);
+        final m = ws.miners[k];
         final c = MineWorkRules.upgradeCost(m.tier + 1);
         if (c == null) return false;
         if (p.profile.credits < c.gold || p.profile.life.ore(c.ingot) < c.n) {
@@ -128,14 +148,18 @@ extension _MiningOp on _Op {
             p,
             MiningRules.give(p.profile, {c.ingot: -c.n})
                 .copyWith(credits: p.profile.credits - c.gold));
-        final miners = [...st.miners]..[k] = m.copyWith(tier: m.tier + 1);
-        s.town = s.town.withMine(place, st.copyWith(miners: miners));
+        final miners = [...ws.miners]..[k] = m.copyWith(tier: m.tier + 1);
+        s.town = s.town.withMine(where, ws.copyWith(miners: miners));
+        _mh.rest.remove(m.id);
         say('${p.name} mejoró el pico de un minero (nivel ${m.tier + 1}).');
         return true;
       case MineOp.fire:
-        if (st.miners.isEmpty) return false;
-        s.town = s.town.withMine(place,
-            st.copyWith(miners: st.miners.sublist(0, st.miners.length - 1)));
+        final out =
+            MineWorkRules.toFire(s.town.mines, place, p.profile.name);
+        if (out == null || out.$2.id <= 0) return false;
+        s.town = s.town
+            .copyWith(mines: MineWorkRules.fire(s.town.mines, out.$2.id));
+        _mh.rest.remove(out.$2.id);
         return true;
       default:
         return false;
@@ -299,6 +323,10 @@ extension _MiningOp on _Op {
     }
     if (tool != null && p.profile.life.ore(id) > 0) return false;
     if (p.profile.credits < price * n) return false;
+    // Never charge for what the stack cap would throw away.
+    if (p.profile.life.ore(id) + n > math.max(1, _mt.i('stackCap'))) {
+      return false;
+    }
     _profileChange(
         p,
         MiningRules.give(p.profile, {id: n})
@@ -352,6 +380,9 @@ extension _MiningOp on _Op {
         _blast(b);
       }
     }
+    if (s.place case final here? when MiningRules.isMine(here)) {
+      _mh.viewed[here] = s.time;
+    }
     if (_level case (final place, final lvl, final st)
         when st.regrow.isNotEmpty) {
       final next = MineWorkRules.regrowTick(lvl, st, s.time,
@@ -384,21 +415,33 @@ extension _MiningOp on _Op {
       var st = e.value;
       final cart = MineWorkRules.cartTick(st.cart, s.time);
       if (!identical(cart, st.cart)) st = st.copyWith(cart: cart);
-      if (work && st.miners.isNotEmpty) {
+      // Worked levels grow their veins back with nobody there.
+      if (work &&
+          st.station &&
+          st.regrow.values.any((due) => due <= s.time) &&
+          (s.time - (_mh.viewed[e.key] ?? -99)).abs() > 2) {
         final lvl = MiningRules.level(e.key, worldId: s.worldId);
         if (lvl != null) {
-          final before = st.cart.phase;
-          st = MineWorkRules.minerStep(lvl, st, s.time, _rand);
-          if (before == CartPhase.mine && st.cart.phase == CartPhase.toTown) {
-            say('La vagoneta de ${MiningRules.placeName(e.key)} salió '
-                'llena hacia el pueblo.');
-          }
+          st = MineWorkRules.regrowTick(lvl, st, s.time, const [], _rand);
         }
       }
       if (!identical(st, e.value)) {
         if (!changed) mines = {...mines};
         changed = true;
         mines[e.key] = st;
+      }
+    }
+    if (work && mines.values.any((st) => st.miners.isNotEmpty)) {
+      final before = mines;
+      mines = MineWorkRules.crewStep(mines, s.time, _rand,
+          worldId: s.worldId, rest: _mh.rest);
+      changed = true;
+      for (final e in mines.entries) {
+        if (before[e.key]?.cart.phase == CartPhase.mine &&
+            e.value.cart.phase == CartPhase.toTown) {
+          say('La vagoneta de ${MiningRules.placeName(e.key)} salió '
+              'llena hacia el pueblo.');
+        }
       }
     }
     if (changed) s.town = s.town.copyWith(mines: mines);

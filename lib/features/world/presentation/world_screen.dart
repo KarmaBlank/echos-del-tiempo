@@ -589,6 +589,9 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
                   game: game,
                   controller: controller,
                   top: TownEditOverlay.barHeight,
+                  left: (controller.townEdit?.buildShown ?? false)
+                      ? TownEditOverlay.dockWidth(box.maxWidth) + 16
+                      : 0,
                   right: TownEditOverlay.sideOpen(controller)
                       ? TownEditOverlay.sideWidth(box.maxWidth) + 16
                       : 0,

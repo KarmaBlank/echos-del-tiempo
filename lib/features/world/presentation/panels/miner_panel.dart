@@ -42,11 +42,8 @@ class MinerPanel extends StatelessWidget {
     }
     final p = view.me?.profile;
     final pct = (MiningRules.t.d('minerYield') * 100).round();
-    final rockTier = MiningRules.reqTier(lvl.level).clamp(0, kMineTools.last.tier);
-    final deepTier = MiningRules.reqTierOf(MineTile.deep, lvl.level);
     final cells = [
-      for (var i = 0; i < st.miners.length; i++)
-        _cell(context, i, st.miners[i], p, pct, rockTier, deepTier),
+      for (final (place, m) in c.minerCrew) _cell(context, place, m, p, pct),
     ];
     return PanelFrame(
       key: const ValueKey('panel-miners'),
@@ -63,7 +60,7 @@ class MinerPanel extends StatelessWidget {
         children: [
           Text(
               context.t('ui.world.miners.count', {
-                'n': st.miners.length,
+                'n': c.myMiners,
                 'max': MiningRules.t.i('minerMax'),
               }),
               key: const ValueKey('miners-count'),
@@ -91,8 +88,12 @@ class MinerPanel extends StatelessWidget {
     );
   }
 
-  LifeItemCellData _cell(BuildContext context, int i, MinerState m,
-      PlayerProfile? p, int pct, int rockTier, int deepTier) {
+  LifeItemCellData _cell(BuildContext context, String place, MinerState m,
+      PlayerProfile? p, int pct) {
+    final i = m.id;
+    final level = MiningRules.parse(place)?.$3 ?? 0;
+    final rockTier = MiningRules.reqTier(level).clamp(0, kMineTools.last.tier);
+    final deepTier = MiningRules.reqTierOf(MineTile.deep, level);
     final tool = kMineTools[m.tier.clamp(0, kMineTools.length - 1)];
     final toolName = context.t('data.materials.smith.${tool.id}.name');
     final cost = MineWorkRules.upgradeCost(m.tier + 1);
@@ -103,7 +104,7 @@ class MinerPanel extends StatelessWidget {
     String breaks(int need) => context.t(
         m.tier >= need ? 'ui.world.miners.breaks_yes' : 'ui.world.miners.breaks_no',
         {'tier': need});
-    final name = context.t('ui.world.miners.name', {'n': i + 1});
+    final name = context.t('ui.world.miners.name', {'n': i});
     return LifeItemCellData(
       id: 'miner-$i',
       icon: LifeIcon(tool.id, LifeIconKind.herramienta,
@@ -119,6 +120,14 @@ class MinerPanel extends StatelessWidget {
               DsColors.textSecondary),
         ],
         lines: [
+          c.cartLabel(place),
+          m.owner.isEmpty
+              ? context.t('ui.world.miners.no_owner')
+              : context.t('ui.world.miners.owner', {'name': m.owner}),
+          context.t('ui.world.miners.bag', {
+            'n': m.bagTotal,
+            'max': MiningRules.t.i('minerBag'),
+          }),
           '${context.t('ui.world.miners.rock')}: ${breaks(rockTier)}',
           '${context.t('ui.world.miners.deep')}: ${breaks(deepTier)}',
           context.t('ui.world.miners.yield', {'pct': pct}),
@@ -146,7 +155,7 @@ class MinerPanel extends StatelessWidget {
               key: ValueKey('miner-up-$i'),
               size: DsButtonSize.compact,
               kind: DsButtonKind.primary,
-              onPressed: !max && can ? () => c.upgradeMinerAt(i) : null),
+              onPressed: !max && can ? () => c.upgradeMinerById(i) : null),
         ],
       ),
     );

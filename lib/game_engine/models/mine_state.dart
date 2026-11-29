@@ -58,6 +58,9 @@ class MinerState {
       this.sinceTorch = 0,
       this.stat = const HelperStat(),
       this.tier = 0,
+      this.id = 0,
+      this.owner = '',
+      this.bag = const {},
       int? fx,
       int? fy,
       this.at = 0})
@@ -65,6 +68,17 @@ class MinerState {
         fy = fy ?? y;
 
   final int x, y;
+
+  /// Unique in the world, set by the host (0 = old save, not set yet).
+  final int id;
+
+  /// Profile name of who hired it ('' = old save: nobody's).
+  final String owner;
+
+  /// What it carries until it reaches its level's cart.
+  final Map<String, int> bag;
+
+  int get bagTotal => bag.values.fold(0, (a, b) => a + b);
 
   /// Tile it walked from on its last step (equal to [x], [y] when it did
   /// not move) and the room second of that step ([at]): clients
@@ -86,6 +100,8 @@ class MinerState {
           int? sinceTorch,
           HelperStat? stat,
           int? tier,
+          int? id,
+          Map<String, int>? bag,
           int? fx,
           int? fy,
           double? at}) =>
@@ -94,6 +110,9 @@ class MinerState {
           sinceTorch: sinceTorch ?? this.sinceTorch,
           stat: stat ?? this.stat,
           tier: tier ?? this.tier,
+          id: id ?? this.id,
+          owner: owner,
+          bag: bag ?? this.bag,
           fx: fx ?? this.fx,
           fy: fy ?? this.fy,
           at: at ?? this.at);
@@ -105,6 +124,9 @@ class MinerState {
         if (sinceTorch != 0) 's': sinceTorch,
         if (stat.xp != 0 || stat.ups.isNotEmpty) 'st': stat.toJson(),
         if (tier != 0) 'pt': tier,
+        if (id != 0) 'id': id,
+        if (owner.isNotEmpty) 'o': owner,
+        if (bag.isNotEmpty) 'b': bag,
         if (fx != x) 'fx': fx,
         if (fy != y) 'fy': fy,
         if (at != 0) 'at': at,
@@ -117,6 +139,9 @@ class MinerState {
         sinceTorch: raw['s'] is num ? (raw['s'] as num).toInt() : 0,
         stat: HelperStat.fromJson(raw['st']),
         tier: raw['pt'] is num ? (raw['pt'] as num).toInt().clamp(0, 4) : 0,
+        id: raw['id'] is num ? (raw['id'] as num).toInt() : 0,
+        owner: raw['o'] is String ? raw['o'] as String : '',
+        bag: _ints(raw['b']),
         fx: raw['fx'] is num ? (raw['fx'] as num).toInt() : null,
         fy: raw['fy'] is num ? (raw['fy'] as num).toInt() : null,
         at: raw['at'] is num ? (raw['at'] as num).toDouble() : 0);

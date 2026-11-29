@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../game_engine/data/cozy_catalog.dart' show kFarmDecos;
 import '../../../../game_engine/rules/cozy_rules.dart';
@@ -65,33 +64,24 @@ class TownPiece {
       };
 }
 
-/// Organismo: la ventana CONSTRUIR de la edición del pueblo
-/// (town_editor.md § 1.2). Grilla de casillas estilo INVENTARIO con
-/// filtros por categoría y el detalle a la derecha, con la regla
-/// "elegir → detalle → acción fija" (design_system.md § "Grilla +
-/// detalle"): un clic ELIGE la pieza (queda marcada y su detalle fijo),
-/// el hover solo previsualiza mientras no hay nada elegido, y la pieza se
-/// coloca con el botón COLOCAR fijo abajo del detalle (atajos: doble clic
-/// en la casilla o Enter). Flechas mueven la selección, Esc cierra.
+/// Organismo: el panel CONSTRUIR de la edición del pueblo
+/// (town_editor.md § 1.2), al costado del mapa. Filtros, grilla estilo
+/// INVENTARIO y la ficha abajo, de alto fijo. Un clic toma la pieza (otro
+/// la suelta) y el panel queda abierto; el hover solo previsualiza
+/// mientras no hay nada elegido.
 class TownBuildPalette extends StatefulWidget {
   const TownBuildPalette({super.key, required this.controller, this.onClose});
 
   final SessionController controller;
 
-  /// Botón CERRAR de la cabecera (y Esc) (`null`: sin botón).
+  /// Botón CERRAR de la cabecera (`null`: sin botón).
   final VoidCallback? onClose;
 
   /// Lado de la miniatura grande del detalle.
-  static const detailPreview = 128.0;
+  static const detailPreview = 72.0;
 
-  /// Ventana entre dos clics para el doble clic que coloca.
-  static const doubleClick = Duration(milliseconds: 400);
-
-  /// Tamaño de la ventana para un área de [box]: grande pero con margen.
-  static Size windowSize(Size box) => Size(
-        (box.width - 64).clamp(320.0, 1100.0),
-        (box.height - 48).clamp(240.0, 680.0),
-      );
+  /// Alto fijo de la ficha, abajo: el hover no mueve la grilla.
+  static const detailHeight = 260.0;
 
   /// Las piezas que se pueden poner, con su costo y motivo.
   static List<TownPiece> pieces(Strings s, SessionController c) {
@@ -224,33 +214,11 @@ class _TownBuildPaletteState extends State<TownBuildPalette> {
   /// Filtro elegido: `null` = TODO.
   TownPieceCategory? _filter;
 
-  /// Pieza elegida (fija): manda sobre el hover.
+  /// Pieza que se tocó y no se puede poner: su ficha queda fija.
   String? _selected;
 
   /// Pieza bajo el mouse (solo previsualiza si no hay elegida).
   String? _hover;
-
-  /// Último clic (para el doble clic que coloca).
-  String? _lastTapId;
-  DateTime? _lastTapAt;
-
-  /// Columnas de la grilla (para las flechas): INVENTARIO's.
-  static const _cols = DsSizes.gridColumns;
-
-  final _focus = FocusNode(debugLabel: 'town-build-palette');
-
-  @override
-  void initState() {
-    super.initState();
-    final e = widget.controller.townEdit;
-    if (e != null && e.step == TownEditStep.placing) _selected = e.placeDef;
-  }
-
-  @override
-  void dispose() {
-    _focus.dispose();
-    super.dispose();
-  }
 
   static String _catKey(TownPieceCategory? c) => switch (c) {
         null => 'ui.town.edit.cat_all',
@@ -272,67 +240,14 @@ class _TownBuildPaletteState extends State<TownBuildPalette> {
           if (_filter == null || p.category == _filter) p
       ];
 
-  void _select(String id) {
-    if (_selected != id) setState(() => _selected = id);
-  }
-
-  /// Coloca [p]: cierra la ventana y arranca la colocación.
-  void _place(TownPiece p) {
-    if (!p.enabled) return;
-    final c = widget.controller;
-    final e = c.townEdit;
-    if (e != null && e.step == TownEditStep.placing && e.placeDef == p.id) {
-      // Ya se está colocando esa pieza: solo cerrar (no la suelta).
-      c.setBuildOpen(false);
-    } else {
-      c.editChoose(p.id);
-    }
-  }
-
   void _tap(TownPiece p) {
-    final now = DateTime.now();
-    final dbl = _lastTapId == p.id &&
-        _lastTapAt != null &&
-        now.difference(_lastTapAt!) <= TownBuildPalette.doubleClick;
-    _lastTapId = dbl ? null : p.id;
-    _lastTapAt = dbl ? null : now;
-    _focus.requestFocus();
-    _select(p.id);
-    if (dbl) _place(p);
-  }
-
-  KeyEventResult _onKey(FocusNode node, KeyEvent ev) {
-    if (ev is! KeyDownEvent && ev is! KeyRepeatEvent) {
-      return KeyEventResult.ignored;
+    setState(() => _selected = p.enabled ? null : p.id);
+    if (p.enabled) {
+      widget.controller.editChoose(p.id);
+    } else if (widget.controller.townEdit?.step == TownEditStep.placing) {
+      // Su ficha manda: suelta la que estaba en la mano.
+      widget.controller.editBack();
     }
-    final k = ev.logicalKey;
-    if (k == LogicalKeyboardKey.escape) {
-      if (widget.onClose == null) return KeyEventResult.ignored;
-      widget.onClose!();
-      return KeyEventResult.handled;
-    }
-    final shown = _shown(
-        TownBuildPalette.pieces(worldStrings(context), widget.controller));
-    if (shown.isEmpty) return KeyEventResult.ignored;
-    final i = shown.indexWhere((p) => p.id == _selected);
-    if (ev is KeyDownEvent &&
-        (k == LogicalKeyboardKey.enter ||
-            k == LogicalKeyboardKey.numpadEnter)) {
-      if (i < 0) return KeyEventResult.ignored;
-      _place(shown[i]);
-      return KeyEventResult.handled;
-    }
-    final step = switch (k) {
-      LogicalKeyboardKey.arrowLeft => -1,
-      LogicalKeyboardKey.arrowRight => 1,
-      LogicalKeyboardKey.arrowUp => -_cols,
-      LogicalKeyboardKey.arrowDown => _cols,
-      _ => 0,
-    };
-    if (step == 0) return KeyEventResult.ignored;
-    final to = i < 0 ? 0 : (i + step).clamp(0, shown.length - 1);
-    _select(shown[to].id);
-    return KeyEventResult.handled;
   }
 
   @override
@@ -349,65 +264,52 @@ class _TownBuildPaletteState extends State<TownBuildPalette> {
     final shown = _shown(all);
     final placing =
         e != null && e.step == TownEditStep.placing ? e.placeDef : null;
-    final selected = all.where((p) => p.id == _selected).firstOrNull;
-    // Elegida fija; sin elegida, el hover previsualiza.
+    // La que está en la mano, o la que se tocó y no se puede poner; sin
+    // ninguna, el hover previsualiza.
+    final selected =
+        all.where((p) => p.id == (placing ?? _selected)).firstOrNull;
     final focus = selected ?? all.where((p) => p.id == _hover).firstOrNull;
-    return Focus(
-      focusNode: _focus,
-      autofocus: true,
-      onKeyEvent: _onKey,
-      child: Column(
-        key: const ValueKey('town-build-palette'),
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          DsSectionHeader(s.t('ui.town.edit.build'),
-              trailing: widget.onClose == null
-                  ? null
-                  : DsButton(s.t('ui.town.edit.build_close'),
-                      key: const ValueKey('town-build-close'),
-                      size: DsButtonSize.compact,
-                      onPressed: widget.onClose)),
-          DsTabBar(
-            key: const ValueKey('town-build-filters'),
-            tabs: [
-              for (final k in cats)
-                DsTab(s.t(_catKey(k)),
-                    key: ValueKey('town-build-filter-${k?.name ?? 'all'}'))
-            ],
-            index: cats.indexOf(_filter).clamp(0, cats.length - 1),
-            onChanged: (i) => setState(() => _filter = cats[i]),
+    return Column(
+      key: const ValueKey('town-build-palette'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DsSectionHeader(s.t('ui.town.edit.build'),
+            trailing: widget.onClose == null
+                ? null
+                : DsButton(s.t('ui.town.edit.build_close'),
+                    key: const ValueKey('town-build-close'),
+                    size: DsButtonSize.compact,
+                    onPressed: widget.onClose)),
+        DsTabBar(
+          key: const ValueKey('town-build-filters'),
+          tabs: [
+            for (final k in cats)
+              DsTab(s.t(_catKey(k)),
+                  key: ValueKey('town-build-filter-${k?.name ?? 'all'}'))
+          ],
+          index: cats.indexOf(_filter).clamp(0, cats.length - 1),
+          onChanged: (i) => setState(() => _filter = cats[i]),
+        ),
+        SizedBox(height: DsSpace.sm),
+        Expanded(
+          child: DsGridDetailLayout(
+            keyPrefix: 'town-build',
+            count: shown.length,
+            cell: (context, i, size) => _cell(s, shown[i], size,
+                shown[i].id == selected?.id, shown[i].id == placing),
           ),
-          SizedBox(height: DsSpace.sm),
-          // INVENTARIO grid (design_system.md § DsGridDetailLayout): 6
-          // cells top-left, the detail takes the rest of the width. Hover
-          // only changes the detail CONTENT, never a cell (no flicker).
-          Expanded(
-            child: DsGridDetailLayout(
-              keyPrefix: 'town-build',
-              count: shown.length,
-              cell: (context, i, size) => _cell(s, shown[i], size,
-                  shown[i].id == selected?.id, shown[i].id == placing),
-              detail: DsDetailPane(
-                sunken: true,
-                body: _detail(
-                    s, focus, placing != null && focus?.id == placing),
-                actions: selected == null
-                    ? null
-                    : SizedBox(
-                        width: double.infinity,
-                        child: DsButton(s.t('ui.town.edit.build_place'),
-                            key: const ValueKey('town-build-place'),
-                            kind: DsButtonKind.primary,
-                            tooltip: selected.why,
-                            onPressed: selected.enabled
-                                ? () => _place(selected)
-                                : null),
-                      ),
-              ),
-            ),
+        ),
+        SizedBox(height: DsSpace.sm),
+        // Fixed height: hover only changes its content (no flicker).
+        SizedBox(
+          key: const ValueKey('town-build-pane'),
+          height: TownBuildPalette.detailHeight,
+          child: DsDetailPane(
+            sunken: true,
+            body: _detail(s, focus, placing != null && focus?.id == placing),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -423,19 +325,24 @@ class _TownBuildPaletteState extends State<TownBuildPalette> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Center(
-          child: Padding(
-            padding: EdgeInsets.only(bottom: DsSpace.sm),
-            child: TownPiecePreview(p.id,
-                key: const ValueKey('town-build-detail-preview'),
-                size: TownBuildPalette.detailPreview),
+        Row(children: [
+          TownPiecePreview(p.id,
+              key: const ValueKey('town-build-detail-preview'),
+              size: TownBuildPalette.detailPreview),
+          SizedBox(width: DsSpace.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(p.name,
+                    key: const ValueKey('town-build-detail-name'),
+                    style: DsText.title()),
+                Text(s.t('ui.town.edit.size', {'w': p.w, 'h': p.h}),
+                    style: DsText.detail()),
+              ],
+            ),
           ),
-        ),
-        Text(p.name,
-            key: const ValueKey('town-build-detail-name'),
-            style: DsText.title()),
-        Text(s.t('ui.town.edit.size', {'w': p.w, 'h': p.h}),
-            style: DsText.detail()),
+        ]),
         gap,
         DsGoldText(p.detail, style: DsText.body()),
         gap,
