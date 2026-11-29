@@ -65,6 +65,9 @@ enum MapMark {
 
   /// A rumor (world_events.md § 3.6.1).
   rumor,
+
+  /// A hired miner at work (mining_smithing.md § 1.11).
+  miner,
 }
 
 /// Colores del minimapa y del mapa en grande según el tema de interfaz
@@ -163,6 +166,7 @@ abstract final class MapPalette {
       0xFF7FD1FF, // dock
       0xFF9BE27A, // resident
       0xFFFF6B35, // rumor
+      0xFFB8F04A, // miner
     ],
     // Grises + un solo acento (el jugador); el resto, tonos distintos.
     InterfaceTheme.dark: [
@@ -194,6 +198,7 @@ abstract final class MapPalette {
       0xFF7CC8F0,
       0xFF9AD47A,
       0xFFFF8A5B,
+      0xFFC4E86A,
     ],
     // Íconos brillantes sobre negro / gris.
     InterfaceTheme.highContrast: [
@@ -225,6 +230,7 @@ abstract final class MapPalette {
       0xFF00E5FF,
       0xFF60FF60,
       0xFFFF6A00,
+      0xFFB0FF00,
     ],
   };
 }

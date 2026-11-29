@@ -320,7 +320,51 @@ void main() {
       expect(MiningRules.tileAt(lvl, st, vx, vy), Tile.floor);
       expect(MineWorkRules.unseen(gx, gy, [(gx.toDouble(), gy.toDouble())], const []),
           isFalse);
-      expect(MineWorkRules.unseen(gx, gy, const [], [(gx, gy)]), isFalse);
+      // A torch hides nothing unless a player may have it on screen.
+      expect(MineWorkRules.unseen(gx, gy, const [], [(gx, gy)]), isTrue);
+      expect(
+          MineWorkRules.unseen(gx, gy, [(gx + 20.0, gy + 0.0)], [(gx, gy)]),
+          isFalse);
+      expect(MineWorkRules.unseen(gx, gy, [(gx + 20.0, gy + 0.0)], const []),
+          isTrue);
+      expect(
+          MineWorkRules.unseen(gx, gy, [(gx + 31.0, gy + 0.0)], [(gx, gy)]),
+          isTrue);
+    });
+
+    test('una veta vuelve con antorchas al lado y sin roca cerca', () {
+      final lvl = level0();
+      final at = lvl.rows.join().indexOf(Tile.ore);
+      final (vx, vy) = lvl.xy(at);
+      final rad = t().i('regrowRadius');
+      final due = t().d('regrowSec') + 1;
+      final lit = MiningRules.dig(lvl, const MineLevelState(), vx, vy, 0)
+          .copyWith(torches: {at});
+      expect(
+          MineWorkRules.regrowTick(lvl, lit, due, const [], () => 0.3).grown,
+          hasLength(1));
+
+      // Every rock tile around is already dug: it grows farther away.
+      final bare = lit.copyWith(dug: {
+        for (var y = 0; y < lvl.height; y++)
+          for (var x = 0; x < lvl.width; x++)
+            if ((x - vx).abs() <= rad && (y - vy).abs() <= rad) lvl.idx(x, y)
+      });
+      final st =
+          MineWorkRules.regrowTick(lvl, bare, due, const [], () => 0.3);
+      expect(st.regrow, isEmpty);
+      final (gx, gy) = lvl.xy(st.grown.keys.single);
+      final far = [(gx - vx).abs(), (gy - vy).abs()]
+          .reduce((a, b) => a > b ? a : b);
+      expect(far, inInclusiveRange(rad + 1, rad * 8));
+      expect(gx, inInclusiveRange(1, lvl.width - 2));
+      expect(gy, inInclusiveRange(1, lvl.height - 2));
+
+      // No rock anywhere: it waits, without hanging.
+      final none = lit.copyWith(
+          dug: {for (var i = 0; i < lvl.width * lvl.height; i++) i});
+      expect(MineWorkRules.regrowTick(lvl, none, due, const [], () => 0.3),
+          same(none));
     });
   });
 

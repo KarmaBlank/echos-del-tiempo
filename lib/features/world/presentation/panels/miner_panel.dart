@@ -105,6 +105,10 @@ class MinerPanel extends StatelessWidget {
         m.tier >= need ? 'ui.world.miners.breaks_yes' : 'ui.world.miners.breaks_no',
         {'tier': need});
     final name = context.t('ui.world.miners.name', {'n': i});
+    final lvl = MiningRules.level(place, worldId: view.session.worldId);
+    final status = lvl == null
+        ? null
+        : MineWorkRules.statuses(lvl, c.town.mine(place))[m.id];
     return LifeItemCellData(
       id: 'miner-$i',
       icon: LifeIcon(tool.id, LifeIconKind.herramienta,
@@ -121,6 +125,8 @@ class MinerPanel extends StatelessWidget {
         ],
         lines: [
           c.cartLabel(place),
+          if (status != null)
+            context.t('ui.world.miners.status.${status.name}'),
           m.owner.isEmpty
               ? context.t('ui.world.miners.no_owner')
               : context.t('ui.world.miners.owner', {'name': m.owner}),

@@ -18,12 +18,18 @@ abstract final class MineWorkRules {
 
   /// A tile is out of sight when it is outside every viewer's screen
   /// (`regrowSafeTiles` across, 60 % of that up and down) and outside
-  /// every torch's light.
+  /// the light of every torch a viewer may have on screen.
   static bool unseen(int x, int y, List<(double, double)> viewers,
       Iterable<(int, int)> torches) {
     final safe = math.max(1, t.i('regrowSafeTiles'));
     for (final (vx, vy) in viewers) {
       if ((x - vx).abs() < safe && (y - vy).abs() < safe * 0.6) return false;
+    }
+    // A lit tile nobody can have on screen is as hidden as a dark one:
+    // miners light every tunnel they dig.
+    if (!viewers.any((v) =>
+        (x - v.$1).abs() <= kViewAcross && (y - v.$2).abs() <= kViewDown)) {
+      return true;
     }
     const lit = kTorchReach * kTorchReach;
     for (final (tx, ty) in torches) {
@@ -33,12 +39,17 @@ abstract final class MineWorkRules {
     return true;
   }
 
+  /// Farthest a tile on screen can be from its player (tiles): the whole
+  /// view, with the camera against the edge of the map.
+  static const kViewAcross = 30, kViewDown = 18;
+
   /// Tiles a torch keeps lit (radius of the torch light, rounded up).
   static const kTorchReach = 7;
 
   /// [st] with the due veins grown back into intact rock near where they
-  /// were, never in sight of [viewers] (tile coordinates). A vein with no
-  /// hidden rock around waits.
+  /// were, never in sight of [viewers] (tile coordinates). A vein whose
+  /// rock around is all in sight waits; with no rock left around, it
+  /// looks farther and farther.
   static MineLevelState regrowTick(MineLevel lvl, MineLevelState st,
       double now, List<(double, double)> viewers, RandomSource rand) {
     if (st.regrow.isEmpty) return st;
@@ -56,16 +67,23 @@ abstract final class MineWorkRules {
           ? lvl.rows[oy][ox]
           : (st.grown[i] ?? Tile.ore);
       final cands = <(int, int)>[];
-      for (var y = oy - rad; y <= oy + rad; y++) {
-        for (var x = ox - rad; x <= ox + rad; x++) {
-          if (x < 0 || y < 0 || x >= lvl.width || y >= lvl.height) continue;
-          final j = lvl.idx(x, y);
-          if (st.dug.contains(j) || grown.containsKey(j)) continue;
-          if (st.torches.contains(j)) continue;
-          if (lvl.rows[y][x] != Tile.wall) continue;
-          if (!unseen(x, y, viewers, torches)) continue;
-          cands.add((x, y));
+      final most = math.max(lvl.width, lvl.height);
+      for (var r = rad, rock = false; !rock; r *= 2) {
+        for (var y = math.max(1, oy - r);
+            y <= math.min(lvl.height - 2, oy + r);
+            y++) {
+          for (var x = math.max(1, ox - r);
+              x <= math.min(lvl.width - 2, ox + r);
+              x++) {
+            final j = lvl.idx(x, y);
+            if (st.dug.contains(j) || grown.containsKey(j)) continue;
+            if (st.torches.contains(j)) continue;
+            if (lvl.rows[y][x] != Tile.wall) continue;
+            rock = true;
+            if (unseen(x, y, viewers, torches)) cands.add((x, y));
+          }
         }
+        if (r >= most) break;
       }
       if (cands.isEmpty) continue;
       final (gx, gy) = cands[(rand() * cands.length).floor() % cands.length];
@@ -313,6 +331,39 @@ abstract final class MineWorkRules {
       }
     }
     return null;
+  }
+
+  static final _status = Expando<Map<int, MinerStatus>>('minerStatus');
+
+  /// What each miner of [st] is up to, by id (§ 1.7), read from the
+  /// shared state: the miners before it reserve their veins first, like
+  /// in [minerStep]. Worked out once per state (it never changes).
+  static Map<int, MinerStatus> statuses(MineLevel lvl, MineLevelState st) {
+    final cached = _status[st];
+    if (cached != null) return cached;
+    final out = <int, MinerStatus>{};
+    final claimed = <int>{};
+    final grids = <int, MineGrid>{};
+    final cap = math.max(1, t.i('minerBag'));
+    for (final m in st.miners) {
+      final r = m.bagTotal >= cap
+          ? null
+          : route(lvl, st, m.x, m.y,
+              tier: m.tier,
+              claimed: claimed,
+              grid: grids[m.tier] ??= MineGrid(lvl, st, m.tier));
+      if (r != null) claimed.add(r.target);
+      out[m.id] = r != null
+          ? MinerStatus.working
+          : m.bag.isEmpty
+              ? MinerStatus.noVeins
+              : switch (st.cart.phase) {
+                  CartPhase.mine => MinerStatus.unloading,
+                  CartPhase.town => MinerStatus.cartInTown,
+                  _ => MinerStatus.cartAway,
+                };
+    }
+    return _status[st] = out;
   }
 
   /// A miner empties its bag within this many tiles of the station.
@@ -714,3 +765,6 @@ class MineGrid {
         MineTile.veins.contains(MiningRules.tileAt(lvl, st, x, y)) ? 1 : 0;
   }
 }
+
+/// What a miner is up to (mining_smithing.md § 1.7).
+enum MinerStatus { working, unloading, cartAway, cartInTown, noVeins }

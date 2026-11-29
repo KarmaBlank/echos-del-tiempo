@@ -133,7 +133,12 @@ Los túneles quedan abiertos para siempre. Una veta original picada
 "hace eco" y vuelve: tras `regrowSec` aparece en roca intacta a
 ≤ `regrowRadius` tiles de donde estaba, **solo donde nadie la ve**: fuera
 de la pantalla de cada jugador del nivel (`regrowSafeTiles`) y de la luz
-de cada antorcha. Si no hay lugar oculto, espera. (Lore: el futuro
+de cada antorcha que un jugador del nivel podría ver (a ≤ `kViewAcross`
+× `kViewDown` tiles, la pantalla entera contra el borde del mapa). Una
+antorcha que nadie ve no frena nada: si no, las que ponen los mineros
+agotaban el nivel para siempre. Si hay roca intacta pero ningún lugar
+oculto, espera; si ya no queda roca intacta en ese radio, busca en el
+doble, y así hasta todo el nivel (nunca en el marco). (Lore: el futuro
 inmutable "recuerda" la veta.) La roca no se vuelve a cerrar.
 
 ### 1.6 Herramientas, luz e insumos
@@ -195,6 +200,13 @@ niveles con estación también vuelven sin nadie en la mina; en un nivel
 que alguien mira, la sala de ese jugador sigue cuidando que no crezcan a
 la vista (§ 1.5). Al despedir un minero, su bolsa va a la vagoneta de su
 nivel.
+
+**Por qué está parado.** El panel MINEROS dice en el detalle de cada uno
+qué hace (`MineWorkRules.statuses`, calculado en cada equipo con el estado
+que ya llega a todos): `Trabajando`, `Lleva su bolsa a la vagoneta`,
+`Espera a que vuelva la vagoneta` (si ya está en el pueblo: `Descargá la
+vagoneta en el pueblo para que vuelva`) o `Sin vetas libres para su pico
+en este nivel`.
 
 **Costo.** Los mineros de un nivel comparten los costos de cada baldosa
 (`MineGrid`, por nivel de pico) en cada paso, y la ruta usa cubetas por
@@ -332,6 +344,13 @@ El minimapa de ese jugador las pinta del color de la veta mientras sigan
 siendo veta; en la base del minimapa la roca, las vetas y los hallazgos
 sellados se ven como roca. Una veta que vuelve (§ 1.5) aparece en otro
 tile: hay que redescubrirla.
+
+**Mineros en el minimapa.** Dentro de una mina, el minimapa marca a cada
+minero del nivel (`MapMark.miner`) con la misma posición con la que se
+dibuja (`MineWorkRules.minerPos`). Se ven los de todos: los propios son
+más grandes y llevan borde; los ajenos y los que no tienen dueño, más
+chicos y sin borde. Siempre están sobre suelo abierto, que la base ya
+muestra, así que la marca no revela nada más.
 
 ### 1.12 Controles
 
