@@ -1683,6 +1683,11 @@ class _Op {
       case BattleAction():
         return _battleCommand(p, a.command);
 
+      case CancelQueuedBattleAction() ||
+              MoveQueuedBattleAction() ||
+              ConfirmBattleQueueAction()
+          when !battleAgreesOrder(s):
+        return false;
       case CancelQueuedBattleAction():
         final b = s.battle;
         if (s.mode != SessionMode.battle || b == null) return false;
@@ -4599,8 +4604,11 @@ class _Op {
   }
 
   /// Every pending human of the block agreed the queue order.
+  /// In the Mundo nobody has to (§ 3.0).
   bool queueAgreed(SessionBattle b) =>
-      b.queue.isNotEmpty && _blockHumans(b).every(b.queueReady.contains);
+      b.queue.isNotEmpty &&
+      (!battleAgreesOrder(s) ||
+          _blockHumans(b).every(b.queueReady.contains));
 
   /// [playerId] agrees the queue order (`qok`).
   bool _confirmQueue(SessionBattle b, String playerId) {
@@ -4654,7 +4662,18 @@ class _Op {
   void _drainQueue(SessionBattle b, int i) {
     final q = b.queue.removeAt(i);
     final p = players.where((x) => x.id == q.playerId).firstOrNull;
-    if (p != null && _runBattleCommand(p, q.command)) return;
+    if (p != null && _runBattleCommand(p, q.command)) {
+      // INSTANT or extra action: the block stays open for everybody
+      // (§ 3.0); who used it is still pending.
+      final st = b.state;
+      if (!battleAgreesOrder(s) &&
+          !st.ended &&
+          st.currentId == q.playerId &&
+          st.pendingGroup.any((c) => c.id == q.playerId)) {
+        b.state = st.copy()..currentId = null;
+      }
+      return;
+    }
     final name = b.state.byId(q.playerId)?.name ?? q.playerId;
     b.state = b.state.copy()
       ..logLine = LogLine('ui.battle_log.queue_skipped', {'a': name});
@@ -5307,6 +5326,11 @@ class _Op {
     events.add(const ReturnedToLobbyEvent());
   }
 }
+
+/// The players agree the order of the action queue (turn_modes.md
+/// § 3.1): only in Travesía. In the Mundo each action goes out as it
+/// arrives (§ 3.0).
+bool battleAgreesOrder(GameSession s) => s.run != null;
 
 /// The battle of [s] uses the action queue (turn_modes.md section 3.1):
 /// Por fases / porBando, or Por rondas for the party block at the front

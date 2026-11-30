@@ -12,8 +12,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'session_test_helpers.dart';
 
-/// Action queue (turn_modes.md § 3.1).
+/// Action queue: no waiting in the Mundo (turn_modes.md § 3.0) and the
+/// agreed order in Travesía (§ 3.1), which must stay the same.
 void main() {
+  /// Whether [fight] is one of Travesía (the Mundo group turns it off).
+  var run = true;
+
   /// A 3-player fight in [mode] with sturdy enemies and party.
   GameSession fight(SessionEngine e, CombatMode mode) {
     var s = inField(e, 'm1',
@@ -23,6 +27,7 @@ void main() {
     s = moveTo(e, s, 'p0', en.x, en.y);
     s = e.tick(s, 0.05).state;
     expect(s.mode, SessionMode.battle);
+    if (run) s.run = RunState(seed: 1, zones: const [0, 0, 0]);
     return s;
   }
 
@@ -320,6 +325,84 @@ void main() {
       expect(order, ['p0', 'p1']);
       expect(s.battle!.queue, isEmpty);
     });
+  });
+
+  group('Mundo: nobody waits (protocol 118)', () {
+    setUp(() => run = false);
+    tearDown(() => run = true);
+
+    for (final mode in [CombatMode.rounds, CombatMode.phases]) {
+      GameSession open(SessionEngine e) => mode == CombatMode.rounds
+          ? roundsWith(e, ['p0', 'p1', 'p2', 'E'])
+          : partyPhase(e, fight(e, mode));
+
+      test('${mode.name}: any order, each one goes out on its own', () {
+        final e = sessionEngine();
+        var s = open(e);
+        for (final id in ['p2', 'p0', 'p1']) {
+          for (var i = 0; i < 200 && s.battle!.wait > 0; i++) {
+            s = e.tick(s, 0.05).state;
+          }
+          sturdy(s);
+          s = act(e, s, id, const BattleAction(DefendCommand()));
+          s = e.tick(s, 0.05).state;
+          expect(s.battle!.state.acted, contains(id));
+          expect(s.battle!.queue, isEmpty);
+        }
+      });
+
+      test('${mode.name}: during an animation, arrival order', () {
+        final e = sessionEngine();
+        var s = open(e);
+        s = act(e, s, 'p1', const BattleAction(DefendCommand()));
+        s = e.tick(s, 0.05).state;
+        expect(s.battle!.state.acted, contains('p1'));
+        expect(s.battle!.wait, greaterThan(0));
+        s = act(e, s, 'p2', const BattleAction(DefendCommand()));
+        s = act(e, s, 'p0', const BattleAction(DefendCommand()));
+        for (final a in const [
+          ConfirmBattleQueueAction(),
+          MoveQueuedBattleAction('p0', 0),
+          CancelQueuedBattleAction(),
+        ]) {
+          expect(e.apply(s, 'p2', a), isNull);
+        }
+        final order = <String>[];
+        for (var i = 0; i < 400 && s.battle!.queue.isNotEmpty; i++) {
+          final was = {...s.battle!.state.acted};
+          s = e.tick(s, 0.05).state;
+          order.addAll(s.battle!.state.acted
+              .difference(was)
+              .where(const {'p0', 'p1', 'p2'}.contains));
+        }
+        expect(order, ['p2', 'p0']);
+      });
+
+      test('${mode.name}: an INSTANT holds nobody and keeps its action', () {
+        final e = sessionEngine();
+        var s = open(e);
+        final foe = s.battle!.state.enemies.firstWhere((x) => x.alive).id;
+        s.battle!.state.byId('p0')!.mp = 999;
+        s = act(e, s, 'p0',
+            BattleAction(SkillCommand('brasaEco', targetId: foe)));
+        s = e.tick(s, 0.05).state;
+        expect(s.battle!.state.byId('p0')!.chained, isTrue);
+        expect(s.battle!.state.acted, isNot(contains('p0')));
+        // The others act while p0 still thinks.
+        for (final id in ['p1', 'p2', 'p0']) {
+          s = act(e, s, id, const BattleAction(DefendCommand()));
+          for (var i = 0; i < 200 && s.battle!.queued(id); i++) {
+            sturdy(s);
+            s = e.tick(s, 0.05).state;
+          }
+          expect(s.battle!.state.acted, contains(id));
+          if (id != 'p0') {
+            expect(s.battle!.state.acted, isNot(contains('p0')));
+            expect(s.battle!.state.byId('p0')!.chained, isTrue);
+          }
+        }
+      });
+    }
   });
 
   group('agreed order (protocol 78)', () {

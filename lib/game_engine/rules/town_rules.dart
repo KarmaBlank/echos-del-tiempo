@@ -19,6 +19,7 @@ import 'fishing_rules.dart';
 import 'life_tree_rules.dart';
 import 'cart_station_rules.dart';
 import 'town_access.dart';
+import 'town_npc_rules.dart';
 import 'town_plan.dart';
 
 //// Costo de una ampliación del pueblo.
@@ -722,12 +723,16 @@ abstract final class TownRules {
   static List<(int, int)> fisherSpots(TownState s, TownBuild b) {
     final sign = TownPlan.signOf(s, b), chest = chestOf(s, b);
     bool wet(int x, int y) => b.contains(x, y);
+    final shore = shoreTiles(b);
+    final blocked = TownNpcRules.solids(s);
+    bool open((int, int) p) =>
+        !blocked.contains(p) && !s.builds.any((o) => o.contains(p.$1, p.$2));
     final ring = [
-      for (final (x, y) in shoreTiles(b))
+      for (final (x, y) in shore)
         if ((wet(x + 1, y) || wet(x - 1, y) || wet(x, y + 1) || wet(x, y - 1)) &&
             (x, y) != sign &&
             (x, y) != chest &&
-            !s.builds.any((o) => o.contains(x, y)))
+            open((x, y)))
           (x, y)
     ];
     int d((int, int) p) =>
@@ -738,7 +743,32 @@ abstract final class TownRules {
       final cy = a.$2.compareTo(z.$2);
       return cy != 0 ? cy : a.$1.compareTo(z.$1);
     });
-    return ring;
+    if (shore.every(open)) return ring;
+    // Something cuts the shore: everybody stays on the stretch with the
+    // most spots (the closest to the sign if tied), so nobody crosses it.
+    final cut = shore.indexWhere((p) => !open(p));
+    final part = <(int, int), int>{};
+    var n = 0;
+    for (var i = 1; i < shore.length; i++) {
+      final p = shore[(cut + i) % shore.length];
+      if (open(p)) {
+        part[p] = n;
+      } else {
+        n++;
+      }
+    }
+    final count = <int, int>{};
+    for (final p in ring) {
+      count[part[p]!] = (count[part[p]!] ?? 0) + 1;
+    }
+    int? best;
+    for (final e in count.entries) {
+      if (best == null || e.value > count[best]!) best = e.key;
+    }
+    return [
+      for (final p in ring)
+        if (part[p] == best) p
+    ];
   }
 
   /// Tramo de lugares del segundo [time] (farming.md § 8.1): cada
@@ -758,16 +788,24 @@ abstract final class TownRules {
   }
 
   /// Camino por la orilla (en el orden del borde) de [a] a [z], por el
-  /// lado más corto; incluye los dos extremos.
-  static List<(int, int)> shorePath(TownBuild b, (int, int) a, (int, int) z) {
+  /// lado más corto por el que se pueda pasar ([open]); incluye los dos
+  /// extremos.
+  static List<(int, int)> shorePath(TownBuild b, (int, int) a, (int, int) z,
+      [bool Function((int, int))? open]) {
     final ring = shoreTiles(b);
     final ia = ring.indexOf(a), iz = ring.indexOf(z);
     if (ia < 0 || iz < 0 || ia == iz) return [a, z];
     final n = ring.length;
     final fwd = (iz - ia) % n, back = (ia - iz) % n;
     final dir = fwd <= back ? 1 : -1;
-    final len = math.min(fwd, back);
-    return [for (var k = 0; k <= len; k++) ring[(ia + dir * k) % n]];
+    List<(int, int)> way(int dir) => [
+          for (var k = 0; k <= (dir > 0 ? fwd : back); k++)
+            ring[(ia + dir * k) % n]
+        ];
+    final short = way(dir);
+    if (open == null || short.every(open)) return short;
+    final long = way(-dir);
+    return long.every(open) ? long : short;
   }
 
   /// Dónde está el pescador [i] de [b] en el segundo [time] (tiles del
@@ -782,7 +820,13 @@ abstract final class TownRules {
     if (seg > 0) {
       final a = fisherSpotAt(s, b, i, seg - 1);
       if (a != z) {
-        final path = shorePath(b, a, z);
+        final path = shorePath(
+            b,
+            a,
+            z,
+            (p) =>
+                !TownNpcRules.solids(s).contains(p) &&
+                !s.builds.any((o) => o.contains(p.$1, p.$2)));
         final per = math.max(0.05, t.d('fisherWalkTileSec'));
         final local = time - seg * math.max(1.0, t.d('fisherMoveSec'));
         final k = local / per;

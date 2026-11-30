@@ -1,8 +1,11 @@
 import 'dart:math' as math;
 
+import '../data/town_layout.dart' show TownSpot;
+import '../models/game_map.dart' show Tile;
 import '../models/world_save.dart';
 import 'sky_rules.dart';
 import 'town_access.dart';
+import 'town_npc_rules.dart';
 import 'town_plan.dart';
 import 'town_rules.dart';
 
@@ -21,6 +24,9 @@ abstract final class ResidentWalkRules {
 
   /// Longest way out, in tiles.
   static const int maxSteps = 22;
+
+  /// Longest way around the fountain of those without a house, in tiles.
+  static const int plazaSteps = 7;
 
   /// Shortest and longest cycle (s): each resident has its own in between.
   static const double minCycle = 44, maxCycle = 68;
@@ -49,18 +55,21 @@ abstract final class ResidentWalkRules {
   static _TownWalk _of(TownState s) {
     final hit = _walks[s];
     if (hit != null) return hit;
-    final key = '${TownPlan.keyOf(s)}|'
-        '${s.decor.map((d) => '${d.$1}${d.$2}.${d.$3}').join(',')}|'
-        '${s.lights.join()}';
+    final key = TownNpcRules.keyOf(s);
     if (_byKey.length > 8) _byKey.clear();
     return _walks[s] = _byKey[key] ??= _TownWalk({
       ...TownAccess.reach(s)
     }
+      ..removeAll(TownNpcRules.solids(s))
       ..removeAll(s.lights)
       ..removeAll([
         for (final b in s.builds)
           if (!b.kind.house) TownRules.chestOf(s, b),
-      ]));
+      ]), (c) {
+      final p = TownPlan.of(s);
+      return Tile.isWalkable(p.at(c.$1 + p.ox, c.$2 + p.oy)) &&
+          !TownNpcRules.solids(s).contains(c);
+    });
   }
 
   /// Where [npc], who lives in [home], is at [time] during the day (px).
@@ -68,7 +77,54 @@ abstract final class ResidentWalkRules {
       TownState s, String npc, TownRect home, double time) {
     final w = _of(s);
     final door = TownPlan.doorOf(home);
-    final tree = w.from(door, home);
+    // Home by nightfall, and out of the door at sunrise.
+    return _along(s, w.from(door, home), npc, time, _dayRoom(s));
+  }
+
+  /// Where [npc], without a house, is at [time], day and night (px): short
+  /// walks around the fountain, each one from its own tile.
+  static (double, double) plaza(TownState s, String npc, double time) {
+    final f = TownPlan.landmarkOf(s, TownSpot.fountain);
+    final r = TownRect(f.x, f.y, f.w, f.h);
+    final w = _of(s);
+    final near = [
+      for (var y = r.y - 2; y < r.bottom + 2; y++)
+        for (var x = r.x - 2; x < r.right + 2; x++)
+          if (w.tiles.contains((x, y))) (x, y),
+    ];
+    final start = near.isNotEmpty
+        ? near[hash(npc, -3) % near.length]
+        : w.nearest(r.x + r.w / 2, r.bottom + 0.5) ?? (r.x, r.bottom);
+    return _along(
+        s, w.around(start, plazaSteps), npc, time, double.infinity);
+  }
+
+  /// Out at night (px): slowly back and forth in front of [at], at most
+  /// 12 px to each side and never off the walkable tiles. If that place
+  /// is covered, on the nearest free tile.
+  static (double, double) nightSpot(
+      TownState s, String npc, (double, double) at, double time) {
+    final (cx, cy) = at;
+    final (ox, oy) = s.origin;
+    final w = _of(s);
+    final c = w.nearest(cx / _tile - ox, cy / _tile - oy);
+    if (c == null) return at;
+    final mx = (c.$1 + ox + 0.5) * _tile, my = (c.$2 + oy + 0.5) * _tile;
+    final mid = (cx - mx).abs() <= _tile / 2 ? cx : mx;
+    final lo = w.tiles.contains((c.$1 - 1, c.$2))
+        ? mid - 12
+        : math.max(mid - 12, mx);
+    final hi = w.tiles.contains((c.$1 + 1, c.$2))
+        ? mid + 12
+        : math.min(mid + 12, mx);
+    final k = (time / 8 + unit(npc, -3) * 2) % 2;
+    return (lo + (hi - lo) * (k < 1 ? k : 2 - k), my);
+  }
+
+  /// Walks out and back along [tree], at most [room] seconds from its
+  /// start.
+  static (double, double) _along(
+      TownState s, _WalkTree tree, String npc, double time, double room) {
     final (ox, oy) = s.origin;
     (double, double) px((int, int) c) =>
         ((c.$1 + ox + 0.5) * _tile, (c.$2 + oy + 0.5) * _tile);
@@ -92,8 +148,7 @@ abstract final class ResidentWalkRules {
             : at < wait + way + stay
                 ? way
                 : math.max(0.0, wait + way * 2 + stay - at);
-    // Home by nightfall, and out of the door at sunrise.
-    d = math.min(d, _dayRoom(s));
+    d = math.min(d, room);
     final f = (d / stepSec).clamp(0.0, (path.length - 1).toDouble());
     final i = math.min(f.floor(), path.length - 2);
     final (ax, ay) = px(path[i]);
@@ -112,9 +167,30 @@ abstract final class ResidentWalkRules {
 
 /// The walkable tiles of a town and, per door, the ways from it.
 class _TownWalk {
-  _TownWalk(this.tiles);
+  _TownWalk(this.tiles, this.free);
   final Set<(int, int)> tiles;
+
+  /// Nothing stands there, even if one can't walk to it.
+  final bool Function((int, int)) free;
   final _trees = <TownRect, _WalkTree>{};
+  final _around = <((int, int), int), _WalkTree>{};
+  final _near = <(double, double), (int, int)?>{};
+
+  /// The walkable tile whose centre is nearest to ([x], [y]) (tiles).
+  (int, int)? nearest(double x, double y) => _near.putIfAbsent((x, y), () {
+        (int, int)? best;
+        var bd = double.infinity;
+        for (final c in tiles) {
+          final dx = c.$1 + 0.5 - x, dy = c.$2 + 0.5 - y;
+          final d = dx * dx + dy * dy;
+          if (d < bd) (best, bd) = (c, d);
+        }
+        return best;
+      });
+
+  /// The ways of up to [steps] tiles from [start].
+  _WalkTree around((int, int) start, int steps) =>
+      _around[(start, steps)] ??= _grow(start, steps, 3);
 
   _WalkTree from((int, int) door, TownRect home) =>
       _trees[home] ??= _build(door, home);
@@ -123,25 +199,33 @@ class _TownWalk {
     var start = door;
     if (!tiles.contains(door)) {
       // The door is covered: the nearest free tile around the house.
-      (int, int)? best;
-      var bd = 1 << 30;
+      (int, int)? best, shut;
+      var bd = 1 << 30, sd = 1 << 30;
       final ring = home.inflate(1);
       for (var y = ring.y; y < ring.bottom; y++) {
         for (var x = ring.x; x < ring.right; x++) {
           final d = (x - door.$1).abs() + (y - door.$2).abs();
           if (d < bd && tiles.contains((x, y))) (best, bd) = ((x, y), d);
+          if (d < sd && !home.contains(x, y) && free((x, y))) {
+            (shut, sd) = ((x, y), d);
+          }
         }
       }
-      if (best == null) return _WalkTree(door, const {}, const []);
+      // Closed in: it stays next to its house.
+      if (best == null) return _WalkTree(shut ?? door, const {}, const []);
       start = best;
     }
+    return _grow(start, ResidentWalkRules.maxSteps, 6);
+  }
+
+  _WalkTree _grow((int, int) start, int most, int least) {
     final parent = <(int, int), (int, int)>{};
     final steps = {start: 0};
     final queue = [start];
     for (var i = 0; i < queue.length; i++) {
       final c = queue[i];
       final n = steps[c]!;
-      if (n >= ResidentWalkRules.maxSteps) continue;
+      if (n >= most) continue;
       final (x, y) = c;
       for (final o in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]) {
         if (!tiles.contains(o) || steps.containsKey(o)) continue;
@@ -150,8 +234,8 @@ class _TownWalk {
         queue.add(o);
       }
     }
-    // Real walks, unless the house is in a tiny corner.
-    final long = [for (final c in queue) if (steps[c]! >= 6) c];
+    // Real walks, unless it is a tiny corner.
+    final long = [for (final c in queue) if (steps[c]! >= least) c];
     return _WalkTree(start, parent,
         long.isNotEmpty ? long : [for (final c in queue) if (c != start) c]);
   }

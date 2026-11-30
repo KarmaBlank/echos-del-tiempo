@@ -66,7 +66,26 @@ Es la fase de grupo de `porBando` con los enemigos primero:
   cada jugador. (La ULT por daño recibido sigue como siempre.)
 - Tiempo agotado: los que faltan se defienden solos.
 
-### 3.1 Cola de acciones (protocolo Mundo 65)
+### 3.0 Actuar sin esperar (Mundo, protocolo 118)
+
+En el Mundo no se acuerda ningún orden: **el primero que elige actúa
+primero**, sin esperar lo que elijan los demás, en Por fases, porBando y
+en los bloques de Por rondas.
+
+- Sin nada animándose, la acción sale en el paso siguiente del
+  anfitrión. Si hay una animación, sale al terminar, por orden de
+  llegada. `SessionBattle.queue` queda solo como esa espera corta.
+- No hay fila "En cola", ✓, ◀ ni ✕: el anfitrión rechaza `qok`, `qmv` y
+  `uncmd`.
+- **INSTANTE y acción extra:** quien la usó no retiene el turno. El
+  bloque sigue abierto (`currentId` vuelve a `null`): los demás actúan y
+  quien la usó conserva la acción que le queda.
+- Se mantiene de § 3.1: quién puede actuar, dúos con el compañero libre,
+  cambio de objetivo vencido, comandos que ya no valen y fin de fase.
+- Travesía (`GameSession.run`) no cambia: sigue § 3.1 completo.
+  (`battleAgreesOrder` decide cuál se usa.)
+
+### 3.1 Cola de acciones con orden acordado (solo Travesía)
 
 - En la fase de jugadores cada uno elige y confirma su acción cuando
   quiera, aunque otra acción se esté animando. Todo comando del bloque

@@ -300,7 +300,8 @@ import '../../game_engine/serialization/session_json.dart';
 /// `travel` carries `st` (§ 1.1.1). Town lights found by each character
 /// (`life.gl`, cozy_life.md § 2.0).
 /// 117: the miner limit is per player and mine (mining_smithing.md § 1.7).
-const kProtocolVersion = 117;
+/// 118: the Mundo has no agreed battle order (turn_modes.md § 3.0).
+const kProtocolVersion = 118;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en
 /// el snapshot, acciones `runStart` / `runVote` / `runReward` /

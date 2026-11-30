@@ -1188,7 +1188,8 @@ class SessionController extends StateNotifier<SessionView?> {
     if (s == null || b == null || s.paused || !b.waitingForPlayer) return;
     // Action queue (turn_modes.md § 3.1): an AUTO local player agrees the
     // order on its own so the block is never held waiting for it.
-    if (_auto.contains(localId) &&
+    if (battleAgreesOrder(s) &&
+        _auto.contains(localId) &&
         b.queue.isNotEmpty &&
         !b.queueReady.contains(localId) &&
         b.state.pendingGroup.any((c) => c.id == localId) &&
