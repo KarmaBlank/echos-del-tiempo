@@ -132,8 +132,9 @@ Niveles (`townTiers`, BORRADOR): caserío 0, aldea 15, pueblo 35, ciudad
 70. `RenownRules.townTier` devuelve el nivel, el siguiente y la fracción
 de avance.
 
-En la FUENTE RÚNICA: "Pueblo: Aldea · Renombre: Conocidos en la zona
-(42)" y una barra (`DsPercent`) hacia el próximo nivel del pueblo.
+En la FUENTE RÚNICA: "Aldea · Renombre: Conocidos en la zona
+(42/90 puntos)" (lo que falta para el próximo nivel de renombre; en el
+último, solo los puntos) y una barra (`DsPercent`) hacia el próximo nivel del pueblo.
 
 ### 5.2 Vestido del pueblo por nivel (fase C, implementado)
 

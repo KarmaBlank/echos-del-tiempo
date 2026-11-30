@@ -15,6 +15,12 @@ HUERTA de v0.23 (`farming.md` § 6). Código: `TownState` (modelo),
   con el motivo en esa línea): EDITAR PUEBLO, CONTRATAR GRANJERO,
   CONTRATAR PESCADOR (farming.md § 8.1), TABLERO DE ENCARGOS, y CERRAR
   abajo. Sin contador de ampliaciones.
+- HABITANTES (§ 1.2, v0.49.53): subpantalla de la fuente; reemplaza la
+  línea que los nombraba a todos. Grilla con páginas
+  (`LifeItemGrid.paged`) con el retrato de cada habitante
+  (`ResidentRules.living`), borde morado si no tiene casa. Detalle:
+  CASA NIVEL n / SIN CASA, oficio, relación y beneficio; sin casa,
+  botón ASIGNAR CASAS (gris si no hay casas libres).
 - ASIGNAR CASAS: subpantalla de la fuente. Grilla con las casas sin
   habitante (`ResidentRules.freeHouses`); al elegir una, a la derecha la
   lista de quienes pueden vivir ahí (`ResidentRules.awaitingHouse`:

@@ -58,6 +58,7 @@ import 'panels/home_panels.dart';
 import 'panels/player_stall_panel.dart';
 import 'panels/fountain_panel.dart';
 import 'panels/house_assign_panel.dart';
+import 'panels/residents_panel.dart';
 import 'panels/biome_npc_panel.dart';
 import 'panels/biome_fisher_panel.dart';
 import 'panels/mine_npc_panel.dart';
@@ -1274,6 +1275,8 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
         return QuestLogPanel(view: view, controller: controller);
       case WorldPanel.houses:
         return HouseAssignPanel(controller: controller);
+      case WorldPanel.residents:
+        return ResidentsPanel(controller: controller);
       case WorldPanel.helper:
         return HelperPanel(view: view, controller: controller);
       case WorldPanel.miners:

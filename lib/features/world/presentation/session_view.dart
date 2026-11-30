@@ -95,6 +95,9 @@ enum WorldPanel {
 
   /// ASIGNAR CASAS from the rune fountain (town_editor.md § 1.1).
   houses,
+
+  /// HABITANTES: who lives in town (town_editor.md § 1.2).
+  residents,
   /// Un ayudante (granjero o pescador): semillas, tareas y cofre
   /// (farming.md § 8, v0.25.5).
   helper,
