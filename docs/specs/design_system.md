@@ -227,6 +227,7 @@ colores por roles no los remapean). `success` / `danger` siguen para
 avisos y resultados, no para requisitos.
 
 **`<b>` sin color propio.** Ya no es dorado (el dorado es oro / Raro):
+si empieza con la moneda `₵` es dinero y sigue en `reward`; si no:
 abre la línea → Título (un nombre); en medio → CLAVE (el número o la
 regla que importa). `boldColor` explícito sigue mandando.
 

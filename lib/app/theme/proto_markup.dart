@@ -187,7 +187,8 @@ TextSpan _parseProtoSpan(String markup,
     if (c == null && cls.contains('sys')) c = ProtoColors.green;
     if (name == 'small') c ??= ProtoColors.sky;
     final bold = name == 'b';
-    // A bare `<b>` is never gold (gold = money / rare): it is the Title
+    // A bare `<b>` is only gold for money (it opens with the coin
+    // `₵`); otherwise it is the Title
     // role when it opens the line (a name) and KEY elsewhere (the number
     // or rule that matters). design_system.md § 3.4.
     final bareBold = bold && c == null && boldColor == null;
@@ -200,7 +201,9 @@ TextSpan _parseProtoSpan(String markup,
     // (design_system.md § 3.4).
     if (_roleTags[name] case final role?) c = DsTextColor(role);
     if (bareBold) {
-      c = DsTextColor(lineStart ? DsTextRole.title : DsTextRole.key);
+      c = markup.startsWith('₵', i)
+          ? DsColors.reward
+          : DsTextColor(lineStart ? DsTextRole.title : DsTextRole.key);
     }
     // Sin peso (las fuentes pixel se "engordan" con negrita sintética):
     // `<b>` resalta solo con el color (ui_style.md).

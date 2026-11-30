@@ -134,6 +134,11 @@ void main() {
     expect(deltaE(DsColors.statusOk, DsColors.statusBad), greaterThan(60));
   });
 
+  test('a bare <b> with money stays gold', () {
+    final span = protoSpan('Gold <b>₵120</b>');
+    expect(span.children!.last.style!.color, DsColors.reward);
+  });
+
   test('a bare <b> is Title at line start and KEY elsewhere, never gold', () {
     ProtoSpanCache.clear();
     final span = protoSpan('<b>Name</b> deals <b>120</b> damage');
