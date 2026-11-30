@@ -231,6 +231,7 @@ extension _MiningOp on _Op {
               source: MiningRules.mineSource(lvl.biome), day: s.town.sky.day),
           gain: true);
     }
+    if (code == MineTile.crystal) _findLightAll('echo_crystal');
     events.add(MineDugEvent(p.id, x, y, code, _oreText(got)));
     smithXp(p, MiningRules.digXp(lvl.biome, code));
   }
@@ -251,6 +252,7 @@ extension _MiningOp on _Op {
                     ? ({...st.grown}..remove(i))
                     : st.grown));
         final relic = code == MineTile.relic;
+        if (relic) _findLightAll('relic_lamp');
         final def = kChestTiers[relic ? ChestTier.oro : ChestTier.madera]!;
         final lvlP = math.max(1, p.profile.level);
         final cr = ((15 + (_rand() * 26).floor()) * def.creditMult).round();
@@ -280,6 +282,7 @@ extension _MiningOp on _Op {
                 life: life.copyWith(
                     crafts: {...life.crafts, 'fibra': life.craft('fibra') + 2})),
             gain: true);
+        _findLightAll('glow_mushroom');
         events.add(MineDugEvent(p.id, x, y, code, '+2'));
         return true;
       case MineTile.station:

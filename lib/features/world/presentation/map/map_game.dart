@@ -1538,6 +1538,14 @@ class MapGame extends Game {
         (map.lobby && MiningRules.isMine(map.place));
     final inMine = map.lobby && MiningRules.isMine(map.place);
     final movingLights = <LightSource>[];
+    // Decorations that give light (cozy_life.md § 2.0).
+    final (lox, loy) = map.townOrigin;
+    final decorLights = <LightSource>[
+      if (map.lobby && map.place == null)
+        for (final (id, dx, dy) in s.town.decor)
+          if (kLightDefs[kFarmDecos[id]?.light] case final def?)
+            LightSource(dx + lox + 0.5, dy + loy + 0.3, def),
+    ];
     final placed = <(double, double)>[];
     sky.placedLights = placed;
     if (map.lobby && map.place == null) {
@@ -1559,7 +1567,6 @@ class MapGame extends Game {
         final px = (dx + ox) * ts, py = (dy + oy) * ts;
         if (!worldView.inflate(_lampReach).contains(Offset(px, py))) continue;
         if (id == 'lamp') {
-          lights.add(Offset(px + 8, py + 3));
           placed.add((dx + ox + 0.5, dy + oy + 0.2));
         }
         final art = _decorArt(id, dx, dy, px, py);
@@ -2060,6 +2067,7 @@ class MapGame extends Game {
                     for (final (fx, fy) in townLights)
                       LightSource(fx + ox + 0.5, fy + oy + 0.3,
                           kLightDefs[LightId.faro]!),
+                    ...decorLights,
                     // Hoguera del campamento (lighting.md § 3).
                     if (campNpc != null)
                       if (NpcCampRules.light(campNpc, a, b, cx, cy)
@@ -2130,6 +2138,7 @@ class MapGame extends Game {
         for (final l in movingLights) {
           addLight(l);
         }
+        decorLights.forEach(addLight);
         for (final o in lights) {
           rl.add((x: o.dx, y: o.dy, color: LightPalette.tints['calida']!));
         }

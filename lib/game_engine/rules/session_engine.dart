@@ -3234,6 +3234,7 @@ class _Op {
     g('autoFish', autoFishTick);
     if (s.mode == SessionMode.lobby) g('raftNet', () => raftNetTick(dt));
     g('lore', _loreExplore);
+    if (s.mode == SessionMode.lobby) g('glow', () => glowSeeTick(dt));
     final m = s.mission;
     if (m != null &&
         s.result == null &&

@@ -908,6 +908,19 @@
     "text": "小灯",
     "status": "draft"
   },
+  "ui.town.decor.undiscovered": "尚未发现",
+  "ui.town.decor.glow_mushroom.name": "发光蘑菇",
+  "ui.town.decor.glow_mushroom.info": "来自矿洞的一簇蘑菇，夜晚散发柔和的紫光。",
+  "ui.town.decor.glow_mushroom.hint": "隐藏在矿洞中生长，需要采集。",
+  "ui.town.decor.echo_crystal.name": "回响水晶",
+  "ui.town.decor.echo_crystal.info": "来自矿洞的水晶，夜晚散发淡蓝色的光。",
+  "ui.town.decor.echo_crystal.hint": "在某些矿洞的岩石中闪耀，需要用镐敲碎。",
+  "ui.town.decor.glow_plant.name": "发光植物",
+  "ui.town.decor.glow_plant.info": "一种岸边植物，夜晚散发碧绿色的光。",
+  "ui.town.decor.glow_plant.hint": "生长在某些生物群系的湖边，靠近看到即可。",
+  "ui.town.decor.relic_lamp.name": "魔导灯",
+  "ui.town.decor.relic_lamp.info": "仍在发光的昔日魔导遗物，散发淡紫色的光。",
+  "ui.town.decor.relic_lamp.hint": "存放在矿洞的遗物宝箱中。",
   "ui.town.decor.lamp.info": {
     "text": "夜晚会亮起的小灯。",
     "status": "draft"

@@ -1127,6 +1127,11 @@ const Map<String, TuningDef> kTuningDefaults = {
     'decorScarecrowCost': 80,
     'decorPotCost': 20,
     'decorLampCost': 40,
+    'decorGlowMushroomCost': 60,
+    'decorEchoCrystalCost': 90,
+    'decorGlowPlantCost': 50,
+    'decorRelicLampCost': 150,
+    'glowSeeTiles': 4,
     'scarecrowQualityBias': 0.05,
     'scarecrowRadius': 4,
     // Lightning rod (§ 2.1): price, reach (tiles), Cultivo level to place
