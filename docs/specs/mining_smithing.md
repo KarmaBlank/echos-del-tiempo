@@ -201,13 +201,12 @@ En la estación del nivel (`Z`, se arma por `stationGold` + `stationIngots`
 lingotes de cobre) se contratan mineros (`minerCost`; G contrata,
 Shift+G despide; usan `HelperStat` del sistema de ayudantes).
 
-**Límite por jugador (protocolo 110).** Cada jugador tiene hasta
-`minerMax` (3) mineros **en todo el mundo**, sumando todas las minas,
-contrate en la estación del nivel que contrate. El dueño es el nombre del
+**Límite por jugador y mina (protocolo 117).** Cada jugador tiene hasta
+`minerMax` (3) mineros **en cada mina**, sumando todos sus niveles; los de
+otras minas no cuentan. Ningún minero cambia de mina. El dueño es el nombre del
 perfil (`MinerState.owner`, JSON `o`), como en § 1.11. El límite sigue
 contando a los mineros de quien no está conectado. Cada uno despide solo
-a los suyos (primero los de este nivel, después los de esta mina, después
-los demás); cualquiera puede mejorar un pico. Los mineros de partidas
+a los suyos **de esta mina** (primero los de este nivel); cualquiera puede mejorar un pico. Los mineros de partidas
 viejas no tienen dueño: siguen trabajando, no cuentan para nadie y
 cualquiera los despide desde su mina.
 
@@ -291,6 +290,8 @@ renglón.
   Nunca pican en área. Usan el mismo pico y el mismo golpe que el
   jugador (`MineLayer.drawSwing`), hacia el bloque que pican
   (`digTarget`); si no pican, el pico va quieto al hombro.
+- **Filtros de MINEROS:** ESTA MINA y OTRAS MINAS si hay en las dos; el
+  conteo es el de esta mina.
 - **Panel MINEROS** (`WorldPanel.miners`): E sobre la estación armada, o
   G al lado de un minero (como cualquier ayudante), lo abre. Grilla de
   los mineros de este nivel, los del resto de la mina y los propios de

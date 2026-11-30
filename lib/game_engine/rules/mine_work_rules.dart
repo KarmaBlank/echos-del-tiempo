@@ -385,7 +385,7 @@ abstract final class MineWorkRules {
       MinesState mines, String place, MinerState m, String? worldId) {
     int? best;
     for (final e in mines.entries) {
-      if (!e.value.station || !_sameMine(e.key, place)) continue;
+      if (!e.value.station || !sameMine(e.key, place)) continue;
       final lvl = MiningRules.level(e.key, worldId: worldId);
       if (lvl == null) continue;
       for (final need in veinTiers(lvl, e.value)) {
@@ -611,11 +611,13 @@ abstract final class MineWorkRules {
 
   // ---------------- crews: the miners of a whole world (§ 1.7) ----------
 
-  /// How many miners [who] has in the whole world.
-  static int owned(MinesState mines, String who) => [
-        for (final st in mines.values)
-          for (final m in st.miners)
-            if (m.owner == who) m
+  /// How many miners [who] has in the mine of [place], all its levels
+  /// (the limit is per mine, § 1.7).
+  static int owned(MinesState mines, String place, String who) => [
+        for (final e in mines.entries)
+          if (sameMine(e.key, place))
+            for (final m in e.value.miners)
+              if (m.owner == who) m
       ].length;
 
   /// The place of miner [id] and its index there, or `null`.
@@ -648,7 +650,8 @@ abstract final class MineWorkRules {
     };
   }
 
-  static bool _sameMine(String a, String b) {
+  /// Both places are levels of one mine.
+  static bool sameMine(String a, String b) {
     final pa = MiningRules.parse(a), pb = MiningRules.parse(b);
     return pa != null && pb != null && pa.$1 == pb.$1 && pa.$2 == pb.$2;
   }
@@ -662,22 +665,21 @@ abstract final class MineWorkRules {
       for (final m in mines[place]?.miners ?? const <MinerState>[]) (place, m),
       for (final near in const [true, false])
         for (final k in keys)
-          if (k != place && _sameMine(k, place) == near)
+          if (k != place && sameMine(k, place) == near)
             for (final m in mines[k]!.miners)
               if (near || m.owner == who) (k, m),
     ];
   }
 
   /// The miner [who] would dismiss standing at [place]: their last one
-  /// here, else in this mine, else anywhere; else one of this mine that
-  /// is nobody's. `null` if none.
+  /// here, else in this mine; else one of this mine that is nobody's.
+  /// Never one of another mine. `null` if none.
   static (String, MinerState)? toFire(
       MinesState mines, String place, String who) {
     final list = crew(mines, place, who);
     for (final ok in <bool Function((String, MinerState))>[
       (e) => e.$2.owner == who && e.$1 == place,
-      (e) => e.$2.owner == who && _sameMine(e.$1, place),
-      (e) => e.$2.owner == who,
+      (e) => e.$2.owner == who && sameMine(e.$1, place),
       (e) => e.$2.owner.isEmpty && e.$1 == place,
       (e) => e.$2.owner.isEmpty,
     ]) {

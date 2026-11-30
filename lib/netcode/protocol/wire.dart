@@ -299,7 +299,8 @@ import '../../game_engine/serialization/session_json.dart';
 /// Waystones inside the mines: they are solid, `way` works there and
 /// `travel` carries `st` (§ 1.1.1). Town lights found by each character
 /// (`life.gl`, cozy_life.md § 2.0).
-const kProtocolVersion = 116;
+/// 117: the miner limit is per player and mine (mining_smithing.md § 1.7).
+const kProtocolVersion = 117;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en
 /// el snapshot, acciones `runStart` / `runVote` / `runReward` /

@@ -274,7 +274,11 @@ void main() {
     });
     final ids = [for (final s in mines.values) for (final m in s.miners) m.id];
     expect(ids.toSet(), {5, 6, 7});
-    expect(MineWorkRules.owned(mines, 'Ana'), 1);
+    expect(MineWorkRules.owned(mines, at(0), 'Ana'), 1);
+    // Another mine has its own count, and is out of reach to dismiss.
+    final other = MiningRules.placeOf(kBosque, 1);
+    expect(MineWorkRules.owned(mines, other, 'Ana'), 0);
+    expect(MineWorkRules.toFire(mines, other, 'Ana'), isNull);
     final m = miner(0, bag: const {'ore_copper': 2});
     expect(MinerState.fromJson(m.toJson())!.toJson(), m.toJson());
     // Dismissing: own first, never another player's; the bag is kept.
@@ -287,7 +291,7 @@ void main() {
     expect(out[at(0)]!.cart.total, 2);
   });
 
-  test('cooperativo: 3 por jugador en todo el mundo, en salas distintas', () {
+  test('cooperativo: 3 por jugador en cada mina, en salas distintas', () {
     final we = WorldEngine(sessionEngine(zones: true, freeMovement: true));
     final w = we.create(we.engine.create());
     for (final (id, name) in [('p0', 'Ana'), ('p1', 'Beto')]) {
@@ -299,7 +303,8 @@ void main() {
         (s) => s
           ..town = s.town.copyWith(mines: {
             for (var l = 0; l < 2; l++)
-              at(l): const MineLevelState(station: true)
+              at(l): const MineLevelState(station: true),
+            MiningRules.placeOf(kBosque, 1): const MineLevelState(station: true)
           }));
     bool go(String id, String to) => we.apply(w, id, TravelAction(to)) != null;
     bool hire(String id) =>
@@ -311,7 +316,7 @@ void main() {
     expect(hire('p0'), isTrue);
     expect(go('p0', at(1)), isTrue);
     expect(w.roomOf('p0'), isNot(w.roomOf('p1')));
-    // The level does not matter: the total of the world does.
+    // The level does not matter: the total of the mine does.
     for (var i = 1; i < max; i++) {
       expect(hire('p0'), isTrue);
     }
@@ -331,8 +336,20 @@ void main() {
     }
     // Dismissing only takes your own, and frees one place.
     expect(we.apply(w, 'p0', const MineAction(MineOp.fire)), isNotNull);
-    expect(MineWorkRules.owned(w.town.town.mines, 'Ana'), max - 1);
-    expect(MineWorkRules.owned(w.town.town.mines, 'Beto'), max);
+    expect(MineWorkRules.owned(w.town.town.mines, at(0), 'Ana'), max - 1);
+    expect(MineWorkRules.owned(w.town.town.mines, at(0), 'Beto'), max);
     expect(hire('p0'), isTrue);
+    expect(hire('p0'), isFalse);
+    // Another mine: three more, and the first one keeps its own.
+    final other = MiningRules.placeOf(kBosque, 1);
+    for (final to in [at(0), kBosque, other]) {
+      expect(go('p0', to), isTrue, reason: to);
+    }
+    for (var i = 0; i < max; i++) {
+      expect(hire('p0'), isTrue);
+    }
+    expect(hire('p0'), isFalse);
+    expect(MineWorkRules.owned(w.town.town.mines, other, 'Ana'), max);
+    expect(MineWorkRules.owned(w.town.town.mines, at(0), 'Ana'), max);
   });
 }

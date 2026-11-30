@@ -63,6 +63,47 @@ void main() {
     });
   }
 
+  // The limit is per mine: 4 players with 3 miners in every mine.
+  test('every mine at its limit: 4 players, 2 minutes', () {
+    final mines = <String, MineLevelState>{};
+    for (final b in kBiomeBases.keys) {
+      for (var i = 0; i < 8; i++) {
+        if (MiningRules.parse(MiningRules.placeOf(b, i)) == null) continue;
+        for (var l = 0; l < MiningRules.levels; l++) {
+          final place = MiningRules.placeOf(b, i, l);
+          mines[place] =
+              _hire(MiningRules.level(place, worldId: 'w1')!, l == 0 ? 12 : 0);
+        }
+      }
+    }
+    expect(mines.length, lessThanOrEqualTo(MiningRules.kLevelCache));
+    final total = mines.values.fold(0, (a, s) => a + s.miners.length);
+    var out = MineWorkRules.withIds(mines);
+    final rest = <int, double>{};
+    final times = <int>[];
+    // Ten steps a second, like the room.
+    for (var k = 1; k <= 1200; k++) {
+      final sw = Stopwatch()..start();
+      out = MineWorkRules.crewStep(out, k * 0.1, () => 0.5,
+          worldId: 'w1', rest: rest);
+      times.add(sw.elapsedMicroseconds);
+      out = {
+        for (final e in out.entries)
+          e.key: e.value.cart.phase == CartPhase.mine
+              ? e.value
+              : e.value.copyWith(cart: const MineCart())
+      };
+    }
+    times.sort();
+    final kb = jsonEncode(minesToJson(out)).length / 1024;
+    // ignore: avoid_print
+    print('ALLMINES levels=${mines.length} miners=$total '
+        'avg=${times.reduce((a, b) => a + b) ~/ times.length}us '
+        'p99=${times[times.length * 99 ~/ 100]}us max=${times.last}us '
+        'state=${kb.toStringAsFixed(1)}KB');
+    expect(out.values.fold(0, (a, s) => a + s.miners.length), total);
+  });
+
   test('level cache: worked levels beyond its limit', () {
     final places = [
       for (final b in kBiomeBases.keys)

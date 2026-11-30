@@ -2461,9 +2461,9 @@ class SessionController extends StateNotifier<SessionView?> {
   int get boostLeft => math.max(
       0, ((boostUntilMs - mineClock.elapsedMilliseconds) / 1000).ceil());
 
-  /// This player's miners in the whole world (§ 1.7).
+  /// This player's miners in this mine, all its levels (§ 1.7).
   int get myMiners =>
-      MineWorkRules.owned(town.mines, _me);
+      MineWorkRules.owned(town.mines, _s?.place ?? '', _me);
 
   /// Miners of the panel, this level's first (`MineWorkRules.crew`).
   List<(String, MinerState)> get minerCrew => MineWorkRules.crew(

@@ -588,7 +588,9 @@
     "status": "draft"
   },
   "ui.world.miners.none": "这座矿井里没有矿工，你在其他矿井也没有。在矿工站按 [G] 雇用。",
-  "ui.world.miners.count": "你在这个世界的矿工：{n}/{max}",
+  "ui.world.miners.count": "你在这座矿井的矿工：{n}/{max}",
+  "ui.world.miners.here": "这座矿井",
+  "ui.world.miners.away": "其他矿井",
   "ui.world.miners.have": {
     "text": "你有 ₵{gold}",
     "status": "draft"

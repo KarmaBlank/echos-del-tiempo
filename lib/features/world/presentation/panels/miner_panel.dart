@@ -42,9 +42,12 @@ class MinerPanel extends StatelessWidget {
     }
     final p = view.me?.profile;
     final pct = (MiningRules.t.d('minerYield') * 100).round();
-    final cells = [
-      for (final (place, m) in c.minerCrew) _cell(context, place, m, p, pct),
-    ];
+    final here = <LifeItemCellData>[], away = <LifeItemCellData>[];
+    for (final (place, m) in c.minerCrew) {
+      (MineWorkRules.sameMine(place, view.session.place ?? '') ? here : away)
+          .add(_cell(context, place, m, p, pct));
+    }
+    final cells = [...here, ...away];
     return PanelFrame(
       key: const ValueKey('panel-miners'),
       title: context.t('ui.world.miners.title'),
@@ -78,7 +81,10 @@ class MinerPanel extends StatelessWidget {
                   ? null
                   : cells[c.minerPanelFocus.clamp(0, cells.length - 1)].id,
               groups: [
-                LifeItemGroup(context.t('ui.world.miners.title'), cells),
+                LifeItemGroup(context.t('ui.world.miners.here'), here,
+                    headerKey: const ValueKey('miners-here')),
+                LifeItemGroup(context.t('ui.world.miners.away'), away,
+                    headerKey: const ValueKey('miners-away')),
               ],
               empty: context.t('ui.world.miners.none'),
             ),

@@ -113,7 +113,7 @@ extension _MiningOp on _Op {
         return _useTile(p, place, lvl, st, a.x, a.y);
       case MineOp.hire:
         if (!st.station ||
-            MineWorkRules.owned(s.town.mines, p.profile.name) >=
+            MineWorkRules.owned(s.town.mines, place, p.profile.name) >=
                 _mt.i('minerMax')) {
           return false;
         }
