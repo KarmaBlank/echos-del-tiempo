@@ -14,7 +14,7 @@ void main() {
       final c = await pumpPanel(tester, profile: newProfile('Ana', 'guerrero'),
           build: (v, c) => HelperPanel(view: v, controller: c));
       final b = TownBuild('r0', kind, const [TownRect(2, 2, 7, 5)],
-          helper: 1, chest: const {'huevo@0': 2});
+          helper: 1, chest: const {'huevo@0': 2, 'ap_gallina_pluma_1': 1});
       c.session!.town = c.session!.town.copyWith(builds: [b]);
       c.openHelper('r0', 0);
       await tester.pump();

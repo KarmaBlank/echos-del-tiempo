@@ -82,9 +82,10 @@ gallinas, uno de patos o un establo mezclado pagan igual (test
 la calidad con `qualityMult<Calidad>` de Cultivo (× 1, × 1.3, × 1.8).
 
 Herramientas (una vez, quedan para siempre): Cubeta 400 oro, Tijeras 600
-oro (`cubetaPrice`, `tijerasPrice`). Heno: 4 oro el fardo (`hayPrice`), o
-PICAR FARDOS en la GRANJA: cada cultivo (cualquiera, cualquier calidad)
-da `hayPerCrop` (2) fardos.
+oro (`cubetaPrice`, `tijerasPrice`). Heno: 4 oro cada uno (`hayPrice`), o
+HACER HENO en la GRANJA: se elige el cultivo (una casilla por cada uno de
+la bolsa, al lado del heno) y cuántos (1, 10 o todos los que entren).
+Cada cultivo, de cualquier calidad, da `hayPerCrop` (2) de heno.
 
 **Más adelante (solo spec, sin código):** Cerdo (establo) que busca
 trufas en el patio en vez de dar un producto fijo.
@@ -236,8 +237,15 @@ detalle de INVENTARIO y `DsCollectionTemplate`), solo con `DsColors`:
   - acaricia con `helperPetGain` (15) y nunca sube el cariño por encima
     de `helperHeartCap` (2 corazones): lo demás es del cariño a mano;
   - junta los productos listos al **cofre** de la construcción (con
-    `town.helperXpShare` de la XP al recogerlo, como la huerta). **Las
-    piezas y los legendarios del piso no los junta:** son de quien cuida.
+    `town.helperXpShare` de la XP al recogerlo, como la huerta), y
+    **también todo lo que dejan en el piso** (v0.49.57): piezas y
+    productos legendarios, sin XP. Con el cofre lleno queda en el piso.
+  - La lana fina y el pelaje mudado solo salen al esquilar o cepillar a
+    mano: el ayudante no los produce.
+- **Cofre:** está al lado del cartel, como el de la huerta y el del lago.
+  E lo recoge: los productos van a la bolsa de granja y las piezas a los
+  materiales de herrería. Lo que supere el tope de piezas se queda en el
+  cofre.
 - **Textos y pantalla (v0.49.53):** en el gallinero y en el establo el
   ayudante es siempre GRANJERO DE CORRAL (pantalla, tooltip, tarjeta de
   contratar y editor). No tiene mejoras: su pantalla solo tiene COFRE, con
@@ -290,7 +298,7 @@ los escalones 4–7 y el remate exclusivo `cap`. Efectos (`LifeFx`):
 | Nodo | Nombre | Efecto | Valor |
 |---|---|---|---|
 | f1 | Mano tibia | `petCare`: × cariño por caricia | +15 % |
-| f2 | Fardo ordenado | `haySilo`: + fardos en cada depósito | +20 |
+| f2 | Heno ordenado | `haySilo`: + heno en cada depósito | +20 |
 | f3 | Ojo de pastor | `animalQuality`: chance de +1 calidad al juntar | 5 % |
 | f4–f7 (camino A) | Pluma suelta, Rebaño que recuerda, Cepillo de cerda, Muda del eco | `partDrop`: × chance de piezas | +15/15/20/25 % |
 | f4s–f7s (camino B) | Nido doble, Ubre generosa, Doble esquila, Corral que rinde | `animalDouble`: chance de producto doble | 4/4/5/7 % |

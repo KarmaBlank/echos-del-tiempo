@@ -71,19 +71,19 @@ Carpa del Mañana (eco del futuro), Esturión de la Era Antigua (del
 pasado avanzado) y Pez del Reloj Quieto. Nombres propuestos; esperan el
 OK del dueño (lore.md).
 
-### 2.4 Un solo lugar: la bolsa de oficios (v0.49.44)
-Los peces viven **siempre** en la bolsa PESCA de la bolsa de oficios
-(`LifeSkills.bag`, `life.addFish`). Nunca hay un segundo lugar: ni
-inventario, ni alijo, ni cofres de construcciones.
+### 2.4 La bolsa de oficios y el cofre del lago
+Los peces de un jugador viven **siempre** en la bolsa PESCA de la bolsa
+de oficios (`LifeSkills.bag`, `life.addFish`), nunca en el inventario ni
+en el alijo. Los de los pescadores esperan en el cofre del lago hasta que
+alguien los recoge.
 - Toda entrada suma a la bolsa: pesca manual, auto-pesca, red de la
-  balsa, dos de una (Calma), regalos de NPC, encargos y lo que pescan los
-  pescadores del pueblo.
-- Pescadores del lago (farming.md § 8.3): lo que sacan va directo a la
-  bolsa del dueño del pueblo (el anfitrión) con el `helperXpShare` de
-  siempre; el cofre del lago ya no guarda peces. Un save viejo con peces
-  en un cofre de lago los pasa a esa bolsa en el primer tick de la sala
-  (idempotente: un cofre vacío no hace nada). Sin cambio de formato ni
-  de protocolo.
+  balsa, dos de una (Calma), regalos de NPC, encargos y lo que se recoge
+  del cofre del lago.
+- Pescadores del lago (farming.md § 8.3): desde v0.49.57 lo que sacan
+  **queda en el cofre del lago**, junto al cartel. Quien lo recoge con E
+  se lleva los peces, con el `helperXpShare` de siempre. (De v0.49.44 a
+  v0.49.56 iban directo a la bolsa del anfitrión.) Sin cambio de formato
+  ni de protocolo.
 - No hay peces como objetos (`LootDrop.goods` no tiene tipo `fish`), así
   que inventario y alijo no tienen nada que migrar.
 - Salidas de la bolsa (a propósito): vender, canjear legendario, soltar

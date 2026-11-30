@@ -359,7 +359,7 @@ en el grupo exclusivo `cap` (sigue habiendo un solo remate por árbol).
 | Escalón | Nodo | Efecto (`LifeFx`) | Valor (Balance → Oficios: árboles) |
 |---|---|---|---|
 | 1 | Mano tibia | `petCare` × cariño por caricia | `farm_f1` 0.15 |
-| 2 | Fardo ordenado | `haySilo` + fardos por depósito | `farm_f2` 20 |
+| 2 | Heno ordenado | `haySilo` + heno por depósito | `farm_f2` 20 |
 | 3 | Ojo de pastor | `animalQuality` chance de +1 calidad | `farm_f3` 0.05 |
 | 4–7 A | Pluma suelta, Rebaño que recuerda, Cepillo de cerda, Muda del eco | `partDrop` × chance de piezas | `farm_f4x..f7x` 0.15 / 0.15 / 0.2 / 0.25 |
 | 4–7 B | Nido doble, Ubre generosa, Doble esquila, Corral que rinde | `animalDouble` chance de producto doble | `farm_f4s..f7s` 0.04 / 0.04 / 0.05 / 0.07 |

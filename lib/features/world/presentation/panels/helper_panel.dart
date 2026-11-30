@@ -7,6 +7,7 @@ import '../../../../app/theme/panel_frame.dart';
 import '../../../../game_engine/data/fishing_catalog.dart';
 import '../../../../game_engine/models/farm_animal.dart';
 import '../../../../game_engine/models/world_save.dart';
+import '../../../../game_engine/data/animals_catalog.dart';
 import '../../../../game_engine/rules/farming_rules.dart';
 import '../../../../game_engine/rules/helper_rules.dart';
 import '../../../../game_engine/rules/life_craft_rules.dart';
@@ -15,6 +16,8 @@ import '../../../../game_engine/rules/town_rules.dart';
 import '../session_controller.dart';
 import '../session_view.dart';
 import 'fishing_widgets.dart' show fishRarityColor;
+import '../../../inventory/presentation/smith_bench.dart'
+    show smithMaterialIcon;
 import 'item_source_text.dart';
 import 'life_icon.dart';
 import 'life_item_grid.dart';
@@ -305,7 +308,18 @@ class _HelperPanelState extends State<HelperPanel> {
     DsTransferItem? cell(String k, int n) {
       if (ranch) {
         final g = parseAnimalGoodsKey(k);
-        if (g == null) return null;
+        if (g == null) {
+          final part = parseAnimalPart(k);
+          if (part == null) return null;
+          return DsTransferItem(
+            id: k,
+            icon: smithMaterialIcon(k, size: LifeItemGrid.iconSize),
+            name: context.t('data.materials.smith.$k.name'),
+            border: qualityColor(CropQuality.values[part.$3]),
+            count: n,
+            info: context.t('ui.town.helper.in_chest'),
+          );
+        }
         return DsTransferItem(
           id: k,
           icon: LifeIcon(g.$1.sprite, LifeIconKind.cosecha,
