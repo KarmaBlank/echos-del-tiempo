@@ -55,6 +55,7 @@
   "ui.world.chat.hint": "Enter para chatear…",
   "ui.world.chat.open": "CHAT [ENTER]",
   "ui.world.quests.progress_for": "Para: {who} ({have}/{need})",
+  "ui.world.quests.progress_ready": "Lista para entregar: {who} ({have}/{need})",
   "ui.world.hud.unused_points": "Puntos sin usar",
   "ui.world.hud.character": "PERSONAJE [TAB]",
   "ui.world.notice.update": "Hay una nueva actualización",
