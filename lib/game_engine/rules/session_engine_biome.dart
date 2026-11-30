@@ -123,7 +123,7 @@ extension _BiomeOp on _Op {
       return MiningRules.canTravel(s.place, place);
     }
     return BiomeRules.canTravelTo(place,
-        unlockedZone: ZoneRules.unlockedZone(p.profile));
+        unlockedZone: ZoneRules.worldZone(s.town, p.profile));
   }
 
   bool _forage(SessionPlayer p, int spot) {

@@ -197,6 +197,7 @@ void main() {
     expect(r.success, isTrue);
     expect(r.zone, 1);
     expect(r.unlocked, {'p0': 2});
+    expect(s.town.openZone, 2);
     expect(s.players['p0']!.profile.unlockedZone, 2);
     expect(log.whereType<ZoneUnlockedEvent>().single.zone, 2);
     final rj = const SessionJson().toJson(s);
@@ -211,7 +212,7 @@ void main() {
     expect(e.apply(s, 'p0', const ProposeMissionAction('z2')), isNotNull);
   });
 
-  test('ganarla otra vez no vuelve a desbloquear; un amigo sí', () {
+  test('una zona que el mundo ya pasó no abre nada; el registro de un amigo sí', () {
     final e = sessionEngine(zones: true);
     var s = inField(e, 'm1',
         profiles: [strong('Ana', zone: 3), strong('Beto')]);
@@ -235,7 +236,8 @@ void main() {
       s = runBattle(e, s, until: (x) => x.result != null);
     }
     expect(s.result!.success, isTrue);
-    expect(s.result!.unlocked, {'p1': 2});
+    expect(s.result!.unlocked, isEmpty);
+    expect(s.town.openZone, 3);
     expect(s.players['p0']!.profile.unlockedZone, 3);
     expect(s.players['p1']!.profile.unlockedZone, 2);
   });

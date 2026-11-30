@@ -285,8 +285,7 @@ void main() {
 
     testWidgets('tarjetas z6..z10 con línea de zona; abiertas hasta la 10',
         (tester) async {
-      final zones = ZoneRules.zoneList(
-          _cat, PlayerProfile(name: 'A', classId: 'guerrero', unlockedZone: 8));
+      final zones = ZoneRules.zoneList(_cat, 8);
       await pump(
           tester,
           MissionBoardPanel(

@@ -467,7 +467,7 @@ class _W {
             : MiningRules.isMine(place) || MiningRules.isMine(s.place)
             ? MiningRules.canTravel(s.place, place)
             : BiomeRules.canTravelTo(place,
-                unlockedZone: ZoneRules.unlockedZone(p.profile)))) {
+                unlockedZone: ZoneRules.worldZone(s.town, p.profile)))) {
       return false;
     }
     final fromMine = MiningRules.parse(s.place);

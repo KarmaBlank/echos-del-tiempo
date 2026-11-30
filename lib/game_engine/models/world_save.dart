@@ -65,7 +65,12 @@ class TownState {
       this.dungeons = const {},
       this.events = const WorldEventsState(),
       this.renown = const RenownState(),
-      this.mines = const {}});
+      this.mines = const {},
+      this.openZone = 0});
+
+  /// Highest zone this world opened (worldgen.md § 6.4): travels and is
+  /// saved (`oz`). 0: a world saved before this, not settled yet.
+  final int openZone;
 
   /// Mine levels dug, lit and worked in this world (mining_smithing.md
   /// § 1.5). Travel with the town (`mn`) and are saved.
@@ -300,6 +305,7 @@ class TownState {
     WorldEventsState? events,
     RenownState? renown,
     MinesState? mines,
+    int? openZone,
   }) {
     final next = TownState(
         upgrades: upgrades ?? this.upgrades,
@@ -324,7 +330,8 @@ class TownState {
         dungeons: dungeons ?? this.dungeons,
         events: events ?? this.events,
         renown: renown ?? this.renown,
-        mines: mines ?? this.mines);
+        mines: mines ?? this.mines,
+        openZone: openZone ?? this.openZone);
     return plots == null
         ? next
         : next.copyWith(builds: next._withPlots(plots));
@@ -378,6 +385,7 @@ class TownState {
         if (daily.isNotEmpty) 'dy': daily,
         if (!events.isEmpty) 'wev': events.toJson(),
         if (!renown.isEmpty) 'rn': renown.toJson(),
+        if (openZone > 0) 'oz': openZone,
         if (minesToJson(mines) case final mn when mn.isNotEmpty) 'mn': mn,
         if (bonds.isNotEmpty)
           'nat': [
@@ -508,6 +516,10 @@ class TownState {
       sky: SkyState.fromJson(raw['sky']),
       events: WorldEventsState.fromJson(raw['wev']),
       renown: RenownState.fromJson(raw['rn']),
+      openZone: switch (raw['oz']) {
+        final num n when n.isFinite => n.round().clamp(0, 10),
+        _ => 0,
+      },
       mines: minesFromJson(raw['mn']),
       residents: raw['res'] is List
           ? {
@@ -689,7 +701,9 @@ class WorldBook {
         id: id,
         name: n.isEmpty ? 'Mundo ${worlds.length + 1}' : n,
         label: label,
-        created: now);
+        created: now,
+        // Every world starts from the first zone (worldgen.md § 6.4).
+        town: const TownState(openZone: 1));
     return WorldBook(worlds: [...worlds, w], selectedId: id);
   }
 

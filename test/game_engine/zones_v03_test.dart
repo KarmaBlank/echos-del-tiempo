@@ -245,14 +245,12 @@ void main() {
     test('cada zona pide la anterior; con la 10 desbloqueada se propone todo', () {
       for (var zi = 6; zi <= 10; zi++) {
         final z = cat.zone(zi)!;
-        final locked = newProfile('Ana', 'guerrero').copyWith(unlockedZone: zi - 1);
-        final open = locked.copyWith(unlockedZone: zi);
-        expect(ZoneRules.canPropose(cat, locked, z.missionId!), isFalse);
-        expect(ZoneRules.canPropose(cat, open, z.missionId!), isTrue);
+        expect(ZoneRules.canPropose(cat, zi - 1, z.missionId!), isFalse);
+        expect(ZoneRules.canPropose(cat, zi, z.missionId!), isTrue);
         final prev = cat.zone(zi - 1)!;
-        expect(ZoneRules.zoneList(cat, locked)[zi - 1].label,
+        expect(ZoneRules.zoneList(cat, zi - 1)[zi - 1].label,
             'Bloqueada: vencé a ${prev.bossName} en ${prev.name}');
-        expect(ZoneRules.zoneList(cat, open)[zi - 1].open, isTrue);
+        expect(ZoneRules.zoneList(cat, zi)[zi - 1].open, isTrue);
       }
     });
 

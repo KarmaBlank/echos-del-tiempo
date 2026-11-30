@@ -1793,11 +1793,12 @@ class SessionController extends StateNotifier<SessionView?> {
     return null;
   }
 
-  /// Por qué el bioma [id] sigue cerrado para el dueño del mundo.
-  /// (Lo valida el anfitrión con su perfil; acá se mira el propio.)
-  String? travelLocked(String id) =>
-      BiomeRules.lockedReason(
-          id, _s?.players[localId]?.profile.unlockedZone ?? 1);
+  /// The highest zone this world opened (worldgen.md § 6.4).
+  int get worldZone =>
+      ZoneRules.worldZone(town, _s?.players[localId]?.profile);
+
+  /// Por qué el bioma [id] sigue cerrado en este mundo.
+  String? travelLocked(String id) => BiomeRules.lockedReason(id, worldZone);
 
   /// El habitante con el que se abrió la pantalla (los del pueblo
   /// caminan: la pantalla sigue con él aunque se aleje).
@@ -5105,11 +5106,11 @@ class SessionController extends StateNotifier<SessionView?> {
     return WorldRules.nearStairs(engine.mapFor(s), local.x, local.y);
   }
 
-  /// Las 10 zonas con su estado para el jugador local.
+  /// Las 10 zonas con su estado en este mundo.
   List<ZoneStatus> get zones {
     final me = _s?.players[localId];
     if (me == null) return const [];
-    return ZoneRules.zoneList(engine.catalog, me.profile);
+    return ZoneRules.zoneList(engine.catalog, worldZone);
   }
 
   /// La zona [index] con su estado para el jugador local.
