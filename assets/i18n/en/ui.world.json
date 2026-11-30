@@ -169,6 +169,8 @@
   "ui.world.ctl.helper.fisher_line": "Fishes from the lakeshore and stores the catch in the chest.",
   "ui.world.ctl.helper.fisher_catch": "{n} fish per round · **no legendaries**",
   "ui.world.ctl.helper.chest_next": "Chest {n} · next round in {s} s",
+  "ui.world.ctl.helper.rancher_title": "RANCHER {n} · LEVEL {level}",
+  "ui.world.ctl.helper.rancher_line": "Feeds from the hay store, pets the animals and collects products into the chest.",
   "ui.world.ctl.helper.farmer_title": "FARMER {n} · LEVEL {level}",
   "ui.world.ctl.helper.farmer_area": "Only tends **{n} plots**, marked in green.",
   "ui.world.ctl.helper.farmer_seeds": "Farm seeds: {n}",

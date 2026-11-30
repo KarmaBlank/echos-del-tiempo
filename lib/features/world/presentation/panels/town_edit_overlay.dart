@@ -110,7 +110,9 @@ class TownEditOverlay extends StatelessWidget {
                 BuildKind.casa => s.t('ui.town.edit.house_pick_title'),
                 BuildKind.huerta => s.t('ui.town.edit.hire_farmer'),
                 BuildKind.lago => s.t('ui.town.edit.hire_fisher'),
-                BuildKind.gallinero => s.t('ui.town.edit.hire_rancher'),
+                BuildKind.gallinero ||
+                BuildKind.establo =>
+                  s.t('ui.town.edit.hire_rancher'),
                 _ => s.t('ui.town.edit.title'),
               },
               style: DsText.title()),
@@ -583,13 +585,20 @@ class TownEditOverlay extends StatelessWidget {
           Text(
               lake
                   ? TownRules.lakeSignText(town, b)
-                  : TownRules.farmSignText(b),
+                  : b.kind.ranch
+                      ? s.t('ui.town.edit.ranch_info',
+                          {'n': b.animals.length, 'chest': b.chestTotal})
+                      : TownRules.farmSignText(b),
               key: const ValueKey('town-edit-info'),
               style: DsText.detail()),
           SizedBox(height: DsSpace.xs),
           // Ayudantes (farming.md § 8): uno por área, tope por tamaño.
           DsSectionHeader(
-              lake ? s.t('ui.town.edit.fishers') : s.t('ui.town.edit.farmers'),
+              lake
+                  ? s.t('ui.town.edit.fishers')
+                  : b.kind.ranch
+                      ? s.t('ui.town.edit.ranchers')
+                      : s.t('ui.town.edit.farmers'),
               trailing: DsBadge(
                   s.t('ui.town.edit.count_of',
                       {'n': b.helper, 'max': TownRules.helperCap(b)}),
@@ -717,13 +726,17 @@ class TownEditOverlay extends StatelessWidget {
               ? s.t('ui.town.edit.delete_house')
               : lake
                   ? s.t('ui.town.edit.delete_lake')
-                  : s.t('ui.town.edit.delete_farm')),
+                  : b.kind.ranch
+                      ? s.t('ui.town.edit.delete_ranch')
+                      : s.t('ui.town.edit.delete_farm')),
           Text(
               b.kind == BuildKind.casa
                   ? s.t('ui.town.edit.delete_house_warn')
                   : lake
                       ? s.t('ui.town.edit.delete_lake_warn', {'n': n})
-                      : s.t('ui.town.edit.delete_farm_warn', {'n': n}),
+                      : b.kind.ranch
+                          ? s.t('ui.town.edit.delete_ranch_warn')
+                          : s.t('ui.town.edit.delete_farm_warn', {'n': n}),
               key: const ValueKey('town-edit-delete-warn'),
               style: DsText.detail()),
           SizedBox(height: DsSpace.xs),

@@ -231,6 +231,11 @@ detalle de INVENTARIO y `DsCollectionTemplate`), solo con `DsColors`:
   - junta los productos listos al **cofre** de la construcción (con
     `town.helperXpShare` de la XP al recogerlo, como la huerta). **Las
     piezas y los legendarios del piso no los junta:** son de quien cuida.
+- **Textos y pantalla (v0.49.53):** en el gallinero y en el establo el
+  ayudante es siempre GRANJERO DE CORRAL (pantalla, tooltip, tarjeta de
+  contratar y editor). No tiene mejoras: su pantalla solo tiene COFRE, con
+  los productos de los animales (ícono y calidad) y los tuyos al lado. El
+  editor muestra animales y cofre, y al borrar avisa que se pierde el heno.
 - **Paridad:** a mano rinde ≥ `gearV2.parityManualEdge` (1.15) × el
   ayudante en valor por día (test `animal_parity_test`: 30 días desde 0
   corazones y en régimen; hoy × 1.17–1.19 en 30 días y × 1.26 en régimen).

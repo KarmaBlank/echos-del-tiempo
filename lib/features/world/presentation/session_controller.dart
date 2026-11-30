@@ -3742,6 +3742,15 @@ class SessionController extends StateNotifier<SessionView?> {
   (String, List<String>) helperInfo(TownBuild b, int i) {
     final farm = b.kind == BuildKind.huerta;
     final secs = helperRoundIn.ceil();
+    if (b.kind.ranch) {
+      return (
+        strings.t('ui.world.ctl.helper.rancher_title', {'n': i + 1, 'level': HelperRules.level(b.stat(i))}),
+        [
+          strings.t('ui.world.ctl.helper.rancher_line'),
+          strings.t('ui.world.ctl.helper.chest_next', {'n': b.chestTotal, 's': secs}),
+        ]
+      );
+    }
     if (!farm) {
       return (
         strings.t('ui.world.ctl.helper.fisher_title', {'n': i + 1, 'level': HelperRules.level(b.stat(i))}),

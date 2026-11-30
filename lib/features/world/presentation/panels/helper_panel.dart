@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../app/design/design.dart';
 import '../../../../app/theme/panel_frame.dart';
 import '../../../../game_engine/data/fishing_catalog.dart';
+import '../../../../game_engine/models/farm_animal.dart';
 import '../../../../game_engine/models/world_save.dart';
 import '../../../../game_engine/rules/farming_rules.dart';
 import '../../../../game_engine/rules/helper_rules.dart';
@@ -16,12 +17,13 @@ import 'fishing_widgets.dart' show fishRarityColor;
 import 'item_source_text.dart';
 import 'life_icon.dart';
 import 'life_item_grid.dart';
+import 'ranch_shop_rows.dart' show qualityColor;
 import '../world_strings.dart';
 
 /// Pantalla de un ayudante (farming.md § 8, v0.25.5; tecla G al lado del
 /// NPC). Granjero: SEMILLAS (plantilla TRASPASO: las tuyas a la
 /// izquierda, las de la huerta a la derecha), TAREAS (plantar, regar, cosechar) y COFRE.
-/// Pescador: MEJORAS y COFRE. MEJORAS (v0.27.0, farming.md § 8.5): grilla
+/// Pescador: MEJORAS y COFRE. Granjero de corral: COFRE (animals.md § 6). MEJORAS (v0.27.0, farming.md § 8.5): grilla
 /// de mejoras de este ayudante con su rango, costo y MEJORAR. Todo lo valida el anfitrión.
 class HelperPanel extends StatefulWidget {
   const HelperPanel({super.key, required this.view, required this.controller});
@@ -54,12 +56,18 @@ class _HelperPanelState extends State<HelperPanel> {
     final i = hp.$2;
     final tabs = farm
         ? const ['SEMILLAS', 'TAREAS', 'MEJORAS', 'COFRE']
-        : const ['MEJORAS', 'COFRE'];
+        : [
+            if (HelperRules.upgradesOf(b.kind).isNotEmpty) 'MEJORAS',
+            'COFRE'
+          ];
     final tab = _tab.clamp(0, tabs.length - 1);
     return PanelFrame(
       key: const ValueKey('panel-helper'),
-      title: context.t(farm ? 'ui.town.helper.farmer_n' : 'ui.town.helper.fisher_n',
-          {'n': i + 1}),
+      title: b.kind.ranch
+          ? context.t('ui.town.helper.rancher_n', {'n': i + 1})
+          : farm
+              ? context.t('ui.town.helper.farmer_n', {'n': i + 1})
+              : context.t('ui.town.helper.fisher_n', {'n': i + 1}),
       width: 820,
       onClose: c.closePanel,
       actions: [
@@ -290,7 +298,21 @@ class _HelperPanelState extends State<HelperPanel> {
   Widget _chest(TownBuild b) {
     final lake = b.kind == BuildKind.lago;
     final p = widget.view.me?.profile;
+    final ranch = b.kind.ranch;
     DsTransferItem? cell(String k, int n) {
+      if (ranch) {
+        final g = parseAnimalGoodsKey(k);
+        if (g == null) return null;
+        return DsTransferItem(
+          id: k,
+          icon: LifeIcon(g.$1.sprite, LifeIconKind.cosecha,
+              size: LifeItemGrid.iconSize),
+          name: animalGoodsName(k),
+          border: qualityColor(g.$2),
+          count: n,
+          info: context.t('ui.town.helper.in_chest'),
+        );
+      }
       if (lake) {
         final f = kFish[k];
         return DsTransferItem(
@@ -321,7 +343,9 @@ class _HelperPanelState extends State<HelperPanel> {
         ? const <String, int>{}
         : lake
             ? p.life.bag
-            : p.life.farm.crops;
+            : ranch
+                ? p.life.farm.goods
+                : p.life.farm.crops;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -333,11 +357,15 @@ class _HelperPanelState extends State<HelperPanel> {
         DsTransferTemplate(
           key: const ValueKey('helper-chest'),
           keyPrefix: 'helper-chest',
-          leftTitle: lake ? context.t('ui.town.helper.your_fish') : context.t('ui.town.helper.your_crops'),
+          leftTitle: lake
+              ? context.t('ui.town.helper.your_fish')
+              : ranch
+                  ? context.t('ui.town.helper.your_goods')
+                  : context.t('ui.town.helper.your_crops'),
           rightTitle: context.t('ui.town.helper.tab.chest'),
           left: _sorted(mine, cell),
           right: _sorted(b.chest, cell),
-          filters: _rarityFilters,
+          filters: ranch ? const [] : _rarityFilters,
           allowLeftToRight: false,
           allowRightToLeft: false,
           leftEmpty: lake ? context.t('ui.town.helper.no_fish') : context.t('ui.town.helper.collect_to_bag'),

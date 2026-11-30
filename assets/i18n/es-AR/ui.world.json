@@ -169,6 +169,8 @@
   "ui.world.ctl.helper.fisher_line": "Pesca en la orilla del lago y guarda en el cofre.",
   "ui.world.ctl.helper.fisher_catch": "{n} peces por vuelta · **sin legendarios**",
   "ui.world.ctl.helper.chest_next": "Cofre {n} · próxima vuelta en {s} s",
+  "ui.world.ctl.helper.rancher_title": "GRANJERO DE CORRAL {n} · NIVEL {level}",
+  "ui.world.ctl.helper.rancher_line": "Da de comer del depósito de heno, acaricia y junta los productos en el cofre.",
   "ui.world.ctl.helper.farmer_title": "GRANJERO {n} · NIVEL {level}",
   "ui.world.ctl.helper.farmer_area": "Solo atiende **{n} parcelas**, marcadas en verde.",
   "ui.world.ctl.helper.farmer_seeds": "Semillas de la huerta: {n}",
