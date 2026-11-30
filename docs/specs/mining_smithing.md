@@ -86,7 +86,9 @@ Reglas en `MineStoneRules`; son distintas de la piedra de afuera
   `TravelAction` con `stone` (`st`). El anfitrión revisa la distancia y
   que las dos estén activas. Cada uno viaja solo con sus compañeros; con
   una sala única, viaja el grupo, como con las escaleras.
-- Al activarla, su runa brilla solo para ese jugador, sin sumar luz.
+- **Se distinguen de la roca (v0.49.56):** son de piedra clara y dan una
+  luz celeste suave (`LightId.piedraMina`), estén activadas o no.
+- Al activarla, su runa además brilla, solo para ese jugador.
 
 ### 1.2 Niveles (`mineLevels`, 3–5)
 
@@ -353,10 +355,12 @@ anfitrión; en cooperativo cualquiera descarga.
   su lugar, sin viaje. Cualquiera puede; lo que los mineros llevan encima
   no se toca. Con la vagoneta vacía o de viaje, E abre MINEROS.
 - **Estación de 4 × 3 tiles** (protocolo 116), sólida y con dibujo
-  propio (`Tile.cartYard`): fila de arriba, vía de **llegada** con su boca
-  de túnel al oeste; fila del medio, **4 lugares**; fila de abajo, vía de
-  **salida** con su boca al este. Las dos bocas bajan bajo tierra **dentro
-  de la estación**: nunca hay riel fuera de sus 4 × 3.
+  propio (`Tile.cartYard`). Desde v0.49.56 hay **una sola vía en U**: al
+  oeste, en una roca, dos huecos bajan bajo tierra. Del de arriba salen
+  las vagonetas llenas y hacen **fila** hacia el este; la primera espera
+  en la punta de la U (marcada en dorado). La línea de abajo va de ahí al
+  otro hueco, por donde se van las vacías. Todo queda **dentro de la
+  estación**: nunca hay riel fuera de sus 4 × 3.
 - **Lugar en el pueblo** (`CartStationRules`): la posición se guarda en la
   marca `@cart_yard`, aparte de la vieja `@carts` (que queda solo para
   saber dónde estaba la estación de 2 × 1). Así ningún otro lugar, cartel,
@@ -375,14 +379,15 @@ anfitrión; en cooperativo cualquiera descarga.
   (marca `@cart_small`), sin rieles. Se vuelve a intentar en cada sesión,
   y MOVER la pone ya de 4 × 3.
 - MOVER pide los 4 × 3 libres, también de faros y decoraciones.
-- **Animación** (`CartYard`, solo vista): una vagoneta por vía a la vez.
-  Llegan en orden, entran por la vía de arriba y bajan a un lugar libre,
-  que conservan hasta irse; salen por la de abajo. Con los 4 lugares
-  ocupados, las demás **esperan bajo tierra** y entran cuando se libera
-  uno; el rótulo dice cuántas esperan. E descarga siempre la que llegó
-  primero. Al llegar al pueblo ya están en su lugar, sin animación.
+- **Animación** (`CartYard`, solo vista): hacen fila en el orden en que
+  llegan. La de adelante **no se mueve hasta que se descarga**; recién
+  cuando deja libre la punta avanza la siguiente, y después las demás,
+  de a una. En la fila entran 4; el resto **espera bajo tierra** y el
+  rótulo dice cuántas son. E descarga siempre la de adelante, que es la
+  que llegó primero; si todavía está entrando, se va al llegar a la
+  punta. Al llegar al pueblo ya están en su lugar, sin animación.
 - Piso, rieles y vagonetas se dibujan debajo de los personajes; los
-  rótulos, encima y uno por línea, con el número de su lugar (1 a 4).
+  rótulos, encima y uno por línea, con su lugar en la fila (1 = la de adelante).
   Vista previa: `docs/preview/mining_v2/05_town_cart_station.png`
   (`MINING_PREVIEW=1 flutter test test/features/world/town_cart_preview_test.dart`).
 

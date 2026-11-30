@@ -164,6 +164,8 @@ void main() {
     expect(h.latency!.rtt, Duration.zero);
     await sub.cancel();
     // Sin oyentes, el temporizador se apaga.
+    // Un ping que ya salió se mide antes de mover el reloj falso.
+    await pumpEventQueue();
     final before = h.latency;
     tick(h, 100);
     await Future<void>.delayed(const Duration(milliseconds: 60));

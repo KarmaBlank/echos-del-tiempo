@@ -382,6 +382,11 @@ void main() {
       for (final c in [MineTile.rich, MineTile.deep, MineTile.gem]) {
         if (glow[c] case final k?) expect(k, greaterThan(glow[Tile.ore]!));
       }
+      // Its waystone shows in the dark before it is activated.
+      expect(
+          lights.where((l) => l.def == kLightDefs[LightId.piedraMina]).length,
+          map.rows.join().split(Tile.waystone).length - 1);
+      expect(map.rows.join(), contains(Tile.waystone));
       expect(kLightDefs[LightId.veta]!.intensity, lessThan(0.6),
           reason: 'still dim');
     });

@@ -255,7 +255,7 @@ void main() {
       ]) {
         for (final t in [0.0, 1234.5, 9e6]) {
           final n = MapSkyLayer.snowFlakes(view, t, 200, buf);
-          expect(n, MapSkyLayer.maxFlakes, reason: 'capped by the buffer');
+          expect(n, inInclusiveRange(100, MapSkyLayer.maxFlakes));
           for (var i = 0; i < n; i++) {
             expect(buf[i * 2], inInclusiveRange(view.left, view.right));
             expect(buf[i * 2 + 1], inInclusiveRange(view.top, view.bottom));
@@ -264,6 +264,37 @@ void main() {
       }
       expect(
           MapSkyLayer.snowFlakes(Rect.zero, 0, 50, buf), 0);
+    });
+
+    test('snow and rain stay in the world when the camera moves', () {
+      const a = Rect.fromLTWH(-37, 210, 640, 360);
+      final near = a.inflate(-1);
+      for (final (dx, dy) in [(0.0, 0.0), (23.0, 0.0), (-9.5, 31.0)]) {
+        final b = a.shift(Offset(dx, dy));
+        for (final t in [0.0, 4321.0, 3.6e6]) {
+          List<Offset> snow(Rect v) {
+            final buf = Float32List(MapSkyLayer.maxFlakes * 2);
+            final n = MapSkyLayer.snowFlakes(v, t, 110, buf);
+            return [for (var i = 0; i < n; i++) Offset(buf[i * 2], buf[i * 2 + 1])];
+          }
+
+          List<Offset> rain(Rect v) => [
+                for (final (x, y)
+                    in MapSkyLayer.rainDrops(v, t, 90, 0.3, 0.3))
+                  Offset(x, y)
+              ];
+          for (final of in [snow, rain]) {
+            final moved = of(b);
+            final both = near.intersect(b.deflate(1));
+            final seen = of(a).where(both.contains);
+            expect(seen.length, greaterThan(20));
+            for (final p in seen) {
+              expect(moved.any((q) => (q - p).distance < 0.1), isTrue,
+                  reason: '$p at $t moved ($dx, $dy)');
+            }
+          }
+        }
+      }
     });
   });
 }

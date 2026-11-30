@@ -1960,8 +1960,16 @@ class MapGame extends Game {
       final area = controller.mineAreaTiles;
       if (area.isNotEmpty) drawTileTarget(c, area, true);
     } else if (map.lobby && map.place == null) {
-      mine.drawStationLabels(c, _cartStation(map), t,
-          text: mineText,
+      final at = _cartStation(map);
+      // The whole list fades with its station, not line by line.
+      final seen = _placeAlpha(at.center.dx, at.top);
+      mine.drawStationLabels(c, at, t,
+          text: (txt, x, y, col, size) {
+            if (seen > 0) {
+              actors.text(
+                  c, txt, x, y, col.withValues(alpha: col.a * seen), size);
+            }
+          },
           label: controller.cartBayLabel,
           waiting: controller.cartsWaitingLabel);
     }

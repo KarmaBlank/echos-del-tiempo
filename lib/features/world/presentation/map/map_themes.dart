@@ -737,6 +737,11 @@ abstract final class RegionPalette {
     Color(0xFFD2B8FF),
   ];
 
+  /// Waystones inside a mine: pale, to stand out from the rock.
+  static const stonePale = Color(0xFF9AA4BC);
+  static const stonePaleLight = Color(0xFFC6CEE0);
+  static const stoneRune = Color(0xFF4F86A8);
+
   /// Activated waystone rune.
   static const waystoneOn = Color(0xFF8AE8FF);
 }

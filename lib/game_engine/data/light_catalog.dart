@@ -64,6 +64,9 @@ abstract final class LightId {
   /// the player sees where to tunnel.
   static const veta = 'veta';
 
+  /// Waystone inside a mine, activated or not (mining_smithing.md § 1.1.1).
+  static const piedraMina = 'piedraMina';
+
   /// A torch placed in a mine: brighter than a dungeon wall torch.
   static const antorchaMina = 'antorcha_mina';
 
@@ -140,6 +143,7 @@ const Map<String, LightDef> kLightDefs = {
   LightId.antorchaMina:
       LightDef(radius: 6.5, intensity: 1, tint: 'brasa', flicker: 0.12),
   LightId.veta: LightDef(radius: 1.7, intensity: 0.55, tint: 'botin'),
+  LightId.piedraMina: LightDef(radius: 2.6, intensity: 0.6, tint: 'runa'),
   LightId.campfire:
       LightDef(radius: 5, intensity: 0.9, tint: 'brasa', flicker: 0.12),
   LightId.lamparaTienda:
