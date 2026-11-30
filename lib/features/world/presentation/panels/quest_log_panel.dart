@@ -118,10 +118,13 @@ class _QuestLogPanelState extends State<QuestLogPanel> {
                 style: DsText.detail(DsColors.textSecondary)),
           SizedBox(height: DsSpace.xs),
           if (prof && p != null)
-            ProfessionJournalView(
-                key: const ValueKey('quest-log-professions'),
-                profile: p,
-                onCompost: c.compost)
+            SizedBox(
+              height: 420,
+              child: ProfessionJournalView(
+                  key: const ValueKey('quest-log-professions'),
+                  profile: p,
+                  onCompost: c.compost),
+            )
           else
             // Quest screens share the ENCARGOS template (list left,
             // checklist right; design_system.md § "Encargos").

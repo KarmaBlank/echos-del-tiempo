@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'ds_button.dart';
 import 'ds_components.dart';
 import 'ds_detail_pane.dart';
 import 'ds_gold.dart';
@@ -290,7 +291,12 @@ class DsGridDetailLayout extends StatefulWidget {
     this.footer = const [],
     this.leading,
     this.keyPrefix = 'igd',
+    this.paged = false,
   });
+
+  /// Fixed pages of [DsSizes.gridPage] cells (empty ones drawn) instead of
+  /// rows growing down; when wide, half grid and half detail.
+  final bool paged;
 
   /// Optional column left of the grid (wide) or above it (narrow).
   final Widget? leading;
@@ -306,7 +312,8 @@ class DsGridDetailLayout extends StatefulWidget {
   /// Extra widgets under the grid (inside its scroll).
   final List<Widget> footer;
 
-  /// Keys: `<p>-grid`, `<p>-pane`, `<p>-scroll`.
+  /// Keys: `<p>-grid`, `<p>-pane`, `<p>-scroll`; paged: `<p>-prev`,
+  /// `<p>-page`, `<p>-next`.
   final String keyPrefix;
 
   @override
@@ -315,6 +322,7 @@ class DsGridDetailLayout extends StatefulWidget {
 
 class _DsGridDetailLayoutState extends State<DsGridDetailLayout> {
   final _scroll = ScrollController();
+  int _page = 0;
 
   @override
   void dispose() {
@@ -322,10 +330,36 @@ class _DsGridDetailLayoutState extends State<DsGridDetailLayout> {
     super.dispose();
   }
 
+  Widget _pager(int page, int pages) {
+    final p = widget.keyPrefix;
+    Widget go(String key, String label, int to) => DsButton(label,
+        key: ValueKey('$p-$key'),
+        size: DsButtonSize.compact,
+        onPressed: to < 0 || to >= pages
+            ? null
+            : () => setState(() => _page = to));
+    return Wrap(
+      spacing: DsSpace.sm,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        go('prev', '<', page - 1),
+        Text('${page + 1}/$pages',
+            key: ValueKey('$p-page'), style: DsText.body()),
+        go('next', '>', page + 1),
+      ],
+    );
+  }
+
   Widget _grid(BuildContext context, double k) {
     final size = DsSizes.itemCell * k;
     final gap = DsSizes.itemGap * k;
     final p = widget.keyPrefix;
+    const per = DsSizes.gridPage;
+    final pages =
+        widget.paged ? ((widget.count + per - 1) ~/ per).clamp(1, 1 << 30) : 1;
+    final page = _page.clamp(0, pages - 1);
+    final first = widget.paged ? page * per : 0;
+    final shown = widget.paged ? per : widget.count;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -340,12 +374,22 @@ class _DsGridDetailLayoutState extends State<DsGridDetailLayout> {
               spacing: gap,
               runSpacing: gap,
               children: [
-                for (var i = 0; i < widget.count; i++)
+                for (var i = first; i < first + shown; i++)
                   SizedBox.square(
-                      dimension: size, child: widget.cell(context, i, size)),
+                      dimension: size,
+                      child: i < widget.count
+                          ? widget.cell(context, i, size)
+                          : DecoratedBox(
+                              decoration: BoxDecoration(
+                                  border:
+                                      Border.all(color: DsColors.border)))),
               ],
             ),
           ),
+        if (pages > 1) ...[
+          SizedBox(height: DsSpace.sm),
+          _pager(page, pages),
+        ],
         for (final f in widget.footer) ...[SizedBox(height: DsSpace.sm), f],
       ],
     );
@@ -362,6 +406,25 @@ class _DsGridDetailLayoutState extends State<DsGridDetailLayout> {
       final wide =
           box.maxWidth >= DsSizes.gridDetailWideFrom && bounded;
       Widget pair(double w, double h) {
+        if (widget.paged && detail != null) {
+          // Half and half; the cell grows while a page fits its half.
+          final half = (w - DsSizes.gridDetailGap) / 2;
+          final byW = (half - DsSizes.gridScrollbar) / DsSizes.gridWidth();
+          final byH = (h - DsSizes.gridPagerHeight) /
+              (DsSizes.gridRows * (DsSizes.itemCell + DsSizes.itemGap));
+          final k = DsSizes.snap(byW < byH ? byW : byH);
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                    key: ValueKey('$p-half'), child: _grid(context, k)),
+              ),
+              const SizedBox(width: DsSizes.gridDetailGap),
+              Expanded(child: detail),
+            ],
+          );
+        }
         final k = DsSizes.itemScale(w, h,
             screen: MediaQuery.sizeOf(context),
             text: MediaQuery.textScalerOf(context).scale(240) / 240);
