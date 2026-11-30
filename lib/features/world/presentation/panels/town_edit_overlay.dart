@@ -41,6 +41,13 @@ class TownEditOverlay extends StatelessWidget {
   /// Ancho del panel CONSTRUIR, a la izquierda, en una pantalla de [w] px.
   static double dockWidth(double w) => (w * 0.3).clamp(340.0, 440.0);
 
+  /// Widest a centered window gets (AGREGAR ESPECIES, § 1.3).
+  static const windowWidth = 860.0;
+
+  /// Steps that need a wide centered window: two grids side by side do
+  /// not fit in the side column.
+  static bool windowed(TownEditStep step) => step == TownEditStep.stocking;
+
   /// Hay algo en la columna de la derecha (menú o info).
   static bool sideOpen(SessionController c) {
     final e = c.townEdit;
@@ -50,7 +57,7 @@ class TownEditOverlay extends StatelessWidget {
     if (e.mode == TownEditMode.paths && e.pick == null) return true;
     return switch (e.step) {
       TownEditStep.browse => e.hoverBuild != null,
-      TownEditStep.placing => false,
+      TownEditStep.placing || TownEditStep.stocking => false,
       _ => true,
     };
   }
@@ -97,7 +104,9 @@ class TownEditOverlay extends StatelessWidget {
   }
 
   Widget _body(Strings s, SessionController c, TownEdit e, double width,
-      Widget? menu, Widget? info) {
+      Widget? anyMenu, Widget? info) {
+    final window = windowed(e.step) ? anyMenu : null;
+    final menu = window == null ? anyMenu : null;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Container(
         key: const ValueKey('town-edit-bar'),
@@ -197,6 +206,20 @@ class TownEditOverlay extends StatelessWidget {
               ),
             ),
           ),
+          if (window != null)
+            Center(
+              child: Container(
+                key: const ValueKey('town-edit-window'),
+                constraints: const BoxConstraints(maxWidth: windowWidth),
+                margin: EdgeInsets.all(DsSpace.sm),
+                decoration: BoxDecoration(
+                  color: DsColors.background,
+                  border: Border.all(color: DsColors.border, width: 2),
+                ),
+                padding: EdgeInsets.all(DsSpace.sm),
+                child: SingleChildScrollView(child: window),
+              ),
+            ),
           // CONSTRUIR pegado a la izquierda, sin tapar el resto del
           // mapa (town_editor.md § 1.2).
           if (e.buildShown)

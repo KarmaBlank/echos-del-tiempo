@@ -1,3 +1,4 @@
+import 'package:echos_del_tiempo/core/settings/game_settings.dart';
 import 'package:echos_del_tiempo/features/world/presentation/panels/town_edit_overlay.dart';
 import 'package:echos_del_tiempo/features/world/presentation/town_edit.dart';
 import 'package:echos_del_tiempo/game_engine/models/player_profile.dart';
@@ -22,6 +23,8 @@ void main() {
     }));
     final c = await pumpPanel(tester,
         profile: me,
+        // Large text used to push the fish far below the screen.
+        textSize: TextSize.large,
         build: (v, c) => SizedBox(
             width: 1280, height: 720, child: TownEditOverlay(controller: c)));
     await tester.pump();
@@ -35,6 +38,18 @@ void main() {
     for (final id in ['bagre_raiz', 'mojarra_sombra', 'lenguado_cristal']) {
       expect(find.byKey(ValueKey('town-edit-release-cell-l-$id')), findsOneWidget,
           reason: id);
+      // Really visible and clickable, not squeezed in the side column.
+      final cell = find.byKey(ValueKey('town-edit-release-cell-l-$id'));
+      expect(cell.hitTestable(), findsOneWidget, reason: id);
     }
+    expect(find.byKey(const ValueKey('town-edit-window')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    final before = c.editSelected!.stockTotal;
+    await tester.tap(
+        find.byKey(const ValueKey('town-edit-release-cell-l-bagre_raiz')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('town-edit-release-give-1')));
+    await tester.pump();
+    expect(c.editSelected!.stockTotal, before + 1);
   });
 }

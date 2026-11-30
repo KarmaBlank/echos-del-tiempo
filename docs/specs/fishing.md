@@ -90,7 +90,9 @@ inventario, ni alijo, ni cofres de construcciones.
   en un lago (AGREGAR ESPECIES), cocinar, encargos, crafteo de cebo y
   mejoras de equipo de oficio. Registrar en el bestiario no saca nada.
 - EDITAR PUEBLO → lago → AGREGAR ESPECIES lista la bolsa
-  (`life.count`); test: `test/features/world/lake_stock_bag_test.dart`,
+  (`life.count`) en una ventana ancha y centrada
+  (`TownEditOverlay.windowed`, v0.49.53): las dos grillas no entran en la
+  columna de la derecha; test: `test/features/world/lake_stock_bag_test.dart`,
   `test/game_engine/fish_in_bag_test.dart`.
 
 ## 3. Pesca del personaje
