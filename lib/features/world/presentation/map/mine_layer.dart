@@ -147,6 +147,9 @@ class MineLayer {
     return recoil + (raised - recoil) * Curves.easeInOut.transform(k);
   }
 
+  /// The pick of a miner that is not digging: still, on its shoulder.
+  static const restOffset = -1.2;
+
   /// Fill of the dig indicator for a tile with [dealt] of [hits], or
   /// `null` when it hides: the player let go more than
   /// [indicatorLingerMs] ago.
@@ -359,8 +362,21 @@ class MineLayer {
         _rect(c, MinePalette.timber, mx - 3, my - 10, 6, 10);
       }
       // The pick is held steady while walking; only the dig swings it.
-      final a = pos.work ? math.sin(t / 120 + m.x) * 0.8 : -0.4;
-      _pick(c, mx + 4, my - 8, a);
+      // The player's own pick and swing, aimed at the tile it digs.
+      if (MineWorkRules.digTarget(lvl, st, m) case (final tx, final ty)
+          when pos.work) {
+        drawSwing(
+            c,
+            tx,
+            ty,
+            mx,
+            my,
+            swingOffset((time - m.at) * 1000,
+                MineWorkRules.stepSec(m.tier) * 1000));
+      } else {
+        final side = m.x < m.fx ? -1 : 1;
+        drawSwing(c, m.x + side, m.y, mx, my, restOffset);
+      }
     }
     // Cracks (with the impact shake on the tile just hit).
     for (final e in cracks.entries) {
@@ -557,15 +573,6 @@ class MineLayer {
     _rect(c, MinePalette.pickHead, 9, down ? 4 : -6, 2, 2);
     _rect(c, MinePalette.pickEdge, 8, down ? 6 : -7, 1, 1);
     _rect(c, MinePalette.pickHeadDark, 9, down ? -5 : 4, 2, 1);
-    c.restore();
-  }
-
-  void _pick(Canvas c, double x, double y, double a) {
-    c.save();
-    c.translate(x, y);
-    c.rotate(a);
-    _rect(c, MinePalette.timber, -1, -1, 2, 9);
-    _rect(c, MinePalette.rockLight, -4, -2, 8, 2);
     c.restore();
   }
 

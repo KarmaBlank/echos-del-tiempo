@@ -823,6 +823,7 @@ const Map<String, TuningDef> kTuningDefaults = {
     'minerBag': 10,
     'minerRestSec': 15,
     'minerStepSec': 1.2,
+    'minerTierSpeed': 0.25,
     'minerPower': 1,
     'minerTorchEvery': 8,
     'stationGold': 200,

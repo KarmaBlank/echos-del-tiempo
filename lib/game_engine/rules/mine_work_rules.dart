@@ -212,10 +212,10 @@ abstract final class MineWorkRules {
 
   /// Where miner [m] is drawn at room second [time], in tiles (fractional
   /// while walking), and whether it is swinging its pick. Same walk/work
-  /// curve as every helper (`HelperMotion`), over one `minerStepSec`.
+  /// curve as every helper (`HelperMotion`), over one [stepSec].
   static ({double x, double y, bool work}) minerPos(
       MinerState m, double time) {
-    final step = math.max(0.1, t.d('minerStepSec'));
+    final step = stepSec(m.tier);
     final f = ((time - m.at) / step).clamp(0.0, 1.0);
     final moved = m.fx != m.x || m.fy != m.y;
     final p = HelperMotion.walkThenWork((m.fx, m.fy), (m.x, m.y), f);
@@ -395,6 +395,44 @@ abstract final class MineWorkRules {
     return best;
   }
 
+  /// Seconds one step (a tile walked or a blow) takes a miner with pick
+  /// [tier]: each tier makes it `minerTierSpeed` faster (§ 1.7).
+  static double stepSec(int tier) => math.max(
+      tickSec,
+      t.d('minerStepSec') /
+          (1 + math.max(0.0, t.d('minerTierSpeed')) * math.max(0, tier)));
+
+  /// How often the host checks whose step is over.
+  static const tickSec = 0.1;
+
+  /// Whether [m] ended its step at [now] ([m.at] later than [now]: the
+  /// clock started again with the world).
+  static bool due(MinerState m, double now) =>
+      m.at > now || now - m.at >= stepSec(m.tier) - 1e-6;
+
+  /// The tile [m] is digging (its next step), for the swing of its pick;
+  /// `null` if it is not digging.
+  static (int, int)? digTarget(MineLevel lvl, MineLevelState st, MinerState m) {
+    if (m.work <= 0) return null;
+    // All at once and once per state, in the order they reserve veins.
+    return (_targets[st] ??= () {
+      final out = <int, (int, int)?>{};
+      final claimed = <int>{};
+      final grids = <int, MineGrid>{};
+      for (final o in st.miners) {
+        final r = route(lvl, st, o.x, o.y,
+            tier: o.tier,
+            claimed: claimed,
+            grid: grids[o.tier] ??= MineGrid(lvl, st, o.tier));
+        if (r != null) claimed.add(r.target);
+        out[o.id] = r?.step;
+      }
+      return out;
+    }())[m.id];
+  }
+
+  static final _targets = Expando<Map<int, (int, int)?>>('digTargets');
+
   /// A miner empties its bag within this many tiles of the station.
   static const kMinerDropTiles = 3;
 
@@ -407,7 +445,7 @@ abstract final class MineWorkRules {
         for (final e in b.entries) e.key: (a[e.key] ?? 0) + e.value,
       };
 
-  /// One work step of every miner of [st] (every `minerStepSec`): walk,
+  /// One work step of every miner of [st] that is [due]: walk,
   /// dig toward the nearest vein into its bag, carry a full bag to this
   /// level's cart and light the tunnel every `minerTorchEvery` tiles.
   /// Miners in [resting] (by id) stand still; [onDone] gets the id of
@@ -415,7 +453,7 @@ abstract final class MineWorkRules {
   static MineLevelState minerStep(
       MineLevel lvl, MineLevelState st, double now, RandomSource rand,
       {Set<int> resting = const {}, void Function(int id)? onDone}) {
-    if (!st.station || st.miners.isEmpty) return st;
+    if (!st.station || !st.miners.any((m) => due(m, now))) return st;
     var cur = st;
     final cap = math.max(1, t.i('minerBag'));
     // Reservations (§ 1.7): veins already targeted and tiles already
@@ -431,6 +469,19 @@ abstract final class MineWorkRules {
     final moved = <int>{};
     for (var n = 0; n < all.length; n++) {
       if (moved.contains(n)) continue;
+      // Still walking or swinging: it keeps its tiles and its vein.
+      if (!due(all[n], now)) {
+        final o = all[n];
+        taken
+          ..add(lvl.idx(o.x, o.y))
+          ..add(lvl.idx(o.fx, o.fy));
+        if (o.bagTotal < cap && !resting.contains(o.id)) {
+          final r = route(lvl, cur, o.x, o.y,
+              tier: o.tier, claimed: claimed, grid: gridOf(o.tier));
+          if (r != null) claimed.add(r.target);
+        }
+        continue;
+      }
       // Settle the last step: from now on it stands on its tile.
       var m = all[n].copyWith(fx: all[n].x, fy: all[n].y, at: now);
       final here = lvl.idx(m.x, m.y);
@@ -509,6 +560,8 @@ abstract final class MineWorkRules {
             k != n &&
             all[k].work == 0 &&
             !moved.contains(k) &&
+            (due(all[k], now) ||
+                (all[k].fx == all[k].x && all[k].fy == all[k].y)) &&
             (k > n || (all[k].fx == all[k].x && all[k].fy == all[k].y))) {
           all[k] = all[k].copyWith(x: m.x, y: m.y, fx: sx, fy: sy, at: now);
           moved.add(k);

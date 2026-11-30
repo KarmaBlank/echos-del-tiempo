@@ -421,7 +421,7 @@ extension _MiningOp on _Op {
     }
     if (!world || s.town.mines.isEmpty) return;
     _mh.stepAcc += dt;
-    final step = math.max(0.1, _mt.d('minerStepSec'));
+    const step = MineWorkRules.tickSec;
     final work = _mh.stepAcc >= step;
     if (work) _mh.stepAcc -= step;
     var mines = s.town.mines;
@@ -446,7 +446,9 @@ extension _MiningOp on _Op {
         mines[e.key] = st;
       }
     }
-    if (work && mines.values.any((st) => st.miners.isNotEmpty)) {
+    if (work &&
+        mines.values.any((st) =>
+            st.station && st.miners.any((m) => MineWorkRules.due(m, s.time)))) {
       final before = mines;
       mines = MineWorkRules.crewStep(mines, s.time, _rand,
           worldId: s.worldId, rest: _mh.rest);

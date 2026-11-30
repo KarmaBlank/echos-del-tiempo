@@ -246,6 +246,14 @@ cortan con "…": la caja crece y el texto baja de renglón.
   `minerUpGold` × nivel de oro y `minerUpIngots` × nivel lingotes del
   pico de ese nivel (`MineOp.upgrade` con el índice del minero; lo valida
   el anfitrión). Al máximo pica todo.
+- **Velocidad (v0.49.53).** Cada minero tiene su propio ritmo: un paso
+  (caminar una baldosa o dar un golpe) dura `MineWorkRules.stepSec` =
+  `minerStepSec` / (1 + `minerTierSpeed` × nivel de pico), es decir +25%
+  por nivel y el doble al máximo. El anfitrión mira cada `tickSec` (0,1
+  s) quién terminó (`due`); los demás conservan sus baldosas y su veta.
+  Nunca pican en área. Usan el mismo pico y el mismo golpe que el
+  jugador (`MineLayer.drawSwing`), hacia el bloque que pican
+  (`digTarget`); si no pican, el pico va quieto al hombro.
 - **Panel MINEROS** (`WorldPanel.miners`): E sobre la estación armada, o
   G al lado de un minero (como cualquier ayudante), lo abre. Grilla de
   los mineros de este nivel, los del resto de la mina y los propios de

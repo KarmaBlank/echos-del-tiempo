@@ -183,6 +183,65 @@ void main() {
     expect(place(need(below)!), at(1));
   });
 
+  test('cada nivel de pico camina y pica más rápido', () {
+    expect(MineWorkRules.stepSec(0), step);
+    expect(MineWorkRules.stepSec(4), closeTo(step / 2, 1e-9));
+    // Blows and tiles in the same time, alone on the same level.
+    int dug(int tier) {
+      var st = MineLevelState(
+          station: true, miners: [miner(0).copyWith(tier: tier)]);
+      for (var i = 1; i <= 900; i++) {
+        st = MineWorkRules.minerStep(
+            lvl(0), st, i * MineWorkRules.tickSec, () => 0.5);
+      }
+      return st.dug.length;
+    }
+
+    final slow = dug(0), fast = dug(4);
+    expect(slow, greaterThan(0));
+    expect(fast, greaterThan(slow * 1.5));
+  });
+
+  test('con ritmos distintos nadie se pisa ni se traba', () {
+    final (x, y) = MineWorkRules.minerSpawn(lvl(0));
+    var mines = {at(0): MineLevelState(station: true, miners: [
+      for (var i = 0; i < 4; i++)
+        MinerState(x, y, id: i + 1, owner: 'Ana', tier: i + 1),
+    ])};
+    final rest = <int, double>{};
+    final moves = <int, int>{};
+    for (var i = 1; i <= 3000; i++) {
+      final now = i * MineWorkRules.tickSec;
+      final before = mines[at(0)]!;
+      mines = MineWorkRules.crewStep(mines, now, () => 0.5,
+          worldId: 'w1', rest: rest);
+      final st = mines[at(0)]!;
+      for (final m in st.miners) {
+        final o = before.miners.singleWhere((b) => b.id == m.id);
+        if ((o.x, o.y) != (m.x, m.y)) {
+          moves[m.id] = (moves[m.id] ?? 0) + 1;
+        }
+      }
+      if (i > 100) {
+        expect({for (final m in st.miners) (m.x, m.y)}, hasLength(4));
+      }
+    }
+    expect(moves.keys.toSet(), {1, 2, 3, 4});
+  });
+
+  test('el golpe apunta al bloque que pica, y solo si pica', () {
+    var st = MineLevelState(station: true, miners: [miner(0)]);
+    expect(MineWorkRules.digTarget(lvl(0), st, st.miners.single), isNull);
+    for (var i = 1; i < 500 && st.miners.single.work == 0; i++) {
+      st = MineWorkRules.minerStep(lvl(0), st, i * step, () => 0.5);
+    }
+    final m = st.miners.single;
+    final (tx, ty) = MineWorkRules.digTarget(lvl(0), st, m)!;
+    expect((tx - m.x).abs() + (ty - m.y).abs(), 1);
+    expect(MineTile.breakable,
+        contains(MiningRules.tileAt(lvl(0), st, tx, ty)));
+  });
+
   test('por qué está parado: vetas, reservas, vagoneta', () {
     MinerStatus? of(MineLevelState st, [int id = 1]) =>
         MineWorkRules.statuses(lvl(0), st)[id];

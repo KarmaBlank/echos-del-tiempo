@@ -2029,6 +2029,7 @@ const _smithingLabels = {
   'minerBag': 'Minero: unidades para ir a vaciar la bolsa',
   'minerRestSec': 'Minero: descanso si no hay vetas (s)',
   'minerStepSec': 'Minero: segundos por paso',
+  'minerTierSpeed': 'Minero: velocidad extra por nivel de pico (0.25 = +25%)',
   'minerPower': 'Minero: golpes por paso',
   'minerTorchEvery': 'Minero: antorcha cada N tiles',
   'stationGold': 'Estación: oro',
