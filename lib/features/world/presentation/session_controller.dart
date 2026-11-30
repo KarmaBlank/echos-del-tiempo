@@ -7056,11 +7056,25 @@ class SessionController extends StateNotifier<SessionView?> {
     }
   }
 
+  @visibleForTesting
+  void debugStep(SessionStep step) {
+    _step(step);
+    _emit();
+  }
+
+  @visibleForTesting
+  void debugMissionLoot(LootDrop drop) => _missionLoot.add(drop);
+
   void _step(SessionStep step) {
     // Deed tokens for every shown text (renown_town_growth.md § 3).
     LocalizedText.tokens = RenownRules.tokens(step.state.town,
         worldName: step.state.worldName);
     _announceWorldEvents(_s?.town.events, step.state.town.events);
+    // Also when there is no `MissionStartedEvent`: a saved dungeon or a
+    // late join (missions.md).
+    if (_s?.mission == null && step.state.mission != null) {
+      _missionLoot.clear();
+    }
     _s = step.state;
     _saveRun();
     _settleRun();
@@ -7113,7 +7127,8 @@ class SessionController extends StateNotifier<SessionView?> {
           lastTrial = (trial, playerIds.contains(localId));
         case LootDropEvent(:final playerId, :final drop)
             when playerId == localId:
-          _missionLoot.add(drop);
+          // What was gathered outside is not the mission's loot.
+          if (_s!.mission != null && !drop.isGoods) _missionLoot.add(drop);
         // Pesca en el mapa: el pez que tiró el anfitrión y el aviso.
         case FishBiteEvent(:final playerId, :final species, :final sizeCm)
             when playerId == localId:

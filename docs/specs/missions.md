@@ -211,6 +211,9 @@ batalla vuelven al jugador.
   y vuelta al lobby.
 - Victoria (v0.20.22, protocolo 39; no en el TUTORIAL ni la Travesía):
   el modo vuelve a `field` con `result` puesto (`GameSession.victoryLap`).
+  BOTÍN muestra solo lo que ganó en esa misión: la lista se vacía al
+  entrar (también a una mazmorra guardada o al unirse tarde) y nunca
+  suma lo juntado afuera ni objetos de oficio.
   Cada jugador ve la ventana de victoria y la cierra cuando quiere (solo
   local); el grupo sigue en el área del jefe con el botín en el piso para
   levantarlo, venderlo, desarmarlo o guardarlo en el alijo. El reloj de
