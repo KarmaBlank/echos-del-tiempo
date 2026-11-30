@@ -280,6 +280,7 @@ abstract final class ActionJson {
             't': 'travel',
             'p': a.place,
             if (a.ecoZone != null) 'ez': a.ecoZone,
+            if (a.stone != null) 'st': a.stone,
           },
         ForageAction() => {'t': 'forage', 'i': a.spot},
         // Protocol 91: cozy life (cozy_life.md).
@@ -620,7 +621,8 @@ abstract final class ActionJson {
         return LifeTreeAction(j.str('k'), j.strOrNull('n'));
       case 'travel':
         return TravelAction(j.str('p'),
-            ecoZone: j['ez'] is num ? (j['ez'] as num).toInt() : null);
+            ecoZone: j['ez'] is num ? (j['ez'] as num).toInt() : null,
+            stone: j.intOrNull('st'));
       case 'forage':
         return ForageAction(j.integer('i'));
       case 'cozy':

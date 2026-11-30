@@ -29,6 +29,9 @@ enum WorldPanel {
   /// Region waystones: fast travel inside a biome (biome_regions.md § 4).
   waystone,
 
+  /// Waystones inside a mine (mining_smithing.md § 1.1.1).
+  mineStone,
+
   /// ARMERÍA: comprar y vender armas (v0.32.3).
   armory,
 

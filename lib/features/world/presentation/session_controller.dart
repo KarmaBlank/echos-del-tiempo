@@ -31,6 +31,7 @@ import '../../../game_engine/data/achievements_catalog.dart';
 import '../../../game_engine/data/town_layout.dart';
 import '../../../game_engine/data/biomes_catalog.dart';
 import '../../../game_engine/rules/biome_rules.dart';
+import '../../../game_engine/rules/mine_stone_rules.dart';
 import '../../../game_engine/rules/waystone_rules.dart';
 import '../../../game_engine/rules/raft_rules.dart';
 import '../../../game_engine/rules/wild_loot_rules.dart';
@@ -2731,6 +2732,40 @@ class SessionController extends StateNotifier<SessionView?> {
     return _apply(WaystoneAction(from, to: to));
   }
 
+  // ---- waystones inside a mine (mining_smithing.md § 1.1.1) ----
+
+  /// Every waystone of this mine.
+  List<int> get mineStones =>
+      MineStoneRules.stones(_s?.place, worldId: _s?.worldId);
+
+  /// The one in reach of the local player, or `null`.
+  int? get nearMineStone {
+    final s = _s;
+    if (s == null || s.mode != SessionMode.lobby) return null;
+    return MineStoneRules.near(s.place, local.x, local.y, worldId: s.worldId);
+  }
+
+  bool mineStoneActive(int stone) =>
+      MineStoneRules.isActive(town, _me, _s?.place, stone);
+
+  /// E on one: activates it (the host checks) and opens the menu.
+  void useMineStone(int stone) {
+    if (!mineStoneActive(stone)) _apply(WaystoneAction(stone));
+    openPanel(WorldPanel.mineStone);
+  }
+
+  /// Fast travel from the one in reach to [to], in any level.
+  bool travelMineStone(int to) {
+    final from = nearMineStone;
+    final at = MineStoneRules.placeOf(_s?.place, to);
+    if (from == null || at == null) return false;
+    if (at != _s?.place && cannotTravel != null) return false;
+    closePanel();
+    return _apply(at == _s?.place
+        ? WaystoneAction(from, to: to)
+        : TravelAction(at, stone: to));
+  }
+
   /// The wilds chest / shrine in reach (biome_exploration.md § 3.3–3.4):
   /// (index, is a shrine), or `null`.
   (int, bool)? get nearWildLoot {
@@ -5375,6 +5410,18 @@ class SessionController extends StateNotifier<SessionView?> {
         add(ActionTarget(sh.$1, sh.$2, ActionTargetKind.mine, key: 'shaft'),
             () => travelMine(null, down: true),
             () => (WorldPrompt.poi, strings.t('ui.world.mine.prompt_down')));
+      }
+      if (nearMineStone case final i?) {
+        final (x, y) = MineStoneRules.tileOf(m, i)!;
+        add(
+            ActionTarget(x, y, ActionTargetKind.waystone, key: 'minestone:$i'),
+            () => useMineStone(i),
+            () => (
+                  WorldPrompt.poi,
+                  strings.t(mineStoneActive(i)
+                      ? 'ui.world.way.prompt_use'
+                      : 'ui.world.way.prompt_activate')
+                ));
       }
       if (nearMineNpc case final id?) {
         final npc = m.npc!;

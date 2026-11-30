@@ -62,6 +62,32 @@ la activaba: nunca se podía entrar. El layout no cambia (sale de la
 semilla del mundo), así que partidas viejas no necesitan migración.
 Cubierto por `test/features/world/mine_entry_test.dart`.
 
+#### 1.1.1 Piedras de paso dentro de la mina (protocolo 116)
+
+Pedido del dueño: piedras de teletransporte en la entrada y en el pozo.
+Reglas en `MineStoneRules`; son distintas de la piedra de afuera
+(`WaystoneSite.mine`), que sigue igual.
+
+- **Dos por nivel:** una en la esquina noroeste de la cámara de entrada y
+  otra en la esquina suroeste del hueco del pozo. El último nivel no
+  tiene pozo, así que lleva solo la de la entrada. No tapan `<`, `>`, la
+  estación, el riel, la llegada ni al PNJ.
+- **Mismo mapa:** se ponen al final, sin gastar números al azar. El
+  resto del nivel sale igual, también en partidas viejas. Si ahí había
+  una antorcha o una veta nueva, manda la piedra y no se borra nada
+  guardado.
+- **Uso:** E activa la piedra cercana, para ese jugador, y abre el
+  panel. Desde una piedra activa se viaja a otra activa de **la misma
+  mina**, en cualquier nivel. Se guardan junto a las de los biomas
+  (`TownState.waystones`, clave `<jugador>|mine:<bioma>:<i>:s<piedra>`).
+- **Panel:** una casilla por piedra y el detalle a la derecha, con
+  VIAJAR. Las que faltan activar salen como desconocidas.
+- **Red:** en el mismo nivel, `WaystoneAction`; a otro nivel,
+  `TravelAction` con `stone` (`st`). El anfitrión revisa la distancia y
+  que las dos estén activas. Cada uno viaja solo con sus compañeros; con
+  una sala única, viaja el grupo, como con las escaleras.
+- Al activarla, su runa brilla solo para ese jugador, sin sumar luz.
+
 ### 1.2 Niveles (`mineLevels`, 3–5)
 
 `MineGenerator.generate(bioma, i, nivel, semilla, params)`:

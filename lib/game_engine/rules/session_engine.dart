@@ -99,6 +99,7 @@ import 'life_time_rules.dart';
 import 'helper_rules.dart';
 import 'animal_rules.dart';
 import 'light_rules.dart';
+import 'mine_stone_rules.dart';
 import 'mining_rules.dart';
 import 'mine_work_rules.dart';
 import 'shop_interior_rules.dart';

@@ -40,7 +40,11 @@ class TravelAction extends SessionAction {
   /// Ecos de esa zona (que tiene que estar en [place]). Con esto se puede
   /// "viajar" al exterior donde ya está, solo para acercarse al portal.
   final int? ecoZone;
-  const TravelAction(this.place, {this.ecoZone});
+
+  /// From the waystone in reach to this one of the same mine, in [place]
+  /// (protocol 116, mining_smithing.md § 1.1.1).
+  final int? stone;
+  const TravelAction(this.place, {this.ecoZone, this.stone});
 }
 
 /// `leaveD` (protocolo 57, free_movement.md § 2.4): salir solo de la

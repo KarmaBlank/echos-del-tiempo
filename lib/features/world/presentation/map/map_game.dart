@@ -28,6 +28,7 @@ import '../../../../game_engine/data/town_layout.dart';
 import '../../../../game_engine/data/biomes_catalog.dart'
     show BiomeNpcDef, biomeLayout, kBiomeBases, kPueblo;
 import '../../../../game_engine/rules/light_shaft_rules.dart';
+import '../../../../game_engine/rules/mine_stone_rules.dart';
 import '../../../../game_engine/rules/waystone_rules.dart';
 import 'ambient_life_layer.dart';
 import 'cozy_layer.dart';
@@ -1197,6 +1198,14 @@ class MapGame extends Game {
           }
           if (!WaystoneRules.isActive(s.town, who, lay, i)) continue;
           tiles.waystoneGlow(c, w.x * ts, w.y * ts, t);
+        }
+      }
+    }
+    if (controller.mineLevel case final lvl? when map.lobby) {
+      for (final i in [lvl.level * 2, lvl.level * 2 + 1]) {
+        if (MineStoneRules.tileOf(lvl, i) case (final x, final y)
+            when controller.mineStoneActive(i)) {
+          tiles.waystoneGlow(c, x * ts, y * ts, t);
         }
       }
     }

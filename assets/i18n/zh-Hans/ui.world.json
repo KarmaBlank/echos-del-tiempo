@@ -409,6 +409,11 @@
     "text": "矿洞口 {n}",
     "status": "draft"
   },
+  "ui.world.way.mine_entry": "第 {level} 层：入口",
+  "ui.world.way.mine_shaft": "第 {level} 层：竖井",
+  "ui.world.way.mine_here": "当前位置",
+  "ui.world.way.mine_go": "传送",
+  "ui.world.way.mine_locked": "在矿洞中找到并激活后即可传送。",
   "ui.world.way.close": {
     "text": "关闭",
     "status": "draft"

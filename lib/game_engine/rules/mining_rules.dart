@@ -222,6 +222,8 @@ abstract final class MiningRules {
     }
     final i = lvl.idx(x, y);
     final base = lvl.at(x, y);
+    // Nothing saved from before goes over a waystone (§ 1.1.1).
+    if (base == Tile.waystone) return base;
     if (st.dug.contains(i)) {
       return st.torches.contains(i) ? MineTile.torch : Tile.floor;
     }

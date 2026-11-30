@@ -9,8 +9,8 @@ extension _BiomeOp on _Op {
 
   bool biomeAction(SessionPlayer p, SessionAction a) {
     switch (a) {
-      case TravelAction(:final place, :final ecoZone):
-        return _travel(p, place, ecoZone);
+      case TravelAction(:final place, :final ecoZone, :final stone):
+        return _travel(p, place, ecoZone, stone);
       case ForageAction(:final spot):
         return _forage(p, spot);
       case WaystoneAction(:final stone, :final to):
@@ -22,7 +22,7 @@ extension _BiomeOp on _Op {
     }
   }
 
-  bool _travel(SessionPlayer p, String place, [int? ecoZone]) {
+  bool _travel(SessionPlayer p, String place, [int? ecoZone, int? stone]) {
     final portal = ecoZone == null ? null : EcoPortalRules.of(ecoZone);
     if (ecoZone != null && portal?.biome != place) return false;
     if (s.mode != SessionMode.lobby ||
@@ -31,7 +31,7 @@ extension _BiomeOp on _Op {
         s.prep != null ||
         p.isCompanion ||
         !_isOwner(p) ||
-        !_canGo(p, place)) {
+        !_canGo(p, place, stone)) {
       return false;
     }
     final fromMine = MiningRules.parse(s.place);
@@ -42,7 +42,9 @@ extension _BiomeOp on _Op {
     final moved = next != s.place;
     // What nobody picked up goes back to its owner (loot.md § 4c).
     if (moved) _recoverGround();
-    final arrive = MiningRules.arrival(s.place, place, worldId: s.worldId);
+    final arrive = stone == null
+        ? MiningRules.arrival(s.place, place, worldId: s.worldId)
+        : MineStoneRules.arrival(s.place, stone, worldId: s.worldId);
     s.place = next;
     e.fishing.pending.clear();
     var i = 0;
@@ -103,13 +105,19 @@ extension _BiomeOp on _Op {
 
   /// Biomes need the zone unlocked; a mine is entered from its biome and
   /// left back to it (mining_smithing.md § 1.1).
-  bool _canGo(SessionPlayer p, String place) {
+  bool _canGo(SessionPlayer p, String place, [int? stone]) {
     if (HomeInteriorRules.isHome(place) || HomeInteriorRules.isHome(s.place)) {
       return HomeInteriorRules.canTravel(s.place, place) &&
           HomeInteriorRules.housesOf(s.town).isNotEmpty;
     }
     if (ShopInteriorRules.isShop(place) || ShopInteriorRules.isShop(s.place)) {
       return ShopInteriorRules.canTravel(s.place, place);
+    }
+    if (stone != null) {
+      return MineStoneRules.placeOf(s.place, stone) == place &&
+          MineStoneRules.canGo(
+              s.town, p.profile.name, s.place, p.x, p.y, stone,
+              worldId: s.worldId);
     }
     if (MiningRules.isMine(place) || MiningRules.isMine(s.place)) {
       return MiningRules.canTravel(s.place, place);
@@ -171,6 +179,7 @@ extension _BiomeOp on _Op {
   /// active stone [to] (biome_regions.md § 4). Only the traveller moves.
   bool _waystone(SessionPlayer p, int stone, int? to) {
     if (s.mode != SessionMode.lobby || p.isCompanion) return false;
+    if (MiningRules.isMine(s.place)) return _mineStone(p, stone, to);
     final lay = biomeLayout(s.place);
     if (lay == null) return false;
     final who = p.profile.name;
@@ -190,6 +199,33 @@ extension _BiomeOp on _Op {
       ..x = a.x
       ..y = a.y
       ..fishLine = null
+      ..epoch += 1;
+    return true;
+  }
+
+  /// A waystone inside a mine (mining_smithing.md § 1.1.1): activates it,
+  /// or goes to another one of the same level.
+  bool _mineStone(SessionPlayer p, int stone, int? to) {
+    final who = p.profile.name;
+    if (MineStoneRules.near(s.place, p.x, p.y, worldId: s.worldId) != stone) {
+      return false;
+    }
+    if (to == null) {
+      final next = MineStoneRules.activate(s.town, who, s.place, stone);
+      if (identical(next, s.town)) return false;
+      s.town = next;
+      say('${p.name} activó una piedra de paso.');
+      return true;
+    }
+    if (MineStoneRules.placeOf(s.place, to) != s.place ||
+        !MineStoneRules.canGo(s.town, who, s.place, p.x, p.y, to,
+            worldId: s.worldId)) {
+      return false;
+    }
+    final a = MineStoneRules.arrival(s.place, to, worldId: s.worldId)!;
+    p
+      ..x = a.x
+      ..y = a.y
       ..epoch += 1;
     return true;
   }

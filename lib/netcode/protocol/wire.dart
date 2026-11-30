@@ -296,6 +296,8 @@ import '../../game_engine/serialization/session_json.dart';
 /// § 4.1); the 4 × 3 cart station (marks `@cart_yard` / `@cart_small`,
 /// mining_smithing.md § 1.8: it changes collisions); residents carry `mt`
 /// (paid requests) and every peer works out their walks; faster miners.
+/// Waystones inside the mines: they are solid, `way` works there and
+/// `travel` carries `st` (§ 1.1.1).
 const kProtocolVersion = 116;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en
