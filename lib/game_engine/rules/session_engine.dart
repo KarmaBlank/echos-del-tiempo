@@ -99,6 +99,7 @@ import 'life_time_rules.dart';
 import 'helper_rules.dart';
 import 'animal_rules.dart';
 import 'light_rules.dart';
+import 'mine_stone_rules.dart';
 import 'mining_rules.dart';
 import 'mine_work_rules.dart';
 import 'shop_interior_rules.dart';
@@ -111,6 +112,7 @@ import 'tree_rules.dart';
 import 'rumor_rules.dart';
 import 'town_rules.dart';
 import 'biome_rules.dart';
+import 'cart_station_rules.dart';
 import 'map_discovery_rules.dart';
 import 'waystone_rules.dart';
 import 'world_event_rules.dart';
@@ -349,6 +351,9 @@ class SessionEngine {
       // Self-healing farm (farming.md § 8.7): plots no rule can read.
       s.town = GearRules.repairPlots(s.town);
     }
+    // From here on the cart station never moves by itself
+    // (mining_smithing.md § 1.8).
+    s.town = CartStationRules.settle(s.town);
     // A new world picks its sky seed now, so the biome regions (which
     // come from it, biome_regions.md § 1) do not change after the first
     // sky tick.
@@ -3229,6 +3234,7 @@ class _Op {
     g('autoFish', autoFishTick);
     if (s.mode == SessionMode.lobby) g('raftNet', () => raftNetTick(dt));
     g('lore', _loreExplore);
+    if (s.mode == SessionMode.lobby) g('glow', () => glowSeeTick(dt));
     final m = s.mission;
     if (m != null &&
         s.result == null &&

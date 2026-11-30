@@ -15,6 +15,12 @@ HUERTA de v0.23 (`farming.md` § 6). Código: `TownState` (modelo),
   con el motivo en esa línea): EDITAR PUEBLO, CONTRATAR GRANJERO,
   CONTRATAR PESCADOR (farming.md § 8.1), TABLERO DE ENCARGOS, y CERRAR
   abajo. Sin contador de ampliaciones.
+- HABITANTES (§ 1.2, v0.49.53): subpantalla de la fuente; reemplaza la
+  línea que los nombraba a todos. Grilla con páginas
+  (`LifeItemGrid.paged`) con el retrato de cada habitante
+  (`ResidentRules.living`), borde morado si no tiene casa. Detalle:
+  CASA NIVEL n / SIN CASA, oficio, relación y beneficio; sin casa,
+  botón ASIGNAR CASAS (gris si no hay casas libres).
 - ASIGNAR CASAS: subpantalla de la fuente. Grilla con las casas sin
   habitante (`ResidentRules.freeHouses`); al elegir una, a la derecha la
   lista de quienes pueden vivir ahí (`ResidentRules.awaitingHouse`:
@@ -321,9 +327,9 @@ verde / rojo; la esquina va en el tile del mouse.
 - Posición: `TownPlan.landmarksOf(town)` (los movidos donde quedaron,
   el resto en su lugar de siempre). Pueblos guardados antes de v0.32.3:
   el TALLER DE OFICIOS sin marca va a (6, 6) y la ARMERÍA a (26, 6)
-  (`TownLayout.lateSpots`, en ese orden; también VAGONETAS, la
-  estación chica de 2 × 1 en (14, 19), pegada al oeste de la salida
-  sur, mining_smithing.md § 1.8; la TIENDA en (20, 13)); si ahí ya hay algo (una
+  (`TownLayout.lateSpots`, en ese orden; también la TIENDA en (20, 13);
+  VAGONETAS, de 4 × 3, tiene sus propias reglas y su propia marca,
+  mining_smithing.md § 1.8); si ahí ya hay algo (una
   construcción a menos de 2 tiles, un faro, un árbol, el trazado viejo u
   otro lugar movido a menos de 1), va al hueco libre más cercano
   (distancia Manhattan) sin guardar marca, hasta que el dueño lo mueva. De ahí salen el dibujo, las

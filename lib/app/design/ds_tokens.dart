@@ -271,6 +271,10 @@ abstract final class DsSizes {
   /// Rows the cell scale is fitted to (INVENTARIO's 5 rows).
   static const gridRows = 5;
 
+  /// Cells of a paged grid, and the height kept for its page buttons.
+  static const gridPage = gridColumns * gridRows;
+  static const gridPagerHeight = 56.0;
+
   /// Minimum width of the actions pane on the right of a grid (it
   /// grows to fill whatever the grid leaves).
   static const detailPaneWidth = 340.0;

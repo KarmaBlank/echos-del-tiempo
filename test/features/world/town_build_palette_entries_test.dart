@@ -13,6 +13,7 @@ import 'package:echos_del_tiempo/game_engine/data/animals_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/construction_catalog.dart';
 import 'package:echos_del_tiempo/app/design/ds_sprite_icon.dart';
 import 'package:echos_del_tiempo/game_engine/data/cozy_catalog.dart';
+import 'package:echos_del_tiempo/game_engine/models/life_skills.dart';
 import 'package:echos_del_tiempo/game_engine/models/player_profile.dart';
 import 'package:echos_del_tiempo/game_engine/models/town_build.dart';
 import 'package:echos_del_tiempo/game_engine/rules/cozy_rules.dart';
@@ -45,7 +46,11 @@ void main() {
     addTearDown(tester.view.reset);
     final h = await FishingMapHarness.pump(tester,
         profile:
-            PlayerProfile(name: 'Ana', classId: 'guerrero', credits: 60000));
+            PlayerProfile(
+                name: 'Ana',
+                classId: 'guerrero',
+                credits: 60000,
+                life: LifeSkills(glows: kFarmDecos.keys.toSet())));
     expect(h.c.enterTownEdit(), isTrue);
     h.c.setBuildOpen(true);
     await h.frames(3);
@@ -100,7 +105,7 @@ void main() {
       expect((p.w, p.h), def == null ? (1, 1) : (def.w, def.h),
           reason: p.id);
       // Light flag only on light sources.
-      final lights = p.id == kFaroId || p.id == 'lamp';
+      final lights = p.id == kFaroId || kFarmDecos[p.id]?.light != null;
       expect(p.flags.contains(light), lights, reason: p.id);
       expect(p.flags.toSet().length, p.flags.length, reason: p.id);
       // Cost: its own price, never a footprint glued in.

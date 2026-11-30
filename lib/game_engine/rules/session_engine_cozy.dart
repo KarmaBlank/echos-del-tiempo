@@ -4,6 +4,34 @@ part of 'session_engine.dart';
 // exteriors, raft decorations and compost. Host-authoritative.
 
 extension _CozyOp on _Op {
+  /// [p] finds the town light [id] (cozy_life.md § 2.0), once.
+  void _findLight(SessionPlayer p, String id) {
+    if (p.isCompanion) return;
+    if (_profileChange(p, CozyRules.findLight(p.profile, id))) {
+      say('${p.name} descubrió una luz nueva para el pueblo.');
+    }
+  }
+
+  /// What a mine holds is gone for everyone: all in the level find it.
+  void _findLightAll(String id) {
+    for (final p in humans.toList()) {
+      _findLight(p, id);
+    }
+  }
+
+  /// Glowing shore plants cannot be picked: seeing one is enough. Looks
+  /// once a second.
+  void glowSeeTick(double dt) {
+    if (s.place == null || s.time.floor() == (s.time - dt).floor()) return;
+    BiomeLayout? lay;
+    for (final p in humans.toList()) {
+      if (CozyRules.lightFound(p.profile, 'glow_plant')) continue;
+      lay ??= biomeLayout(s.place);
+      if (lay == null) return;
+      if (CozyRules.seesGlowPlant(lay, p.x, p.y)) _findLight(p, 'glow_plant');
+    }
+  }
+
   bool cozyAction(SessionPlayer p, CozyAction a) {
     if (s.mode != SessionMode.lobby || p.isCompanion) return false;
     switch (a.op) {

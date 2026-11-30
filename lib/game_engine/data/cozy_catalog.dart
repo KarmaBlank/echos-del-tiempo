@@ -38,10 +38,20 @@ const kRaftDecos = <String, RaftDecoDef>{
 
 /// A 1×1 farm decoration placed in EDITAR PUEBLO (cozy_life.md § 2).
 class FarmDecoDef {
-  const FarmDecoDef(this.id, this.costKey) : treeBiome = null;
+  const FarmDecoDef(this.id, this.costKey, {this.light, this.found = false})
+      : treeBiome = null;
 
   /// A town tree (cozy_life.md § 3.1): costs a seed of [treeBiome].
-  const FarmDecoDef.tree(this.id, this.treeBiome) : costKey = null;
+  const FarmDecoDef.tree(this.id, this.treeBiome)
+      : costKey = null,
+        light = null,
+        found = false;
+
+  /// Key of `kLightDefs` it gives off at night (§ 2.0), or `null`.
+  final String? light;
+
+  /// Hidden (???) until the character finds it (§ 2.0).
+  final bool found;
 
   final String id;
   final String? costKey;
@@ -60,7 +70,16 @@ const kFarmDecos = <String, FarmDecoDef>{
   // `lightningRodRadius` hit it instead.
   'lightning_rod': FarmDecoDef('lightning_rod', 'decorLightningRodCost'),
   'pot': FarmDecoDef('pot', 'decorPotCost'),
-  'lamp': FarmDecoDef('lamp', 'decorLampCost'),
+  'lamp': FarmDecoDef('lamp', 'decorLampCost', light: 'farolito'),
+  // Town lights found out in the world (§ 2.0).
+  'glow_mushroom': FarmDecoDef('glow_mushroom', 'decorGlowMushroomCost',
+      light: 'hongo_pueblo', found: true),
+  'echo_crystal': FarmDecoDef('echo_crystal', 'decorEchoCrystalCost',
+      light: 'cristal_pueblo', found: true),
+  'glow_plant': FarmDecoDef('glow_plant', 'decorGlowPlantCost',
+      light: 'planta_pueblo', found: true),
+  'relic_lamp': FarmDecoDef('relic_lamp', 'decorRelicLampCost',
+      light: 'magitec_pueblo', found: true),
   'tree_bosque': FarmDecoDef.tree('tree_bosque', kBosque),
   'tree_ruinas': FarmDecoDef.tree('tree_ruinas', kRuinas),
   'tree_cavernas': FarmDecoDef.tree('tree_cavernas', kCavernas),

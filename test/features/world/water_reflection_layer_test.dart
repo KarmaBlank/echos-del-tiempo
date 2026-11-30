@@ -246,7 +246,7 @@ void main() {
         moving: false,
         onWater: false,
         draw: (Canvas c) => c.drawRect(
-            const Rect.fromLTWH(160, 64, 16, 32), Paint()..color = const Color(0xFFFFFFFF)),
+            const Rect.fromLTWH(160, 71, 16, 24), Paint()..color = const Color(0xFFFFFFFF)),
       ),
     ];
     final img = record(256, 256, (c) {
@@ -301,7 +301,7 @@ void main() {
     expect(layer.lastActors, 1);
     final hit = ReflectionRules.actorLine(rider.x, rider.y,
         (x, y) => map.tileAt(x, y) == Tile.water ? WaterKind.clear : WaterKind.none);
-    expect(hit, (rider.y, 1.0));
+    expect(hit, rider.y);
     layer.dispose();
   });
 }

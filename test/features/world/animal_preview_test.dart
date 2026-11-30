@@ -12,6 +12,8 @@ import 'package:echos_del_tiempo/game_engine/models/world_save.dart';
 import 'package:echos_del_tiempo/game_engine/rules/animal_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/farming_rules.dart';
 import 'package:flutter/rendering.dart';
+import 'package:echos_del_tiempo/core/settings/game_settings.dart';
+import 'package:echos_del_tiempo/features/world/presentation/panels/town_edit_overlay.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -209,6 +211,81 @@ void main() {
         tester, find.byKey(const ValueKey('panel-animals')), 'panel_barn');
   });
 
+  testWidgets('AGREGAR ANIMAL: buys for this barn and the count goes up',
+      (tester) async {
+    final c = await pumpPanel(tester,
+        profile: _farmer(),
+        sprites: await _sprites(tester),
+        build: (v, c) => RepaintBoundary(
+            child: AnimalPanel(view: v, controller: c)));
+    c.session!.town = c.session!.town.copyWith(builds: [_barn(2, 2)]);
+    c.openAnimals('e0');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('animal-add')));
+    await tester.pump();
+    // Only the species of a barn.
+    expect(find.byKey(const ValueKey('animal-buy-oveja')), findsOneWidget);
+    expect(find.byKey(const ValueKey('animal-buy-gallina')), findsNothing);
+    final n = c.town.build('e0')!.animals.length;
+    await tester.tap(find.byKey(const ValueKey('animal-buy-oveja')));
+    await tester.pump();
+    expect(find.text('ACA HAY 2'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('animal-buy-go-oveja')));
+    await tester.pump();
+    await tester.pump();
+    expect(c.town.build('e0')!.animals, hasLength(n + 1));
+    expect(find.text('ACA HAY 3'), findsOneWidget);
+    expect(find.textContaining('Animales ${n + 1}/'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    if (_on) {
+      await _shot(
+          tester, find.byKey(const ValueKey('panel-animals')), 'panel_add');
+    }
+  });
+
+  for (final size in TextSize.values) {
+    testWidgets('EDITAR PUEBLO: adds an animal to the barn ($size text)',
+        (tester) async {
+      final c = await pumpPanel(tester,
+          profile: _farmer(),
+          sprites: await _sprites(tester),
+          textSize: size,
+          build: (v, c) => RepaintBoundary(
+              key: const ValueKey('edit-shot'),
+              child: SizedBox(
+                  width: 1280,
+                  height: 720,
+                  child: TownEditOverlay(controller: c))));
+      c.session!.town = c.session!.town.copyWith(builds: [_barn(2, 2)]);
+      expect(c.enterTownEdit(), isTrue);
+      final r = c.town.build('e0')!.bounds;
+      c.editClick(r.x + r.w ~/ 2, r.y + r.h ~/ 2);
+      expect(c.editSelected?.id, 'e0');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('animal-herd-count')), findsOneWidget);
+      final add = find.byKey(const ValueKey('town-edit-add-animal'));
+      await tester.ensureVisible(add);
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      final n = c.town.build('e0')!.animals.length;
+      await tester.tap(find.byKey(const ValueKey('animal-buy-oveja')));
+      await tester.pumpAndSettle();
+      final buy = find.byKey(const ValueKey('animal-buy-go-oveja'));
+      expect(buy.hitTestable(), findsOneWidget);
+      await tester.tap(buy);
+      await tester.pumpAndSettle();
+      expect(c.town.build('e0')!.animals, hasLength(n + 1));
+      expect(find.textContaining('${n + 1}/'), findsOneWidget);
+      expect(find.byKey(const ValueKey('town-edit-back')).hitTestable(),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
+      if (_on) {
+        await _shot(tester, find.byKey(const ValueKey('edit-shot')),
+            'edit_add_${size.name}');
+      }
+    });
+  }
+
   testWidgets('preview: GRANJA shop', (tester) async {
     if (!_on) return;
     await pumpPanel(tester,
@@ -217,7 +294,7 @@ void main() {
         build: (v, c) => RepaintBoundary(
             child: TraderPanel(view: v, controller: c, mode: 0, tab: 3)));
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('ranch-animal-vaca')));
+    await tester.tap(find.byKey(const ValueKey('ranch-hay')));
     await tester.pump();
     expect(tester.takeException(), isNull);
     await _shot(tester, find.byKey(const ValueKey('panel-trader')), 'shop');

@@ -28,6 +28,7 @@ import '../../../../game_engine/data/town_layout.dart';
 import '../../../../game_engine/data/biomes_catalog.dart'
     show BiomeNpcDef, biomeLayout, kBiomeBases, kPueblo;
 import '../../../../game_engine/rules/light_shaft_rules.dart';
+import '../../../../game_engine/rules/mine_stone_rules.dart';
 import '../../../../game_engine/rules/waystone_rules.dart';
 import 'ambient_life_layer.dart';
 import 'cozy_layer.dart';
@@ -259,7 +260,8 @@ class MapGame extends Game {
   final lifeLevels = MapLifeLevelLayer();
 
   /// Town tier and event dressing (renown_town_growth.md § 5.2, § 6.4).
-  final dressing = TownDressingLayer();
+  late final dressing =
+      TownDressingLayer((id) => sprites.lifeIcon(id, ''));
   TownDressing? _dressing;
   final _lastBobber = <String, (double, double)>{};
 
@@ -299,6 +301,29 @@ class MapGame extends Game {
   /// Margen (px) para juntar faros fuera de cuadro: su luz y su efecto
   /// sobre las luciérnagas llegan hasta su radio (lighting.md § 3.4).
   static const _lampReach = 12 * ts;
+
+  /// How town decoration [id] at town tile ([dx], [dy]) is drawn with its
+  /// corner at ([px], [py]) px (on the map and mirrored on the shore);
+  /// `null` = unknown id or no sprite.
+  void Function(Canvas)? _decorArt(
+      String id, int dx, int dy, double px, double py) {
+    final def = kFarmDecos[id];
+    if (def == null) return null;
+    // Town trees (cozy_life.md § 3.1): their biome's vegetation.
+    if (def.treeBiome case final biome?) {
+      final theme = kBiomeBases[biome]!.theme;
+      return (c) =>
+          tiles.tree(c, theme, px, py, TilePainter.tileHash(dx, dy));
+    }
+    final im =
+        sprites.lifeIcon(CozyRules.decorSprite(id, dx, dy, _fences), '');
+    if (im == null) return null;
+    return (c) => c.drawImageRect(
+        im,
+        Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()),
+        Rect.fromLTWH(px, py, ts, ts),
+        SpriteCatalog.pixelPaint());
+  }
 
   /// Fence cells of the town decor list last drawn (autotile lookups).
   List<(String, int, int)>? _fenceOf;
@@ -1176,6 +1201,14 @@ class MapGame extends Game {
         }
       }
     }
+    if (controller.mineLevel case final lvl? when map.lobby) {
+      for (final i in [lvl.level * 2, lvl.level * 2 + 1]) {
+        if (MineStoneRules.tileOf(lvl, i) case (final x, final y)
+            when controller.mineStoneActive(i)) {
+          tiles.waystoneGlow(c, x * ts, y * ts, t);
+        }
+      }
+    }
     _prefetchMap = map;
     _prefetchView = worldView;
     // Arcos de las entradas de zona (sobresalen de su tile).
@@ -1192,6 +1225,8 @@ class MapGame extends Game {
     // The mine cart track: rail tiles on the floor, under the actors.
     if (controller.mineLevel case final lvl? when map.lobby) {
       mine.drawTrack(c, MiningRules.track(lvl, controller.mineState));
+    } else if (map.lobby && map.place == null) {
+      mine.drawStation(c, s.town.mines, s.time, _cartStation(map));
     }
     final merchant = map.merchant;
     if (merchant != null) {
@@ -1503,6 +1538,14 @@ class MapGame extends Game {
         (map.lobby && MiningRules.isMine(map.place));
     final inMine = map.lobby && MiningRules.isMine(map.place);
     final movingLights = <LightSource>[];
+    // Decorations that give light (cozy_life.md § 2.0).
+    final (lox, loy) = map.townOrigin;
+    final decorLights = <LightSource>[
+      if (map.lobby && map.place == null)
+        for (final (id, dx, dy) in s.town.decor)
+          if (kLightDefs[kFarmDecos[id]?.light] case final def?)
+            LightSource(dx + lox + 0.5, dy + loy + 0.3, def),
+    ];
     final placed = <(double, double)>[];
     sky.placedLights = placed;
     if (map.lobby && map.place == null) {
@@ -1524,28 +1567,11 @@ class MapGame extends Game {
         final px = (dx + ox) * ts, py = (dy + oy) * ts;
         if (!worldView.inflate(_lampReach).contains(Offset(px, py))) continue;
         if (id == 'lamp') {
-          lights.add(Offset(px + 8, py + 3));
           placed.add((dx + ox + 0.5, dy + oy + 0.2));
         }
-        // Town trees (cozy_life.md § 3.1): their biome's vegetation.
-        if (kFarmDecos[id]?.treeBiome case final biome?) {
-          final theme = kBiomeBases[biome]!.theme;
-          add(py + 15,
-              () => tiles.tree(c, theme, px, py, TilePainter.tileHash(dx, dy)));
-          continue;
-        }
-        final im = !kFarmDecos.containsKey(id)
-            ? null
-            : sprites.lifeIcon(
-                CozyRules.decorSprite(id, dx, dy, _fences), '');
-        if (im == null) continue;
-        add(
-            py + 14,
-            () => c.drawImageRect(
-                im,
-                Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()),
-                Rect.fromLTWH(px, py, ts, ts),
-                SpriteCatalog.pixelPaint()));
+        final art = _decorArt(id, dx, dy, px, py);
+        if (art == null) continue;
+        add(py + (kFarmDecos[id]?.treeBiome == null ? 14 : 15), () => art(c));
       }
     }
 
@@ -1831,9 +1857,18 @@ class MapGame extends Game {
       final rdark = outdoor ? SkyRules.darkness(s.town.sky) : 1.0;
       final rsky = skyOpen && !darkMap;
       final (ox, oy) = map.townOrigin;
-      final lamps = map.lobby && map.place == null
-          ? [for (final (fx, fy) in s.town.lights) (fx + ox, fy + oy)]
-          : const <(int, int)>[];
+      final inTown = map.lobby && map.place == null;
+      // Lamps and decorations are drawn over the map: the shore needs them
+      // apart (§ 1.2). Only asked for when it is rebuilt.
+      ShoreProps shoreProps() => {
+            for (final (fx, fy) in s.town.lights)
+              (fx + ox, fy + oy): (cc) =>
+                  tiles.faro(cc, (fx + ox) * ts, (fy + oy) * ts, 0, lit: false),
+            for (final (id, dx, dy) in s.town.decor)
+              if (_decorArt(id, dx, dy, (dx + ox) * ts, (dy + oy) * ts)
+                  case final art?)
+                (dx + ox, dy + oy): art,
+          };
       reflections.draw(c, map, worldView,
           t: reduceMotion ? 0.0 : t / 1000,
           darkness: rdark,
@@ -1846,8 +1881,8 @@ class MapGame extends Game {
           roofed: (x, y) =>
               !skyOpen || darkMap || (rlay?.isIndoor(x, y) ?? false),
           sky: rsky,
-          lamps: lamps,
-          lampsKey: map.place == null ? s.town.lights : null);
+          props: inTown ? shoreProps : null,
+          propsKey: inTown ? (s.town.lights, s.town.decor) : null);
     }
     ents.sort((a, b) {
       final c = a.$1.compareTo(b.$1);
@@ -1925,21 +1960,10 @@ class MapGame extends Game {
       final area = controller.mineAreaTiles;
       if (area.isNotEmpty) drawTileTarget(c, area, true);
     } else if (map.lobby && map.place == null) {
-      final (ox, oy) = map.townOrigin;
-      for (final l in TownPlan.landmarksOf(s.town)) {
-        if (l.spot != TownSpot.carts) continue;
-        final rail = TownPlan.of(s.town).cartRail(l, s.town.lights);
-        final top = (l.y + l.h + oy) * ts;
-        mine.drawTown(
-            c,
-            s.town.mines,
-            s.time,
-            Rect.fromLTWH((l.x + ox) * ts, (l.y + oy) * ts, l.w * ts, l.h * ts),
-            rail.isEmpty ? top : (rail.last.$2 + 1) * ts,
-            t,
-            text: mineText,
-            label: controller.cartLabel);
-      }
+      mine.drawStationLabels(c, _cartStation(map), t,
+          text: mineText,
+          label: controller.cartBayLabel,
+          waiting: controller.cartsWaitingLabel);
     }
     if (map.lobby) {
       fishing.drawPops(c, t, (id) => _lastDrawn[id],
@@ -2043,6 +2067,7 @@ class MapGame extends Game {
                     for (final (fx, fy) in townLights)
                       LightSource(fx + ox + 0.5, fy + oy + 0.3,
                           kLightDefs[LightId.faro]!),
+                    ...decorLights,
                     // Hoguera del campamento (lighting.md § 3).
                     if (campNpc != null)
                       if (NpcCampRules.light(campNpc, a, b, cx, cy)
@@ -2113,6 +2138,7 @@ class MapGame extends Game {
         for (final l in movingLights) {
           addLight(l);
         }
+        decorLights.forEach(addLight);
         for (final o in lights) {
           rl.add((x: o.dx, y: o.dy, color: LightPalette.tints['calida']!));
         }
@@ -2447,11 +2473,24 @@ class MapGame extends Game {
     'spot:workshop',
   ];
 
+  /// The town cart station in px (mining_smithing.md § 1.8).
+  Rect _cartStation(GameMap map) {
+    final l = TownPlan.landmarkOf(controller.town, TownSpot.carts);
+    final (ox, oy) = map.townOrigin;
+    return Rect.fromLTWH(
+        (l.x + ox) * ts, (l.y + oy) * ts, l.w * ts, l.h * ts);
+  }
+
   void _drawObjectOutline(Canvas c, GameMap map, double t) {
     final g = controller.actionTarget;
     if (g == null || !g.outline) return;
     if (_spriteKeys.any(g.key.startsWith)) return;
-    final blank = controller.actionTiles.toSet();
+    // Right after changing maps the target can still be the old map's:
+    // its tiles may not exist here.
+    final blank = {
+      for (final p in controller.actionTiles)
+        if (map.contains(p.$1, p.$2)) p,
+    };
     if (blank.isEmpty) return;
     var x0 = 1 << 30, y0 = 1 << 30, x1 = -1, y1 = -1;
     for (final (x, y) in blank) {

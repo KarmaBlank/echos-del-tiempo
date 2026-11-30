@@ -116,7 +116,11 @@ class LifeItemGrid extends StatefulWidget {
     this.emptyKey,
     this.extra,
     this.initial,
+    this.paged = false,
   });
+
+  /// Pages of fixed size (see [DsGridDetailLayout.paged]).
+  final bool paged;
 
   final List<LifeItemGroup> groups;
 
@@ -188,6 +192,7 @@ class _LifeItemGridState extends State<LifeItemGrid> {
     // Shared template (design_system.md § "Grilla de ítems").
     return DsGridDetailLayout(
       keyPrefix: 'life',
+      paged: widget.paged,
       header: header,
       count: all.length,
       empty: Padding(

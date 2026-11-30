@@ -261,7 +261,7 @@ void main() {
     await _picShot(tester, rec.endRecording(), (view.width * scale).round(),
         (view.height * scale).round(), 'cozy_farm_decor');
     expect(town.decor.length, greaterThan(4));
-    expect(kFarmDecos.values.where((d) => d.treeBiome == null).length, 6);
+    expect(kFarmDecos.values.where((d) => d.treeBiome == null).length, 10);
   });
 
   testWidgets('map: hold-to-gather bar on a forage bush', (tester) async {

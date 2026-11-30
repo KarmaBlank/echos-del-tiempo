@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../game_engine/data/town_dressing_catalog.dart';
 import '../../../../game_engine/models/game_map.dart';
+import '../../../../game_engine/rules/cozy_rules.dart';
 import '../../../../game_engine/rules/town_dressing_rules.dart';
+import '../../../combat/presentation/sprite_catalog.dart';
 import 'tile_painter.dart';
 
 /// Muted palette for the town dressing: worn wood, cold stone, faded
@@ -37,11 +39,19 @@ abstract final class DressingPalette {
 /// recorded once into two pictures (ground and overhead) per map and
 /// dressing; per frame only the few animated bits are drawn.
 class TownDressingLayer {
+  TownDressingLayer(this.sprite);
+
+  /// Sprite of a town decoration (`items.vida_<id>`), `null` if missing.
+  final ui.Image? Function(String id) sprite;
+
   static const ts = TilePainter.ts;
 
   GameMap? _map;
   TownDressing? _dressing;
   (int, int)? _origin;
+
+  /// Fence art last recorded: it loads late and changes by season.
+  ui.Image? _fence;
   TownDressingLayout layout = const TownDressingLayout();
   ui.Picture? _ground, _overhead;
 
@@ -49,13 +59,15 @@ class TownDressingLayer {
   int rebuilds = 0;
 
   void _ensure(GameMap map, TownDressing d, (int, int) origin) {
+    final fence = sprite('decor_fence_0');
     if (identical(map, _map) && d == _dressing && origin == _origin &&
-        _ground != null) {
+        identical(fence, _fence) && _ground != null) {
       return;
     }
     _map = map;
     _dressing = d;
     _origin = origin;
+    _fence = fence;
     rebuilds++;
     layout = TownDressingRules.layout(map, d, ox: origin.$1, oy: origin.$2);
     _ground?.dispose();
@@ -87,12 +99,16 @@ class TownDressingLayer {
       _r(c, DressingPalette.plaza, px + 1, py + 9, 6, 6);
       _r(c, DressingPalette.plaza, px + 9, py + 9, 6, 6);
     }
+    final cells = layout.fences.toSet();
     for (final (x, y) in layout.fences) {
-      final px = x * ts, py = y * ts;
-      _r(c, DressingPalette.woodDark, px + 2, py + 6, 2, 9);
-      _r(c, DressingPalette.woodDark, px + 12, py + 6, 2, 9);
-      _r(c, DressingPalette.wood, px, py + 8, ts, 2);
-      _r(c, DressingPalette.wood, px, py + 12, ts, 2);
+      // The same fence pieces players build, joined to each other.
+      final im = sprite(CozyRules.decorSprite('fence', x, y, cells));
+      if (im == null) continue;
+      c.drawImageRect(
+          im,
+          Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()),
+          Rect.fromLTWH(x * ts, y * ts, ts, ts),
+          SpriteCatalog.pixelPaint());
     }
     for (final (x, y) in layout.lamps) {
       final px = x * ts, py = y * ts;

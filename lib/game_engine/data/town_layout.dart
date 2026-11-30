@@ -137,13 +137,18 @@ abstract final class TownLayout {
     TownLandmark(TownSpot.workshop, 'TALLER DE OFICIOS', Tile.workshop, 6, 6,
         w: 3, h: 3),
     TownLandmark(TownSpot.armory, 'ARMERÍA', Tile.shop, 26, 6, w: 3, h: 3),
-    // Small station just west of the south exit (mining_smithing.md
-    // § 1.8): its rail stub runs one tile south into the map edge.
-    TownLandmark(TownSpot.carts, 'VAGONETAS', Tile.counter, 14, 19, w: 2),
+    // Where `CartStationRules` puts it in a new town.
+    TownLandmark(TownSpot.carts, 'VAGONETAS', Tile.cartYard, 10, 10,
+        w: 4, h: 3),
     // The players' shop house, just north of the south road (player_shop.md
     // § 6); its interior is a separate map (`ShopInteriorRules`).
     TownLandmark(TownSpot.shop, 'TIENDA', Tile.shop, 20, 13, w: 3, h: 3),
   ];
+
+  /// The 2 × 1 station of towns before the 4 × 3 one
+  /// (mining_smithing.md § 1.8).
+  static const oldCarts =
+      TownLandmark(TownSpot.carts, 'VAGONETAS', Tile.cartYard, 14, 19, w: 2);
 
   /// Lugares que llegaron después del editor (v0.32.3): en un pueblo
   /// guardado antes van al hueco libre más cercano si el suyo está

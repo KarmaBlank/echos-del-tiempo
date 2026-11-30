@@ -132,8 +132,9 @@ Niveles (`townTiers`, BORRADOR): caserío 0, aldea 15, pueblo 35, ciudad
 70. `RenownRules.townTier` devuelve el nivel, el siguiente y la fracción
 de avance.
 
-En la FUENTE RÚNICA: "Pueblo: Aldea · Renombre: Conocidos en la zona
-(42)" y una barra (`DsPercent`) hacia el próximo nivel del pueblo.
+En la FUENTE RÚNICA: "Aldea · Renombre: Conocidos en la zona
+(42/90 puntos)" (lo que falta para el próximo nivel de renombre; en el
+último, solo los puntos) y una barra (`DsPercent`) hacia el próximo nivel del pueblo.
 
 ### 5.2 Vestido del pueblo por nivel (fase C, implementado)
 
@@ -154,7 +155,8 @@ jugable ni es sólida; va sobre pasto, nunca sobre camino.
   pasto junto a las puertas de los lugares, repartidos (pintar caminos no
   los mueve); cercas en el borde (con huecos frente
   a la fuente por los cuatro lados y junto
-  a los caminos); estandartes junto a los caminos que salen o, si
+  a los caminos), con las mismas piezas unidas que las cercas de los
+  jugadores (`CozyRules.decorSprite`, v0.49.53); estandartes junto a los caminos que salen o, si
   no hay, a la salida sur; pozo y tablón
   lo más cerca posible de la fuente; techos sobre cada grupo de tiles de
   casa.

@@ -1,6 +1,8 @@
 import 'package:echos_del_tiempo/game_engine/data/biomes_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/mine_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/models/session_action.dart';
+import 'package:echos_del_tiempo/game_engine/models/world_save.dart';
+import 'package:echos_del_tiempo/game_engine/rules/biome_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/mine_work_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/mining_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/world_engine.dart';
@@ -125,6 +127,119 @@ void main() {
     }
     expect(MineWorkRules.find(mines, 1)!.$1, at(0));
     expect(rest.keys, contains(1));
+  });
+
+  test('el tiempo de las vetas y vagonetas sigue entre sesiones cortas', () {
+    final p = at(0);
+    final sec = MiningRules.t.d('regrowSec');
+    var town = TownState(mines: {
+      p: MineLevelState(
+          station: true,
+          regrow: {5: sec},
+          cart: const MineCart(phase: CartPhase.toTown, t: 0)),
+    }, wild: const {'bosque:1': 230, 'bosque:2': 50});
+    for (var k = 1; k <= 2; k++) {
+      // 100 s played, saved and opened again with the clock at 0.
+      town = TownState.fromJson(
+          MiningRules.toSave(BiomeRules.toSave(town, 100), 100).toJson());
+      town = MiningRules.rebase(BiomeRules.rebase(town, 0), 0);
+      expect(town.mines[p]!.regrow[5], sec - 100 * k);
+      expect(town.mines[p]!.cart.t, -100.0 * k);
+      expect(town.wild, {'bosque:1': 230 - 100 * k});
+    }
+    // Saved long after it was due: ready at once, never negative.
+    town = MiningRules.toSave(town, 99999);
+    expect(town.mines[p]!.regrow[5], 0);
+  });
+
+  test('sin vetas para su pico dice cuál necesita en la mina', () {
+    final m = miner(0).copyWith(tier: 0);
+    final mines = {
+      at(0): emptied(0).copyWith(miners: [m])
+    };
+    int? need(MinesState s, [MinerState? who]) =>
+        MineWorkRules.pickNeeded(s, at(0), who ?? m, 'w1');
+    expect(need(mines), isNull, reason: 'nothing left anywhere open');
+    final below = {...mines, at(1): const MineLevelState(station: true)};
+    expect(need(below), MiningRules.reqTier(lvl(1).level));
+    expect(need({...mines, at(1): const MineLevelState()}), isNull,
+        reason: 'no station there');
+    expect(need(below, miner(0)), isNull, reason: 'the best pick already');
+    // It really stays with its pick and goes on with the one it needs.
+    String place(int tier) {
+      var s = {
+        ...below,
+        at(0): emptied(0).copyWith(miners: [m.copyWith(tier: tier)])
+      };
+      final rest = <int, double>{};
+      for (var i = 1; i < 6; i++) {
+        s = MineWorkRules.crewStep(s, i * step, () => 0.5,
+            worldId: 'w1', rest: rest);
+      }
+      return MineWorkRules.find(s, 1)!.$1;
+    }
+
+    expect(place(0), at(0));
+    expect(place(need(below)!), at(1));
+  });
+
+  test('cada nivel de pico camina y pica más rápido', () {
+    expect(MineWorkRules.stepSec(0), step);
+    expect(MineWorkRules.stepSec(4), closeTo(step / 2, 1e-9));
+    // Blows and tiles in the same time, alone on the same level.
+    int dug(int tier) {
+      var st = MineLevelState(
+          station: true, miners: [miner(0).copyWith(tier: tier)]);
+      for (var i = 1; i <= 900; i++) {
+        st = MineWorkRules.minerStep(
+            lvl(0), st, i * MineWorkRules.tickSec, () => 0.5);
+      }
+      return st.dug.length;
+    }
+
+    final slow = dug(0), fast = dug(4);
+    expect(slow, greaterThan(0));
+    expect(fast, greaterThan(slow * 1.5));
+  });
+
+  test('con ritmos distintos nadie se pisa ni se traba', () {
+    final (x, y) = MineWorkRules.minerSpawn(lvl(0));
+    var mines = {at(0): MineLevelState(station: true, miners: [
+      for (var i = 0; i < 4; i++)
+        MinerState(x, y, id: i + 1, owner: 'Ana', tier: i + 1),
+    ])};
+    final rest = <int, double>{};
+    final moves = <int, int>{};
+    for (var i = 1; i <= 3000; i++) {
+      final now = i * MineWorkRules.tickSec;
+      final before = mines[at(0)]!;
+      mines = MineWorkRules.crewStep(mines, now, () => 0.5,
+          worldId: 'w1', rest: rest);
+      final st = mines[at(0)]!;
+      for (final m in st.miners) {
+        final o = before.miners.singleWhere((b) => b.id == m.id);
+        if ((o.x, o.y) != (m.x, m.y)) {
+          moves[m.id] = (moves[m.id] ?? 0) + 1;
+        }
+      }
+      if (i > 100) {
+        expect({for (final m in st.miners) (m.x, m.y)}, hasLength(4));
+      }
+    }
+    expect(moves.keys.toSet(), {1, 2, 3, 4});
+  });
+
+  test('el golpe apunta al bloque que pica, y solo si pica', () {
+    var st = MineLevelState(station: true, miners: [miner(0)]);
+    expect(MineWorkRules.digTarget(lvl(0), st, st.miners.single), isNull);
+    for (var i = 1; i < 500 && st.miners.single.work == 0; i++) {
+      st = MineWorkRules.minerStep(lvl(0), st, i * step, () => 0.5);
+    }
+    final m = st.miners.single;
+    final (tx, ty) = MineWorkRules.digTarget(lvl(0), st, m)!;
+    expect((tx - m.x).abs() + (ty - m.y).abs(), 1);
+    expect(MineTile.breakable,
+        contains(MiningRules.tileAt(lvl(0), st, tx, ty)));
   });
 
   test('por qué está parado: vetas, reservas, vagoneta', () {

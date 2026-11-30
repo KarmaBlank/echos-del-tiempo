@@ -109,6 +109,10 @@ class MinerPanel extends StatelessWidget {
     final status = lvl == null
         ? null
         : MineWorkRules.statuses(lvl, c.town.mine(place))[m.id];
+    final pick = status == MinerStatus.noVeins
+        ? MineWorkRules.pickNeeded(
+            view.session.town.mines, place, m, view.session.worldId)
+        : null;
     return LifeItemCellData(
       id: 'miner-$i',
       icon: LifeIcon(tool.id, LifeIconKind.herramienta,
@@ -127,6 +131,12 @@ class MinerPanel extends StatelessWidget {
           c.cartLabel(place),
           if (status != null)
             context.t('ui.world.miners.status.${status.name}'),
+          if (pick != null)
+            context.t('ui.world.miners.needs_pick', {
+              'tier': pick,
+              'name': context.t(
+                  'data.materials.smith.${kMineTools[pick].id}.name'),
+            }),
           m.owner.isEmpty
               ? context.t('ui.world.miners.no_owner')
               : context.t('ui.world.miners.owner', {'name': m.owner}),

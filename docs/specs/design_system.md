@@ -447,6 +447,10 @@ se ve igual. Un solo organismo, `DsGridDetailLayout`
 - Angosto (< `gridDetailWideFrom`) o dentro de otro scroll: detalle
   arriba, grilla debajo a ×1.
 - `leading` opcional: columna a la izquierda de la grilla (ARMERÍA).
+- `paged` (v0.49.53, DIARIO → OFICIOS): para listas que crecen sin fin.
+  Páginas fijas de 30 casillas (6 × 5, `gridPage`; las vacías se ven),
+  `<` n/m `>` debajo si hay más de una, y mitad grilla / mitad detalle.
+  El panel mide siempre lo mismo.
 - Claves: `<prefijo>-grid`, `<prefijo>-pane`, `<prefijo>-scroll`.
 - `DsItemCell` (átomo de casilla de TALLER y TRASPASO) mide `itemCell`.
 - `DsTransferTemplate`: cada lado es una grilla de 6 columnas con barra

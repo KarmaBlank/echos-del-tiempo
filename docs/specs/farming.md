@@ -399,6 +399,9 @@ herramienta de área trabaja menos tiles.
 - Mouse encima de un ayudante (jugando o editando): contorno de su área
   y tooltip fijo (nombre, parcelas, semillas, tareas, "Próximo ciclo:
   regar · 12 s").
+- Solo en el mapa del pueblo: en minas, biomas e interiores, que usan
+  las mismas coordenadas, no hay ayudantes ni carteles del pueblo, ni al
+  pasar el mouse ni al hacer clic (v0.49.53).
 - G al lado de un ayudante ("[G] Ayudante" en el aviso): su pantalla.
 
 ### 8.2 Vuelta del granjero
@@ -407,6 +410,11 @@ herramienta de área trabaja menos tiles.
   primera prendida que tenga algo para hacer, en orden fijo: (1) PLANTAR
   tiles vacíos si tiene semillas, (2) REGAR las plantadas secas, (3)
   COSECHAR las maduras al cofre. Si ninguna aplica, descansa.
+- **Semillas de la estación (v0.49.53):** solo planta semillas que crecen
+  en la estación actual (`TownRules.helperSeed`, § 15). Las demás quedan
+  guardadas en la huerta hasta que llegue su época. Si no tiene ninguna
+  de esta estación, sigue con sus otras tareas; si tampoco tiene otra
+  cosa para hacer, avisa "Sus semillas no son de esta estación".
 - Riego automático (v0.45.0): además de su tarea, en cada vuelta riega
   solo toda parcela plantada, seca y sin madurar de su área (ritmo
   `waterRateMin`), aunque tenga REGAR apagado (`TownRules.autoWater`).

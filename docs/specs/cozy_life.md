@@ -56,6 +56,32 @@ escritorio, tienda, jefes e invocaciones.
   parcelas a `scarecrowRadius` tiles o menos (no se acumula). Opcional y
   chico (pilar 4).
 
+### 2.0 Luces del pueblo (protocolo Mundo 116)
+
+El farolito estaba en la pestaña de la huerta y no alumbraba: su luz
+nunca llegaba al mapa de luz (lighting.md § 4). Ahora alumbra.
+
+- `FarmDecoDef.light` es la clave de `kLightDefs`. Toda decoración con
+  luz va en la pestaña **LUZ** de CONSTRUIR, junto al faro, y lleva
+  "Alumbra de noche". Alumbra de noche y se refleja con su color.
+- Luces nuevas (`FarmDecoDef.found`): salen como **???**, con una pista,
+  hasta que ese personaje las encuentra. Después se compran con oro.
+
+| Id | Luz | Se desbloquea |
+|---|---|---|
+| `glow_mushroom` | `hongo_pueblo` | al juntar hongos en una mina |
+| `echo_crystal` | `cristal_pueblo` | al romper un cristal en una mina |
+| `glow_plant` | `planta_pueblo` | al ver una planta luminosa de orilla, a `glowSeeTiles` o menos |
+| `relic_lamp` | `magitec_pueblo` | al abrir un cofre reliquia de una mina |
+
+- Lo de las minas se gasta para todos: lo desbloquean todos los jugadores
+  que estén en ese nivel. La planta, solo quien la ve.
+- Se guarda en el personaje (`LifeSkills.glows`, JSON `gl`). Los saves
+  viejos empiezan sin ninguna: antes no se anotaba quién las encontró.
+- El anfitrión rechaza poner una sin descubrir (`CozyRules.decorLocked`).
+  Las que ya están puestas las puede mover o borrar cualquiera que pueda
+  editar.
+
 ### 2.1 Pararrayos (decoración magitec; protocolo Mundo 113)
 
 Un mástil de bronce con un cristal de eco: un resto magitec del pasado

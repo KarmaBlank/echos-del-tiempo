@@ -23,6 +23,10 @@ typedef ReflectedActor = ({
   void Function(Canvas c) draw,
 });
 
+/// Things standing on map tiles that are not part of the map (town lamps
+/// and decorations): how to draw what stands on each one.
+typedef ShoreProps = Map<(int, int), void Function(Canvas c)>;
+
 /// One light that may leave a glow on the water: center (px), colour.
 typedef ReflectedLight = ({double x, double y, Color color});
 
@@ -75,7 +79,6 @@ class WaterReflectionLayer {
     ..strokeCap = StrokeCap.square
     ..strokeWidth = 1;
   final _fill = Paint()..isAntiAlias = false;
-  final _fadeLayer = Paint();
   double _tintK = -1;
   Color? _tintWater;
   ColorFilter? _tintFilter;
@@ -143,7 +146,7 @@ class WaterReflectionLayer {
   /// Rebuilds the mask and the shore texture when the window around
   /// [view] changes. Returns `false` when there is no water.
   bool _sync(GameMap map, Rect view, bool Function(int, int) roofed,
-      List<(int, int)> lamps, Object? lampsKey) {
+      ShoreProps Function()? props, Object? propsKey) {
     final rows = kTuning[TuningId.regions]!.i('reflRows');
     int al(int v) => (v / _align).floor() * _align;
     final x0 = math.max(0, al((view.left / ts).floor() - _margin));
@@ -151,7 +154,7 @@ class WaterReflectionLayer {
     final x1 = math.min(map.width, al((view.right / ts).ceil() + _margin) + _align);
     final y1 =
         math.min(map.height, al((view.bottom / ts).ceil() + _margin) + _align);
-    final key = (map, x0, y0, x1, y1, lampsKey, rows, tiles.tiles.season);
+    final key = (map, x0, y0, x1, y1, propsKey, rows, tiles.tiles.season);
     if (key == _key) return _runs.isNotEmpty;
     _key = key;
     windowBuilds++;
@@ -200,18 +203,19 @@ class WaterReflectionLayer {
       }
     }
     debugShoreProps.clear();
-    _shore = _buildShore(map, rows, lamps);
+    _shore = _buildShore(map, rows, props?.call() ?? const {});
     return true;
   }
 
   /// The flipped shore of the window, faded in steps (§ 1.2).
-  ui.Image? _buildShore(GameMap map, int rows, List<(int, int)> lamps) {
+  ui.Image? _buildShore(GameMap map, int rows, ShoreProps props) {
     final rec = ui.PictureRecorder();
     final c = Canvas(rec)..translate(-_wx0 * ts, -_wy0 * ts);
     final water = mapTheme(map.theme).water;
-    final lampSet = {for (final l in lamps) l};
     final r = kTuning[TuningId.regions]!;
     final lip = r.d('reflBankLip');
+    // Full capped length: a crown taller than its tile shows too.
+    final len = r.d('reflMaxLen');
     final bank = Paint()
       ..color = Color.fromRGBO(0, 0, 0, r.d('reflBankAlpha').clamp(0.0, 1.0));
     var drew = false;
@@ -226,8 +230,7 @@ class WaterReflectionLayer {
         final line = y * ts;
         c
           ..save()
-          ..clipRect(Rect.fromLTWH(
-              x * ts, line, ts, math.min(rows * ts, r.d('reflMaxLen'))))
+          ..clipRect(Rect.fromLTWH(x * ts, line, ts, len))
           ..translate(0, 2 * line)
           ..scale(1, -1);
         // The plain bank: only a short, faded lip right at the water line.
@@ -246,19 +249,21 @@ class WaterReflectionLayer {
             final sx = x + dx, sy = y - row;
             if (!map.contains(sx, sy)) continue;
             final ch = map.tileAt(sx, sy);
-            if (!ReflectionRules.mirrorsAsProp(ch, _plain)) continue;
+            final tile = ReflectionRules.mirrorsAsProp(ch, _plain);
+            // A town prop stands on plain grass: it mirrors all the same.
+            final prop = props[(sx, sy)];
+            if (!tile && prop == null) continue;
             if (sy == y - 1) debugShoreProps.add((sx, sy));
-            tiles.tiles.noGround = true;
-            tiles.drawTileAt(c, map, sx, sy);
-            tiles.tiles.noGround = false;
-            if (lampSet.contains((sx, sy))) {
-              tiles.tiles.faro(c, sx * ts, sy * ts, 0, lit: false);
+            if (tile) {
+              tiles.tiles.noGround = true;
+              tiles.drawTileAt(c, map, sx, sy);
+              tiles.tiles.noGround = false;
             }
+            prop?.call(c);
           }
         }
         c.restore();
-        _fadeBands(c, x * ts, ts, line, math.min(rows * ts, r.d('reflMaxLen')),
-            water);
+        _fadeBands(c, x * ts, ts, line, len, water);
         drew = true;
       }
     }
@@ -320,13 +325,13 @@ class WaterReflectionLayer {
     required List<ReflectedActor> actors,
     required bool Function(int, int) roofed,
     bool sky = true,
-    List<(int, int)> lamps = const [],
-    Object? lampsKey,
+    ShoreProps Function()? props,
+    Object? propsKey,
   }) {
     lastActors = 0;
     lastStrips = 0;
     if (level == ReflectionLevel.off) return;
-    if (!_sync(map, view, roofed, lamps, lampsKey)) return;
+    if (!_sync(map, view, roofed, props, propsKey)) return;
     final r = kTuning[TuningId.regions]!;
     final water = mapTheme(map.theme).water;
     final hi = high;
@@ -354,45 +359,38 @@ class WaterReflectionLayer {
     final rec = ui.PictureRecorder();
     final p = Canvas(rec)..translate(-ox.toDouble(), -oy.toDouble());
     final maxLen = r.d('reflMaxLen');
+    final actorLen = r.d('reflActorLen');
     // Actors near the water, capped (§ 1.1).
     final cands = <ReflectionCandidate>[];
     final lines = <double>[];
-    final fades = <double>[];
     final keep = <ReflectedActor>[];
     for (final a in actors) {
       if (a.x < view.left - 24 || a.x > view.right + 24) continue;
-      if (a.y < view.top - 48 || a.y > view.bottom + 8) continue;
-      final hit = ReflectionRules.actorLine(a.x, a.y, kindAt);
-      if (hit == null) continue;
-      final (l0, fade) = hit;
+      if (a.y < view.top - actorLen || a.y > view.bottom + 8) continue;
+      final l0 = ReflectionRules.actorLine(a.x, a.y, kindAt);
+      if (l0 == null) continue;
       final l = a.onWater ? l0 + ReflectionRules.floatDrop() : l0;
-      final k = kindAt((a.x / ts).floor(), (l / ts).floor());
-      if (k == WaterKind.none) continue;
       cands.add((x: a.x, y: a.y, moving: a.moving));
       lines.add(l);
-      fades.add(fade);
       keep.add(a);
     }
     final picked = ReflectionRules.pick(
         cands, view.center.dx, view.center.dy, ReflectionRules.actorCap(high: hi));
     for (final i in picked) {
-      final a = keep[i], l = lines[i], fade = fades[i];
-      final clip = Rect.fromLTWH(a.x - 24, l, 48, maxLen);
-      // Fades in/out with the foot-to-water gap (§ 1.1): no popping.
-      if (fade < 1) {
-        _fadeLayer.color = Color.fromRGBO(255, 255, 255, fade);
-        p.saveLayer(clip, _fadeLayer);
-      }
-      // Capped length, from the water line down.
+      final a = keep[i], l = lines[i];
+      // Mirrored on its own foot (afloat: on the raft's edge): the land up
+      // to the water hides that much of the body (§ 1.1).
+      final axis = a.onWater ? l : a.y;
+      final len = a.onWater ? maxLen : axis + actorLen - l;
+      final clip = Rect.fromLTWH(a.x - 24, l, 48, len);
       p
         ..save()
         ..clipRect(clip)
-        ..translate(0, (l + a.y).roundToDouble())
+        ..translate(0, (axis + a.y).roundToDouble())
         ..scale(1, -1);
       a.draw(p);
       p.restore();
-      _fadeBands(p, a.x - 24, 48, l, maxLen, water);
-      if (fade < 1) p.restore();
+      _fadeBands(p, a.x - 24, 48, l, len, water);
     }
     lastActors = picked.length;
     // The shore texture BEHIND the actors (dstOver): the actor fades only

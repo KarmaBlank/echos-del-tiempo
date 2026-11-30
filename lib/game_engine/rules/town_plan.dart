@@ -2,6 +2,7 @@ import '../data/town_layout.dart';
 import '../models/game_map.dart' show Tile;
 import '../models/world_save.dart';
 import 'animal_rules.dart' show AnimalRules;
+import 'cart_station_rules.dart';
 
 /// El plano del pueblo de un mundo (town_editor.md § 4): los tiles que
 /// salen de `TownState` (ampliaciones por lado, construcciones, caminos
@@ -33,34 +34,6 @@ class TownPlan {
 
   String at(int x, int y) =>
       x < 0 || y < 0 || x >= width || y >= height ? Tile.tree : tiles[y][x];
-
-  /// Longest rail stub of the cart station (mining_smithing.md § 1.8).
-  static const cartRailMax = 2;
-
-  /// The rail stub of the cart [station] (map tiles, top row first): the
-  /// rows straight south of it, at most [cartRailMax], while every tile
-  /// under the station is bare grass (never over plots, builds, lakes,
-  /// trees, lights or paths). It ends at the map edge (the exit side) or
-  /// at the first occupied row, whichever comes first.
-  /// [lights] (town lights, base-town coordinates) are not plan tiles,
-  /// so they are passed in.
-  List<(int, int)> cartRail(TownLandmark station,
-      [Iterable<(int, int)> lights = const []]) {
-    final lit = {for (final (x, y) in lights) (x + ox, y + oy)};
-    final out = <(int, int)>[];
-    final x0 = station.x + ox;
-    for (var k = 0; k < cartRailMax; k++) {
-      final y = station.y + station.h + oy + k;
-      final row = [
-        for (var x = x0; x < x0 + station.w; x++) (x, y),
-      ];
-      if (row.any((p) => at(p.$1, p.$2) != Tile.grass || lit.contains(p))) {
-        break;
-      }
-      out.addAll(row);
-    }
-    return out;
-  }
 
   static int widthOf(TownState s) =>
       TownLayout.width +
@@ -95,6 +68,13 @@ class TownPlan {
     return _landmarks[s] = _landmarksByKey[key] = _computeLandmarks(s);
   }
 
+  /// A copy of [s] whose places are [places], to try them out.
+  static TownState withPlaces(TownState s, List<TownLandmark> places) {
+    final probe = s.copyWith();
+    _landmarks[probe] = places;
+    return probe;
+  }
+
   static final _landmarks = Expando<List<TownLandmark>>('lugares');
   static final _landmarksByKey = <String, List<TownLandmark>>{};
   static final _reserved = Expando<List<TownRect>>('reservado');
@@ -106,6 +86,11 @@ class TownPlan {
         for (final b in s.builds)
           '${b.id}:${b.kind.name}:${b.parts.map((p) => p.toJson().join('.')).join('/')}',
         for (final (x, y) in s.lights) 'f$x.$y',
+        // Until its station is settled, what it must not cover.
+        if (!CartStationRules.settled(s)) ...[
+          for (final d in s.decor) 'd${d.$1}${d.$2}.${d.$3}',
+          for (final (x, y) in s.paths.keys) 'p$x.$y',
+        ],
       ].join(',');
 
   static List<TownLandmark> _computeLandmarks(TownState s) {
@@ -118,15 +103,25 @@ class TownPlan {
       final (x, y) = _freeSpot(s, raw, def);
       raw = [...raw]..[i] = def.at(x, y);
     }
-    return raw;
+    // Everything else stays where it was with the old 2 × 1 station; the
+    // 4 × 3 one fits in around it (mining_smithing.md § 1.8).
+    final station = CartStationRules.station(s, raw);
+    return [
+      for (final l in raw) l.spot == TownSpot.carts ? station : l,
+    ];
   }
 
-  static List<TownLandmark> _rawLandmarks(TownState s) => s.marks.isEmpty
-      ? TownLayout.landmarks
-      : [
-          for (final l in TownLayout.landmarks)
-            if (s.marks[l.id] case (final x, final y)) l.at(x, y) else l,
-        ];
+  /// The places by mark, with the old 2 × 1 cart station.
+  static List<TownLandmark> _rawLandmarks(TownState s) => [
+        for (final l in TownLayout.landmarks)
+          if (s.marks[l.id] case (final x, final y))
+            _old(l).at(x, y)
+          else
+            _old(l),
+      ];
+
+  static TownLandmark _old(TownLandmark l) =>
+      l.spot == TownSpot.carts ? TownLayout.oldCarts : l;
 
   /// ¿El lugar [l] con su esquina en ([x], [y]) pisa algo de [s]?
   static bool _blocked(
@@ -177,16 +172,15 @@ class TownPlan {
   /// front of it (its door side, south) and the tile below the middle of
   /// that row (the exit landing and the party spread around it).
   static Set<(int, int)> doorClearance(TownState s) {
-    final out = <(int, int)>{};
-    for (final l in landmarksOf(s)) {
-      for (var x = l.x - 1; x <= l.x + l.w; x++) {
-        out.add((x, l.y + l.h));
-      }
-      out.add((l.x + l.w ~/ 2, l.y + l.h + 1));
-      if (l.w.isEven) out.add((l.x + l.w ~/ 2 - 1, l.y + l.h + 1));
-    }
-    return out;
+    return {for (final l in landmarksOf(s)) ...frontOf(l)};
   }
+
+  /// The tiles of [doorClearance] for the place [l] alone.
+  static Set<(int, int)> frontOf(TownLandmark l) => {
+        for (var x = l.x - 1; x <= l.x + l.w; x++) (x, l.y + l.h),
+        (l.x + l.w ~/ 2, l.y + l.h + 1),
+        if (l.w.isEven) (l.x + l.w ~/ 2 - 1, l.y + l.h + 1),
+      };
 
   /// El lugar [spot] en este mundo.
   static TownLandmark landmarkOf(TownState s, TownSpot spot) =>
@@ -194,7 +188,7 @@ class TownPlan {
 
   /// ¿Algún lugar quedó fuera de su posición de siempre?
   static bool rearranged(TownState s) {
-    for (final l in TownLayout.landmarks) {
+    for (final l in TownLayout.landmarks.map(_old)) {
       final m = s.marks[l.id];
       if (m != null && m != (l.x, l.y)) return true;
     }
@@ -220,6 +214,9 @@ class TownPlan {
       TownRect(f.x, f.y + 4, 2, south > f.y + 4 ? south - f.y - 4 : 0),
     ];
   }
+
+  /// The old lanes of [s]: still where people pass the most.
+  static List<TownRect> lanes(TownState s) => _lanes(s, _rawLandmarks(s));
 
   /// Places, with one tile around, and the old lanes: where signs and
   /// chests don't go.
@@ -276,7 +273,7 @@ class TownPlan {
   /// Lo que cambia el plano (no las parcelas ni los peces).
   static String keyOf(TownState s) => [
         for (final v in TownSide.values) s.side(v),
-        for (final l in landmarksOf(s)) '${l.id}:${l.x}.${l.y}',
+        for (final l in landmarksOf(s)) '${l.id}:${l.x}.${l.y}.${l.w}',
         for (final b in s.builds)
           '${b.id}:${b.kind.name}:${b.parts.map((p) => p.toJson().join('.')).join('/')}',
         for (final e in s.paths.entries) 'p${e.key.$1}.${e.key.$2}${e.value}',

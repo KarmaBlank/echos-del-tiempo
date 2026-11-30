@@ -363,7 +363,11 @@ class TilePainter {
       case Tile.sign:
         _grass(c, th, px, py, h);
         _sign(c, px, py);
-      case Tile.house || Tile.homeDoor || Tile.workshop || Tile.shop:
+      case Tile.house ||
+            Tile.homeDoor ||
+            Tile.workshop ||
+            Tile.shop ||
+            Tile.cartYard:
         _grass(c, th, px, py, h);
       case Tile.spikes:
         // Púas de la Prueba: placa de metal y púas que suben y bajan.
@@ -593,6 +597,7 @@ class TilePainter {
             Tile.homeDoor ||
             Tile.workshop ||
             Tile.shop ||
+            Tile.cartYard ||
             Tile.forage ||
             Tile.forageUsed ||
             Tile.glowPlant ||
@@ -665,7 +670,8 @@ class TilePainter {
         Tile.house ||
         Tile.homeDoor ||
         Tile.workshop ||
-        Tile.shop =>
+        Tile.shop ||
+        Tile.cartYard =>
           (0, 0, 0, 0),
         Tile.mineEntrance => (0, 0, 0, 0),
         _ when Tile.entranceZone(ch) != null => (0, 0, 0, 0),
@@ -701,6 +707,7 @@ class TilePainter {
         Tile.homeDoor,
         Tile.workshop,
         Tile.shop,
+        Tile.cartYard,
         Tile.spikes,
         Tile.pulse,
         Tile.grass,

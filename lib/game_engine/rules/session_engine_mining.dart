@@ -231,6 +231,7 @@ extension _MiningOp on _Op {
               source: MiningRules.mineSource(lvl.biome), day: s.town.sky.day),
           gain: true);
     }
+    if (code == MineTile.crystal) _findLightAll('echo_crystal');
     events.add(MineDugEvent(p.id, x, y, code, _oreText(got)));
     smithXp(p, MiningRules.digXp(lvl.biome, code));
   }
@@ -251,6 +252,7 @@ extension _MiningOp on _Op {
                     ? ({...st.grown}..remove(i))
                     : st.grown));
         final relic = code == MineTile.relic;
+        if (relic) _findLightAll('relic_lamp');
         final def = kChestTiers[relic ? ChestTier.oro : ChestTier.madera]!;
         final lvlP = math.max(1, p.profile.level);
         final cr = ((15 + (_rand() * 26).floor()) * def.creditMult).round();
@@ -280,6 +282,7 @@ extension _MiningOp on _Op {
                 life: life.copyWith(
                     crafts: {...life.crafts, 'fibra': life.craft('fibra') + 2})),
             gain: true);
+        _findLightAll('glow_mushroom');
         events.add(MineDugEvent(p.id, x, y, code, '+2'));
         return true;
       case MineTile.station:
@@ -421,7 +424,7 @@ extension _MiningOp on _Op {
     }
     if (!world || s.town.mines.isEmpty) return;
     _mh.stepAcc += dt;
-    final step = math.max(0.1, _mt.d('minerStepSec'));
+    const step = MineWorkRules.tickSec;
     final work = _mh.stepAcc >= step;
     if (work) _mh.stepAcc -= step;
     var mines = s.town.mines;
@@ -446,7 +449,9 @@ extension _MiningOp on _Op {
         mines[e.key] = st;
       }
     }
-    if (work && mines.values.any((st) => st.miners.isNotEmpty)) {
+    if (work &&
+        mines.values.any((st) =>
+            st.station && st.miners.any((m) => MineWorkRules.due(m, s.time)))) {
       final before = mines;
       mines = MineWorkRules.crewStep(mines, s.time, _rand,
           worldId: s.worldId, rest: _mh.rest);

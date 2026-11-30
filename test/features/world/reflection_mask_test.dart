@@ -256,8 +256,7 @@ void main() {
     final d = await pass(tester, map, [block(fx, fy)], layer);
     // The water line is under their feet, covered by the wood.
     final line = ReflectionRules.actorLine(fx, fy, layer.kindAt);
-    expect(line, isNotNull);
-    expect(line!.$1, fy);
+    expect(line, fy);
     // Nothing drawn on the planks.
     for (var y = 4 * 16; y < 5 * 16; y++) {
       for (var x = 5 * 16; x < 6 * 16; x++) {
@@ -277,5 +276,84 @@ void main() {
     }
     expect(player, greaterThan(0));
     layer.dispose();
+  });
+
+  testWidgets('a town prop on plain grass mirrors, lit or not',
+      (tester) async {
+    Future<int> magentaPixels(ShoreProps props) async {
+      final layer = reflectionLayer(TilePainter());
+      final rec = ui.PictureRecorder();
+      layer.draw(Canvas(rec), openLake(), view,
+          t: 0,
+          darkness: 0,
+          cover: 0,
+          field: const Size(192, 160),
+          actors: const [],
+          roofed: (_, __) => false,
+          sky: false,
+          props: () => props);
+      final pic = rec.endRecording();
+      final img = pic.toImageSync(192, 160);
+      pic.dispose();
+      late ByteData d;
+      await tester.runAsync(() async =>
+          d = (await img.toByteData(format: ui.ImageByteFormat.rawRgba))!);
+      img.dispose();
+      layer.dispose();
+      var n = 0;
+      for (var y = 4 * 16; y < 6 * 16; y++) {
+        for (var x = 6 * 16; x < 7 * 16; x++) {
+          final o = (y * 192 + x) * 4;
+          if (d.getUint8(o) > d.getUint8(o + 1) + 40) n++;
+        }
+      }
+      return n;
+    }
+
+    expect(await magentaPixels(const {}), 0);
+    expect(
+        await magentaPixels({
+          (6, 3): (c) => c.drawRect(const Rect.fromLTWH(98, 48, 12, 16),
+              Paint()..color = magenta),
+        }),
+        greaterThan(60));
+  });
+
+  testWidgets('far from the water only the head shows; nearer, more body',
+      (tester) async {
+    const fx = 2 * 16 + 8.0;
+    final map = openLake();
+    // Head (top 8 px) green, body red: 24 px tall.
+    ReflectedActor hero(double fy) => (
+          x: fx,
+          y: fy,
+          moving: false,
+          onWater: false,
+          draw: (c) => c
+            ..drawRect(Rect.fromLTWH(fx - 6, fy - 24, 12, 24),
+                Paint()..color = const Color(0xFFFF0000))
+            ..drawRect(Rect.fromLTWH(fx - 6, fy - 24, 12, 8),
+                Paint()..color = const Color(0xFF00FF00)),
+        );
+    Future<(int, int)> rows(double gap) async {
+      final layer = reflectionLayer(TilePainter());
+      final d = await pass(tester, map, [hero(4 * 16 - gap)], layer);
+      layer.dispose();
+      var head = 0, body = 0;
+      for (var y = 4 * 16; y < 4 * 16 + 48; y++) {
+        final o = (y * 192 + fx.toInt()) * 4;
+        final red = d.getUint8(o), green = d.getUint8(o + 1);
+        final blue = d.getUint8(o + 2);
+        if (green > red + 40 && green > blue) head++;
+        if (red > green + 20) body++;
+      }
+      return (head, body);
+    }
+
+    expect(await rows(0), (8, 16));
+    expect(await rows(8), (8, 8));
+    expect(await rows(16), (8, 0));
+    expect(await rows(20), (4, 0));
+    expect(await rows(24), (0, 0));
   });
 }

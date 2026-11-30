@@ -83,7 +83,6 @@ class _TraderPanelState extends State<TraderPanel> {
         'mine_tools' => 'ui.town.trader.kind.mine_tools',
         'mine_supplies' => 'ui.town.trader.kind.mine_supplies',
         'mine_goods' => 'ui.town.trader.kind.mine_goods',
-        'animals' => 'ui.town.trader.kind.animals',
         'hay' => 'ui.town.trader.kind.hay',
         'ranch_tools' => 'ui.town.trader.kind.ranch_tools',
         'ranch_homes' => 'ui.town.trader.kind.ranch_homes',

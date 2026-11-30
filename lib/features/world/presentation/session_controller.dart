@@ -31,6 +31,7 @@ import '../../../game_engine/data/achievements_catalog.dart';
 import '../../../game_engine/data/town_layout.dart';
 import '../../../game_engine/data/biomes_catalog.dart';
 import '../../../game_engine/rules/biome_rules.dart';
+import '../../../game_engine/rules/mine_stone_rules.dart';
 import '../../../game_engine/rules/waystone_rules.dart';
 import '../../../game_engine/rules/raft_rules.dart';
 import '../../../game_engine/rules/wild_loot_rules.dart';
@@ -2596,6 +2597,14 @@ class SessionController extends StateNotifier<SessionView?> {
     });
   }
 
+  /// The label of the cart parked in bay [bay] (1–4) of the station.
+  String cartBayLabel(String place, int bay) => strings.t(
+      'ui.world.mine.cart_bay', {'bay': bay, 'cart': cartLabel(place)});
+
+  /// How many carts wait under the station.
+  String cartsWaitingLabel(int n) =>
+      strings.t('ui.world.mine.cart_waiting', {'n': n});
+
   /// Buy, craft or sell mining goods (trader / forge).
   bool buyMine(String id, [int n = 1]) =>
       _apply(MineAction(MineOp.buy, id: id, n: n));
@@ -2721,6 +2730,40 @@ class SessionController extends StateNotifier<SessionView?> {
     closePanel();
     stopFishing();
     return _apply(WaystoneAction(from, to: to));
+  }
+
+  // ---- waystones inside a mine (mining_smithing.md § 1.1.1) ----
+
+  /// Every waystone of this mine.
+  List<int> get mineStones =>
+      MineStoneRules.stones(_s?.place, worldId: _s?.worldId);
+
+  /// The one in reach of the local player, or `null`.
+  int? get nearMineStone {
+    final s = _s;
+    if (s == null || s.mode != SessionMode.lobby) return null;
+    return MineStoneRules.near(s.place, local.x, local.y, worldId: s.worldId);
+  }
+
+  bool mineStoneActive(int stone) =>
+      MineStoneRules.isActive(town, _me, _s?.place, stone);
+
+  /// E on one: activates it (the host checks) and opens the menu.
+  void useMineStone(int stone) {
+    if (!mineStoneActive(stone)) _apply(WaystoneAction(stone));
+    openPanel(WorldPanel.mineStone);
+  }
+
+  /// Fast travel from the one in reach to [to], in any level.
+  bool travelMineStone(int to) {
+    final from = nearMineStone;
+    final at = MineStoneRules.placeOf(_s?.place, to);
+    if (from == null || at == null) return false;
+    if (at != _s?.place && cannotTravel != null) return false;
+    closePanel();
+    return _apply(at == _s?.place
+        ? WaystoneAction(from, to: to)
+        : TravelAction(at, stone: to));
   }
 
   /// The wilds chest / shrine in reach (biome_exploration.md § 3.3–3.4):
@@ -3717,11 +3760,25 @@ class SessionController extends StateNotifier<SessionView?> {
   }
 
   /// El ayudante bajo el mouse (tile del mapa): resalta su área.
-  ({TownBuild build, int index})? hoverHelper;
+  /// Kept only while on the town map (it would stay on screen after
+  /// entering another place without moving the mouse).
+  ({TownBuild build, int index})? get hoverHelper =>
+      _onTownMap ? _hoverHelper : null;
+  set hoverHelper(({TownBuild build, int index})? v) => _hoverHelper = v;
+  ({TownBuild build, int index})? _hoverHelper;
 
+  /// On the town map itself, the only one with its helpers and signs.
+  bool get _onTownMap =>
+      _s?.mode == SessionMode.lobby && !isRun && _s?.place == null;
+
+  /// The helper drawn on that tile: only on the town map. Other places
+  /// (mines, biomes, interiors) share its coordinates, not its people.
   ({TownBuild build, int index})? helperAt(int tx, int ty) =>
-      TownRules.helperNear(town, tx * 16 + 8.0, ty * 16 + 8.0, sessionTime,
-          r: 12);
+      _onTownMap
+          ? TownRules.helperNear(
+              town, tx * 16 + 8.0, ty * 16 + 8.0, sessionTime,
+              r: 12)
+          : null;
 
   /// La pantalla del ayudante abierta (construcción, índice).
   (String, int)? helperPanel;
@@ -3742,6 +3799,15 @@ class SessionController extends StateNotifier<SessionView?> {
   (String, List<String>) helperInfo(TownBuild b, int i) {
     final farm = b.kind == BuildKind.huerta;
     final secs = helperRoundIn.ceil();
+    if (b.kind.ranch) {
+      return (
+        strings.t('ui.world.ctl.helper.rancher_title', {'n': i + 1, 'level': HelperRules.level(b.stat(i))}),
+        [
+          strings.t('ui.world.ctl.helper.rancher_line'),
+          strings.t('ui.world.ctl.helper.chest_next', {'n': b.chestTotal, 's': secs}),
+        ]
+      );
+    }
     if (!farm) {
       return (
         strings.t('ui.world.ctl.helper.fisher_title', {'n': i + 1, 'level': HelperRules.level(b.stat(i))}),
@@ -3752,7 +3818,8 @@ class SessionController extends StateNotifier<SessionView?> {
         ]
       );
     }
-    final next = TownRules.farmerNext(b, i);
+    final next = TownRules.farmerNext(b, i,
+        season: WeatherRules.season(town.sky.day));
     final mask = b.taskMask(i);
     final on = [
       for (final t in HelperTask.values)
@@ -3951,8 +4018,9 @@ class SessionController extends StateNotifier<SessionView?> {
       _apply(TownAction(TownOp.animalCollect, target: id, n: uid));
   bool depositHay(String id) =>
       _apply(TownAction(TownOp.depositHay, target: id));
-  bool buyAnimal(String species) =>
-      _apply(TownAction(TownOp.buyAnimal, id: species));
+  /// Buys one [species] for the coop / barn [home].
+  bool buyAnimal(String species, {required String home}) =>
+      _apply(TownAction(TownOp.buyAnimal, target: home, id: species));
   bool buyHay(int n) => _apply(FarmShopAction(FarmShopOp.buyHay, n: n));
   bool buyRanchTool(String id) =>
       _apply(FarmShopAction(FarmShopOp.buyRanchTool, id: id));
@@ -4512,7 +4580,12 @@ class SessionController extends StateNotifier<SessionView?> {
   TownLandmark? get editLandmark {
     final id = _edit?.selected;
     if (id == null || TownLayout.byId(id) == null) return null;
-    return TownPlan.landmarksOf(town).firstWhere((l) => l.id == id);
+    final l = TownPlan.landmarksOf(town).firstWhere((l) => l.id == id);
+    // Even from its small spot, the cart station moves at full size
+    // (mining_smithing.md § 1.8).
+    return l.spot == TownSpot.carts
+        ? TownLayout.landmark(TownSpot.carts).at(l.x, l.y)
+        : l;
   }
 
   void editStep(TownEditStep step) {
@@ -4579,6 +4652,7 @@ class SessionController extends StateNotifier<SessionView?> {
 
   /// Cartel bajo el tile ([tx], [ty]) del mapa: título y texto (§ 6).
   (String, String)? signAt(int tx, int ty) {
+    if (!_onTownMap) return null;
     final b = TownRules.buildAtSign(town, tx, ty);
     if (b == null) return null;
     return switch (b.kind) {
@@ -5336,6 +5410,18 @@ class SessionController extends StateNotifier<SessionView?> {
         add(ActionTarget(sh.$1, sh.$2, ActionTargetKind.mine, key: 'shaft'),
             () => travelMine(null, down: true),
             () => (WorldPrompt.poi, strings.t('ui.world.mine.prompt_down')));
+      }
+      if (nearMineStone case final i?) {
+        final (x, y) = MineStoneRules.tileOf(m, i)!;
+        add(
+            ActionTarget(x, y, ActionTargetKind.waystone, key: 'minestone:$i'),
+            () => useMineStone(i),
+            () => (
+                  WorldPrompt.poi,
+                  strings.t(mineStoneActive(i)
+                      ? 'ui.world.way.prompt_use'
+                      : 'ui.world.way.prompt_activate')
+                ));
       }
       if (nearMineNpc case final id?) {
         final npc = m.npc!;
@@ -7198,7 +7284,10 @@ class SessionController extends StateNotifier<SessionView?> {
     if (w == null || cb == null || s == null || isClient || isRun) return;
     final codec = SessionJson(engine.catalog);
     // Con las mazmorras de zona abiertas guardadas (persistent_dungeons.md).
-    final town = _w == null ? s.town : _we.savedTown(_w!);
+    // Its timers, as time left: the room clock restarts on load.
+    final now = _w?.town.time ?? s.time;
+    final town = MiningRules.toSave(
+        BiomeRules.toSave(_w == null ? s.town : _we.savedTown(_w!), now), now);
     _beginSave();
     cb(
         w.id,

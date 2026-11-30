@@ -29,6 +29,9 @@ enum WorldPanel {
   /// Region waystones: fast travel inside a biome (biome_regions.md § 4).
   waystone,
 
+  /// Waystones inside a mine (mining_smithing.md § 1.1.1).
+  mineStone,
+
   /// ARMERÍA: comprar y vender armas (v0.32.3).
   armory,
 
@@ -95,6 +98,9 @@ enum WorldPanel {
 
   /// ASIGNAR CASAS from the rune fountain (town_editor.md § 1.1).
   houses,
+
+  /// HABITANTES: who lives in town (town_editor.md § 1.2).
+  residents,
   /// Un ayudante (granjero o pescador): semillas, tareas y cofre
   /// (farming.md § 8, v0.25.5).
   helper,

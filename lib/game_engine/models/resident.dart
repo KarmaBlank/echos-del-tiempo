@@ -32,7 +32,12 @@ class ResidentState {
       this.orderQ = 0,
       this.orderDay = 0,
       this.orders = 0,
-      this.leftAt = 0});
+      this.leftAt = 0,
+      this.met = const {}});
+
+  /// Improvements already paid (§ 10.4; never the house): each one is
+  /// asked for and rewarded once.
+  final Set<ResidentRequest> met;
 
   /// Reloj de la sala (`GameSession.time`) en que salió de su bioma
   /// caminando hacia el pueblo (overworld_biomes.md § 10.1); 0 = no está
@@ -96,7 +101,8 @@ class ResidentState {
           int? orderQ,
           int? orderDay,
           int? orders,
-          double? leftAt}) =>
+          double? leftAt,
+          Set<ResidentRequest>? met}) =>
       ResidentState(npc,
           house: house ?? this.house,
           rep: rep ?? this.rep,
@@ -113,7 +119,8 @@ class ResidentState {
           orderQ: clearOrder ? 0 : (orderQ ?? this.orderQ),
           orderDay: orderDay ?? this.orderDay,
           orders: orders ?? this.orders,
-          leftAt: leftAt ?? this.leftAt);
+          leftAt: leftAt ?? this.leftAt,
+          met: met ?? this.met);
 
   Map<String, Object?> toJson() => {
         'n': npc,
@@ -131,6 +138,11 @@ class ResidentState {
         if (orderDay > 0) 'od': orderDay,
         if (orders > 0) 'os': orders,
         if (leftAt > 0) 'la': leftAt,
+        if (met.isNotEmpty)
+          'mt': [
+            for (final q in ResidentRequest.values)
+              if (met.contains(q)) q.name
+          ],
       };
 
   static ResidentState? fromJson(Object? j) {
@@ -159,6 +171,13 @@ class ResidentState {
         leftAt: switch (j['la']) {
           final num v when v.isFinite && v > 0 => v.toDouble(),
           _ => 0,
+        },
+        met: switch (j['mt']) {
+          final List l => {
+              for (final q in ResidentRequest.values)
+                if (l.contains(q.name)) q
+            },
+          _ => const {},
         });
   }
 
@@ -181,10 +200,12 @@ class ResidentState {
       other.orderQ == orderQ &&
       other.orderDay == orderDay &&
       other.orders == orders &&
-      other.leftAt == leftAt;
+      other.leftAt == leftAt &&
+      other.met.length == met.length &&
+      other.met.containsAll(met);
 
   @override
   int get hashCode => Object.hash(npc, house, rep, quest, progress, request,
       requestDay, unhappy, invited, giftDay, relic, order, orderN, orderDay,
-      orders, leftAt);
+      orders, leftAt, Object.hashAllUnordered(met));
 }

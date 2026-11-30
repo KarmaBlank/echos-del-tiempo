@@ -58,6 +58,7 @@ import 'panels/home_panels.dart';
 import 'panels/player_stall_panel.dart';
 import 'panels/fountain_panel.dart';
 import 'panels/house_assign_panel.dart';
+import 'panels/residents_panel.dart';
 import 'panels/biome_npc_panel.dart';
 import 'panels/biome_fisher_panel.dart';
 import 'panels/mine_npc_panel.dart';
@@ -65,6 +66,7 @@ import 'panels/custom_npc_panel.dart';
 import 'panels/world_event_panel.dart';
 import 'panels/quest_log_panel.dart';
 import 'panels/travel_panel.dart';
+import 'panels/mine_stone_panel.dart';
 import 'panels/waystone_panel.dart';
 import 'panels/helper_panel.dart';
 import 'panels/miner_panel.dart';
@@ -1258,6 +1260,8 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
         return FountainPanel(view: view, controller: controller);
       case WorldPanel.travel:
         return TravelPanel(view: view, controller: controller);
+      case WorldPanel.mineStone:
+        return MineStonePanel(controller: controller);
       case WorldPanel.waystone:
         return WaystonePanel(view: view, controller: controller);
       case WorldPanel.biomeNpc:
@@ -1274,6 +1278,8 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
         return QuestLogPanel(view: view, controller: controller);
       case WorldPanel.houses:
         return HouseAssignPanel(controller: controller);
+      case WorldPanel.residents:
+        return ResidentsPanel(controller: controller);
       case WorldPanel.helper:
         return HelperPanel(view: view, controller: controller);
       case WorldPanel.miners:

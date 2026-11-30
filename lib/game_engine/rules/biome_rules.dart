@@ -153,13 +153,23 @@ abstract final class BiomeRules {
     return pool.keys.first;
   }
 
+  /// [town] ready to save at room second [now]: each wait becomes the
+  /// seconds left (what is already back is dropped).
+  static TownState toSave(TownState town, double now) {
+    if (town.wild.isEmpty) return town;
+    return town.copyWith(wild: {
+      for (final e in town.wild.entries)
+        if (e.value > now) e.key: (e.value - now).ceil(),
+    });
+  }
+
   /// Al cargar un mundo (el reloj de la sala arranca en [now]): nada
   /// espera más que un rebrote completo.
   static TownState rebase(TownState town, double now) {
     if (town.wild.isEmpty) return town;
     final cap = (now + t.d('forageRespawnSec')).ceil();
     return town.copyWith(wild: {
-      for (final e in town.wild.entries) e.key: math.min(e.value, cap),
+      for (final e in town.wild.entries) e.key: math.min((now + e.value).ceil(), cap),
     });
   }
 

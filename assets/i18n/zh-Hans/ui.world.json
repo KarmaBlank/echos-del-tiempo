@@ -169,6 +169,8 @@
   "ui.world.ctl.helper.fisher_line": "",
   "ui.world.ctl.helper.fisher_catch": "每轮 {n} 条鱼 · **没有传说品质**",
   "ui.world.ctl.helper.chest_next": "",
+  "ui.world.ctl.helper.rancher_title": "牧场帮工 {n} · 等级 {level}",
+  "ui.world.ctl.helper.rancher_line": "用干草仓喂食、抚摸动物，并把产品收进箱子。",
   "ui.world.ctl.helper.farmer_title": "",
   "ui.world.ctl.helper.farmer_area": "只照料 **{n} 块田地**，以绿色标出。",
   "ui.world.ctl.helper.farmer_seeds": "",
@@ -407,6 +409,11 @@
     "text": "矿洞口 {n}",
     "status": "draft"
   },
+  "ui.world.way.mine_entry": "第 {level} 层：入口",
+  "ui.world.way.mine_shaft": "第 {level} 层：竖井",
+  "ui.world.way.mine_here": "当前位置",
+  "ui.world.way.mine_go": "传送",
+  "ui.world.way.mine_locked": "在矿洞中找到并激活后即可传送。",
   "ui.world.way.close": {
     "text": "关闭",
     "status": "draft"
@@ -431,6 +438,8 @@
     "text": "矿车运输中",
     "status": "draft"
   },
+  "ui.world.mine.cart_bay": "{bay}：{cart}",
+  "ui.world.mine.cart_waiting": "地下等候：{n}",
   "ui.world.mine.cart_fill": {
     "text": "矿车 {n}/{max}",
     "status": "draft"
@@ -567,6 +576,7 @@
   "ui.world.miners.owner": "雇主：{name}",
   "ui.world.miners.no_owner": "无雇主",
   "ui.world.miners.bag": "背包：{n}/{max}",
+  "ui.world.miners.needs_pick": "要继续在此矿洞工作，需要：{name}（{tier}级）",
   "ui.world.miners.status.working": "工作中",
   "ui.world.miners.status.unloading": "正把背包里的矿石运往矿车",
   "ui.world.miners.status.cartAway": "正在等待矿车返回",

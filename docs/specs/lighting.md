@@ -83,6 +83,8 @@ del mapa (alineación de la ventana hacia abajo con negativos).
 | Luz | Dónde | Radio | Intensidad | Titila |
 |---|---|---|---|---|
 | faro | faros del pueblo (`TownState.lights`; v0.40.1, antes 6 / 0.95: casi no se notaban) | 11 | 1.4 | 5 % |
+| farolito | farolito del pueblo (cozy_life.md § 2.0) | 5 | 0.9 | 4 % |
+| hongo_pueblo / cristal_pueblo / planta_pueblo / magitec_pueblo | luces del pueblo que se descubren (cozy_life.md § 2.0) | 4 / 4.5 / 3.5 / 5 | 0.7 / 0.75 / 0.6 / 0.8 | no |
 | forja | tile de armería / forja | 5 | 0.9 | 12 % |
 | fuente | fuente rúnica | 4 | 0.6 | no |
 | portal | portal del eco | 5 | 0.75 | no |

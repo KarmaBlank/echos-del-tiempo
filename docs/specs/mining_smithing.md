@@ -62,6 +62,32 @@ la activaba: nunca se podía entrar. El layout no cambia (sale de la
 semilla del mundo), así que partidas viejas no necesitan migración.
 Cubierto por `test/features/world/mine_entry_test.dart`.
 
+#### 1.1.1 Piedras de paso dentro de la mina (protocolo 116)
+
+Pedido del dueño: piedras de teletransporte en la entrada y en el pozo.
+Reglas en `MineStoneRules`; son distintas de la piedra de afuera
+(`WaystoneSite.mine`), que sigue igual.
+
+- **Dos por nivel:** una en la esquina noroeste de la cámara de entrada y
+  otra en la esquina suroeste del hueco del pozo. El último nivel no
+  tiene pozo, así que lleva solo la de la entrada. No tapan `<`, `>`, la
+  estación, el riel, la llegada ni al PNJ.
+- **Mismo mapa:** se ponen al final, sin gastar números al azar. El
+  resto del nivel sale igual, también en partidas viejas. Si ahí había
+  una antorcha o una veta nueva, manda la piedra y no se borra nada
+  guardado.
+- **Uso:** E activa la piedra cercana, para ese jugador, y abre el
+  panel. Desde una piedra activa se viaja a otra activa de **la misma
+  mina**, en cualquier nivel. Se guardan junto a las de los biomas
+  (`TownState.waystones`, clave `<jugador>|mine:<bioma>:<i>:s<piedra>`).
+- **Panel:** una casilla por piedra y el detalle a la derecha, con
+  VIAJAR. Las que faltan activar salen como desconocidas.
+- **Red:** en el mismo nivel, `WaystoneAction`; a otro nivel,
+  `TravelAction` con `stone` (`st`). El anfitrión revisa la distancia y
+  que las dos estén activas. Cada uno viaja solo con sus compañeros; con
+  una sala única, viaja el grupo, como con las escaleras.
+- Al activarla, su runa brilla solo para ese jugador, sin sumar luz.
+
 ### 1.2 Niveles (`mineLevels`, 3–5)
 
 `MineGenerator.generate(bioma, i, nivel, semilla, params)`:
@@ -141,6 +167,12 @@ oculto, espera; si ya no queda roca intacta en ese radio, busca en el
 doble, y así hasta todo el nivel (nunca en el marco). (Lore: el futuro
 inmutable "recuerda" la veta.) La roca no se vuelve a cerrar.
 
+**Al guardar (v0.49.53).** El reloj de la sala arranca de 0 al cargar,
+así que el mundo se guarda con los segundos que **faltan**
+(`MiningRules.toSave` / `rebase`; las vagonetas en viaje y lo silvestre,
+`BiomeRules`, igual). Antes cada sesión más corta que `regrowSec` volvía
+a empezar la espera y las vetas no volvían nunca.
+
 ### 1.6 Herramientas, luz e insumos
 
 Barra de herramientas de la mina (`ToolHud`, como ABONO/CEBO; 1–4 o
@@ -206,7 +238,9 @@ qué hace (`MineWorkRules.statuses`, calculado en cada equipo con el estado
 que ya llega a todos): `Trabajando`, `Lleva su bolsa a la vagoneta`,
 `Espera a que vuelva la vagoneta` (si ya está en el pueblo: `Descargá la
 vagoneta en el pueblo para que vuelva`) o `Sin vetas libres para su pico
-en este nivel`.
+en este nivel`. Sin vetas, si un pico mejor le daría trabajo acá o en
+otro nivel de la mina con estación, agrega cuál necesita
+(`MineWorkRules.pickNeeded`).
 
 **Costo.** Los mineros de un nivel comparten los costos de cada baldosa
 (`MineGrid`, por nivel de pico) en cada paso, y la ruta usa cubetas por
@@ -238,6 +272,14 @@ cortan con "…": la caja crece y el texto baja de renglón.
   `minerUpGold` × nivel de oro y `minerUpIngots` × nivel lingotes del
   pico de ese nivel (`MineOp.upgrade` con el índice del minero; lo valida
   el anfitrión). Al máximo pica todo.
+- **Velocidad (v0.49.53).** Cada minero tiene su propio ritmo: un paso
+  (caminar una baldosa o dar un golpe) dura `MineWorkRules.stepSec` =
+  `minerStepSec` / (1 + `minerTierSpeed` × nivel de pico), es decir +25%
+  por nivel y el doble al máximo. El anfitrión mira cada `tickSec` (0,1
+  s) quién terminó (`due`); los demás conservan sus baldosas y su veta.
+  Nunca pican en área. Usan el mismo pico y el mismo golpe que el
+  jugador (`MineLayer.drawSwing`), hacia el bloque que pican
+  (`digTarget`); si no pican, el pico va quieto al hombro.
 - **Panel MINEROS** (`WorldPanel.miners`): E sobre la estación armada, o
   G al lado de un minero (como cualquier ayudante), lo abre. Grilla de
   los mineros de este nivel, los del resto de la mina y los propios de
@@ -291,21 +333,38 @@ anfitrión; en cooperativo cualquiera descarga.
   que se llene: `[E] Recoger mineral (n/max)`. La vagoneta queda vacía en
   su lugar, sin viaje. Cualquiera puede; lo que los mineros llevan encima
   no se toca. Con la vagoneta vacía o de viaje, E abre MINEROS.
-- **Estación chica junto a la salida**: 2 × 1 tiles en (14, 19) del
-  pueblo base, pegada al oeste del camino de salida sur (el eje de la
-  fuente). Es un lugar fijo tardío (`TownLayout.lateSpots`): reservado
-  con 1 tile de margen para construir, y en un pueblo guardado con algo
-  ahí va al hueco libre más cercano sin romper construcciones
-  (town_editor.md § 3.3).
-- **Riel corto**: `TownPlan.cartRail` da el tramo recto al sur de la
-  estación, a lo sumo `cartRailMax` (2) filas, cortado en la primera
-  fila que no sea pasto pelado (parcelas, construcciones, lagos, casas,
-  árboles, faros, caminos). En el pueblo base es una fila, hasta el
-  borde del mapa. Nunca se dibuja riel fuera de ese tramo.
-- **Animación**: la vagoneta entra desde el borde por el tramo hasta la
-  estación (y sale por ahí); estacionadas, una al lado de la otra sobre
-  la estación, con su rótulo apilado encima. Vista previa:
-  `docs/preview/mining_v2/05_town_cart_station.png`
+- **Estación de 4 × 3 tiles** (protocolo 116), sólida y con dibujo
+  propio (`Tile.cartYard`): fila de arriba, vía de **llegada** con su boca
+  de túnel al oeste; fila del medio, **4 lugares**; fila de abajo, vía de
+  **salida** con su boca al este. Las dos bocas bajan bajo tierra **dentro
+  de la estación**: nunca hay riel fuera de sus 4 × 3.
+- **Lugar en el pueblo** (`CartStationRules`): la posición se guarda en la
+  marca `@cart_yard`, aparte de la vieja `@carts` (que queda solo para
+  saber dónde estaba la estación de 2 × 1). Así ningún otro lugar, cartel,
+  cofre ni árbol cambia de sitio. Sin marca, va al hueco libre más cercano
+  a la estación vieja:
+  - no pisa lugares (1 tile de margen), plaza, salida, construcciones
+    (1 tile), ni, con su margen, carteles, cofres o árboles sueltos;
+  - tampoco faros, decoraciones (cercas, portones, árboles) ni caminos
+    pintados: **no se borra nada**;
+  - el tile del frente se puede alcanzar y todo lo que se alcanzaba a pie
+    se sigue alcanzando, contando las cercas.
+  Al empezar la sesión el anfitrión guarda la posición
+  (`CartStationRules.settle`) y ya no cambia sola. Todas las PC reciben
+  esa marca con el pueblo.
+- **Pueblo sin hueco:** queda la estación chica de 2 × 1 donde estaba
+  (marca `@cart_small`), sin rieles. Se vuelve a intentar en cada sesión,
+  y MOVER la pone ya de 4 × 3.
+- MOVER pide los 4 × 3 libres, también de faros y decoraciones.
+- **Animación** (`CartYard`, solo vista): una vagoneta por vía a la vez.
+  Llegan en orden, entran por la vía de arriba y bajan a un lugar libre,
+  que conservan hasta irse; salen por la de abajo. Con los 4 lugares
+  ocupados, las demás **esperan bajo tierra** y entran cuando se libera
+  uno; el rótulo dice cuántas esperan. E descarga siempre la que llegó
+  primero. Al llegar al pueblo ya están en su lugar, sin animación.
+- Piso, rieles y vagonetas se dibujan debajo de los personajes; los
+  rótulos, encima y uno por línea, con el número de su lugar (1 a 4).
+  Vista previa: `docs/preview/mining_v2/05_town_cart_station.png`
   (`MINING_PREVIEW=1 flutter test test/features/world/town_cart_preview_test.dart`).
 
 ### 1.9 Sensación

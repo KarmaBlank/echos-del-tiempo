@@ -85,7 +85,7 @@ void main() {
 
     test('lago con agua, salida al sur y solo tiles conocidos', () {
       const known = {',', '~', 'C', 'A', 'O', 'R', 'P', 'S', 'L', 'M', 'g', 'T', 'F',
-        'f', 'Y', 'u'};
+        'f', 'Y', 'u', 'N'};
       for (final r in w.rows) {
         for (final c in r.split('')) {
           expect(known.contains(c), isTrue, reason: 'tile $c');

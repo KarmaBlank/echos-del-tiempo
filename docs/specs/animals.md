@@ -38,7 +38,7 @@ un archivo nombrado en Dart).
 ## 1. Idea (una tecla, nada obligatorio)
 
 - Comprás un GALLINERO o un ESTABLO en EDITAR PUEBLO (oro), comprás
-  animales en el agropecuario (pestaña GRANJA) y van solos a su casa.
+  animales desde el propio gallinero o establo (§ 4.1).
 - Cada día del mundo: le das de comer (heno) y lo acariciás (E). Al día
   siguiente deja su producto: huevos en el piso del gallinero, leche y
   lana se sacan con E y la herramienta (Cubeta, Tijeras).
@@ -132,11 +132,18 @@ trufas en el patio en vez de dar un producto fijo.
 ## 4. Animales
 
 ### 4.1 Comprar
-- Pestaña GRANJA del agropecuario, filtro ANIMALES: grilla tipo
-  INVENTARIO con el detalle a la derecha (precio, producto, cada cuántos
-  días, herramienta, dónde vive). COMPRAR lo manda a la primera
-  construcción de su tipo con lugar. Gris con motivo: sin gallinero /
-  establo, sin lugar, sin nivel, sin oro.
+- **AGREGAR ANIMAL (v0.49.53)** desde el propio edificio, en dos lugares
+  con la misma pantalla (`AnimalBuyView`): su menú (§ 5) y EDITAR PUEBLO
+  (elegir el gallinero o establo; ventana ancha, `TownEditStep.addAnimals`).
+  El agropecuario ya no vende animales (sí heno, herramientas y
+  construcciones).
+- Arriba: animales / capacidad, cada especie con su cantidad
+  (`AnimalHerd`, también en las opciones de EDITAR PUEBLO) y el oro.
+  Abajo: solo las especies que viven ahí, con cuántas hay en la casilla y
+  en el detalle (ACÁ HAY n). Todo sube con cada COMPRAR.
+- El animal va siempre a **ese** edificio (`TownOp.buyAnimal` con
+  `target`); el anfitrión rechaza uno que no existe, de otro tipo o lleno,
+  y nunca lo manda a otro. Gris con motivo: sin lugar, sin nivel, sin oro.
 - Nombre: uno de una lista corta por especie (i18n), según el número del
   animal; no se escribe.
 
@@ -231,6 +238,11 @@ detalle de INVENTARIO y `DsCollectionTemplate`), solo con `DsColors`:
   - junta los productos listos al **cofre** de la construcción (con
     `town.helperXpShare` de la XP al recogerlo, como la huerta). **Las
     piezas y los legendarios del piso no los junta:** son de quien cuida.
+- **Textos y pantalla (v0.49.53):** en el gallinero y en el establo el
+  ayudante es siempre GRANJERO DE CORRAL (pantalla, tooltip, tarjeta de
+  contratar y editor). No tiene mejoras: su pantalla solo tiene COFRE, con
+  los productos de los animales (ícono y calidad) y los tuyos al lado. El
+  editor muestra animales y cofre, y al borrar avisa que se pierde el heno.
 - **Paridad:** a mano rinde ≥ `gearV2.parityManualEdge` (1.15) × el
   ayudante en valor por día (test `animal_parity_test`: 30 días desde 0
   corazones y en régimen; hoy × 1.17–1.19 en 30 días y × 1.26 en régimen).

@@ -15,6 +15,7 @@ import 'session_engine.dart';
 import 'trial_rules.dart';
 import 'renown_rules.dart';
 import 'world_event_rules.dart';
+import 'mine_stone_rules.dart';
 import 'mining_rules.dart';
 import 'shop_interior_rules.dart';
 import 'home_interior_rules.dart';
@@ -97,7 +98,8 @@ class WorldEngine {
         return op.join(key, p, action.targetId) ? op.finish() : null;
       }
       if (action is TravelAction) {
-        return op.travel(key, p, action.place, ecoZone: action.ecoZone)
+        return op.travel(key, p, action.place,
+                ecoZone: action.ecoZone, stone: action.stone)
             ? op.finish()
             : null;
       }
@@ -443,7 +445,8 @@ class _W {
     return true;
   }
 
-  bool travel(String key, SessionPlayer p, String place, {int? ecoZone}) {
+  bool travel(String key, SessionPlayer p, String place,
+      {int? ecoZone, int? stone}) {
     final s = w.rooms[key]!;
     final portal = ecoZone == null ? null : EcoPortalRules.of(ecoZone);
     if (ecoZone != null && portal?.biome != place) return false;
@@ -456,6 +459,11 @@ class _W {
                 HomeInteriorRules.housesOf(s.town).isNotEmpty
             : ShopInteriorRules.isShop(place) || ShopInteriorRules.isShop(s.place)
             ? ShopInteriorRules.canTravel(s.place, place)
+            : stone != null
+            ? MineStoneRules.placeOf(s.place, stone) == place &&
+                MineStoneRules.canGo(
+                    s.town, p.profile.name, s.place, p.x, p.y, stone,
+                    worldId: s.worldId)
             : MiningRules.isMine(place) || MiningRules.isMine(s.place)
             ? MiningRules.canTravel(s.place, place)
             : BiomeRules.canTravelTo(place,
@@ -473,7 +481,9 @@ class _W {
           leave: '${p.name} viajó a $name.', arrive: '${p.name} llegó.');
       // Out of a mine: in front of its entrance (mining_smithing.md § 1.1);
       // between levels, at the way up or the shaft (§ 1.4).
-      var arrive = MiningRules.arrival(s.place, place, worldId: s.worldId);
+      var arrive = stone == null
+          ? MiningRules.arrival(s.place, place, worldId: s.worldId)
+          : MineStoneRules.arrival(s.place, stone, worldId: s.worldId);
       // Into / out of the shop (player_shop.md § 6).
       if (ShopInteriorRules.isShop(place)) arrive = ShopInteriorRules.arrival;
       if (ShopInteriorRules.isShop(s.place)) {

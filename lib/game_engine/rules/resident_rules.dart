@@ -21,6 +21,7 @@ import 'biome_route_rules.dart';
 import 'npc_camp_rules.dart';
 import '../models/game_map.dart' show WorldPoint;
 import 'life_tree_rules.dart';
+import 'resident_walk_rules.dart';
 import 'town_plan.dart';
 
 export '../models/resident.dart';
@@ -659,11 +660,13 @@ abstract final class ResidentRules {
   /// Un día nuevo del mundo ([day]): si no tiene pedido, pide la próxima
   /// mejora cada `requestEveryDays`; si lo ignoran `unhappyDays`, queda
   /// descontento.
-  static ResidentState onDay(ResidentState r, int day) {
+  static ResidentState onDay(ResidentState r, int day, {TownState? town}) {
     final req = r.request;
     if (req == null) {
       if (day - r.requestDay < t.i('resRequestEveryDays')) return r;
-      return r.copyWith(request: nextRequest(r), requestDay: day);
+      final next = nextRequest(r, town: town);
+      if (next == null) return r;
+      return r.copyWith(request: next, requestDay: day);
     }
     if (day - r.requestDay >= t.i('resUnhappyDays') && !r.unhappy) {
       return r.copyWith(unhappy: true);
@@ -680,7 +683,7 @@ abstract final class ResidentRules {
       if (!r.invited) continue;
       // Los NPC hechos con datos no piden nada (npc_editor.md § 6.3).
       if (biomeNpc(r.npc) == null) continue;
-      final next = newOrder(onDay(r, day), day,
+      final next = newOrder(onDay(r, day, town: s), day,
           fishLv: fishLv, farmLv: farmLv, smithLv: smithLv);
       if (next == r) continue;
       (res ??= {...s.residents})[r.npc] = next;
@@ -688,12 +691,36 @@ abstract final class ResidentRules {
     return res == null ? s : s.copyWith(residents: res);
   }
 
-  /// Lo próximo que va a pedir: primero subir la casa, después el resto.
-  static ResidentRequest nextRequest(ResidentState r) =>
-      r.house < t.i('resMaxHouse')
-          ? ResidentRequest.casa
-          : ResidentRequest
-              .values[1 + r.rep % (ResidentRequest.values.length - 1)];
+  /// What it asks for next: the house first, then an improvement that
+  /// never paid ([ResidentState.met]) and that [town] does not have yet.
+  /// `null`: it needs nothing (§ 10.4).
+  static ResidentRequest? nextRequest(ResidentState r, {TownState? town}) {
+    if (r.house < t.i('resMaxHouse')) return ResidentRequest.casa;
+    final open = [
+      for (final q in ResidentRequest.values)
+        if (q != ResidentRequest.casa &&
+            !r.met.contains(q) &&
+            !(town != null && hasRequested(town, r.npc, q)))
+          q
+    ];
+    return open.isEmpty ? null : open[r.rep % open.length];
+  }
+
+  /// Whether [npc]'s house in [s] already has [req] near it.
+  static bool hasRequested(TownState s, String npc, ResidentRequest req) {
+    final h = s.houseOf(npc);
+    if (h == null) return false;
+    final hb = h.bounds.inflate(t.i('resNearTiles'));
+    bool near(TownRect o) => o.overlaps(hb);
+    return switch (req) {
+      ResidentRequest.camino => !TownPlan.of(s).unreached.contains(h.id),
+      ResidentRequest.faro =>
+        s.lights.any((l) => near(TownRect(l.$1, l.$2, 1, 1))),
+      ResidentRequest.huerta => s.farms.any((f) => f.parts.any(near)),
+      ResidentRequest.muelle => s.lakes.any((f) => f.parts.any(near)),
+      ResidentRequest.casa => false,
+    };
+  }
 
   /// Por qué el pueblo todavía no tiene lo que pide [npc] (o `null` = ya
   /// está; town_editor.md § 3.4: a menos de `resNearTiles` de su casa).
@@ -703,19 +730,8 @@ abstract final class ResidentRules {
     final req = r.request;
     if (req == null) return 'No pidió nada';
     if (req == ResidentRequest.casa) return 'Se cumple al subir la casa';
-    final h = s.houseOf(npc);
-    if (h == null) return 'Necesita una casa';
-    final hb = h.bounds.inflate(t.i('resNearTiles'));
-    bool near(TownRect o) => o.overlaps(hb);
-    final ok = switch (req) {
-      ResidentRequest.camino => !TownPlan.of(s).unreached.contains(h.id),
-      ResidentRequest.faro =>
-        s.lights.any((l) => near(TownRect(l.$1, l.$2, 1, 1))),
-      ResidentRequest.huerta => s.farms.any((f) => f.parts.any(near)),
-      ResidentRequest.muelle => s.lakes.any((f) => f.parts.any(near)),
-      ResidentRequest.casa => false,
-    };
-    return ok ? null : 'Todavía no está';
+    if (s.houseOf(npc) == null) return 'Necesita una casa';
+    return hasRequested(s, npc, req) ? null : 'Todavía no está';
   }
 
   /// Pedido cumplido: suma relación, se le pasa el descontento.
@@ -723,6 +739,9 @@ abstract final class ResidentRules {
       ? r
       : r.copyWith(
           clearRequest: true,
+          met: r.request == ResidentRequest.casa
+              ? r.met
+              : {...r.met, r.request!},
           requestDay: day,
           unhappy: false,
           rep: r.rep + t.i('resRequestRep'));
@@ -1213,7 +1232,7 @@ abstract final class ResidentRules {
   // ---------------- en el pueblo ----------------
 
   /// Dónde está [npc] en el mapa (px) en el segundo [time] de la sala: de
-  /// día camina frente a su casa, ida y vuelta; de noche está adentro
+  /// día pasea por el pueblo (`ResidentWalkRules`); de noche está adentro
   /// (`null`). Igual en todos (sale del reloj de la sala).
   static (double, double)? position(TownState s, String npc, double time,
       {required bool night}) {
@@ -1228,15 +1247,7 @@ abstract final class ResidentRules {
       if (o == null) return null;
       return _nightSpot(s, npc, o, time);
     }
-    final (ox, oy) = s.origin;
-    final b = h.bounds;
-    final span = (b.w + 1) * 16.0;
-    final seed = npc.codeUnits.fold<int>(0, (a, c) => a + c) % 7;
-    final k = (time / 6 + seed) % 2;
-    final f = k < 1 ? k : 2 - k;
-    final x = (b.x + ox) * 16.0 - 8 + span * f;
-    final y = (b.bottom + oy) * 16.0 + 8;
-    return (x, y);
+    return ResidentWalkRules.position(s, npc, h.bounds, time);
   }
 
   /// Centro (px) del lugar al que va [o]: el lugar del pueblo, la HUERTA
@@ -1270,8 +1281,7 @@ abstract final class ResidentRules {
   static (double, double) _nightSpot(
       TownState s, String npc, NightOuting o, double time) {
     final (cx, cy) = nightTarget(s, npc, o);
-    final seed = npc.codeUnits.fold<int>(0, (a, c) => a + c) % 7;
-    final k = (time / 8 + seed) % 2;
+    final k = (time / 8 + ResidentWalkRules.unit(npc, -3) * 2) % 2;
     final f = k < 1 ? k : 2 - k;
     return (cx - 12 + 24 * f, cy);
   }
@@ -1282,8 +1292,8 @@ abstract final class ResidentRules {
     final f = TownPlan.landmarkOf(s, TownSpot.fountain);
     final (ox, oy) = s.origin;
     final cx = (f.x + ox + f.w / 2) * 16.0, cy = (f.y + oy + f.h / 2) * 16.0;
-    final seed = npc.codeUnits.fold<int>(0, (a, c) => a + c) % 7;
-    final a = time * 0.15 + seed;
+    final a = time * (0.1 + 0.08 * ResidentWalkRules.unit(npc, -4)) +
+        ResidentWalkRules.unit(npc, -3) * 2 * math.pi;
     return (cx + 40 * math.cos(a), cy + 40 * math.sin(a));
   }
 }

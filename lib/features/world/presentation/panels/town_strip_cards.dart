@@ -140,11 +140,16 @@ class _TownStripCardsState extends State<TownStripCards>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-              context.t(
-                  b.kind == BuildKind.huerta
-                      ? 'ui.town.strip.farmers'
-                      : 'ui.town.strip.fishers',
-                  {'n': b.helper, 'max': TownRules.helperCap(b)}),
+              switch (b.kind) {
+                BuildKind.huerta => context.t('ui.town.strip.farmers',
+                    {'n': b.helper, 'max': TownRules.helperCap(b)}),
+                BuildKind.gallinero ||
+                BuildKind.establo =>
+                  context.t('ui.town.strip.ranchers',
+                      {'n': b.helper, 'max': TownRules.helperCap(b)}),
+                _ => context.t('ui.town.strip.fishers',
+                    {'n': b.helper, 'max': TownRules.helperCap(b)}),
+              },
               style: DsText.title(ok ? null : DsColors.textDisabled)),
           SizedBox(height: DsSpace.xs),
           Text(

@@ -139,11 +139,37 @@ abstract final class CozyRules {
   /// Why [p] can't buy decoration [id] yet (`null` = can): the lightning
   /// rod needs `lightningRodLevel` of Cultivo and `lightningRodBuyable`.
   static String? decorLocked(PlayerProfile p, String id) {
+    if (!lightFound(p, id)) return 'Sin descubrir';
     if (id != 'lightning_rod') return null;
     if (t.i('lightningRodBuyable') == 0) return 'No se vende';
     final need = lightningRodLevel;
     if (FarmingRules.level(p) < need) return 'Cultivo $need';
     return null;
+  }
+
+  /// Whether [p] knows decoration [id] (§ 2.0: some lights are ??? until
+  /// found).
+  static bool lightFound(PlayerProfile p, String id) =>
+      !(kFarmDecos[id]?.found ?? false) || p.life.glows.contains(id);
+
+  /// [p] with the town light [id] found, or `null` if it was already.
+  static PlayerProfile? findLight(PlayerProfile p, String id) =>
+      lightFound(p, id)
+          ? null
+          : p.copyWith(life: p.life.copyWith(glows: {...p.life.glows, id}));
+
+  /// A glowing shore plant of [lay] is in sight of ([x], [y]) px.
+  static bool seesGlowPlant(BiomeLayout lay, double x, double y) {
+    final r = t.i('glowSeeTiles').clamp(0, 12);
+    final tx = (x / 16).floor(), ty = (y / 16).floor();
+    for (var j = math.max(0, ty - r); j <= math.min(BiomeLayout.height - 1, ty + r); j++) {
+      for (var i = math.max(0, tx - r);
+          i <= math.min(BiomeLayout.width - 1, tx + r);
+          i++) {
+        if (lay.baseTile(i, j) == Tile.glowPlant) return true;
+      }
+    }
+    return false;
   }
 
   static int get lightningRodRadius => t.i('lightningRodRadius').clamp(0, 30);

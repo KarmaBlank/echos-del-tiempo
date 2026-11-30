@@ -5,6 +5,7 @@ import 'package:echos_del_tiempo/features/world/presentation/map/town_dressing_l
 import 'package:echos_del_tiempo/game_engine/data/town_dressing_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/models/game_map.dart';
 import 'package:echos_del_tiempo/game_engine/models/renown.dart';
+import 'package:echos_del_tiempo/game_engine/rules/cozy_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/town_dressing_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -61,12 +62,34 @@ Future<void> _maybeWrite(ui.Image img, String name) async {
 }
 
 void main() {
+  testWidgets('cercas: las mismas piezas unidas que las de los jugadores',
+      (tester) async {
+    final asked = <String>{};
+    final layer = TownDressingLayer((id) {
+      asked.add(id);
+      return null;
+    });
+    final map = dressingTestMap();
+    layer.drawGround(Canvas(ui.PictureRecorder()), map,
+        TownDressingRules.of(1, null), (0, 0), 0,
+        night: false);
+    expect(layer.layout.fences, isNotEmpty);
+    final cells = layer.layout.fences.toSet();
+    for (final (x, y) in cells) {
+      expect(asked, contains(CozyRules.decorSprite('fence', x, y, cells)));
+    }
+    layer.drawGround(Canvas(ui.PictureRecorder()), map,
+        TownDressingRules.of(1, null), (0, 0), 0,
+        night: false);
+    expect(layer.rebuilds, 1);
+  });
+
   final map = dressingTestMap();
 
   test('each tier renders differently', () async {
     final seen = <int>{};
     for (var i = 0; i < kTownTierDressing.length; i++) {
-      final layer = TownDressingLayer();
+      final layer = TownDressingLayer((_) => null);
       final img = await _render(layer, map, TownDressingRules.of(i, null));
       final bytes = (await img.toByteData())!.buffer.asUint8List();
       seen.add(Object.hashAll(bytes));
@@ -78,14 +101,14 @@ void main() {
   test('festival and tournament dress the town; sky lanterns only at night',
       () async {
     for (final k in TownEventKind.values) {
-      final layer = TownDressingLayer();
+      final layer = TownDressingLayer((_) => null);
       final d = TownDressingRules.of(2, k);
       final day = await _render(layer, map, d);
       final night = await _render(layer, map, d, night: true);
       expect(layer.layout.centre, isNotNull);
       await _maybeWrite(night, 'festival_${k.name}');
       await _maybeWrite(day, 'festival_${k.name}_day');
-      final plain = await _render(TownDressingLayer(), map,
+      final plain = await _render(TownDressingLayer((_) => null), map,
           TownDressingRules.of(2, null));
       final a = (await day.toByteData())!.buffer.asUint8List();
       final b = (await plain.toByteData())!.buffer.asUint8List();
@@ -95,14 +118,14 @@ void main() {
 
   test('reduce motion: the same frame at any time', () async {
     final d = TownDressingRules.of(3, TownEventKind.festival);
-    final a = await _render(TownDressingLayer(), map, d, secs: 0);
-    final b = await _render(TownDressingLayer(), map, d, secs: 0);
+    final a = await _render(TownDressingLayer((_) => null), map, d, secs: 0);
+    final b = await _render(TownDressingLayer((_) => null), map, d, secs: 0);
     expect(Object.hashAll((await a.toByteData())!.buffer.asUint8List()),
         Object.hashAll((await b.toByteData())!.buffer.asUint8List()));
   });
 
   test('perf: static layers cached, frames stay cheap', () {
-    final layer = TownDressingLayer();
+    final layer = TownDressingLayer((_) => null);
     final d = TownDressingRules.of(3, TownEventKind.festival);
     final sw = Stopwatch()..start();
     for (var f = 0; f < 600; f++) {

@@ -16,10 +16,11 @@ import 'life_item_grid.dart';
 typedef RanchRow = ({String kind, bool sell, LifeItemCellData cell});
 
 /// Filter kinds of GRANJA, in order (BUY, then SELL).
-const kRanchBuyKinds = ['animals', 'hay', 'ranch_tools', 'ranch_homes'];
+const kRanchBuyKinds = ['hay', 'ranch_tools', 'ranch_homes'];
 const kRanchSellKinds = ['animal_goods'];
 
-/// Molecule rows of the GRANJA view: animals, hay, ranch tools and the
+/// Molecule rows of the GRANJA view (animals are added from their coop /
+/// barn, animals.md § 4.1): hay, ranch tools and the
 /// buildings (bought in EDITAR PUEBLO) to buy, and the animal products
 /// to sell. Every disabled button says why in a detail line.
 List<RanchRow> ranchShopRows(BuildContext context, SessionController c,
@@ -27,55 +28,8 @@ List<RanchRow> ranchShopRows(BuildContext context, SessionController c,
     {double icon = 32}) {
   final gold = p?.credits ?? 0;
   final f = p?.life.farm;
-  String? why(String? reason) => reason;
   Widget cost(int n) => DsGold(n, affordable: gold >= n);
   return [
-    for (final a in kAnimals.values)
-      () {
-        final reason = p == null ? null : AnimalRules.cannotBuy(p, town, a.id);
-        final home = context.t('ui.town.ranch.${a.home.name}.name');
-        return (
-          kind: 'animals',
-          sell: false,
-          cell: LifeItemCellData(
-            id: 'ranch-animal-${a.id}',
-            icon: LifeIcon(a.sprite, LifeIconKind.herramienta, size: icon),
-            border: DsColors.border,
-            search: a.text,
-            caption: context.t('ui.town.trader.price_short', {'n': a.price}),
-            detail: LifeItemDetail(
-              itemId: a.sprite,
-              name: a.text,
-              nameColor: DsColors.textPrimary,
-              cost: cost(a.price),
-              tags: [
-                (context.t('ui.town.ranch.tag_animal'), DsColors.textSecondary),
-                (home, DsColors.textSecondary),
-              ],
-              lines: [
-                context.t('ui.town.ranch.gives', {
-                  'item': a.productDef.text,
-                  'n': a.every,
-                }),
-                if (a.tool case final t?)
-                  context.t('ui.town.ranch.needs_tool', {'tool': t.text})
-                else
-                  context.t('ui.town.ranch.on_floor'),
-                context.t('ui.town.ranch.lives_in', {'home': home}),
-                context.t('ui.town.ranch.level', {'n': a.level}),
-                if (why(reason) case final r?) r,
-              ],
-              actions: [
-                DsButton(context.t('ui.town.ranch.buy'),
-                    key: ValueKey('ranch-buy-${a.id}'),
-                    size: DsButtonSize.compact,
-                    tooltip: reason,
-                    onPressed: reason == null ? () => c.buyAnimal(a.id) : null),
-              ],
-            ),
-          ),
-        );
-      }(),
     (
       kind: 'hay',
       sell: false,

@@ -63,7 +63,9 @@ class MineLevel {
     required this.spawn,
     required this.exit,
     required this.station,
+    required this.entryStone,
     this.shaft,
+    this.shaftStone,
     this.npc,
   });
 
@@ -79,6 +81,11 @@ class MineLevel {
 
   /// The natural shaft down (`>`); `null` on the deepest level.
   final (int, int)? shaft;
+
+  /// Waystones (mining_smithing.md § 1.1.1): at the way in and next to
+  /// the shaft.
+  final (int, int) entryStone;
+  final (int, int)? shaftStone;
 
   /// Ambient NPC (`kMineNpcs` id and tile), or `null`.
   final (String, int, int)? npc;
@@ -347,6 +354,13 @@ abstract final class MineGenerator {
     g[exit.$2][exit.$1] = Tile.stairsUp;
     g[station.$2][station.$1] = MineTile.station;
 
+    // 11. The waystones, last and with no dice: the rest of the level
+    // stays as it always was (mining_smithing.md § 1.1.1).
+    final entryStone = (cx - 3, 3);
+    final shaftStone = shaft == null ? null : (shaft.$1 - 1, shaft.$2 + 1);
+    g[entryStone.$2][entryStone.$1] = Tile.waystone;
+    if (shaftStone case (final x, final y)) g[y][x] = Tile.waystone;
+
     (String, int, int)? npc;
     if (level == 0 && r() < p.npcChance) {
       npc = (kMineNpcs[rnd(kMineNpcs.length)], cx - 2, 5);
@@ -359,7 +373,9 @@ abstract final class MineGenerator {
       spawn: spawn,
       exit: exit,
       station: station,
+      entryStone: entryStone,
       shaft: shaft,
+      shaftStone: shaftStone,
       npc: npc,
     );
   }
