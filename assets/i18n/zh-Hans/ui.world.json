@@ -233,6 +233,7 @@
   "ui.world.prompt.shop": "[E] 进入商店",
   "ui.world.shop.prompt_exit": "[E] 返回城镇",
   "ui.world.shop.prompt_buy": "[E] {name}的摊位",
+  "ui.world.shop.owner_away": "{name}不在商店里",
   "ui.world.shop.free": "空闲",
   "ui.world.prompt.sign": "",
   "ui.world.prompt.helper": "",

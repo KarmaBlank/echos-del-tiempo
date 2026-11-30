@@ -108,6 +108,7 @@ import '../data/mine_catalog.dart';
 import '../data/smithing_catalog.dart';
 import 'sky_rules.dart';
 import 'town_plan.dart';
+import 'town_props_rules.dart';
 import 'tree_rules.dart';
 import 'rumor_rules.dart';
 import 'town_rules.dart';
@@ -610,7 +611,9 @@ class SessionEngine {
             s.town.felled[lay.id]);
       }
       // Shop interior (player_shop.md § 6).
-      if (ShopInteriorRules.isShop(s.place)) return ShopInteriorRules.map();
+      if (ShopInteriorRules.isShop(s.place)) {
+        return ShopInteriorRules.map(ShopInteriorRules.counterCount(s));
+      }
       // Player house interior (player_house.md § 2).
       if (HomeInteriorRules.isHome(s.place)) {
         return HomeInteriorRules.map(HomeInteriorRules.layoutOf(s));
@@ -3242,6 +3245,7 @@ class _Op {
     g('departures',
         () => s.town = ResidentRules.settleDepartures(s.town, s.time));
     if (world) g('farm', () => farmTick(dt));
+    if (world) g('props', townPropsTick);
     if (s.mode == SessionMode.lobby) g('mine', () => mineTick(dt, world));
     g('autoFish', autoFishTick);
     if (s.mode == SessionMode.lobby) g('raftNet', () => raftNetTick(dt));

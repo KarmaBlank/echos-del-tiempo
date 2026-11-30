@@ -233,6 +233,7 @@
   "ui.world.prompt.shop": "[E] Enter the shop",
   "ui.world.shop.prompt_exit": "[E] Back to town",
   "ui.world.shop.prompt_buy": "[E] {name}'s stall",
+  "ui.world.shop.owner_away": "{name} is not in the shop",
   "ui.world.shop.free": "FREE",
   "ui.world.prompt.sign": "[E] Read sign",
   "ui.world.prompt.helper": "[G] Helper",

@@ -39,13 +39,26 @@ const kRaftDecos = <String, RaftDecoDef>{
 /// A 1×1 farm decoration placed in EDITAR PUEBLO (cozy_life.md § 2).
 class FarmDecoDef {
   const FarmDecoDef(this.id, this.costKey, {this.light, this.found = false})
-      : treeBiome = null;
+      : treeBiome = null,
+        town = false;
+
+  /// A piece the town gets as it grows (renown_town_growth.md § 5.2):
+  /// solid, not sold.
+  const FarmDecoDef.town(this.id)
+      : costKey = null,
+        treeBiome = null,
+        light = null,
+        found = false,
+        town = true;
 
   /// A town tree (cozy_life.md § 3.1): costs a seed of [treeBiome].
   const FarmDecoDef.tree(this.id, this.treeBiome)
       : costKey = null,
         light = null,
-        found = false;
+        found = false,
+        town = false;
+
+  final bool town;
 
   /// Key of `kLightDefs` it gives off at night (§ 2.0), or `null`.
   final String? light;
@@ -80,6 +93,10 @@ const kFarmDecos = <String, FarmDecoDef>{
       light: 'planta_pueblo', found: true),
   'relic_lamp': FarmDecoDef('relic_lamp', 'decorRelicLampCost',
       light: 'magitec_pueblo', found: true),
+  'town_lamp': FarmDecoDef.town('town_lamp'),
+  'town_banner': FarmDecoDef.town('town_banner'),
+  'town_well': FarmDecoDef.town('town_well'),
+  'town_board': FarmDecoDef.town('town_board'),
   'tree_bosque': FarmDecoDef.tree('tree_bosque', kBosque),
   'tree_ruinas': FarmDecoDef.tree('tree_ruinas', kRuinas),
   'tree_cavernas': FarmDecoDef.tree('tree_cavernas', kCavernas),

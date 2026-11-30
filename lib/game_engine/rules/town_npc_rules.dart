@@ -35,15 +35,10 @@ abstract final class TownNpcRules {
   /// (base-town coordinates).
   static Set<(int, int)> dressing(TownState s, TownDressing d) {
     final (ox, oy) = s.origin;
-    final l =
-        TownDressingRules.layout(MapGenerator.town(s), d, ox: ox, oy: oy);
+    final l = TownDressingRules.layout(MapGenerator.town(s), d,
+        ox: ox, oy: oy, standing: false, avoid: TownDressingRules.taken(s));
     return {
       for (final (x, y) in [
-        ...l.fences,
-        ...l.lamps,
-        ...l.banners,
-        if (l.well case final p?) p,
-        if (l.board case final p?) p,
         // Two tiles wide.
         for (final p in [...l.stalls, if (l.centre case final c?) c]) ...[
           p,

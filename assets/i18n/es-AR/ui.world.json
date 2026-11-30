@@ -233,6 +233,7 @@
   "ui.world.prompt.shop": "[E] Entrar a la tienda",
   "ui.world.shop.prompt_exit": "[E] Salir al pueblo",
   "ui.world.shop.prompt_buy": "[E] Puesto de {name}",
+  "ui.world.shop.owner_away": "{name} no está en la tienda",
   "ui.world.shop.free": "LIBRE",
   "ui.world.prompt.sign": "[E] Leer cartel",
   "ui.world.prompt.helper": "[G] Ayudante",

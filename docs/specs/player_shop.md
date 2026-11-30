@@ -112,16 +112,25 @@ Captura: `docs/preview/player_shop.png` (test con `PREVIEW=1`).
   Se aparece adentro junto a la puerta; al salir, frente a la puerta de
   la casa (donde esté la casa en ese pueblo). En co-op con salas
   separadas, la tienda es una sala más: los que entran se ven adentro.
-- **Mostradores:** uno por jugador de la sala (sin compañeros), en orden
-  de id para que todos vean lo mismo; hasta `shopCounters` (Balance,
-  tuning `town`, 4 por defecto, máx. 4). Cada uno muestra el nombre del
+- **Mostradores (v0.49.60, protocolo 120):** uno fijo por jugador del
+  **mundo** (sin compañeros), esté donde esté. El anfitrión da el primero
+  libre al que entra al mundo y se lo guarda hasta que se va
+  (`WorldEngine._shop`, `GameSession.shopSlots`, JSON `shp`: id, nombre y
+  hasta 4 productos); que entre o salga otro no lo mueve. No se guarda
+  con el mundo. Siempre hay al menos `shopCounters` (Balance, tuning
+  `town`, 4 por defecto, máx. 8) y crecen con los jugadores hasta 8, en
+  el orden de `counterTiles` (dos filas de cuatro; los primeros 4 son los
+  del medio). `map(n)` hace sólidos solo los que hay; si uno aparece
+  sobre alguien, pasa al tile libre más cercano. Con una sola sala, son
+  sus jugadores. Cada uno muestra el nombre del
   dueño y hasta 4 íconos de lo que tiene publicado; los que sobran dicen
   LIBRE. Estantes con mercadería, alfombra y la puerta de salida son
   decorado.
 - **E en un mostrador:** el propio abre `WorldPanel.stall` (MI PUESTO);
   el de otro jugador (`[E] Puesto de <nombre>`) abre el mismo panel en
   PUESTOS DEL GRUPO filtrado a ese jugador, con la regla de compra de
-  siempre (§ 3). E en la puerta: `[E] Salir al pueblo`.
+  siempre (§ 3). Si su dueño no está en la tienda, el aviso lo dice y E
+  no hace nada. E en la puerta: `[E] Salir al pueblo`.
 - **Visitantes:** la simulación diaria (§ 3) no cambia; no hay NPC
   visibles adentro.
 - **Migración:** el viejo mostrador al aire libre desaparece. La casa es

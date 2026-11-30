@@ -8,6 +8,7 @@ import 'package:echos_del_tiempo/features/world/presentation/map/farm_layer.dart
 import 'package:echos_del_tiempo/features/world/presentation/map/shop_interior_layer.dart';
 import 'package:echos_del_tiempo/game_engine/data/light_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/models/player_stall.dart';
+import 'package:echos_del_tiempo/game_engine/models/game_session.dart';
 import 'package:echos_del_tiempo/game_engine/models/session_action.dart';
 import 'package:echos_del_tiempo/game_engine/models/town_build.dart';
 import 'package:echos_del_tiempo/game_engine/rules/light_rules.dart';
@@ -82,10 +83,10 @@ void _blit(Canvas c, ui.Image im, double x, double y, [double k = 1]) =>
 
 /// The shop with 3 players' tables, drawn with [layer], and the players'
 /// real idle sprites ([chars]) standing around.
-void _paintShop(Canvas c, ShopInteriorLayer layer, Map<String, dynamic> players,
+void _paintShop(Canvas c, ShopInteriorLayer layer, GameSession s,
     List<ui.Image>? chars) {
   layer.drawRoom(c);
-  layer.drawCounters(c, players.cast(), 'LIBRE',
+  layer.drawCounters(c, s, 'LIBRE',
       (t, x, y, col, size) => _text(c, t, x, y, col, size));
   final at = [(6.0, 5.6), (9.6, 8.0), (13.5, 9.6)];
   const cols = [Color(0xFF4CD137), Color(0xFF00A8FF), Color(0xFFE84393)];
@@ -206,7 +207,7 @@ void main() {
 
     var rec = ui.PictureRecorder();
     var c = Canvas(rec)..scale(scale);
-    _paintShop(c, ShopInteriorLayer((id, _) => look(id)), s.players, chars);
+    _paintShop(c, ShopInteriorLayer((id, _) => look(id)), s, chars);
     await _save(tester, rec.endRecording(), (w * scale).round(),
         (h * scale).round(), 'shop_interior_v2.png');
 
@@ -215,10 +216,10 @@ void main() {
     c = Canvas(rec)..scale(2.0);
     final flat = ShopInteriorLayer(
         (id, _) => id.startsWith('shop_') ? null : look(id));
-    _paintShop(c, flat, s.players, null);
+    _paintShop(c, flat, s, null);
     _text(c, 'ANTES', w / 2, 6, const Color(0xFFFFFFFF), 8);
     c.translate(w + 8, 0);
-    _paintShop(c, ShopInteriorLayer((id, _) => look(id)), s.players, chars);
+    _paintShop(c, ShopInteriorLayer((id, _) => look(id)), s, chars);
     _text(c, 'AHORA', w / 2, 6, const Color(0xFFFFFFFF), 8);
     await _save(tester, rec.endRecording(), ((w * 2 + 8) * 2).round(),
         (h * 2).round(), 'shop_interior_before_after.png');

@@ -5,9 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../game_engine/data/town_dressing_catalog.dart';
 import '../../../../game_engine/models/game_map.dart';
-import '../../../../game_engine/rules/cozy_rules.dart';
+import '../../../../game_engine/models/world_save.dart';
 import '../../../../game_engine/rules/town_dressing_rules.dart';
-import '../../../combat/presentation/sprite_catalog.dart';
 import 'tile_painter.dart';
 
 /// Muted palette for the town dressing: worn wood, cold stone, faded
@@ -39,37 +38,36 @@ abstract final class DressingPalette {
 /// recorded once into two pictures (ground and overhead) per map and
 /// dressing; per frame only the few animated bits are drawn.
 class TownDressingLayer {
-  TownDressingLayer(this.sprite);
-
-  /// Sprite of a town decoration (`items.vida_<id>`), `null` if missing.
-  final ui.Image? Function(String id) sprite;
-
   static const ts = TilePainter.ts;
 
   GameMap? _map;
   TownDressing? _dressing;
   (int, int)? _origin;
 
-  /// Fence art last recorded: it loads late and changes by season.
-  ui.Image? _fence;
+  Object? _decorOf, _lightsOf;
   TownDressingLayout layout = const TownDressingLayout();
   ui.Picture? _ground, _overhead;
 
   /// Number of times the static pictures were rebuilt (perf tests).
   int rebuilds = 0;
 
-  void _ensure(GameMap map, TownDressing d, (int, int) origin) {
-    final fence = sprite('decor_fence_0');
+  void _ensure(GameMap map, TownDressing d, (int, int) origin, TownState? town) {
     if (identical(map, _map) && d == _dressing && origin == _origin &&
-        identical(fence, _fence) && _ground != null) {
+        identical(town?.decor, _decorOf) &&
+        identical(town?.lights, _lightsOf) && _ground != null) {
       return;
     }
     _map = map;
     _dressing = d;
     _origin = origin;
-    _fence = fence;
+    _decorOf = town?.decor;
+    _lightsOf = town?.lights;
     rebuilds++;
-    layout = TownDressingRules.layout(map, d, ox: origin.$1, oy: origin.$2);
+    layout = TownDressingRules.layout(map, d,
+        ox: origin.$1,
+        oy: origin.$2,
+        standing: false,
+        avoid: town == null ? const {} : TownDressingRules.taken(town));
     _ground?.dispose();
     _overhead?.dispose();
     var rec = ui.PictureRecorder();
@@ -89,6 +87,40 @@ class TownDressingLayer {
     return (h ^ (h >> 16)) & 0x7fffffff;
   }
 
+  /// Draws the town piece [id] with its corner at ([px], [py]) px
+  /// (renown_town_growth.md § 5.2); [seed] picks a banner's cloth.
+  static void drawProp(Canvas c, String id, double px, double py, int seed,
+      {bool night = false}) {
+    switch (id) {
+      case 'town_lamp':
+        _r(c, DressingPalette.iron, px + 7, py + 3, 2, 12);
+        _r(c, DressingPalette.iron, px + 5, py + 14, 6, 2);
+        _r(c, DressingPalette.iron, px + 5, py + 1, 6, 1);
+        _r(c, DressingPalette.stoneDark, px + 6, py + 2, 4, 3);
+        if (night) _r(c, DressingPalette.glow, px + 6, py + 2, 4, 3);
+      case 'town_banner':
+        _r(c, DressingPalette.woodDark, px + 7, py - 6, 2, 21);
+        final col =
+            DressingPalette.cloth[seed % DressingPalette.cloth.length];
+        _r(c, col, px + 9, py - 5, 5, 9);
+        _r(c, col, px + 9, py + 4, 2, 2);
+        _r(c, col, px + 12, py + 4, 2, 2);
+      case 'town_well':
+        _r(c, DressingPalette.stoneDark, px + 2, py + 8, 12, 7);
+        _r(c, DressingPalette.stone, px + 3, py + 8, 10, 5);
+        _r(c, DressingPalette.water, px + 5, py + 9, 6, 2);
+        _r(c, DressingPalette.woodDark, px + 2, py + 1, 2, 8);
+        _r(c, DressingPalette.woodDark, px + 12, py + 1, 2, 8);
+        _r(c, DressingPalette.wood, px + 1, py, 14, 2);
+      case 'town_board':
+        _r(c, DressingPalette.woodDark, px + 3, py + 8, 2, 7);
+        _r(c, DressingPalette.woodDark, px + 11, py + 8, 2, 7);
+        _r(c, DressingPalette.wood, px + 1, py + 2, 14, 8);
+        _r(c, DressingPalette.paper, px + 3, py + 3, 4, 4);
+        _r(c, DressingPalette.paper, px + 9, py + 4, 4, 5);
+    }
+  }
+
   void _paintGround(Canvas c, GameMap map, TownDressing d, (int, int) o) {
     for (final (x, y) in layout.plaza) {
       final px = x * ts, py = y * ts;
@@ -98,49 +130,6 @@ class TownDressingLayer {
       _r(c, DressingPalette.plaza, px + 9, py + 1, 6, 6);
       _r(c, DressingPalette.plaza, px + 1, py + 9, 6, 6);
       _r(c, DressingPalette.plaza, px + 9, py + 9, 6, 6);
-    }
-    final cells = layout.fences.toSet();
-    for (final (x, y) in layout.fences) {
-      // The same fence pieces players build, joined to each other.
-      final im = sprite(CozyRules.decorSprite('fence', x, y, cells));
-      if (im == null) continue;
-      c.drawImageRect(
-          im,
-          Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()),
-          Rect.fromLTWH(x * ts, y * ts, ts, ts),
-          SpriteCatalog.pixelPaint());
-    }
-    for (final (x, y) in layout.lamps) {
-      final px = x * ts, py = y * ts;
-      _r(c, DressingPalette.iron, px + 7, py + 3, 2, 12);
-      _r(c, DressingPalette.iron, px + 5, py + 14, 6, 2);
-      _r(c, DressingPalette.iron, px + 5, py + 1, 6, 1);
-      _r(c, DressingPalette.stoneDark, px + 6, py + 2, 4, 3);
-    }
-    for (final (x, y) in layout.banners) {
-      final px = x * ts, py = y * ts;
-      _r(c, DressingPalette.woodDark, px + 7, py - 6, 2, 21);
-      final col = DressingPalette.cloth[_hash(x, y) % DressingPalette.cloth.length];
-      _r(c, col, px + 9, py - 5, 5, 9);
-      _r(c, col, px + 9, py + 4, 2, 2);
-      _r(c, col, px + 12, py + 4, 2, 2);
-    }
-    if (layout.well case (final x, final y)) {
-      final px = x * ts, py = y * ts;
-      _r(c, DressingPalette.stoneDark, px + 2, py + 8, 12, 7);
-      _r(c, DressingPalette.stone, px + 3, py + 8, 10, 5);
-      _r(c, DressingPalette.water, px + 5, py + 9, 6, 2);
-      _r(c, DressingPalette.woodDark, px + 2, py + 1, 2, 8);
-      _r(c, DressingPalette.woodDark, px + 12, py + 1, 2, 8);
-      _r(c, DressingPalette.wood, px + 1, py, 14, 2);
-    }
-    if (layout.board case (final x, final y)) {
-      final px = x * ts, py = y * ts;
-      _r(c, DressingPalette.woodDark, px + 3, py + 8, 2, 7);
-      _r(c, DressingPalette.woodDark, px + 11, py + 8, 2, 7);
-      _r(c, DressingPalette.wood, px + 1, py + 2, 14, 8);
-      _r(c, DressingPalette.paper, px + 3, py + 3, 4, 4);
-      _r(c, DressingPalette.paper, px + 9, py + 4, 4, 5);
     }
     final ev = d.event;
     if (ev == null) return;
@@ -226,17 +215,12 @@ class TownDressingLayer {
                         ts * 0.12)
       ];
 
-  /// Under the actors: paths, fences, lamps, well, stalls, centrepiece,
+  /// Under the actors: plaza, stalls, centrepiece,
   /// plus the animated flame and crowd. [secs] = 0 with reduce motion.
   void drawGround(Canvas c, GameMap map, TownDressing d, (int, int) origin,
-      double secs, {required bool night}) {
-    _ensure(map, d, origin);
+      double secs, {required bool night, TownState? town}) {
+    _ensure(map, d, origin, town);
     c.drawPicture(_ground!);
-    if (night) {
-      for (final (x, y) in layout.lamps) {
-        _r(c, DressingPalette.glow, x * ts + 6, y * ts + 2, 4, 3);
-      }
-    }
     final ev = d.event;
     if (ev == null) return;
     if (layout.centre case (final x, final y)

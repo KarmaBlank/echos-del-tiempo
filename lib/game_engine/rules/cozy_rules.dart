@@ -12,6 +12,7 @@ import 'farming_rules.dart' show FarmingRules;
 import 'biome_regions.dart' show BiomeLayout;
 import 'town_access.dart';
 import 'town_plan.dart';
+import 'town_props_rules.dart';
 import 'town_rules.dart';
 import 'wild_loot_rules.dart';
 
@@ -128,6 +129,19 @@ abstract final class CozyRules {
           ]));
       if (gate != null) return gate;
     }
+    if (id != null && (kFarmDecos[id]?.town ?? false)) {
+      // Town pieces are solid too (renown_town_growth.md § 5.2).
+      final (tx, ty) = s.origin;
+      if (TownPlan.of(s).at(x + tx, y + ty) != Tile.grass) return 'Ahí no entra';
+      final rest = s.copyWith(decor: [
+        for (final d in s.decor)
+          if ((d.$2, d.$3) != ignore) d,
+      ]);
+      return TownPropsRules.keepClear(s).contains((x, y)) ||
+              !TownPropsRules.keepsWay(rest, id, (x, y))
+          ? 'Tapa una entrada'
+          : null;
+    }
     if (kFarmDecos[id]?.treeBiome == null) return null;
     if (TownPlan.doorClearance(s).contains((x, y))) return 'Tapa una entrada';
     final (ox, oy) = s.origin;
@@ -209,7 +223,7 @@ abstract final class CozyRules {
   /// Buy and place [id] on map tile ([mx], [my]).
   static (PlayerProfile, TownState)? placeDecor(
       PlayerProfile p, TownState s, String id, int mx, int my) {
-    if (!kFarmDecos.containsKey(id)) return null;
+    if (kFarmDecos[id]?.town ?? true) return null;
     if (decorLocked(p, id) != null) return null;
     final (ox, oy) = s.origin;
     if (decorError(s, mx - ox, my - oy, id: id) != null) return null;

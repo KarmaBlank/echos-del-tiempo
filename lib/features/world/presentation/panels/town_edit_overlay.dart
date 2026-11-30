@@ -12,6 +12,7 @@ import '../../../../game_engine/rules/helper_rules.dart';
 import '../../../../game_engine/models/session_action.dart' show TownOp;
 import '../../../../game_engine/rules/resident_rules.dart';
 import '../../../../game_engine/rules/town_rules.dart';
+import '../../../../game_engine/data/cozy_catalog.dart' show kFarmDecos;
 import '../session_controller.dart';
 import 'fishing_widgets.dart' show fishRarityColor;
 import 'item_source_text.dart' show itemCostGrid;
@@ -327,7 +328,9 @@ class TownEditOverlay extends StatelessWidget {
             Text(
                 s.t(TreeRules.treeBiome(id) != null
                     ? 'ui.town.decor.tree.text'
-                    : 'ui.town.decor.text'),
+                    : kFarmDecos[id]?.town ?? false
+                        ? 'ui.town.decor.grown.text'
+                        : 'ui.town.decor.text'),
                 style: DsText.detail()),
             Text(s.t('ui.town.edit.click_options'), style: DsText.detail()),
           ]);
@@ -528,7 +531,9 @@ class TownEditOverlay extends StatelessWidget {
                 decorId != null
                     ? s.t(TreeRules.treeBiome(decorId) != null
                         ? 'ui.town.decor.tree.text'
-                        : 'ui.town.decor.text')
+                        : kFarmDecos[decorId]?.town ?? false
+                            ? 'ui.town.decor.grown.text'
+                            : 'ui.town.decor.text')
                     : s.t('ui.town.edit.lamp_text'),
                 key: const ValueKey('town-edit-info'),
                 style: DsText.detail()),

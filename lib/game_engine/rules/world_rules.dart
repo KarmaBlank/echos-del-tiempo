@@ -211,7 +211,9 @@ abstract final class WorldRules {
     // Inside the shop (player_shop.md § 6): its counters and the door.
     if (ShopInteriorRules.isShop(map?.place)) {
       if (ShopInteriorRules.nearDoor(x, y)) return TownSpot.shop;
-      return ShopInteriorRules.counterNear(x, y) == null
+      return ShopInteriorRules.counterNear(x, y,
+                  ShopInteriorRules.countOf(map!)) ==
+              null
           ? null
           : TownSpot.stall;
     }

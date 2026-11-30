@@ -28,6 +28,9 @@ class SessionWorld {
   /// Firma de quién está dónde (para recalcular `away` solo si cambia).
   String awaySig = '';
 
+  /// Same for the shop counters.
+  String shopSig = '';
+
   GameSession get town => rooms[kTownRoom]!;
 
   /// La clave de la instancia donde está [playerId], o `null`.

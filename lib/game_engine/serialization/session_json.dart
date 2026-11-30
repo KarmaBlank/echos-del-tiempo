@@ -119,6 +119,11 @@ class SessionJson {
         if (s.sleepWait case (final a, final b)?) 'slp': [a, b],
         // v0.33.0 (protocolo 57): los que están en otro lugar.
         if (s.ownerId != null) 'own': s.ownerId,
+        if (s.shopSlots.isNotEmpty)
+          'shp': [
+            for (final o in s.shopSlots)
+              o == null ? 0 : [o.id, o.name, ...o.cells]
+          ],
         if (s.away.isNotEmpty)
           'aw': [
             for (final a in s.away)
@@ -188,6 +193,16 @@ class SessionJson {
       townEditor: j.strOrNull('ted'),
       sleepWait: _sleepWait(j['slp']),
       ownerId: j.strOrNull('own'),
+      shopSlots: j['shp'] == null
+          ? const []
+          : [
+              for (final raw in j.list('shp').take(8))
+                if (raw is List && raw.length >= 2)
+                  ShopSlot('${raw[0]}', '${raw[1]}',
+                      [for (final c in raw.skip(2).take(4)) '$c'])
+                else
+                  null,
+            ],
       away: j['aw'] == null
           ? null
           : [
