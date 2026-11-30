@@ -3975,8 +3975,9 @@ class SessionController extends StateNotifier<SessionView?> {
       _apply(TownAction(TownOp.animalCollect, target: id, n: uid));
   bool depositHay(String id) =>
       _apply(TownAction(TownOp.depositHay, target: id));
-  bool buyAnimal(String species) =>
-      _apply(TownAction(TownOp.buyAnimal, id: species));
+  /// Buys one [species] for the coop / barn [home].
+  bool buyAnimal(String species, {required String home}) =>
+      _apply(TownAction(TownOp.buyAnimal, target: home, id: species));
   bool buyHay(int n) => _apply(FarmShopAction(FarmShopOp.buyHay, n: n));
   bool buyRanchTool(String id) =>
       _apply(FarmShopAction(FarmShopOp.buyRanchTool, id: id));

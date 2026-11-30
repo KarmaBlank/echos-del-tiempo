@@ -15,6 +15,7 @@ import '../../../../game_engine/rules/town_rules.dart';
 import '../session_controller.dart';
 import 'fishing_widgets.dart' show fishRarityColor;
 import 'item_source_text.dart' show itemCostGrid;
+import 'animal_buy_view.dart';
 import 'life_icon.dart';
 import 'life_item_grid.dart';
 import 'town_build_palette.dart';
@@ -46,7 +47,8 @@ class TownEditOverlay extends StatelessWidget {
 
   /// Steps that need a wide centered window: two grids side by side do
   /// not fit in the side column.
-  static bool windowed(TownEditStep step) => step == TownEditStep.stocking;
+  static bool windowed(TownEditStep step) =>
+      step == TownEditStep.stocking || step == TownEditStep.addAnimals;
 
   /// Hay algo en la columna de la derecha (menú o info).
   static bool sideOpen(SessionController c) {
@@ -57,8 +59,8 @@ class TownEditOverlay extends StatelessWidget {
     if (e.mode == TownEditMode.paths && e.pick == null) return true;
     return switch (e.step) {
       TownEditStep.browse => e.hoverBuild != null,
-      TownEditStep.placing || TownEditStep.stocking => false,
-      _ => true,
+      TownEditStep.placing => false,
+      _ => !windowed(e.step),
     };
   }
 
@@ -614,6 +616,10 @@ class TownEditOverlay extends StatelessWidget {
                       : TownRules.farmSignText(b),
               key: const ValueKey('town-edit-info'),
               style: DsText.detail()),
+          if (b.kind.ranch) ...[
+            SizedBox(height: DsSpace.xs),
+            AnimalHerd(build_: b),
+          ],
           SizedBox(height: DsSpace.xs),
           // Ayudantes (farming.md § 8): uno por área, tope por tamaño.
           DsSectionHeader(
@@ -649,6 +655,12 @@ class TownEditOverlay extends StatelessWidget {
           }),
           SizedBox(height: DsSpace.xs),
           Wrap(spacing: DsSpace.xs, runSpacing: DsSpace.xs, children: [
+            if (b.kind.ranch)
+              DsButton(s.t('ui.town.ranch.add.button'),
+                  key: const ValueKey('town-edit-add-animal'),
+                  size: DsButtonSize.compact,
+                  kind: DsButtonKind.primary,
+                  onPressed: () => c.editStep(TownEditStep.addAnimals)),
             if (lake)
               DsButton(s.t('ui.town.edit.add_species'),
                   key: const ValueKey('town-edit-stock'),
@@ -667,6 +679,22 @@ class TownEditOverlay extends StatelessWidget {
                 onPressed: () => c.editStep(TownEditStep.confirmDelete)),
             cancel(),
           ]),
+        ]);
+      case TownEditStep.addAnimals:
+        if (b == null || !b.kind.ranch) return null;
+        return col([
+          DsSectionHeader(s.t('ui.town.ranch.add.title',
+              {'home': b.kind.text.toUpperCase()})),
+          SizedBox(height: DsSpace.xs),
+          SizedBox(
+              height: 380, child: AnimalBuyView(controller: c, buildId: b.id)),
+          SizedBox(height: DsSpace.xs),
+          Align(
+              alignment: Alignment.centerLeft,
+              child: DsButton(s.t('ui.town.edit.back'),
+                  key: const ValueKey('town-edit-back'),
+                  size: DsButtonSize.compact,
+                  onPressed: () => c.editStep(TownEditStep.options))),
         ]);
       case TownEditStep.stocking:
         if (b == null) return null;

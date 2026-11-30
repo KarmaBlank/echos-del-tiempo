@@ -82,7 +82,7 @@ extension _AnimalOp on _Op {
       case TownOp.buyAnimal:
         final sp = a.id;
         if (sp == null || p.isCompanion) return false;
-        final r = AnimalRules.buy(p.profile, s.town, sp);
+        final r = AnimalRules.buy(p.profile, s.town, sp, home: a.target);
         if (r == null) return false;
         _profileChange(p, r.$1);
         s.town = r.$2;

@@ -268,6 +268,30 @@ void main() {
       expect(TownRules.remove(p, s, home.id), isNull);
     });
 
+    test('an animal goes to the chosen building, never to another one', () {
+      var s = const TownState();
+      for (var i = 0; i < 2; i++) {
+        final (x, y) = spot(s, 'gallinero');
+        s = TownRules.place(s, 'gallinero', x, y).town!;
+      }
+      final [first, second] = [
+        for (final b in s.builds)
+          if (b.kind == BuildKind.gallinero) b.id
+      ];
+      s = AnimalRules.buy(farmer(), s, 'gallina', home: second)!.$2;
+      expect(s.build(first)!.animals, isEmpty);
+      expect(s.build(second)!.animals, hasLength(1));
+      final cap = AnimalRules.homeOf(s.build(second)!)!.cap;
+      for (var i = 1; i < cap; i++) {
+        s = AnimalRules.buy(farmer(), s, 'pato', home: second)!.$2;
+      }
+      // Full: refused although the first one has room.
+      expect(AnimalRules.buy(farmer(), s, 'pato', home: second), isNull);
+      expect(AnimalRules.buy(farmer(), s, 'pato', home: first), isNotNull);
+      expect(AnimalRules.buy(farmer(), s, 'vaca', home: first), isNull);
+      expect(AnimalRules.buy(farmer(), s, 'pato', home: 'nope'), isNull);
+    });
+
     test('chop crops into hay and sell products by quality', () {
       var p = farmer();
       p = p.copyWith(
