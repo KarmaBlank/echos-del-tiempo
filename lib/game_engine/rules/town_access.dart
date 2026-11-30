@@ -1,3 +1,4 @@
+import '../data/cozy_catalog.dart' show kFarmDecos;
 import '../models/world_save.dart';
 import 'animal_rules.dart';
 import 'town_plan.dart';
@@ -12,9 +13,12 @@ abstract final class TownAccess {
   static final _byKey = <String, Map<String, (int, int)?>>{};
 
   static bool solidDecor(String? id) =>
-      id == 'fence' || (id != null && TreeRules.treeBiome(id) != null);
+      id == 'fence' ||
+      (kFarmDecos[id]?.town ?? false) ||
+      (id != null && TreeRules.treeBiome(id) != null);
 
-  /// Solid decorations (base-town coordinates): fences and town trees.
+  /// Solid decorations (base-town coordinates): fences, town trees and
+  /// the pieces of a grown town.
   static Set<(int, int)> decorSolids(TownState s) => {
         for (final d in s.decor)
           if (solidDecor(d.$1)) (d.$2, d.$3),
@@ -37,7 +41,11 @@ abstract final class TownAccess {
     final known = _byKey[key];
     if (known != null) return _gates[s] = known;
     if (_byKey.length > 16) _byKey.clear();
+    // As if every loose tree still stood: clearing one never moves a gate
+    // (cozy_life.md § 3.2), unless that corral had none.
     final walk = reach(s);
+    final before =
+        s.cleared.isEmpty ? walk : reach(s.copyWith(cleared: const {}));
     // Walkable, but a gate onto it would look covered.
     final busy = {
       ...s.lights,
@@ -48,7 +56,8 @@ abstract final class TownAccess {
     };
     return _gates[s] = _byKey[key] = {
       for (final b in s.builds)
-        if (b.kind.ranch) b.id: _pick(b, walk, busy),
+        if (b.kind.ranch)
+          b.id: _pick(b, before, busy) ?? _pick(b, walk, busy),
     };
   }
 

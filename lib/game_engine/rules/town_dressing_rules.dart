@@ -4,6 +4,7 @@ import '../data/town_layout.dart' show TownLandmark;
 import '../models/game_map.dart';
 import '../models/world_save.dart';
 import 'renown_rules.dart';
+import 'town_rules.dart';
 
 /// What the town shows today: its tier dressing and, if an event is on,
 /// the event dressing (renown_town_growth.md § 5.2 and § 6.4).
@@ -76,21 +77,42 @@ abstract final class TownDressingRules {
   static TownDressing select(TownState t, int day, [RenownConfig? cfg]) =>
       of(RenownRules.townTier(t, cfg).index, eventToday(t, day, cfg));
 
+  /// Map tiles of [t] that event props leave alone: decorations, lights
+  /// and chests.
+  static Set<(int, int)> taken(TownState t) {
+    final (ox, oy) = t.origin;
+    return {
+      for (final (x, y) in [
+        for (final d in t.decor) (d.$2, d.$3),
+        ...t.lights,
+        for (final b in t.builds)
+          if (!b.kind.house) TownRules.chestOf(t, b),
+      ])
+        (x + ox, y + oy),
+    };
+  }
+
   static bool _walk(String ch) =>
       ch == Tile.grass || ch == Tile.floor || ch == Tile.path;
 
   /// Picks the spots inside the town rectangle ([ox], [oy], [w], [h]).
-  /// Props only go on walkable non-path tiles (never on path, so the map
-  /// stays playable: they are decoration, drawn but not solid).
+  /// Props only go on grass outside [avoid] (map tiles). [standing]
+  /// false: without fences, lamps, banners, well and board, which live
+  /// in `TownState.decor` (`TownPropsRules` only asks for their spots).
   static TownDressingLayout layout(GameMap map, TownDressing d,
-      {int ox = 0, int oy = 0, int w = 26, int h = 14}) {
+      {int ox = 0,
+      int oy = 0,
+      int w = 26,
+      int h = 14,
+      bool standing = true,
+      Set<(int, int)> avoid = const {}}) {
     final x1 = (ox + w).clamp(0, map.width), y1 = (oy + h).clamp(0, map.height);
     final x0 = ox.clamp(0, map.width), y0 = oy.clamp(0, map.height);
     String at(int x, int y) =>
         x < 0 || y < 0 || x >= map.width || y >= map.height
             ? Tile.wall
             : map.tileAt(x, y);
-    final used = <(int, int)>{};
+    final used = {...avoid};
     bool free(int x, int y) =>
         x >= x0 && y >= y0 && x < x1 && y < y1 &&
         at(x, y) == Tile.grass && !used.contains((x, y));
@@ -162,7 +184,7 @@ abstract final class TownDressingRules {
     // Lamp posts at both sides of the places' doors: painting paths never
     // moves them. Maps without places: grass next to a path.
     final lamps = <(int, int)>[];
-    if (d.tier.lampPosts > 0) {
+    if (standing && d.tier.lampPosts > 0) {
       final (mx, my) = map.townOrigin;
       final doors = {
         for (final l in map.townMarks ?? const <TownLandmark>[])
@@ -192,7 +214,7 @@ abstract final class TownDressingRules {
         (x >= mid.$1 - 1 && x <= mid.$1 + 2) ||
         (y >= mid.$2 - 1 && y <= mid.$2 + 2);
     final fences = <(int, int)>[];
-    if (d.tier.fences) {
+    if (standing && d.tier.fences) {
       for (var x = x0; x < x1; x++) {
         for (final y in [y0, y1 - 1]) {
           if (wayOut(x, mid.$2 - 2)) continue;
@@ -212,7 +234,7 @@ abstract final class TownDressingRules {
     final banners = <(int, int)>[];
     bool edge(int x, int y) =>
         x == x0 || y == y0 || x == x1 - 1 || y == y1 - 1;
-    if (d.tier.banners > 0) {
+    if (standing && d.tier.banners > 0) {
       for (var y = y0; y < y1 && banners.length < d.tier.banners; y++) {
         for (var x = x0; x < x1 && banners.length < d.tier.banners; x++) {
           if (!edge(x, y) || at(x, y) != Tile.path) continue;
@@ -228,15 +250,15 @@ abstract final class TownDressingRules {
       }
     }
 
-    if (d.tier.banners > 0 && banners.isEmpty) {
+    if (standing && d.tier.banners > 0 && banners.isEmpty) {
       // No path goes out: at both sides of the way south.
       for (final x in [mid.$1 - 1, mid.$1 + 2].take(d.tier.banners)) {
         if (take((x, y1 - 1), 2) case final p?) banners.add(p);
       }
     }
 
-    final well = d.tier.well ? take(mid, 5) : null;
-    final board = d.tier.noticeBoard ? take(mid, 5) : null;
+    final well = standing && d.tier.well ? take(mid, 5) : null;
+    final board = standing && d.tier.noticeBoard ? take(mid, 5) : null;
 
     final ev = d.event;
     final garlands = <((int, int), (int, int))>[];

@@ -884,6 +884,11 @@
     "text": "一盆花。",
     "status": "draft"
   },
+  "ui.town.decor.grown.text": "城镇发展后出现。移除后不会再出现。",
+  "ui.town.decor.town_lamp.name": "城镇路灯",
+  "ui.town.decor.town_banner.name": "旗帜",
+  "ui.town.decor.town_well.name": "水井",
+  "ui.town.decor.town_board.name": "公告板",
   "ui.town.decor.tree.info": "会阻挡通行的树。只能种在草地上。",
   "ui.town.decor.tree.text": "移除后会返还种子。",
   "ui.town.decor.tree_bosque.name": "森林之树",

@@ -149,7 +149,9 @@ abstract final class TownEditLayer {
           }
           return;
         }
-        if (TownState.parseLightId(id) ?? TownState.parseDecorId(id)
+        if (TownState.parseLightId(id) ??
+            TownState.parseDecorId(id) ??
+            TownState.parseTreeId(id)
             case (final x, final y)?) {
           mark(Rect.fromLTWH((x + ox) * ts, (y + oy) * ts, ts, ts));
           return;

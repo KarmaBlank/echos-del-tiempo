@@ -66,7 +66,23 @@ class TownState {
       this.events = const WorldEventsState(),
       this.renown = const RenownState(),
       this.mines = const {},
-      this.openZone = 0});
+      this.openZone = 0,
+      this.dressed = 0,
+      this.cleared = const {}});
+
+  /// Town tier whose pieces were already added to [decor]
+  /// (renown_town_growth.md § 5.2, JSON `td`).
+  final int dressed;
+
+  /// Loose trees the players cleared (cozy_life.md § 3.2, JSON `ct`).
+  final Set<(int, int)> cleared;
+
+  /// Id of the loose tree at ([x], [y]) in the editor.
+  static String treeId((int, int) at) => 'tree@${at.$1},${at.$2}';
+  static (int, int)? parseTreeId(String? id) =>
+      id == null || !id.startsWith('tree@')
+          ? null
+          : parsePlotKey(id.substring(5));
 
   /// Highest zone this world opened (worldgen.md § 6.4): travels and is
   /// saved (`oz`). 0: a world saved before this, not settled yet.
@@ -306,6 +322,8 @@ class TownState {
     RenownState? renown,
     MinesState? mines,
     int? openZone,
+    int? dressed,
+    Set<(int, int)>? cleared,
   }) {
     final next = TownState(
         upgrades: upgrades ?? this.upgrades,
@@ -331,7 +349,9 @@ class TownState {
         events: events ?? this.events,
         renown: renown ?? this.renown,
         mines: mines ?? this.mines,
-        openZone: openZone ?? this.openZone);
+        openZone: openZone ?? this.openZone,
+        dressed: dressed ?? this.dressed,
+        cleared: cleared ?? this.cleared);
     return plots == null
         ? next
         : next.copyWith(builds: next._withPlots(plots));
@@ -386,6 +406,8 @@ class TownState {
         if (!events.isEmpty) 'wev': events.toJson(),
         if (!renown.isEmpty) 'rn': renown.toJson(),
         if (openZone > 0) 'oz': openZone,
+        if (dressed > 0) 'td': dressed,
+        if (cleared.isNotEmpty) 'ct': [for (final c in cleared) [c.$1, c.$2]],
         if (minesToJson(mines) case final mn when mn.isNotEmpty) 'mn': mn,
         if (bonds.isNotEmpty)
           'nat': [
@@ -519,6 +541,15 @@ class TownState {
       openZone: switch (raw['oz']) {
         final num n when n.isFinite => n.round().clamp(0, 10),
         _ => 0,
+      },
+      dressed: switch (raw['td']) {
+        final num n when n.isFinite => n.round().clamp(0, 20),
+        _ => 0,
+      },
+      cleared: {
+        if (raw['ct'] is List)
+          for (final v in raw['ct'] as List)
+            if (v case [final num x, final num y, ...]) (x.round(), y.round()),
       },
       mines: minesFromJson(raw['mn']),
       residents: raw['res'] is List

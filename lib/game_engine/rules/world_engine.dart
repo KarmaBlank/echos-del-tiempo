@@ -1,4 +1,5 @@
 import '../data/biomes_catalog.dart';
+import '../models/game_map.dart' show WorldPoint;
 import '../models/game_mode.dart';
 import '../models/game_session.dart';
 import '../models/player_profile.dart';
@@ -20,6 +21,7 @@ import 'mining_rules.dart';
 import 'shop_interior_rules.dart';
 import 'home_interior_rules.dart';
 import 'town_plan.dart';
+import 'world_rules.dart';
 import 'zone_rules.dart';
 
 export '../models/session_world.dart';
@@ -741,7 +743,64 @@ class _W {
     }
     _pruneInvite();
     _away();
+    _shop();
     return WorldStep(out);
+  }
+
+  /// One fixed shop counter per player of the world, wherever they are
+  /// (player_shop.md § 6): kept until they leave the world.
+  void _shop() {
+    if (!we.split) return;
+    final all = {
+      for (final p in w.allPlayers)
+        if (!p.isCompanion) p.id: p,
+    };
+    final ids = [for (final o in w.town.shopSlots) o?.id];
+    for (var i = 0; i < ids.length; i++) {
+      if (!all.containsKey(ids[i])) ids[i] = null;
+    }
+    for (final id in all.keys) {
+      if (ids.contains(id)) continue;
+      final free = ids.indexOf(null);
+      if (free >= 0) {
+        ids[free] = id;
+      } else if (ids.length < ShopInteriorRules.counterTiles.length) {
+        ids.add(id);
+      }
+    }
+    while (ids.isNotEmpty && ids.last == null) {
+      ids.removeLast();
+    }
+    final slots = [
+      for (final id in ids)
+        if (all[id] case final p?)
+          ShopSlot(p.id, p.name,
+              [for (final l in p.profile.life.stall.listings.take(4)) l.cell])
+        else
+          null,
+    ];
+    final sig = [
+      ...w.rooms.keys,
+      for (final o in slots)
+        o == null ? '' : '${o.id}\u0001${o.name}\u0001${o.cells.join(',')}',
+    ].join('\u0002');
+    if (sig == w.shopSig) return;
+    w.shopSig = sig;
+    for (final k in [...w.rooms.keys]) {
+      final r = w.rooms[k]!.copy()..shopSlots = slots;
+      w.rooms[k] = r;
+      if (!ShopInteriorRules.isShop(r.place)) continue;
+      // Nobody ends up inside a counter that just appeared.
+      final map = engine.mapFor(r);
+      for (final p in r.playerList) {
+        if (!WorldRules.collides(map, p.x, p.y)) continue;
+        final to = WorldRules.safeLanding(map, WorldPoint(p.x, p.y));
+        p
+          ..x = to.x
+          ..y = to.y
+          ..epoch += 1;
+      }
+    }
   }
 
   void _away() {

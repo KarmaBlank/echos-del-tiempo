@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import '../data/construction_catalog.dart';
-import '../data/cozy_catalog.dart' show kFarmDecos;
 import '../data/fishing_catalog.dart';
 import '../data/town_layout.dart';
 import '../data/tuning_catalog.dart';
@@ -257,12 +256,16 @@ abstract final class TownRules {
     return null;
   }
 
-  /// Town trees of [s] under a building, sign, chest or path, or in
+  /// Town trees and other solid decorations of [s] under a building, sign, chest or path, or in
   /// front of a door (cozy_life.md § 3.1).
   static Set<(int, int)> _coveredTrees(TownState s) {
     final trees = {
       for (final d in s.decor)
-        if (kFarmDecos[d.$1]?.treeBiome != null) (d.$2, d.$3),
+        if (TownAccess.solidDecor(d.$1)) (d.$2, d.$3),
+    };
+    final fences = {
+      for (final d in s.decor)
+        if (d.$1 == 'fence') (d.$2, d.$3),
     };
     if (trees.isEmpty) return const {};
     final (ox, oy) = s.origin;
@@ -270,7 +273,7 @@ abstract final class TownRules {
     final doors = TownPlan.doorClearance(s);
     return {
       for (final (x, y) in trees)
-        if (doors.contains((x, y)) ||
+        if (doors.contains((x, y)) && !fences.contains((x, y)) ||
             plan.at(x + ox, y + oy) != Tile.grass ||
             s.builds.any((b) =>
                 b.contains(x, y) ||
@@ -387,6 +390,29 @@ abstract final class TownRules {
     final tile = TownPlan.of(s).at(x + ox, y + oy);
     if (tile != Tile.grass && tile != Tile.path) return 'Ahí no entra';
     return null;
+  }
+
+  /// The loose tree of the town on map tile ([mx], [my]) that can be
+  /// cleared (cozy_life.md § 3.2), in base-town coordinates, or `null`.
+  /// Never one of the border.
+  static (int, int)? looseTreeAt(TownState s, int mx, int my) {
+    final (ox, oy) = s.origin;
+    final at = (mx - ox, my - oy);
+    return TownLayout.trees.contains(at) &&
+            !s.cleared.contains(at) &&
+            TownPlan.of(s).at(mx, my) == Tile.tree
+        ? at
+        : null;
+  }
+
+  /// Clears the loose tree [id], with no seed; `null` if it can't.
+  static TownState? clearTree(TownState s, String? id) {
+    final at = TownState.parseTreeId(id);
+    if (at == null) return null;
+    final (ox, oy) = s.origin;
+    return looseTreeAt(s, at.$1 + ox, at.$2 + oy) == null
+        ? null
+        : s.copyWith(cleared: {...s.cleared, at});
   }
 
   /// Comprar y poner un faro en el tile del mapa ([mx], [my]).

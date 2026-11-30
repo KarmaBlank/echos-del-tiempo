@@ -265,7 +265,7 @@ cuatro botones con su tecla (`TownEditMode`, la elegida en primario):
 |---|---|---|---|
 | CONSTRUIR [1] | 1 | lo de siempre (§ 1.2): abre la ventana; con una pieza elegida la pone; sin pieza, opciones de lo puesto | fantasma verde / rojo |
 | MOVER [2] | 2 | levanta lo que está bajo el mouse (construcción, cartel, lugar, faro, decoración); otro clic lo deja | contorno dorado sobre lo que se levantaría; levantado, el fantasma verde / rojo |
-| BORRAR [3] | 3 | decoraciones, faros y caminos dibujados se borran al toque, sin confirmar; una construcción pide la confirmación chica de siempre (devuelve lo de § 5.3); los lugares no se borran | relleno y borde en el color de peligro (`DsColors.danger`) |
+| BORRAR [3] | 3 | decoraciones (también las del nivel del pueblo), árboles sueltos originales, faros y caminos dibujados se borran al toque, sin confirmar; una construcción pide la confirmación chica de siempre (devuelve lo de § 5.3); los lugares no se borran | relleno y borde en el color de peligro (`DsColors.danger`) |
 | CAMINOS [4] | 4 | pinta caminos (§ 4.6) arrastrando; Shift o el botón derecho borran | el tile del pincel en verde (se puede) o rojo (no, con el motivo en la barra) |
 
 - Cada herramienta tiene su línea de ayuda en la barra (`ui.town.mode.hint_*`)

@@ -277,6 +277,8 @@ class TownPlan {
         for (final b in s.builds)
           '${b.id}:${b.kind.name}:${b.parts.map((p) => p.toJson().join('.')).join('/')}',
         for (final e in s.paths.entries) 'p${e.key.$1}.${e.key.$2}${e.value}',
+        for (final (x, y) in TownLayout.trees)
+          if (s.cleared.contains((x, y))) 'c$x.$y',
       ].join(',');
 
   static TownPlan of(TownState s) {
@@ -319,7 +321,9 @@ class TownPlan {
     final clear = doorClearance(s);
     final lanes = _lanes(s, _rawLandmarks(s));
     for (final (x, y) in TownLayout.trees) {
-      if (clear.contains((x, y))) continue;
+      // Cleared by the players (cozy_life.md § 3.2). Only its tile goes:
+      // whatever is placed by itself still counts every tree.
+      if (s.cleared.contains((x, y)) || clear.contains((x, y))) continue;
       if (lanes.any((l) => l.contains(x, y))) continue;
       t[y + oy][x + ox] = Tile.tree;
     }

@@ -186,7 +186,7 @@ class TownBuildPalette extends StatefulWidget {
             detail: s.t('ui.town.build.${d.id}.info'),
           ),
       // Farm decorations (cozy_life.md § 2): 1×1, cheap, cosmetic.
-      for (final d in kFarmDecos.values)
+      for (final d in kFarmDecos.values.where((d) => !d.town))
         if (d.found && (p == null || !CozyRules.lightFound(p, d.id)))
           TownPiece(
             id: d.id,

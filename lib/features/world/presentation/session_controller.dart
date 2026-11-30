@@ -1426,9 +1426,10 @@ class SessionController extends StateNotifier<SessionView?> {
   String? get nearCounterOwner {
     final s = _s;
     if (s == null || townSpot != TownSpot.stall) return null;
-    final i = ShopInteriorRules.counterNear(local.x, local.y);
-    final owners = ShopInteriorRules.owners(s.players.values);
-    return i == null || i >= owners.length ? null : owners[i];
+    final i = ShopInteriorRules.counterNear(
+        local.x, local.y, ShopInteriorRules.counterCount(s));
+    final owners = ShopInteriorRules.owners(s);
+    return i == null || i >= owners.length ? null : owners[i]?.id;
   }
 
   /// In front of the player's own counter inside the shop (§ 6).
@@ -4539,6 +4540,9 @@ class SessionController extends StateNotifier<SessionView?> {
           e
             ..selected = b.id
             ..step = TownEditStep.confirmDelete;
+        } else if (TownRules.looseTreeAt(town, tx, ty) case final tree?) {
+          // An original loose tree (cozy_life.md § 3.2): no seed.
+          _apply(TownAction(TownOp.remove, target: TownState.treeId(tree)));
         } else if (PathRules.eraseError(town, tx, ty) == null) {
           _apply(TownAction(TownOp.erasePath, x: tx, y: ty));
         }
@@ -4656,6 +4660,10 @@ class SessionController extends StateNotifier<SessionView?> {
       return null;
     }
     final id = _thingAt(t.$1, t.$2);
+    if (id == null && e.mode == TownEditMode.erase) {
+      final tree = TownRules.looseTreeAt(town, t.$1, t.$2);
+      if (tree != null) return TownState.treeId(tree);
+    }
     // Places are never erased (§ 3.3).
     if (e.mode == TownEditMode.erase &&
         id != null &&
@@ -5210,14 +5218,25 @@ class SessionController extends StateNotifier<SessionView?> {
           // another player's to buy from; a free counter does nothing.
           if (nearCounterOwner case final o?) {
             add(at(ActionTargetKind.shop), () {
+              // Buying needs its owner in the shop.
+              if (_s?.players[o] == null) return;
               stallOwner = o == localId ? null : o;
               openPanel(WorldPanel.stall);
             }, () {
               if (o == localId) return (WorldPrompt.stall, null);
+              final here = _s?.players[o];
               return (
                 WorldPrompt.poi,
-                strings.t('ui.world.shop.prompt_buy',
-                    {'name': _s?.players[o]?.name ?? ''})
+                here == null
+                    ? strings.t('ui.world.shop.owner_away', {
+                        'name': _s?.shopSlots
+                                .where((v) => v?.id == o)
+                                .firstOrNull
+                                ?.name ??
+                            ''
+                      })
+                    : strings
+                        .t('ui.world.shop.prompt_buy', {'name': here.name})
               );
             });
           }

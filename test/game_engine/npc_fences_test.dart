@@ -10,7 +10,7 @@ import 'package:echos_del_tiempo/game_engine/rules/map_generator.dart';
 import 'package:echos_del_tiempo/game_engine/rules/renown_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/resident_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/resident_walk_rules.dart';
-import 'package:echos_del_tiempo/game_engine/rules/town_dressing_rules.dart';
+import 'package:echos_del_tiempo/game_engine/rules/town_props_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/town_npc_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/town_plan.dart';
 import 'package:echos_del_tiempo/game_engine/rules/town_rules.dart';
@@ -42,12 +42,12 @@ void main() {
     for (final id in homeless) {
       s = s.withResident(ResidentState(id, invited: true));
     }
-    return s.copyWith(
+    return TownPropsRules.settle(s.copyWith(
         renown: RenownState(
             zones: {for (var i = 0; i < 12; i++) i},
             rifts: 999,
             lore: 999,
-            tourneys: 999));
+            tourneys: 999)));
   }
 
   /// Checks the route of [pos] every 0.1 s: never on a blocked tile, never
@@ -80,18 +80,9 @@ void main() {
   test('lo que se dibuja parado en el piso frena a los habitantes', () {
     final s = grown();
     expect(RenownRules.townTier(s).index, greaterThanOrEqualTo(2));
-    final (ox, oy) = s.origin;
-    final l = TownDressingRules.layout(MapGenerator.town(s),
-        TownDressingRules.select(s, s.sky.day),
-        ox: ox, oy: oy);
-    expect(l.fences, isNotEmpty);
-    expect(l.well, isNotNull);
-    expect(
-        TownNpcRules.solids(s),
-        containsAll([
-          for (final (x, y) in [...l.fences, ...l.lamps, l.well!])
-            (x - ox, y - oy),
-        ]));
+    final at = {for (final d in s.decor) (d.$2, d.$3)};
+    expect(s.decor.map((d) => d.$1), contains('town_well'));
+    expect(TownNpcRules.solids(s), containsAll(at));
   });
 
   test('con y sin casa, de día: toda la ruta sin pisar vallas', () {
@@ -105,7 +96,7 @@ void main() {
 
   test('cambiar de nivel de pueblo cambia por dónde pasan', () {
     final s = grown();
-    final small = s.copyWith(renown: const RenownState());
+    final small = s.copyWith(renown: const RenownState(), decor: const []);
     expect(TownNpcRules.keyOf(small), isNot(TownNpcRules.keyOf(s)));
     expect(TownNpcRules.solids(small).length,
         lessThan(TownNpcRules.solids(s).length));

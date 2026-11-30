@@ -205,6 +205,19 @@ pararrayos hace otra cosa (proteger, no sesgar la calidad).
   un árbol (edificio, cartel, cofre o frente de puerta):
   hay que moverlo o sacarlo primero.
 
+### 3.2 Árboles originales del pueblo (v0.49.60, protocolo 120)
+
+- BORRAR también saca los árboles sueltos que ya venían
+  (`TownLayout.trees`), para todos y al toque. **No dan semilla.** Los
+  del borde no se sacan (`TownRules.looseTreeAt`).
+- Quedan en `TownState.cleared` (JSON `ct`, coordenadas del pueblo base).
+  El anfitrión valida el candado y que el árbol siga ahí
+  (`TownOp.remove` con `tree@x,y`).
+- Nada más se mueve: `cleared` solo cambia los tiles de `TownPlan`. Los
+  lugares y la estación se siguen ubicando con la lista completa, y las
+  entradas de corral se eligen como si los árboles estuvieran (solo si
+  así no hay ninguna, se mira el pueblo sin ellos).
+
 ## 4. Diarios de oficio (DIARIO [J] → pestaña OFICIOS)
 
 Subpestañas solo de los oficios que el jugador tiene (algo hecho):

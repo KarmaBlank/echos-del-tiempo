@@ -302,7 +302,9 @@ import '../../game_engine/serialization/session_json.dart';
 /// 117: the miner limit is per player and mine (mining_smithing.md § 1.7).
 /// 118: the Mundo has no agreed battle order (turn_modes.md § 3.0).
 /// 119: the open zones belong to the world (worldgen.md § 6.4).
-const kProtocolVersion = 119;
+/// 120: shop counters for the whole world (player_shop.md § 6), town
+/// pieces as decorations and cleared loose trees.
+const kProtocolVersion = 120;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en
 /// el snapshot, acciones `runStart` / `runVote` / `runReward` /

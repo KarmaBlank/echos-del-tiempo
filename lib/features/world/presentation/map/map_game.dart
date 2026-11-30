@@ -260,8 +260,7 @@ class MapGame extends Game {
   final lifeLevels = MapLifeLevelLayer();
 
   /// Town tier and event dressing (renown_town_growth.md § 5.2, § 6.4).
-  late final dressing =
-      TownDressingLayer((id) => sprites.lifeIcon(id, ''));
+  final dressing = TownDressingLayer();
   TownDressing? _dressing;
   final _lastBobber = <String, (double, double)>{};
 
@@ -309,6 +308,12 @@ class MapGame extends Game {
       String id, int dx, int dy, double px, double py) {
     final def = kFarmDecos[id];
     if (def == null) return null;
+    if (def.town) {
+      final night = SkyRules.darkness(controller.town.sky) > 0.25;
+      return (c) => TownDressingLayer.drawProp(
+          c, id, px, py, TilePainter.tileHash(dx, dy),
+          night: night);
+    }
     // Town trees (cozy_life.md § 3.1): their biome's vegetation.
     if (def.treeBiome case final biome?) {
       final theme = kBiomeBases[biome]!.theme;
@@ -1321,7 +1326,8 @@ class MapGame extends Game {
         _dressing = TownDressingRules.select(s.town, s.town.sky.day);
         dressing.drawGround(
             c, map, _dressing!, map.townOrigin, reduceMotion ? 0.0 : t / 1000,
-            night: SkyRules.darkness(s.town.sky) > 0.25);
+            night: SkyRules.darkness(s.town.sky) > 0.25,
+            town: s.town);
       }
       // Hand-drawn paths (town_editor.md § 4.6): one autotiled piece per
       // tile and material, over the base path and the tier dressing.
@@ -1331,7 +1337,7 @@ class MapGame extends Game {
       // Shop interior (player_shop.md § 6): room and one counter per player.
       if (ShopInteriorRules.isShop(map.place)) {
         shopRoom.drawRoom(c);
-        shopRoom.drawCounters(c, s.players, controller.strings.t('ui.world.shop.free'),
+        shopRoom.drawCounters(c, s, controller.strings.t('ui.world.shop.free'),
             (txt, x, y, col, size) => _placeText(c, txt, x, y, col, size, 900));
       }
       // Player house interior (player_house.md § 2).
