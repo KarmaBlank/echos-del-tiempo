@@ -166,7 +166,7 @@ class MapSkyLayer {
       };
 
   /// Max snowflakes per frame (the point buffer is allocated once).
-  static const maxFlakes = 140;
+  static const maxFlakes = 240;
   final _flakes = Float32List(maxFlakes * 2);
   static final _snowPaint = Paint()
     ..isAntiAlias = false
@@ -175,24 +175,51 @@ class MapSkyLayer {
     ..strokeCap = StrokeCap.square;
   static final _fogPaint = Paint()..isAntiAlias = false;
 
-  /// Writes up to [n] snowflakes inside [view] (px of the world) into
-  /// [out] as x, y pairs and returns how many. Pure: same [t], same
-  /// flakes; every flake is inside the visible area.
+  /// Size of the repeating patch of falling drops or flakes for a view
+  /// [size] px long. In steps, so it stays the same while the camera
+  /// moves and the weather stays in the world.
+  static double fallPatch(double size) =>
+      ((size + 32) / 64).ceilToDouble() * 64;
+
+  /// Where a drop at [at] px of the world shows along one axis of a view
+  /// that starts at [from]: its first copy from there, every [patch] px.
+  static double inView(double at, double from, double patch) =>
+      from + (at - from) % patch;
+
+  /// How many drops the patch of [view] needs to show about [n] in it.
+  static int _patchCount(Rect view, int n) =>
+      (n *
+              fallPatch(view.width) *
+              fallPatch(view.height) /
+              (view.width * view.height))
+          .round();
+
+  /// Writes the snowflakes inside [view] (px of the world), about [n],
+  /// into [out] as x, y pairs and returns how many. Pure: same [t], same
+  /// flakes. They fall in the world: moving the view never drags them.
   static int snowFlakes(Rect view, double t, int n, Float32List out,
       {bool motion = true}) {
-    final k = math.min(n, out.length ~/ 2);
-    if (k <= 0 || view.width <= 0 || view.height <= 0) return 0;
+    if (n <= 0 || view.width <= 0 || view.height <= 0) return 0;
+    final k = _patchCount(view, n);
+    final max = out.length ~/ 2;
     final speed = motion ? 0.05 : 0.02;
-    final wv = view.width, hv = view.height;
-    for (var i = 0; i < k; i++) {
+    final wv = fallPatch(view.width), hv = fallPatch(view.height);
+    var shown = 0;
+    for (var i = 0; i < k && shown < max; i++) {
       final h = _hash(i, 11);
       final ph = (h >> 6) % 628 / 100;
       final sway = motion ? math.sin(t / 900 + ph) * 6 : 0.0;
-      out[i * 2] = view.left + ((h % 1000) / 1000 * wv + sway + wv) % wv;
-      out[i * 2 + 1] =
-          view.top + ((h >> 10) % 1000 / 1000 * hv + t * speed) % hv;
+      // Each one falls a little faster or slower.
+      final fall = speed * (0.75 + (h >> 18) % 100 / 200);
+      final x = inView((h % 1000) / 1000 * wv + sway, view.left, wv);
+      final y = inView(
+          (h >> 10) % 1000 / 1000 * hv + t * fall, view.top, hv);
+      if (x > view.right || y > view.bottom) continue;
+      out[shown * 2] = x;
+      out[shown * 2 + 1] = y;
+      shown++;
     }
-    return k;
+    return shown;
   }
 
   void _snow(Canvas c, Rect view, double t, double density, bool motion) {
@@ -307,6 +334,25 @@ class MapSkyLayer {
     return k;
   }
 
+  /// The raindrops that show in [view] (px of the world), about [n]. They
+  /// fall in the world along their own slant ([lean] px to the left per
+  /// px down), so moving the view never drags them.
+  static Iterable<(double, double)> rainDrops(
+      Rect view, double t, int n, double speed, double lean) sync* {
+    if (n <= 0 || view.width <= 0 || view.height <= 0) return;
+    final wv = fallPatch(view.width), hv = fallPatch(view.height);
+    final k = _patchCount(view, n);
+    for (var i = 0; i < k; i++) {
+      final h = _hash(i, 7);
+      final fall = t * speed * (0.85 + (h >> 18) % 100 / 333);
+      final x = inView(
+          (h % 1000) / 1000 * wv - fall * lean, view.left - 5, wv);
+      final y =
+          inView((h >> 10) % 1000 / 1000 * hv + fall, view.top - 5, hv);
+      if (x <= view.right + 5 && y <= view.bottom) yield (x, y);
+    }
+  }
+
   void _rain(Canvas c, Rect view, double t, bool storm, double density,
       bool motion) {
     final n = scaledCount(storm ? 150 : 90, density);
@@ -317,13 +363,7 @@ class MapSkyLayer {
       ..strokeWidth = 1;
     final speed = (storm ? 0.42 : 0.3) * (motion ? 1 : 0.4);
     final slant = storm ? 3.0 : 1.5;
-    final wv = view.width + 40, hv = view.height + 20;
-    for (var i = 0; i < n; i++) {
-      final h = _hash(i, 7);
-      final x =
-          view.left + ((h % 1000) / 1000 * wv + t * speed * 0.08) % wv - 20;
-      final y =
-          view.top + ((h >> 10) % 1000 / 1000 * hv + t * speed) % hv - 10;
+    for (final (x, y) in rainDrops(view, t, n, speed, slant / 5)) {
       c.drawLine(Offset(x, y), Offset(x - slant, y + 5), p);
     }
   }

@@ -47,8 +47,14 @@ definitivos; **en y zh-Hans son borradores** (revisar con quien traduce).
 ## 3. Visuales
 
 - Lluvia y nieve: partículas solo del área visible (`snowFlakes(view…)`,
-  `maxFlakes` = 140), buffers `Float32List` reservados una vez,
+  `maxFlakes` = 240), buffers `Float32List` reservados una vez,
   `drawRawPoints`; sin asignaciones por cuadro.
+- **Fijas al mundo (v0.49.56):** las gotas y los copos caen en el mapa,
+  en un parche que se repite (`fallPatch`, más grande que la vista y por
+  escalones de 64 px). Al caminar no se mueven con la cámara: solo entra
+  o sale lo que está en cada borde. Cada uno cae a su velocidad, los
+  copos se mecen y las gotas bajan en la dirección de su inclinación. La
+  niebla, las nubes y las luciérnagas ya eran del mundo.
 - Tormenta: tinte más oscuro (overcast). Niebla: velo (overcast .35).
   Nieve: overcast .25.
 - Solo donde `climateOf(place).showsPrecipitation`.

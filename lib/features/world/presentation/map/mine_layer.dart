@@ -487,18 +487,18 @@ class MineLayer {
   final CartYard yard = CartYard();
   List<YardCart> _yardCarts = const [];
 
-  /// The town cart station (§ 1.8) at [r] (px): its floor, the two
-  /// tracks with their tunnels and the carts. Under the actors. The old
+  /// The town cart station (§ 1.8) at [r] (px): its floor, the U-shaped
+  /// track with its two holes and the carts. Under the actors. The old
   /// 2 × 1 one (a town with no room) only shows parked carts.
   void drawStation(Canvas c, MinesState mines, double now, Rect r) {
     final carts = MineWorkRules.townCarts(mines);
     c.save();
     c.clipRect(r);
-    _rect(c, MinePalette.timberDark, r.left, r.top, r.width, r.height);
-    for (var y = r.top + 1; y < r.bottom - 1; y += 5) {
-      _rect(c, MinePalette.timber, r.left + 1, y, r.width - 2, 4);
-    }
     if (r.height < 2 * ts) {
+      _rect(c, MinePalette.timberDark, r.left, r.top, r.width, r.height);
+      for (var y = r.top + 1; y < r.bottom - 1; y += 5) {
+        _rect(c, MinePalette.timber, r.left + 1, y, r.width - 2, 4);
+      }
       _yardCarts = [
         for (final (i, (place, _)) in carts
             .where((e) => e.$2.phase == CartPhase.town)
@@ -513,26 +513,7 @@ class MineLayer {
     } else {
       _yardCarts =
           yard.update(carts, now, MiningRules.t.d('cartTravelSec'));
-      for (final row in [0, 2]) {
-        final y = r.top + row * ts;
-        for (var x = r.left + 2; x < r.right - 2; x += 5) {
-          _rect(c, MinePalette.timberDark, x, y + 9, 2, 6);
-        }
-        _rect(c, MinePalette.rail, r.left, y + 10, r.width, 1);
-        _rect(c, MinePalette.rail, r.left, y + 13, r.width, 1);
-      }
-      // One short spur per bay, from track to track.
-      for (var i = 0; i < CartYard.bays; i++) {
-        final x = r.left + i * ts;
-        _rect(c, MinePalette.rail, x + 4, r.top + 14, 1, 28);
-        _rect(c, MinePalette.rail, x + 11, r.top + 14, 1, 28);
-        for (var y = r.top + 17; y < r.top + 41; y += 5) {
-          _rect(c, MinePalette.timberDark, x + 3, y, 10, 1);
-        }
-      }
-      // The way down: the floor sinks into the dark, inside the station.
-      _ramp(c, r.left, r.top, 1);
-      _ramp(c, r.right, r.bottom - ts, -1);
+      _yardFloor(c, r);
     }
     for (final k in _yardCarts) {
       final theme = MiningRules.themeOf(MiningRules.parse(k.place)?.$1 ?? '');
@@ -540,29 +521,86 @@ class MineLayer {
           MinePalette.vein(theme));
     }
     if (r.height >= 2 * ts) {
-      // The mouths go over the carts, which come out from behind them.
-      _mouth(c, r.left, r.top, 1);
-      _mouth(c, r.right, r.bottom - ts, -1);
+      _holes(c, r);
     }
     c.restore();
   }
 
-  /// A tunnel floor from the edge [x] inward ([dir] 1 = to the right).
-  void _ramp(Canvas c, double x, double y, int dir) {
-    for (var i = 0; i < 4; i++) {
-      final left = dir > 0 ? x + 3 + i * 3 : x - 6 - i * 3;
-      _rect(c, MinePalette.cartDark.withValues(alpha: 0.85 - i * 0.2), left,
-          y + 1, 3, ts - 1);
+  /// The ground of the 4 × 3 station: gravel, one U-shaped track and the
+  /// wooden platform inside it.
+  void _yardFloor(Canvas c, Rect r) {
+    final x = r.left, y = r.top;
+    _rect(c, MinePalette.rockDark, x, y, r.width, r.height);
+    _rect(c, MinePalette.rock, x + 1, y + 1, r.width - 2, r.height - 2);
+    for (var i = 0; i < 70; i++) {
+      final gx = 2 + (i * 37) % 60, gy = 2 + (i * 23) % 44;
+      _rect(c, i.isEven ? MinePalette.rockDark : MinePalette.rockLight,
+          x + gx, y + gy, 1, 1);
     }
+    // Sleepers, then the two rails of the U.
+    for (var sx = 18.0; sx < 50; sx += 5) {
+      _rect(c, MinePalette.timberDark, x + sx, y + 5, 3, 11);
+      _rect(c, MinePalette.timberDark, x + sx, y + 37, 3, 10);
+    }
+    for (var sy = 17.0; sy < 36; sy += 5) {
+      _rect(c, MinePalette.timberDark, x + 50, y + sy, 12, 3);
+    }
+    void rail(double top, double right, double bottom) {
+      _rect(c, MinePalette.rail, x, y + top, right - 1, 1);
+      _rect(c, MinePalette.rail, x, y + bottom, right - 1, 1);
+      _rect(c, MinePalette.rail, x + right, y + top + 2, 1, bottom - top - 3);
+      _rect(c, MinePalette.rail, x + right - 1, y + top + 1, 1, 1);
+      _rect(c, MinePalette.rail, x + right - 1, y + bottom - 1, 1, 1);
+    }
+
+    rail(7, 60, 45);
+    rail(13, 52, 39);
+    // The platform, with an arrow for each way.
+    _rect(c, MinePalette.timberDark, x + 17, y + 17, 33, 15);
+    for (var py = 18.0; py < 31; py += 4) {
+      _rect(c, MinePalette.timber, x + 18, y + py, 31, 3);
+    }
+    void arrow(double ax, double ay, int dir) {
+      _rect(c, MinePalette.label, x + ax - 4, y + ay, 8, 1);
+      for (var k = 1; k <= 2; k++) {
+        final px = dir > 0 ? ax + 3 - k : ax - 4 + k;
+        _rect(c, MinePalette.label, x + px, y + ay - k, 1, 1);
+        _rect(c, MinePalette.label, x + px, y + ay + k, 1, 1);
+      }
+    }
+
+    arrow(28, 20, 1);
+    arrow(28, 28, -1);
+    // Where the front cart waits to be emptied.
+    for (final my in [16.0, 31.0]) {
+      _rect(c, MinePalette.chestBand, x + 46, y + my, 4, 1);
+      _rect(c, MinePalette.chestBand, x + 62, y + my, 1, 1);
+    }
+    _rect(c, MinePalette.chestBand, x + 47, y + 17, 1, 14);
   }
 
-  /// The stone and timber mouth of a tunnel at the edge [x].
-  void _mouth(Canvas c, double x, double y, int dir) {
-    final left = dir > 0 ? x : x - 4;
-    _rect(c, MinePalette.cartDark, left, y, 4, ts);
-    _rect(c, MinePalette.timber, dir > 0 ? left + 3 : left, y, 1, ts);
-    _rect(c, MinePalette.timber, dir > 0 ? x : x - 7, y, 7, 2);
-    _rect(c, MinePalette.timberDark, dir > 0 ? x : x - 7, y + 2, 7, 1);
+  /// The two holes that go underground, in a rock at the left of the
+  /// station. Over the carts: they fade into the dark.
+  void _holes(Canvas c, Rect r) {
+    final x = r.left, y = r.top;
+    for (final top in [0.0, 30.0]) {
+      _rect(c, MinePalette.mouth, x, y + top + 2, 8, 14);
+      for (var k = 0; k < 4; k++) {
+        _rect(c, MinePalette.mouth.withValues(alpha: 0.85 - k * 0.2),
+            x + 8 + k * 2, y + top + 2, 2, 14);
+      }
+      // Timber frame.
+      _rect(c, MinePalette.timberDark, x, y + top, 17, 3);
+      _rect(c, MinePalette.timber, x, y + top, 17, 2);
+      _rect(c, MinePalette.timberDark, x, y + top + 16, 17, 2);
+      _rect(c, MinePalette.timber, x, y + top + 16, 17, 1);
+    }
+    // The rock between both holes.
+    _rect(c, MinePalette.rockDark, x, y + 18, 16, 12);
+    _rect(c, MinePalette.rockLight, x + 1, y + 18, 14, 10);
+    _rect(c, MinePalette.rockTop, x + 1, y + 18, 13, 2);
+    _rect(c, MinePalette.rock, x + 4, y + 23, 5, 3);
+    _rect(c, MinePalette.rock, x + 11, y + 21, 3, 2);
   }
 
   /// What the station says, over the actors: one line per parked cart,
@@ -581,7 +619,8 @@ class MineLayer {
       if (yard.waiting > 0) waiting(yard.waiting),
     ];
     for (final (i, line) in lines.indexed) {
-      text(line, r.center.dx, r.top - 4 - (lines.length - 1 - i) * 8.0,
+      // Above the name of the place.
+      text(line, r.center.dx, r.top - 18 - (lines.length - 1 - i) * 8.0,
           MinePalette.label, 6);
     }
     _drawParticles(c, (_) => null, text, t);
