@@ -1201,6 +1201,12 @@ class _Op {
       if (s.tutorial case final t?) e.tutorials.applyKit(b.state, t, id);
     }
     s.players[id] = p;
+    // An old world takes what its owner had open, once (worldgen.md
+    // § 6.4). Guests never change it.
+    if (s.town.openZone == 0 && s.run == null && leaderId == null) {
+      s.town = s.town
+          .copyWith(openZone: ZoneRules.worldZone(s.town, p.profile));
+    }
     runClaim(p);
     events.add(PlayerJoinedEvent(id));
     say(leaderId == null
@@ -1407,7 +1413,8 @@ class _Op {
         if (s.mode != SessionMode.lobby ||
             s.vote != null ||
             m == null ||
-            !ZoneRules.canPropose(catalog, p.profile, m.id)) {
+            !ZoneRules.canPropose(
+                catalog, ZoneRules.worldZone(s.town, p.profile), m.id)) {
           return false;
         }
         s.vote = MissionVote(m.id, p.name, {p.id});
@@ -5080,6 +5087,8 @@ class _Op {
         ? null
         : catalog.zone(def.zone);
     final unlocked = <String, int>{};
+    final openBefore =
+        ZoneRules.worldZone(s.town, humans.firstOrNull?.profile);
     if (ok) {
       final firsts = _lootAll(LootSource.mission, null, null,
           chance: dropChance[rank] ?? 0,
@@ -5111,14 +5120,22 @@ class _Op {
       // Desbloqueo de la zona siguiente (worldgen.md § 6.4).
       if (zone != null && zone.index < ZoneRules.maxZone) {
         final next = catalog.zone(zone.index + 1);
+        // The record of each character (§ 6.4.1).
         for (final p in players) {
           if (ZoneRules.unlockedZone(p.profile) != zone.index) continue;
           p.profile = p.profile.copyWith(unlockedZone: zone.index + 1);
-          unlocked[p.id] = zone.index + 1;
-          events.add(ZoneUnlockedEvent(p.id, zone.index + 1));
+        }
+        // The world opens it for everybody.
+        if (openBefore == zone.index) {
+          s.town = s.town.copyWith(openZone: zone.index + 1);
+          for (final p in players) {
+            if (p.isCompanion) continue;
+            unlocked[p.id] = zone.index + 1;
+            events.add(ZoneUnlockedEvent(p.id, zone.index + 1));
+          }
           if (next != null) {
             final soon = next.playable ? '' : ' · Próximamente';
-            say('${p.name} desbloqueó ${next.name} (${next.levelText})$soon');
+            say('Este mundo abrió ${next.name} (${next.levelText})$soon');
           }
         }
       }

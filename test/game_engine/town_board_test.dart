@@ -15,7 +15,7 @@ void main() {
     final e = sessionEngine(zones: true);
     final p = zoneProgression.normalize(PlayerProfile(
         name: 'Ana', classId: 'guerrero', unlockedZone: ZoneRules.maxZone));
-    final list = ZoneRules.zoneList(e.catalog, p);
+    final list = ZoneRules.zoneList(e.catalog, ZoneRules.maxZone);
     final playable = list.where((z) => z.mission != null).toList();
     expect(playable, isNotEmpty);
     for (final z in playable) {
@@ -39,7 +39,7 @@ void main() {
     final e = sessionEngine(zones: true);
     var s = e.create();
     s = e.addPlayer(s, 'p0', newProfile('Ana', 'guerrero'))!.state;
-    final z2 = ZoneRules.zoneList(e.catalog, s.players['p0']!.profile)
+    final z2 = ZoneRules.zoneList(e.catalog, ZoneRules.worldZone(s.town))
         .firstWhere((z) => z.zone.index == 2);
     expect(z2.unlocked, isFalse);
     expect(e.apply(s, 'p0', ProposeMissionAction(z2.mission!.id)), isNull);

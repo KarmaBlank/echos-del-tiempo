@@ -7,6 +7,7 @@ import '../data/zones_catalog.dart';
 import '../models/battle_state.dart';
 import '../models/mission_def.dart';
 import '../models/player_profile.dart';
+import '../models/world_save.dart';
 import '../models/zone_def.dart';
 import 'js_math.dart';
 import 'progression_rules.dart';
@@ -150,33 +151,42 @@ abstract final class ZoneRules {
   static int unlockedZone(PlayerProfile p) =>
       p.unlockedZone.clamp(1, maxZone);
 
-  static bool isUnlocked(PlayerProfile p, int zone) =>
-      zone <= unlockedZone(p);
+  /// The highest zone the world of [t] opened (§ 6.4). [owner]: who it
+  /// falls back to while an old world is not settled.
+  static int worldZone(TownState t, [PlayerProfile? owner]) {
+    final own = t.openZone > 0
+        ? t.openZone
+        : owner == null
+            ? 1
+            : unlockedZone(owner);
+    final won = t.renown.zones.fold(0, math.max);
+    return math.max(own, won + 1).clamp(1, maxZone);
+  }
 
-  /// Lo que valida el host para `ProposeMissionAction`.
-  static bool canPropose(
-      GameCatalog catalog, PlayerProfile p, String missionId) {
+  /// Lo que valida el host para `ProposeMissionAction`. [open]: la zona
+  /// más alta abierta en el mundo ([worldZone]).
+  static bool canPropose(GameCatalog catalog, int open, String missionId) {
     final m = catalog.mission(missionId);
     if (m == null) return false;
     if (m.zone == 0) return true;
     final z = catalog.zone(m.zone);
-    return z != null && z.playable && isUnlocked(p, m.zone);
+    return z != null && z.playable && m.zone <= open;
   }
 
-  /// Las 10 zonas con su estado para [p].
-  static List<ZoneStatus> zoneList(GameCatalog catalog, PlayerProfile p) => [
+  /// Las 10 zonas con su estado en un mundo que abrió hasta [open].
+  static List<ZoneStatus> zoneList(GameCatalog catalog, int open) => [
         for (final z in catalog.zones)
           ZoneStatus(
             zone: z,
             mission: z.missionId == null ? null : catalog.mission(z.missionId!),
-            unlocked: isUnlocked(p, z.index),
-            label: _label(catalog, z, p),
+            unlocked: z.index <= open,
+            label: _label(catalog, z, open),
           ),
       ];
 
-  static String _label(GameCatalog catalog, ZoneDef z, PlayerProfile p) {
+  static String _label(GameCatalog catalog, ZoneDef z, int open) {
     if (!z.playable) return 'Próximamente';
-    if (isUnlocked(p, z.index)) return '';
+    if (z.index <= open) return '';
     final prev = catalog.zone(z.index - 1);
     return prev == null
         ? 'Bloqueada'

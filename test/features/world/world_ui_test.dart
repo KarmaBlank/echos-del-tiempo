@@ -283,8 +283,7 @@ void main() {
 
     testWidgets('zonas: línea de zona y bloqueadas con motivo',
         (tester) async {
-      final zones = ZoneRules.zoneList(
-          _cat, PlayerProfile(name: 'A', classId: 'guerrero'));
+      final zones = ZoneRules.zoneList(_cat, 1);
       String? proposed;
       await pump(
           tester,

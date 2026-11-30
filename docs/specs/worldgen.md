@@ -205,18 +205,45 @@ cuando el id existe.
 - Misiones sin zona (`zone == 0`, solo tests): sin escalado ni XP extra
   (nivel de batalla 0), exactamente como el prototipo.
 
-### 6.4 Desbloqueo por perfil
+### 6.4 Desbloqueo por mundo (v0.49.58, protocolo 119)
+
+**El progreso es del mundo, no del personaje.** Un invitado, aunque sea
+de nivel 1, puede entrar a todo lo que abrió el mundo del anfitrión. Y un
+personaje avanzado no abre nada en un mundo nuevo.
+
+- `TownState.openZone` (JSON `oz`, 1..10): la zona más alta abierta. La
+  guarda el anfitrión con el mundo y viaja a todos con el pueblo. Nunca
+  baja. Un mundo nuevo (`WorldBook.create`) empieza en 1.
+- `ZoneRules.worldZone`: la mayor entre `openZone` y la zona siguiente a
+  la última que el mundo ya venció (`RenownState.zones`).
+- Usan la del mundo: las misiones de zona (proponer y su lista), las
+  entradas a las mazmorras y el viaje a los biomas.
+- Al vencer al jefe de la zona `z` (la última abierta), el mundo abre
+  `z + 1` y el resultado lo dice a **todos** los presentes.
+- **Mundos guardados antes** (sin `oz`): al abrirlos, el anfitrión toma
+  la mayor entre lo que venció el mundo y lo que tenía abierto el
+  **primer personaje** que entra (el suyo). Se hace una vez y se guarda;
+  nadie pierde zonas. Lo de los invitados no cuenta.
+- **Jefe ya vencido:** si alguien lo necesita para un encargo, se hace
+  con la **Ofrenda** en su sala (persistent_dungeons.md § 4). Cualquiera
+  del mundo puede hacerla y la victoria cuenta como siempre.
+- **Siguen siendo del personaje:** las ULT de los jefes que venció
+  (`bossUltDefeated`), los Ecos y sus niveles (`EcoPortalRules`) y su
+  zona máxima en la lista de personajes. Su registro está abajo.
+- Travesía no usa zonas abiertas: no cambia.
+
+#### 6.4.1 Registro del personaje
 
 - `PlayerProfile.unlockedZone` (JSON `zu`, 1..10): la zona más alta que
-  el jugador puede proponer. Perfil nuevo: 1.
+  venció el personaje, más uno. Perfil nuevo: 1. Ya no abre zonas.
 - **Migración** (perfil guardado sin `zu`): `min(5, (nivel − 1) ~/ 5 + 1)`
   (un nivel 8 viejo arranca con las zonas 1–2).
 - Al ganar la misión de la zona `z` (jefe vencido), cada jugador de la
   sala con `unlockedZone == z` pasa a `z + 1` (tope 10):
   `ZoneUnlockedEvent(jugador, z + 1)` y mensaje de sistema. El resultado
   guarda `unlocked` (jugador → zona nueva).
-- `ProposeMissionAction` de una misión de zona se rechaza si quien
-  propone no la tiene desbloqueada o la zona no es jugable. Votar que sí
+- `ProposeMissionAction` de una misión de zona se rechaza si el
+  **mundo** no la abrió o la zona no es jugable. Votar que sí
   no exige desbloqueo (un amigo puede llevar al grupo).
 
 ### 6.5 Mapa del mundo (`MapGenerator.overworld()`)
