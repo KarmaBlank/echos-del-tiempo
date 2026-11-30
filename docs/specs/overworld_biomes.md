@@ -437,6 +437,12 @@ ver roles.md § 9.
   un "!" sobre él y en el registro.
 - Cumplido (construido en la edición, valida el anfitrión): +
   `resRequestRep` (2) de relación y se le pasa el descontento.
+- **Sin repetir (v0.49.53).** Solo pide lo que todavía no está cerca de
+  su casa (`hasRequested`), y cada mejora que no es la casa se pide y
+  paga una sola vez por habitante (`ResidentState.met`, guardado como
+  `mt`): borrarla y volver a construirla no da más relación. Si no le
+  falta nada, no pide. Un pedido ya abierto en una partida vieja se
+  puede cobrar una última vez.
 - Ignorado `resUnhappyDays` (4) días: "descontento", el beneficio baja un
   nivel (nunca debajo de la base). Nunca se va.
 - Subir la casa, en dos lugares con la misma acción y las mismas
