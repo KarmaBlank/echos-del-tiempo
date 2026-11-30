@@ -316,7 +316,8 @@ pedidos y órdenes.
   atrás, otra sesión) el anfitrión limpia `leftAt` en cada tick
   (`settleDepartures`).
 - **En el pueblo sin casa.** Aparece apenas se lo invita: sin casa da
-  vueltas alrededor de la fuente rúnica (de día y de noche) y lleva la
+  paseos cortos alrededor de la fuente rúnica (`ResidentWalkRules.plaza`,
+  hasta 7 tiles, de día y de noche, solo por tiles libres) y lleva la
   marca de pendiente "!" (`QuestTrackRules.mark`) hasta tener casa.
   *Causa del bug de v0.42.5:* `ResidentRules.position` devolvía `null`
   sin casa, y el bioma ya no lo dibujaba por estar invitado: desaparecía
@@ -342,6 +343,14 @@ pedidos y órdenes.
   puerta; de noche entra (no se ve).
   Salidas nocturnas: cualquier habitante con casa puede salir de noche
   (ver § 10.1.1 "Salidas nocturnas").
+- **Vallas y decoración (v0.49.55).** Ningún habitante, con o sin casa,
+  de día o de noche, atraviesa lo que está parado en el piso
+  (`TownNpcRules.solids`): las vallas y árboles puestos, los cercos de
+  los corrales y la decoración del pueblo por renombre y eventos (vallas,
+  postes, estandartes, pozo, tablero y puestos), en el mismo lugar donde
+  se dibuja. Pasa por las puertas de valla y los huecos. Los pescadores
+  tampoco: si una valla corta la orilla, todos usan el tramo con más
+  lugares. El granjero de corral camina siempre dentro de su cerco.
 - **Casa con su oficio.** Al lado de la puerta de una CASA habitada se
   dibuja el prop de su campamento (§ 9.2: canasta, pergaminos, yunque…).
 - Textos nuevos de la edición (`ui.town.edit.house_*`, `hint_house`) y
@@ -360,7 +369,8 @@ pedidos y órdenes.
 - **Adónde va.** Cada motivo (`NightOuting`) apunta a un lugar del
   pueblo (`TownSpot`) o a la HUERTA más cercana a su casa; si el lugar
   no existe en ese pueblo, a la fuente rúnica. Se queda frente a él, yendo
-  y viniendo ±12 px (`ResidentRules.nightTarget`).
+  y viniendo ±12 px (`ResidentRules.nightTarget`), sin salirse de los
+  tiles libres; si el lugar está tapado, en el tile libre más cercano.
 - **Al hablarle** de noche mientras está afuera, dice la frase de su
   motivo (en vez del saludo del día). El agradecimiento por la casa
   recién asignada tiene prioridad.

@@ -1239,13 +1239,14 @@ abstract final class ResidentRules {
     if (!s.resident(npc).invited) return null;
     final h = s.houseOf(npc);
     // Sin casa: da vueltas por la plaza de la fuente, de día y de noche.
-    if (h == null) return _plaza(s, npc, time);
+    if (h == null) return ResidentWalkRules.plaza(s, npc, time);
     // De noche entra a su casa (no se ve), salvo que salga (§ 10.1.1):
     // entonces se queda cerca del lugar de su motivo.
     if (night) {
       final o = nightOuting(s, npc);
       if (o == null) return null;
-      return _nightSpot(s, npc, o, time);
+      return ResidentWalkRules.nightSpot(
+          s, npc, nightTarget(s, npc, o), time);
     }
     return ResidentWalkRules.position(s, npc, h.bounds, time);
   }
@@ -1275,25 +1276,5 @@ abstract final class ResidentRules {
     final l = TownPlan.landmarksOf(s).where((l) => l.spot == spot).firstOrNull ??
         TownPlan.landmarkOf(s, TownSpot.fountain);
     return ((l.x + ox + l.w / 2) * 16.0, (l.y + oy + l.h) * 16.0 + 8);
-  }
-
-  /// De noche, fuera: va y viene despacio frente a su lugar (± 12 px).
-  static (double, double) _nightSpot(
-      TownState s, String npc, NightOuting o, double time) {
-    final (cx, cy) = nightTarget(s, npc, o);
-    final k = (time / 8 + ResidentWalkRules.unit(npc, -3) * 2) % 2;
-    final f = k < 1 ? k : 2 - k;
-    return (cx - 12 + 24 * f, cy);
-  }
-
-  /// Paseo de quien todavía no tiene casa: un círculo alrededor de la
-  /// fuente rúnica (dentro de la plaza, siempre despejada).
-  static (double, double) _plaza(TownState s, String npc, double time) {
-    final f = TownPlan.landmarkOf(s, TownSpot.fountain);
-    final (ox, oy) = s.origin;
-    final cx = (f.x + ox + f.w / 2) * 16.0, cy = (f.y + oy + f.h / 2) * 16.0;
-    final a = time * (0.1 + 0.08 * ResidentWalkRules.unit(npc, -4)) +
-        ResidentWalkRules.unit(npc, -3) * 2 * math.pi;
-    return (cx + 40 * math.cos(a), cy + 40 * math.sin(a));
   }
 }
