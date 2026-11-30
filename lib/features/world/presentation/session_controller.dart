@@ -7198,7 +7198,10 @@ class SessionController extends StateNotifier<SessionView?> {
     if (w == null || cb == null || s == null || isClient || isRun) return;
     final codec = SessionJson(engine.catalog);
     // Con las mazmorras de zona abiertas guardadas (persistent_dungeons.md).
-    final town = _w == null ? s.town : _we.savedTown(_w!);
+    // Its timers, as time left: the room clock restarts on load.
+    final now = _w?.town.time ?? s.time;
+    final town = MiningRules.toSave(
+        BiomeRules.toSave(_w == null ? s.town : _we.savedTown(_w!), now), now);
     _beginSave();
     cb(
         w.id,

@@ -393,6 +393,7 @@
   "ui.world.miners.owner": "Owner: {name}",
   "ui.world.miners.no_owner": "No owner",
   "ui.world.miners.bag": "Bag: {n}/{max}",
+  "ui.world.miners.needs_pick": "To keep working in this mine it needs: {name} (tier {tier})",
   "ui.world.miners.status.working": "Working",
   "ui.world.miners.status.unloading": "Taking its bag to the cart",
   "ui.world.miners.status.cartAway": "Waiting for the cart to come back",

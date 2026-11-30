@@ -567,6 +567,7 @@
   "ui.world.miners.owner": "雇主：{name}",
   "ui.world.miners.no_owner": "无雇主",
   "ui.world.miners.bag": "背包：{n}/{max}",
+  "ui.world.miners.needs_pick": "要继续在此矿洞工作，需要：{name}（{tier}级）",
   "ui.world.miners.status.working": "工作中",
   "ui.world.miners.status.unloading": "正把背包里的矿石运往矿车",
   "ui.world.miners.status.cartAway": "正在等待矿车返回",

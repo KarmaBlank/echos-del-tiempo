@@ -154,7 +154,8 @@ jugable ni es sólida; va sobre pasto, nunca sobre camino.
   pasto junto a las puertas de los lugares, repartidos (pintar caminos no
   los mueve); cercas en el borde (con huecos frente
   a la fuente por los cuatro lados y junto
-  a los caminos); estandartes junto a los caminos que salen o, si
+  a los caminos), con las mismas piezas unidas que las cercas de los
+  jugadores (`CozyRules.decorSprite`, v0.49.53); estandartes junto a los caminos que salen o, si
   no hay, a la salida sur; pozo y tablón
   lo más cerca posible de la fuente; techos sobre cada grupo de tiles de
   casa.

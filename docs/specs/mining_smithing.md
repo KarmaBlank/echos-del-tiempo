@@ -141,6 +141,12 @@ oculto, espera; si ya no queda roca intacta en ese radio, busca en el
 doble, y así hasta todo el nivel (nunca en el marco). (Lore: el futuro
 inmutable "recuerda" la veta.) La roca no se vuelve a cerrar.
 
+**Al guardar (v0.49.53).** El reloj de la sala arranca de 0 al cargar,
+así que el mundo se guarda con los segundos que **faltan**
+(`MiningRules.toSave` / `rebase`; las vagonetas en viaje y lo silvestre,
+`BiomeRules`, igual). Antes cada sesión más corta que `regrowSec` volvía
+a empezar la espera y las vetas no volvían nunca.
+
 ### 1.6 Herramientas, luz e insumos
 
 Barra de herramientas de la mina (`ToolHud`, como ABONO/CEBO; 1–4 o
@@ -206,7 +212,9 @@ qué hace (`MineWorkRules.statuses`, calculado en cada equipo con el estado
 que ya llega a todos): `Trabajando`, `Lleva su bolsa a la vagoneta`,
 `Espera a que vuelva la vagoneta` (si ya está en el pueblo: `Descargá la
 vagoneta en el pueblo para que vuelva`) o `Sin vetas libres para su pico
-en este nivel`.
+en este nivel`. Sin vetas, si un pico mejor le daría trabajo acá o en
+otro nivel de la mina con estación, agrega cuál necesita
+(`MineWorkRules.pickNeeded`).
 
 **Costo.** Los mineros de un nivel comparten los costos de cada baldosa
 (`MineGrid`, por nivel de pico) en cada paso, y la ruta usa cubetas por

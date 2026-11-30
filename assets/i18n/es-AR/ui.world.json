@@ -393,6 +393,7 @@
   "ui.world.miners.owner": "Dueño: {name}",
   "ui.world.miners.no_owner": "Sin dueño",
   "ui.world.miners.bag": "Bolsa: {n}/{max}",
+  "ui.world.miners.needs_pick": "Para seguir en esta mina necesita: {name} (nivel {tier})",
   "ui.world.miners.status.working": "Trabajando",
   "ui.world.miners.status.unloading": "Lleva su bolsa a la vagoneta",
   "ui.world.miners.status.cartAway": "Espera a que vuelva la vagoneta",

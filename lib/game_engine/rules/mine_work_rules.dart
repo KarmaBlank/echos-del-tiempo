@@ -366,6 +366,35 @@ abstract final class MineWorkRules {
     return _status[st] = out;
   }
 
+  static final _veinTiers = Expando<Set<int>>('veinTiers');
+
+  /// The pick tiers the veins left on this level need.
+  static Set<int> veinTiers(MineLevel lvl, MineLevelState st) =>
+      _veinTiers[st] ??= {
+        for (var y = 0; y < lvl.height; y++)
+          for (var x = 0; x < lvl.width; x++)
+            if (MiningRules.tileAt(lvl, st, x, y) case final c
+                when MineTile.veins.contains(c))
+              MiningRules.reqTierOf(c, lvl.level)
+      };
+
+  /// The lowest better pick that would give [m], with no vein left for
+  /// its own at [place], more to mine here or on another level of this
+  /// mine with a station (§ 1.7). `null` if no better pick helps.
+  static int? pickNeeded(
+      MinesState mines, String place, MinerState m, String? worldId) {
+    int? best;
+    for (final e in mines.entries) {
+      if (!e.value.station || !_sameMine(e.key, place)) continue;
+      final lvl = MiningRules.level(e.key, worldId: worldId);
+      if (lvl == null) continue;
+      for (final need in veinTiers(lvl, e.value)) {
+        if (need > m.tier && (best == null || need < best)) best = need;
+      }
+    }
+    return best;
+  }
+
   /// A miner empties its bag within this many tiles of the station.
   static const kMinerDropTiles = 3;
 

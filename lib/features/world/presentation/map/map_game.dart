@@ -259,7 +259,8 @@ class MapGame extends Game {
   final lifeLevels = MapLifeLevelLayer();
 
   /// Town tier and event dressing (renown_town_growth.md § 5.2, § 6.4).
-  final dressing = TownDressingLayer();
+  late final dressing =
+      TownDressingLayer((id) => sprites.lifeIcon(id, ''));
   TownDressing? _dressing;
   final _lastBobber = <String, (double, double)>{};
 
