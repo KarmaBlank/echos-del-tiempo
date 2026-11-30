@@ -488,10 +488,7 @@
     "text": "[E] 建造矿车站（₵{gold}，{n} 锭）",
     "status": "draft"
   },
-  "ui.world.mine.station_short": {
-    "text": "矿车站需要 ₵{gold} 和 {n} 个{ingot}锭",
-    "status": "draft"
-  },
+  "ui.world.mine.station_missing": "建造矿车站还缺：{list}",
   "ui.world.mine.prompt_torch": {
     "text": "[E] 放置火把",
     "status": "draft"

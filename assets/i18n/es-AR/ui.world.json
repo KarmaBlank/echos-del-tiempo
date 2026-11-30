@@ -377,7 +377,7 @@
   "ui.world.mine.prompt_mushroom": "[E] Juntar hongos",
   "ui.world.mine.prompt_oil": "[E] Usar aceite de veta",
   "ui.world.mine.prompt_station": "[E] Armar estación de vagonetas (₵{gold}, {n} lingotes)",
-  "ui.world.mine.station_short": "Para la estación faltan ₵{gold} y {n} lingotes de {ingot}",
+  "ui.world.mine.station_missing": "Para la estación te falta: {list}",
   "ui.world.mine.prompt_torch": "[E] Poner antorcha",
   "ui.world.mine.prompt_collect": "[E] Recoger mineral ({n}/{max})",
   "ui.world.mine.prompt_unload": "[E] Descargar vagoneta: {name}",

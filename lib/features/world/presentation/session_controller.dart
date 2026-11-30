@@ -2305,7 +2305,8 @@ class SessionController extends StateNotifier<SessionView?> {
           addLocalNotice(why == 'tier'
               ? strings.t('ui.world.mine.need_tier',
                   {'n': MiningRules.reqTierOf(c, lvl.level)})
-              : strings.t('ui.world.mine.why.bedrock'));
+              : strings.t('ui.world.mine.why.bedrock'),
+              onScreen: true);
         }
         _lastSwingT = st;
         lastSwingMs = now;
@@ -2381,10 +2382,10 @@ class SessionController extends StateNotifier<SessionView?> {
         return _apply(MineAction(MineOp.use, x: x, y: y));
       case MineTile.lore:
         final n = (lvl.level + lvl.index + lvl.biome.length) % kMineLoreLines;
-        addLocalNotice(strings.t('ui.world.mine.lore.$n'));
+        addLocalNotice(strings.t('ui.world.mine.lore.$n'), onScreen: true);
         return true;
       case MineTile.station when !mineState.station:
-        return _apply(MineAction(MineOp.use, x: x, y: y));
+        return _buildMineStation(x, y);
       case MineTile.station:
         // Built station: what its cart has (§ 1.8); if nothing, the
         // miners panel (§ 1.7).
@@ -2424,6 +2425,9 @@ class SessionController extends StateNotifier<SessionView?> {
         : null;
   }
 
+  /// Last answer to an action shown on screen: its number and text.
+  (int, String)? actionNotice;
+
   /// E at the station spot: builds it, or says what is missing.
   bool _buildMineStation(int x, int y) {
     final p = _s?.players[localId]?.profile;
@@ -2432,11 +2436,17 @@ class SessionController extends StateNotifier<SessionView?> {
     final n = MiningRules.t.i('stationIngots');
     final ing = MiningRules.stationIngot;
     if (p.credits < gold || p.life.ore(ing) < n) {
-      addLocalNotice(strings.t('ui.world.mine.station_short', {
-        'gold': gold,
-        'n': n,
-        'ingot': strings.t('data.materials.smith.$ing.name'),
-      }));
+      // Only what is missing, and how much of it.
+      final have = p.life.ore(ing);
+      addLocalNotice(
+          strings.t('ui.world.mine.station_missing', {
+            'list': [
+              if (p.credits < gold) '₵${gold - p.credits}',
+              if (have < n)
+                '${strings.t('data.materials.smith.$ing.name')} ×${n - have}',
+            ].join(' · '),
+          }),
+          onScreen: true);
       return false;
     }
     return _apply(MineAction(MineOp.use, x: x, y: y));
@@ -5226,7 +5236,8 @@ class SessionController extends StateNotifier<SessionView?> {
         case TownSpot.carts:
           add(at(ActionTargetKind.station), () {
             if (!unloadCart()) {
-              addLocalNotice(strings.t('ui.world.mine.no_cart'));
+              addLocalNotice(strings.t('ui.world.mine.no_cart'),
+                  onScreen: true);
             }
           }, () {
             final c = parkedCart;
@@ -7263,8 +7274,11 @@ class SessionController extends StateNotifier<SessionView?> {
   /// Aviso de sistema **solo de este dispositivo** (no viaja por la red):
   /// lo usan los avisos del plan de build (docs/specs/build_planner.md
   /// § 5). Va al registro y al chat.
-  void addLocalNotice(String text) {
+  /// With [onScreen] it also shows over the tool prompt
+  /// (mining_smithing.md § 1.7), whatever the chat setting is.
+  void addLocalNotice(String text, {bool onScreen = false}) {
     if (!mounted) return;
+    if (onScreen) actionNotice = ((actionNotice?.$1 ?? 0) + 1, text);
     _messages.add(text);
     if (_messages.length > maxMessages) _messages.removeAt(0);
     _addChat(ChatLine.system(text));

@@ -261,9 +261,20 @@ menos del lugar, sin necesidad de mirarlo, el aviso dice
 `[E] Armar estación de vagonetas (₵oro, n lingotes)` (moneda de oro) y E
 la arma aunque se tenga el pico en la mano: las interacciones (estación,
 cofres, hongos, piedras de saber, NPC) le ganan a la herramienta, y
-mantener E después no se convierte en golpes de pico. Sin oro o
-lingotes, un aviso dice qué falta. Los avisos de herramienta nunca se
-cortan con "…": la caja crece y el texto baja de renglón.
+mantener E después no se convierte en golpes de pico. Los avisos de
+herramienta nunca se cortan con "…": la caja crece y el texto baja de
+renglón.
+
+**Avisos siempre a la vista.**
+- El aviso de herramienta (`ToolPrompt`) va centrado abajo y no se achica
+  por el chat ni por la fila del grupo: si los toca, sube arriba de ellos
+  (`_BottomLayout`). Los avisos del medio quedan arriba de él.
+- Sin oro o lingotes, E dice **solo lo que falta** y cuánto (`Para la
+  estación te falta: ₵50 · Lingote de cobre ×4`).
+- Eso, el pico que falta, la roca madre, las piedras de saber y la
+  estación del pueblo sin vagoneta salen también en pantalla, arriba del
+  aviso de herramienta (`ActionNotice`), esté como esté el chat. Dura
+  según DURACIÓN DE LOS AVISOS y Retroceso lo cierra.
 
 - **Pico del minero** (`MinerState.tier`, 0–4, JSON `pt`): solo rompe la
   roca o la veta cuyo nivel pedido (`MiningRules.reqTierOf`: el del

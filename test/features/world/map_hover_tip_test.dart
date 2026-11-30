@@ -1,8 +1,6 @@
 import 'dart:ui';
 
 import 'package:echos_del_tiempo/features/world/presentation/hud/map_hover_tip.dart';
-import 'package:echos_del_tiempo/features/world/presentation/hud/world_hud.dart';
-import 'package:echos_del_tiempo/features/world/presentation/hud/tool_hud.dart';
 import 'package:echos_del_tiempo/features/world/presentation/map/map_labels.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -17,11 +15,6 @@ void main() {
   test('tooltip del mapa: sube cerca de la barra de abajo y no sale', () {
     final p = at(const Offset(950, 700));
     expect(p, const Offset(734, 584));
-  });
-  test('barra de herramienta: márgenes iguales (centrada)', () {
-    final (l, r) = toolSide(1914, 700, 542);
-    expect(l, r);
-    expect(l, (1914 - ToolHud.width) / 2);
   });
   test('etiquetas del mapa no salen por arriba', () {
     final r = placeLabels([const Rect.fromLTWH(0, 0, 50, 10)], [0],

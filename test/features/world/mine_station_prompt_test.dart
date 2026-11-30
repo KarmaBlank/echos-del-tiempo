@@ -3,7 +3,10 @@ import 'package:echos_del_tiempo/features/world/presentation/hud/tool_hud.dart';
 import 'package:echos_del_tiempo/features/world/presentation/session_controller.dart';
 import 'package:echos_del_tiempo/game_engine/data/biomes_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/models/player_profile.dart';
+import 'package:echos_del_tiempo/game_engine/models/profile_store.dart';
 import 'package:echos_del_tiempo/game_engine/rules/mining_rules.dart';
+import 'package:echos_del_tiempo/netcode/contracts/net_session.dart';
+import 'package:echos_del_tiempo/netcode/loopback/loopback_net_session.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -68,6 +71,8 @@ void main() {
     expect(c.mineUse(), isFalse);
     expect(c.mineState.station, isFalse);
     expect(c.lastSwingMs, swing);
+    expect(c.actionNotice!.$2,
+        'Para la estación te falta: ₵${MiningRules.t.i('stationGold')}');
   });
 
   testWidgets('the tool prompt wraps with the gold coin, never truncated',
@@ -84,5 +89,75 @@ void main() {
     }
     final w = tester.widget<DsGoldText>(prompt);
     expect(w.maxLines, isNull);
+  });
+
+  // Another mine, on a deeper level, with the host's three miners above.
+  test('a guest gets the prompt, the notice and the station', () async {
+    final hub = LoopbackHub();
+    final all = <SessionController>[];
+    String? code;
+    for (final (name, gold) in [
+      ('Ana', 100000),
+      ('Beto', 100000),
+      ('Caro', 0),
+    ]) {
+      final p = _profile(credits: gold).copyWith(name: name);
+      final net = LoopbackNetSession(hub);
+      await net.connect(SessionConfig(profile: p, roomCode: code));
+      code ??= net.roomCode;
+      final c = SessionController(
+          engine: sessionEngine(zones: true),
+          store: InMemoryProfileStore(p),
+          clock: const SessionClock(autoStart: false),
+          net: net);
+      all.add(c);
+      await c.start();
+    }
+    final [host, guest, poor] = all;
+    Future<void> tick() async {
+      for (var i = 0; i < 4; i++) {
+        for (final c in all.skip(1)) {
+          c.advance(0.05);
+        }
+        await pumpEventQueue();
+        host.advance(0.05);
+        await pumpEventQueue();
+      }
+    }
+
+    await tick();
+    expect(host.travelPlace(kBosque), isTrue);
+    await tick();
+    expect(host.travelMine(1), isTrue);
+    await tick();
+    final top = host.session!.place!;
+    host.debugTown((t) =>
+        t.copyWith(mines: {top: const MineLevelState(station: true)}));
+    await tick();
+    for (var i = 0; i < 3; i++) {
+      expect(host.hireMiner(), isTrue);
+      await tick();
+    }
+    final below = MiningRules.placeOf(kBosque, 1, 1);
+    expect(host.travelMine(null, down: true), isTrue);
+    await tick();
+    for (final c in [guest, poor]) {
+      expect(c.session!.place, below);
+      final (sx, sy) = c.mineLevel!.station;
+      c.teleport((sx + 0.5) * 16, (sy + 1.5) * 16);
+    }
+    await tick();
+    expect(guest.town.mine(top).miners, hasLength(3));
+    expect(poor.toolPrompt, contains('₵'));
+    expect(poor.mineUse(), isFalse);
+    expect(poor.actionNotice!.$2, contains('₵'));
+    expect(guest.toolPrompt, contains('₵'));
+    guest.mineUse();
+    await tick();
+    expect(host.town.mine(below).station, isTrue);
+    expect(guest.mineState.station, isTrue);
+    for (final c in all.reversed) {
+      c.dispose();
+    }
   });
 }

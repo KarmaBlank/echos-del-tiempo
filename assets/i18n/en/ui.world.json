@@ -377,7 +377,7 @@
   "ui.world.mine.prompt_mushroom": "[E] Pick mushrooms",
   "ui.world.mine.prompt_oil": "[E] Use vein oil",
   "ui.world.mine.prompt_station": "[E] Build cart station (₵{gold}, {n} ingots)",
-  "ui.world.mine.station_short": "The station needs ₵{gold} and {n} {ingot} ingots",
+  "ui.world.mine.station_missing": "Still needed for the station: {list}",
   "ui.world.mine.prompt_torch": "[E] Place torch",
   "ui.world.mine.prompt_collect": "[E] Take the ore ({n}/{max})",
   "ui.world.mine.prompt_unload": "[E] Unload cart: {name}",
