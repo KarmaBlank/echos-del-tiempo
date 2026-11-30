@@ -744,6 +744,13 @@ class BattleEngine {
         (cmd is ItemCommand || cmd is DualCommand || cmd is WaitCommand)) {
       return null;
     }
+    // Haste with nobody to haste gives the turn back: in a duel that
+    // would use up the turn limit before the rival ever plays.
+    if (state.isDuel &&
+        cmd is SkillCommand &&
+        catalog.skills[cmd.skillId]?.kind == SkillKind.haste) {
+      return null;
+    }
     if (cmd is WaitCommand) return _wait(state, playerId);
     if (cmd is EndTurnCommand) {
       // Línea de tiempo: TERMINAR TURNO es Pasar.

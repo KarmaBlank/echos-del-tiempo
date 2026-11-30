@@ -96,6 +96,8 @@ días de inscripción) siguen en `TownEventDef`.
   la llave. Conservás lo ganado en rondas anteriores. Si faltan los dos,
   entran dos NPC. Antes de que te toque, estar ausente no te saca.
 - Si eliminan a todos los humanos, lo que queda se resuelve entre NPC.
+- Las reglas están en `bracket_rules.dart` (clase
+  `Bracket`, Dart puro). Todavía nada las usa.
 - Cada resultado se guarda una sola vez, con el id de su pelea. Un
   mensaje repetido o atrasado no cambia nada.
 
@@ -140,6 +142,9 @@ días de inscripción) siguen en `TownEventDef`.
   mayor porcentaje de vida; después, quien hizo más daño real a la vida
   rival (sin exceso, escudos ni invocaciones); después, la semilla.
 - Si caen los dos en la misma acción, se usan el daño real y la semilla.
+- Prisa (la que acelera a los aliados) no se puede usar: sin aliados
+  devuelve el turno, y repetirla gastaría el límite sin que el rival
+  juegue.
 - Gana quien derrota al **luchador** rival. Sus invocaciones no lo
   mantienen en pelea, y perder una no es perder el duelo.
 
@@ -447,6 +452,34 @@ frena y se consulta al dueño.**
 - **Prueba real (obligatoria):** al menos 3 PC por internet, con un duelo
   entre compañeros, un espectador, una reconexión, el cierre del
   anfitrión y un torneo completo.
+
+### 12.1 Primera medición (30/11/2026)
+
+**No cumple los objetivos y falta una decisión del dueño.** Medida sobre
+la base v0.49.60, con 200 duelos por cada par ordenado de clases. No
+reemplaza la etapa F. Cada luchador prueba una habilidad al azar en la
+mitad de los turnos y en el resto elige `CompanionAi`, así que no juega
+como una persona. Las armas se sortean y las pasivas también, con 0 %,
+8 % o 40 % de los nodos. Sin ascensión ni puntos de atributo repartidos.
+
+| | Objetivo | `dmgMult` 0,6 | 0,45 a 0,15 |
+|---|---|---|---|
+| Tirador (victorias) | 40–60 % | 82–94 % | 78–95 % |
+| Paladín (victorias) | 40–60 % | 0–9 % | 0–28 % |
+| 40 % de pasivas contra ninguna | 65 % máx. | 100 % | 100 % |
+| Turnos por luchador | 6–14 | 3,1–5,1 | 4,2–16,2 |
+| Llegan al límite | < 10 % | 2–6 % | 5–43 % |
+
+- Las filas de clases, turnos y límite usan luchadores con la misma
+  proporción de pasivas. La de 40 % contra ninguna es un caso extremo.
+- Con 40 % de pasivas, en el 17 % de los duelos alguien no llega a jugar.
+- Ningún valor probado de `dmgMult` cumple todos los objetivos. Los
+  límites de § 5.2 comparan cada clase con su propia referencia, así que
+  no emparejan las clases entre sí (velocidad de referencia con un arma
+  sorteada: Tirador 17,2 y Paladín 7,7). La causa exacta no se midió.
+- **Opciones para el dueño:** builds prearmadas e iguales para todos, o
+  atributos comunes para todas las clases y pasivas apagadas. Hay que
+  medir cualquiera de las dos. Los números aprobados no se cambiaron.
 
 ## 13. Fuera de alcance
 

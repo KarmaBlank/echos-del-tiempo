@@ -242,8 +242,64 @@ void main() {
           }
         },
     });
-    // Only Quebrar may be refused: it asks for a Fissured target.
-    expect(refused.toSet().difference(kBaseQuebrarIds), isEmpty);
+    // Quebrar asks for a Fissured target and haste has nobody to haste.
+    expect(
+        refused.where((s) =>
+            !kBaseQuebrarIds.contains(s) &&
+            _catalog.skills[s]!.kind != SkillKind.haste),
+        isEmpty);
+  });
+
+  test('every ultimate does the same from both sides', () {
+    final cast_ = <String>{};
+    BattleState? cast(String ult, String classId, int i, {required bool swap}) {
+      final engine =
+          BattleEngine(stats: statsCalc, random: mulberry32(700 + i));
+      final base = _fighter('f0', classId, seed: i);
+      final b0 = base.build;
+      final a = BattlePartyMember(
+        id: 'f0',
+        name: 'f0',
+        build: PlayerBuild(
+          classId: classId,
+          level: 30,
+          attributes: b0.attributes,
+          equippedWeapon: b0.equippedWeapon,
+          passiveProgress: b0.passiveProgress,
+          ascension: b0.ascension,
+          ultSel: ult,
+        ),
+      );
+      final b = _fighter('f1', classes[(i + 1) % classes.length], seed: i + 5);
+      final s =
+          engine.startDuel(a: swap ? b : a, b: swap ? a : b, seed: i).state;
+      s.byId('f0')!.nextTurn = 0;
+      final ready = engine.nextTurn(s).state;
+      ready.byId('f0')!.ult = 100;
+      final out = engine
+          .command(ready, 'f0', const UltimateCommand(targetId: 'f1'))
+          ?.state;
+      if (out != null) {
+        // A choice that isn't valid falls back to the class one.
+        cast_.add(ultimateOf(ready.byId('f0')!)!.id);
+        expect(out.byId('f1')!.hp,
+            lessThanOrEqualTo(ready.byId('f1')!.hp));
+      }
+      return out;
+    }
+
+    _each({
+      for (final (i, ult) in _catalog.playerUlts.keys.indexed)
+        for (final c in classes)
+          '$ult $c': () {
+            final x = cast(ult, c, i, swap: false);
+            final y = cast(ult, c, i, swap: true);
+            expect(x == null, y == null);
+            if (x == null) return;
+            expect(_view(y!), _view(x));
+          },
+    });
+    expect(cast_, containsAll(_catalog.playerUlts.keys));
   });
 
   test('whole duels around each skill are the same from both sides', () {
