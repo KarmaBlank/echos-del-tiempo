@@ -280,8 +280,8 @@ izquierda y el detalle (cantidad, total, COMPRAR) a la derecha, con alto
 según la pantalla para entrar sin desbordes en 1280×720 y 1920×1080. Lo
 mismo el PUESTO y el PEDIDO del pescador del bioma.
 
-En el pueblo caminan frente a su casa de día (ida y vuelta por la fila de
-abajo, del reloj de la sala) y de noche están adentro. Un "!" encima si
+En el pueblo pasean de día (§ 10.1, del reloj de la sala) y de noche
+están adentro. Un "!" encima si
 tienen pedido u orden. La pantalla sigue con él aunque se aleje.
 
 La relación sube con regalos (el primero de cada día del mundo: +1; se
@@ -330,7 +330,16 @@ pedidos y órdenes.
   `house_thanks.day` de npcs.json (texto del dueño) o
   `house_thanks.night` (**BORRADOR**, a revisar por el
   dueño).
-- **Rutina.** De día camina frente a su casa; de noche entra (no se ve).
+- **Rutina (v0.49.53).** De día pasea por el pueblo
+  (`ResidentWalkRules`): sale de su puerta, va a un lugar a no más de
+  `maxSteps` (22) tiles, se queda un rato y vuelve. Cada uno tiene su
+  propio ciclo (44 a 68 s), momento de salida, pausas y destinos, así que
+  no se mueven a la vez. Solo pisa tiles por donde se llega caminando
+  (`TownAccess.reach`): nunca agua, cercos, árboles, corrales, faros ni
+  cofres. Si la puerta está tapada, sale del tile libre más cercano de
+  su casa; si está encerrada, se queda en la puerta. Todo sale del reloj de la sala y
+  del pueblo: igual en todos y sin red. Al anochecer ya volvió a su
+  puerta; de noche entra (no se ve).
   Salidas nocturnas: cualquier habitante con casa puede salir de noche
   (ver § 10.1.1 "Salidas nocturnas").
 - **Casa con su oficio.** Al lado de la puerta de una CASA habitada se

@@ -21,6 +21,7 @@ import 'biome_route_rules.dart';
 import 'npc_camp_rules.dart';
 import '../models/game_map.dart' show WorldPoint;
 import 'life_tree_rules.dart';
+import 'resident_walk_rules.dart';
 import 'town_plan.dart';
 
 export '../models/resident.dart';
@@ -1231,7 +1232,7 @@ abstract final class ResidentRules {
   // ---------------- en el pueblo ----------------
 
   /// Dónde está [npc] en el mapa (px) en el segundo [time] de la sala: de
-  /// día camina frente a su casa, ida y vuelta; de noche está adentro
+  /// día pasea por el pueblo (`ResidentWalkRules`); de noche está adentro
   /// (`null`). Igual en todos (sale del reloj de la sala).
   static (double, double)? position(TownState s, String npc, double time,
       {required bool night}) {
@@ -1246,15 +1247,7 @@ abstract final class ResidentRules {
       if (o == null) return null;
       return _nightSpot(s, npc, o, time);
     }
-    final (ox, oy) = s.origin;
-    final b = h.bounds;
-    final span = (b.w + 1) * 16.0;
-    final seed = npc.codeUnits.fold<int>(0, (a, c) => a + c) % 7;
-    final k = (time / 6 + seed) % 2;
-    final f = k < 1 ? k : 2 - k;
-    final x = (b.x + ox) * 16.0 - 8 + span * f;
-    final y = (b.bottom + oy) * 16.0 + 8;
-    return (x, y);
+    return ResidentWalkRules.position(s, npc, h.bounds, time);
   }
 
   /// Centro (px) del lugar al que va [o]: el lugar del pueblo, la HUERTA
@@ -1288,8 +1281,7 @@ abstract final class ResidentRules {
   static (double, double) _nightSpot(
       TownState s, String npc, NightOuting o, double time) {
     final (cx, cy) = nightTarget(s, npc, o);
-    final seed = npc.codeUnits.fold<int>(0, (a, c) => a + c) % 7;
-    final k = (time / 8 + seed) % 2;
+    final k = (time / 8 + ResidentWalkRules.unit(npc, -3) * 2) % 2;
     final f = k < 1 ? k : 2 - k;
     return (cx - 12 + 24 * f, cy);
   }
@@ -1300,8 +1292,8 @@ abstract final class ResidentRules {
     final f = TownPlan.landmarkOf(s, TownSpot.fountain);
     final (ox, oy) = s.origin;
     final cx = (f.x + ox + f.w / 2) * 16.0, cy = (f.y + oy + f.h / 2) * 16.0;
-    final seed = npc.codeUnits.fold<int>(0, (a, c) => a + c) % 7;
-    final a = time * 0.15 + seed;
+    final a = time * (0.1 + 0.08 * ResidentWalkRules.unit(npc, -4)) +
+        ResidentWalkRules.unit(npc, -3) * 2 * math.pi;
     return (cx + 40 * math.cos(a), cy + 40 * math.sin(a));
   }
 }
