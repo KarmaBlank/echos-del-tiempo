@@ -221,6 +221,7 @@ extension _FarmingOp on _Op {
     // The notice line is added by every peer in its own language when
     // the event shows up in the town (SessionController).
     final (next, _) = WorldEventRules.onDay(ev, day, kWorldEvents,
+        fought: s.rift,
         ctx: WorldEventContext(
             residents: {
               for (final r in s.town.residents.values)
