@@ -12,6 +12,8 @@ import '../models/world_save.dart';
 import 'animal_rules.dart';
 import 'farming_rules.dart';
 import 'helper_motion.dart';
+import 'life_time_rules.dart';
+import 'weather_rules.dart';
 import 'helper_rules.dart';
 import 'fishing_rules.dart';
 import 'life_tree_rules.dart';
@@ -832,7 +834,8 @@ abstract final class TownRules {
     final (ox, oy) = s.origin;
     final (ax, ay) = b.anchor;
     // Bloqueado (§ 8.6): se queda quieto, sin trabajar.
-    final stuck = HelperRules.blocked(b, i);
+    final stuck = HelperRules.blocked(b, i,
+        season: WeatherRules.season(s.sky.day));
     if (b.kind.ranch) {
       // Ranch helper (animals.md § 6): strolls the yard tile by tile.
       final yard = AnimalRules.pastureTiles(b);
@@ -1015,7 +1018,7 @@ abstract final class TownRules {
       for (final (x, y) in helperArea(b, i)) b.plots[plotKey(x, y)]
     ];
     if (on(HelperTask.plantar) &&
-        b.seedTotal > 0 &&
+        helperSeed(b, season: season) != null &&
         plots.any((p) => p == null || !p.planted)) {
       return HelperTask.plantar;
     }
@@ -1062,7 +1065,7 @@ abstract final class TownRules {
       switch (task) {
         case HelperTask.plantar:
           if (pl != null && pl.planted) continue;
-          final sd = helperSeed(b.copyWith(seeds: seeds));
+          final sd = helperSeed(b.copyWith(seeds: seeds), season: season);
           if (sd == null) break;
           seeds[sd] = seeds[sd]! - 1;
           if (seeds[sd]! <= 0) seeds.remove(sd);
@@ -1161,14 +1164,15 @@ abstract final class TownRules {
     );
   }
 
-  /// La semilla que planta el granjero: [prefer] si queda, si no la que
-  /// más tiene. `null` = no le quedan.
-  static String? helperSeed(TownBuild b, [String? prefer]) {
-    if (prefer != null && (b.seeds[prefer] ?? 0) > 0) return prefer;
+  /// The seed the farmer plants: the one it has most of that grows in
+  /// [season] (`null` = no gate, farming.md § 8.2). `null` = none.
+  static String? helperSeed(TownBuild b, {Season? season}) {
     String? best;
     var n = 0;
     for (final e in b.seeds.entries) {
-      if (e.value > n && kCrops.containsKey(e.key)) {
+      if (e.value > n &&
+          kCrops.containsKey(e.key) &&
+          (season == null || LifeTimeRules.cropInSeason(e.key, season))) {
         best = e.key;
         n = e.value;
       }

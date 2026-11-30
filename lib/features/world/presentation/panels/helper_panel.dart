@@ -10,6 +10,7 @@ import '../../../../game_engine/models/world_save.dart';
 import '../../../../game_engine/rules/farming_rules.dart';
 import '../../../../game_engine/rules/helper_rules.dart';
 import '../../../../game_engine/rules/life_craft_rules.dart';
+import '../../../../game_engine/rules/weather_rules.dart';
 import '../../../../game_engine/rules/town_rules.dart';
 import '../session_controller.dart';
 import '../session_view.dart';
@@ -79,7 +80,8 @@ class _HelperPanelState extends State<HelperPanel> {
         mainAxisSize: MainAxisSize.min,
         children: [
           // Bloqueado (farming.md § 8.6): "!" dorado y los motivos.
-          if (HelperRules.blockers(b, i) case final why when why.isNotEmpty)
+          if (HelperRules.blockers(b, i,
+              season: WeatherRules.season(c.town.sky.day)) case final why when why.isNotEmpty)
             Padding(
               padding: EdgeInsets.only(bottom: DsSpace.xs),
               child: DsToast(why.join(' · '),
@@ -187,7 +189,8 @@ class _HelperPanelState extends State<HelperPanel> {
 
   Widget _tasks(TownBuild b, int i) {
     final mask = b.taskMask(i);
-    final next = TownRules.farmerNext(b, i);
+    final next = TownRules.farmerNext(b, i,
+        season: WeatherRules.season(c.town.sky.day));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,

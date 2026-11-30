@@ -238,7 +238,7 @@ class TownEditOverlay extends StatelessWidget {
                     controller: c, onClose: () => c.setBuildOpen(false)),
               ),
             )
-          else if (e.buildAvailable)
+          else if (e.buildAvailable && window == null)
             Align(
               alignment: Alignment.topLeft,
               child: Padding(
@@ -725,6 +725,7 @@ class TownEditOverlay extends StatelessWidget {
             ],
             searchHint: s.t('ui.town.edit.search_fish'),
             quantities: const [1],
+            gridHeight: 180,
             allowRightToLeft: false,
             leftEmpty: s.t('ui.town.edit.bag_empty'),
             rightEmpty: s.t('ui.town.edit.lake_empty'),

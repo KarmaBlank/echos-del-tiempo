@@ -1,5 +1,6 @@
 import 'package:echos_del_tiempo/game_engine/models/world_save.dart';
 import 'package:echos_del_tiempo/game_engine/rules/farming_rules.dart';
+import 'package:echos_del_tiempo/game_engine/rules/helper_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/town_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -28,6 +29,34 @@ void main() {
     expect(hs, isEmpty);
     expect(out.plots.values.where((p) => p.planted), hasLength(3));
     expect(out.seeds, isEmpty);
+  });
+
+  test('solo planta semillas de la estación; las otras quedan guardadas', () {
+    var b = kBaseFarm.copyWith(
+        helper: 1, seeds: {'rabano_nieve': 9, 'nabo_claro': 2});
+    // Summer: the winter seeds stay even though it has more of them.
+    var (out, _) = TownRules.farmerCycle(b, 0, _harvest, season: Season.summer);
+    expect(out.plots.values.where((p) => p.planted).map((p) => p.seed),
+        ['nabo_claro', 'nabo_claro']);
+    expect(out.seeds, {'rabano_nieve': 9});
+    // Winter: the other way around.
+    (out, _) = TownRules.farmerCycle(b, 0, _harvest, season: Season.winter);
+    expect(out.plots.values.where((p) => p.planted).map((p) => p.seed).toSet(),
+        {'rabano_nieve'});
+    expect(out.seeds['nabo_claro'], 2);
+
+    // Only out-of-season seeds: it keeps doing its other tasks.
+    b = kBaseFarm.copyWith(
+        helper: 1,
+        seeds: {'rabano_nieve': 3},
+        plots: {'0,0': FarmingRules.till(), '2,0': _ripe()});
+    expect(TownRules.farmerNext(b, 0, season: Season.summer),
+        HelperTask.cosechar);
+    b = b.copyWith(plots: {}, tasks: [HelperTask.plantar.bit]);
+    expect(TownRules.farmerNext(b, 0, season: Season.summer), isNull);
+    expect(HelperRules.blockers(b, 0, season: Season.summer),
+        ['Sus semillas no son de esta estación']);
+    expect(HelperRules.blockers(b, 0, season: Season.winter), isEmpty);
   });
 
   test('una sola tarea por vuelta, en orden plantar → regar → cosechar', () {

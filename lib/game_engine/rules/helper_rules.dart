@@ -194,7 +194,8 @@ abstract final class HelperRules {
   /// jugador cambie algo. Vacía = no está bloqueado (trabaja o espera a
   /// que algo crezca o se seque). Igual en host y clientes: sale del
   /// estado del pueblo.
-  static List<String> blockers(TownBuild b, int i) {
+  /// [season]: seeds of other seasons do not count (farming.md § 8.2).
+  static List<String> blockers(TownBuild b, int i, {Season? season}) {
     if (i < 0 || i >= b.helper) return const [];
     final full = TownRules.chestFull(b);
     if (b.kind == BuildKind.lago) {
@@ -209,7 +210,7 @@ abstract final class HelperRules {
     final plots = [
       for (final (x, y) in area) b.plots[plotKey(x, y)]
     ];
-    final seeds = b.seedTotal > 0;
+    final seeds = TownRules.helperSeed(b, season: season) != null;
     final empty = plots.any((p) => p == null || !p.planted);
     // Living weapon plots are the players' to pick (farming.md § 8.2).
     final anyPlanted = plots.any((p) =>
@@ -223,7 +224,11 @@ abstract final class HelperRules {
         (on(HelperTask.plantar) && seeds && (empty || harvest)) || harvest;
     if (can) return const [];
     final out = <String>[];
-    if (on(HelperTask.plantar) && !seeds) out.add('Sin semillas para plantar');
+    if (on(HelperTask.plantar) && !seeds) {
+      out.add(b.seedTotal > 0
+          ? 'Sus semillas no son de esta estación'
+          : 'Sin semillas para plantar');
+    }
     if (on(HelperTask.cosechar) && full && anyPlanted) {
       out.add('El cofre está lleno');
     }
@@ -234,7 +239,8 @@ abstract final class HelperRules {
     return out;
   }
 
-  static bool blocked(TownBuild b, int i) => blockers(b, i).isNotEmpty;
+  static bool blocked(TownBuild b, int i, {Season? season}) =>
+      blockers(b, i, season: season).isNotEmpty;
 
   /// Texto del cofre de [b] para el tooltip del mapa (farming.md § 8.3).
   static String chestText(TownBuild b) => b.chestTotal <= 0

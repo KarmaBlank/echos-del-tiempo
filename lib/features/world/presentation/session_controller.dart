@@ -3761,7 +3761,8 @@ class SessionController extends StateNotifier<SessionView?> {
         ]
       );
     }
-    final next = TownRules.farmerNext(b, i);
+    final next = TownRules.farmerNext(b, i,
+        season: WeatherRules.season(town.sky.day));
     final mask = b.taskMask(i);
     final on = [
       for (final t in HelperTask.values)
