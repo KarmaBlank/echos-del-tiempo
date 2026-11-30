@@ -622,6 +622,21 @@ abstract final class AnimalRules {
           a = a.copyWith(clearReady: true);
         }
       }
+      // What it left on the floor too; what doesn't fit stays there.
+      if (a.drops.isNotEmpty) {
+        final left = <String>[];
+        out = _with(out, a);
+        for (final id in a.drops) {
+          final before = out.chestTotal;
+          final next = addToChest(out, id);
+          if (next.chestTotal > before) {
+            out = next;
+          } else {
+            left.add(id);
+          }
+        }
+        a = a.copyWith(drops: left);
+      }
       out = _with(out, a);
     }
     return out;
@@ -659,7 +674,16 @@ abstract final class AnimalRules {
         life: p.life.copyWith(farm: f.copyWith(rtools: [...f.rtools, tool.id])));
   }
 
-  /// PICAR FARDOS: [n] of the crop [key] become `hayPerCrop` bales each.
+  /// How many of the crop [key] can become hay now: the ones in the bag,
+  /// as far as the hay fits.
+  static int makeHayMax(PlayerProfile p, String key) {
+    final f = p.life.farm;
+    final room = math.max(0, t.i('hayBagMax') - f.hay) ~/
+        math.max(1, t.i('hayPerCrop'));
+    return math.min(f.cropCount(key), room);
+  }
+
+  /// HACER HENO: [n] of the crop [key] become `hayPerCrop` hay each.
   static PlayerProfile? makeHay(PlayerProfile p, String key, int n) {
     final f = p.life.farm;
     if (n <= 0 || f.cropCount(key) < n) return null;

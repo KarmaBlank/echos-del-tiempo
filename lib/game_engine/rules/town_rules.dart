@@ -18,6 +18,7 @@ import 'helper_rules.dart';
 import 'fishing_rules.dart';
 import 'life_tree_rules.dart';
 import 'cart_station_rules.dart';
+import 'mining_rules.dart';
 import 'town_access.dart';
 import 'town_npc_rules.dart';
 import 'town_plan.dart';
@@ -1261,10 +1262,21 @@ abstract final class TownRules {
       // Animal products (animals.md § 6): the bag and a share of the XP.
       var f = p.life.farm;
       var xp = 0;
+      final parts = <String, int>{}, left = <String, int>{};
+      final cap = math.max(1, MiningRules.t.i('stackCap'));
       for (final e in b.chest.entries) {
         final pk = parseAnimalGoodsKey(e.key);
-        if (pk == null) continue;
+        if (pk == null) {
+          // A part: a smithing material. Over its cap it stays here.
+          final take =
+              math.min(e.value, math.max(0, cap - p.life.ore(e.key)));
+          if (take > 0) parts[e.key] = take;
+          if (take < e.value) left[e.key] = e.value - take;
+          continue;
+        }
         f = f.addGoods(e.key, e.value);
+        // Legendary ones give no XP, like picking them up by hand.
+        if (pk.$1.legend) continue;
         xp += (pk.$1.xp *
                 AnimalRules.qualityMult(pk.$2) *
                 e.value *
@@ -1272,6 +1284,15 @@ abstract final class TownRules {
             .round();
       }
       prof = p.copyWith(life: p.life.copyWith(farm: f.copyWith(xp: f.xp + xp)));
+      if (parts.isNotEmpty) {
+        prof = MiningRules.give(prof, parts,
+            source: 'ranch', day: math.max(1, s.sky.day));
+      }
+      if (left.length == b.chest.length &&
+          left.entries.every((e) => b.chest[e.key] == e.value)) {
+        return null;
+      }
+      return (prof, s.withBuild(b.copyWith(chest: left)));
     } else if (b.kind == BuildKind.huerta) {
       var f = p.life.farm;
       var xp = 0;
