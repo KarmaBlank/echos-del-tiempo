@@ -2,7 +2,6 @@ import 'package:echos_del_tiempo/features/world/presentation/panels/player_stall
 import 'package:echos_del_tiempo/game_engine/models/player_profile.dart';
 import 'package:echos_del_tiempo/game_engine/models/player_stall.dart';
 import 'package:echos_del_tiempo/game_engine/rules/cooking_rules.dart';
-import 'package:echos_del_tiempo/game_engine/rules/farming_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/stall_rules.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';

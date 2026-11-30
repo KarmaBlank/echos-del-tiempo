@@ -17,6 +17,7 @@ import 'weather_rules.dart';
 import 'helper_rules.dart';
 import 'fishing_rules.dart';
 import 'life_tree_rules.dart';
+import 'cart_station_rules.dart';
 import 'town_access.dart';
 import 'town_plan.dart';
 
@@ -434,10 +435,20 @@ abstract final class TownRules {
     if (def == null) return (town: null, id: null, error: 'No existe');
     final (ox, oy) = s.origin;
     final x = mx - ox, y = my - oy;
-    final marks = {...s.marks}..remove(id);
-    if ((x, y) != (def.x, def.y)) marks[id] = (x, y);
+    final carts = def.spot == TownSpot.carts;
+    final marks = {...s.marks};
+    if (carts) {
+      // Its own mark: the old one stays (mining_smithing.md § 1.8).
+      marks
+        ..remove(CartStationRules.smallMark)
+        ..[CartStationRules.yardMark] = (x, y);
+    } else {
+      marks.remove(id);
+      if ((x, y) != (def.x, def.y)) marks[id] = (x, y);
+    }
     final next = s.copyWith(marks: marks);
     final err = _invalidLandmarks(next, id) ??
+        (carts ? CartStationRules.covers(next) : null) ??
         TownAccess.cutsOff(s, next, id) ??
         _coversTree(s, next) ??
         TownAccess.closesGate(s, next);

@@ -1216,6 +1216,8 @@ class MapGame extends Game {
     // The mine cart track: rail tiles on the floor, under the actors.
     if (controller.mineLevel case final lvl? when map.lobby) {
       mine.drawTrack(c, MiningRules.track(lvl, controller.mineState));
+    } else if (map.lobby && map.place == null) {
+      mine.drawStation(c, s.town.mines, s.time, _cartStation(map));
     }
     final merchant = map.merchant;
     if (merchant != null) {
@@ -1942,21 +1944,10 @@ class MapGame extends Game {
       final area = controller.mineAreaTiles;
       if (area.isNotEmpty) drawTileTarget(c, area, true);
     } else if (map.lobby && map.place == null) {
-      final (ox, oy) = map.townOrigin;
-      for (final l in TownPlan.landmarksOf(s.town)) {
-        if (l.spot != TownSpot.carts) continue;
-        final rail = TownPlan.of(s.town).cartRail(l, s.town.lights);
-        final top = (l.y + l.h + oy) * ts;
-        mine.drawTown(
-            c,
-            s.town.mines,
-            s.time,
-            Rect.fromLTWH((l.x + ox) * ts, (l.y + oy) * ts, l.w * ts, l.h * ts),
-            rail.isEmpty ? top : (rail.last.$2 + 1) * ts,
-            t,
-            text: mineText,
-            label: controller.cartLabel);
-      }
+      mine.drawStationLabels(c, _cartStation(map), t,
+          text: mineText,
+          label: controller.cartBayLabel,
+          waiting: controller.cartsWaitingLabel);
     }
     if (map.lobby) {
       fishing.drawPops(c, t, (id) => _lastDrawn[id],
@@ -2463,6 +2454,14 @@ class MapGame extends Game {
     'spot:forge',
     'spot:workshop',
   ];
+
+  /// The town cart station in px (mining_smithing.md § 1.8).
+  Rect _cartStation(GameMap map) {
+    final l = TownPlan.landmarkOf(controller.town, TownSpot.carts);
+    final (ox, oy) = map.townOrigin;
+    return Rect.fromLTWH(
+        (l.x + ox) * ts, (l.y + oy) * ts, l.w * ts, l.h * ts);
+  }
 
   void _drawObjectOutline(Canvas c, GameMap map, double t) {
     final g = controller.actionTarget;

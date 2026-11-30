@@ -358,6 +358,8 @@
   "ui.world.forage.seed_bush": "Mata de semillas",
   "ui.world.forage.echo_bloom": "Flor del eco",
   "ui.world.mine.cart_away": "Vagoneta en viaje",
+  "ui.world.mine.cart_bay": "{bay}: {cart}",
+  "ui.world.mine.cart_waiting": "Esperan abajo: {n}",
   "ui.world.mine.cart_fill": "Vagoneta {n}/{max}",
   "ui.world.mine.cart_label": "Mina {n} · nivel {level} · {biome}",
   "ui.world.mine.no_cart": "No hay vagonetas para descargar",

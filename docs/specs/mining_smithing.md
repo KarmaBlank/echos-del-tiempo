@@ -307,21 +307,38 @@ anfitrión; en cooperativo cualquiera descarga.
   que se llene: `[E] Recoger mineral (n/max)`. La vagoneta queda vacía en
   su lugar, sin viaje. Cualquiera puede; lo que los mineros llevan encima
   no se toca. Con la vagoneta vacía o de viaje, E abre MINEROS.
-- **Estación chica junto a la salida**: 2 × 1 tiles en (14, 19) del
-  pueblo base, pegada al oeste del camino de salida sur (el eje de la
-  fuente). Es un lugar fijo tardío (`TownLayout.lateSpots`): reservado
-  con 1 tile de margen para construir, y en un pueblo guardado con algo
-  ahí va al hueco libre más cercano sin romper construcciones
-  (town_editor.md § 3.3).
-- **Riel corto**: `TownPlan.cartRail` da el tramo recto al sur de la
-  estación, a lo sumo `cartRailMax` (2) filas, cortado en la primera
-  fila que no sea pasto pelado (parcelas, construcciones, lagos, casas,
-  árboles, faros, caminos). En el pueblo base es una fila, hasta el
-  borde del mapa. Nunca se dibuja riel fuera de ese tramo.
-- **Animación**: la vagoneta entra desde el borde por el tramo hasta la
-  estación (y sale por ahí); estacionadas, una al lado de la otra sobre
-  la estación, con su rótulo apilado encima. Vista previa:
-  `docs/preview/mining_v2/05_town_cart_station.png`
+- **Estación de 4 × 3 tiles** (protocolo 116), sólida y con dibujo
+  propio (`Tile.cartYard`): fila de arriba, vía de **llegada** con su boca
+  de túnel al oeste; fila del medio, **4 lugares**; fila de abajo, vía de
+  **salida** con su boca al este. Las dos bocas bajan bajo tierra **dentro
+  de la estación**: nunca hay riel fuera de sus 4 × 3.
+- **Lugar en el pueblo** (`CartStationRules`): la posición se guarda en la
+  marca `@cart_yard`, aparte de la vieja `@carts` (que queda solo para
+  saber dónde estaba la estación de 2 × 1). Así ningún otro lugar, cartel,
+  cofre ni árbol cambia de sitio. Sin marca, va al hueco libre más cercano
+  a la estación vieja:
+  - no pisa lugares (1 tile de margen), plaza, salida, construcciones
+    (1 tile), ni, con su margen, carteles, cofres o árboles sueltos;
+  - tampoco faros, decoraciones (cercas, portones, árboles) ni caminos
+    pintados: **no se borra nada**;
+  - el tile del frente se puede alcanzar y todo lo que se alcanzaba a pie
+    se sigue alcanzando, contando las cercas.
+  Al empezar la sesión el anfitrión guarda la posición
+  (`CartStationRules.settle`) y ya no cambia sola. Todas las PC reciben
+  esa marca con el pueblo.
+- **Pueblo sin hueco:** queda la estación chica de 2 × 1 donde estaba
+  (marca `@cart_small`), sin rieles. Se vuelve a intentar en cada sesión,
+  y MOVER la pone ya de 4 × 3.
+- MOVER pide los 4 × 3 libres, también de faros y decoraciones.
+- **Animación** (`CartYard`, solo vista): una vagoneta por vía a la vez.
+  Llegan en orden, entran por la vía de arriba y bajan a un lugar libre,
+  que conservan hasta irse; salen por la de abajo. Con los 4 lugares
+  ocupados, las demás **esperan bajo tierra** y entran cuando se libera
+  uno; el rótulo dice cuántas esperan. E descarga siempre la que llegó
+  primero. Al llegar al pueblo ya están en su lugar, sin animación.
+- Piso, rieles y vagonetas se dibujan debajo de los personajes; los
+  rótulos, encima y uno por línea, con el número de su lugar (1 a 4).
+  Vista previa: `docs/preview/mining_v2/05_town_cart_station.png`
   (`MINING_PREVIEW=1 flutter test test/features/world/town_cart_preview_test.dart`).
 
 ### 1.9 Sensación

@@ -358,6 +358,8 @@
   "ui.world.forage.seed_bush": "Seed bush",
   "ui.world.forage.echo_bloom": "Echo bloom",
   "ui.world.mine.cart_away": "Cart on its way",
+  "ui.world.mine.cart_bay": "{bay}: {cart}",
+  "ui.world.mine.cart_waiting": "Waiting below: {n}",
   "ui.world.mine.cart_fill": "Cart {n}/{max}",
   "ui.world.mine.cart_label": "Mine {n} · level {level} · {biome}",
   "ui.world.mine.no_cart": "No carts to unload",

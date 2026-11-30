@@ -433,6 +433,8 @@
     "text": "矿车运输中",
     "status": "draft"
   },
+  "ui.world.mine.cart_bay": "{bay}：{cart}",
+  "ui.world.mine.cart_waiting": "地下等候：{n}",
   "ui.world.mine.cart_fill": {
     "text": "矿车 {n}/{max}",
     "status": "draft"

@@ -2596,6 +2596,14 @@ class SessionController extends StateNotifier<SessionView?> {
     });
   }
 
+  /// The label of the cart parked in bay [bay] (1–4) of the station.
+  String cartBayLabel(String place, int bay) => strings.t(
+      'ui.world.mine.cart_bay', {'bay': bay, 'cart': cartLabel(place)});
+
+  /// How many carts wait under the station.
+  String cartsWaitingLabel(int n) =>
+      strings.t('ui.world.mine.cart_waiting', {'n': n});
+
   /// Buy, craft or sell mining goods (trader / forge).
   bool buyMine(String id, [int n = 1]) =>
       _apply(MineAction(MineOp.buy, id: id, n: n));
@@ -4537,7 +4545,12 @@ class SessionController extends StateNotifier<SessionView?> {
   TownLandmark? get editLandmark {
     final id = _edit?.selected;
     if (id == null || TownLayout.byId(id) == null) return null;
-    return TownPlan.landmarksOf(town).firstWhere((l) => l.id == id);
+    final l = TownPlan.landmarksOf(town).firstWhere((l) => l.id == id);
+    // Even from its small spot, the cart station moves at full size
+    // (mining_smithing.md § 1.8).
+    return l.spot == TownSpot.carts
+        ? TownLayout.landmark(TownSpot.carts).at(l.x, l.y)
+        : l;
   }
 
   void editStep(TownEditStep step) {

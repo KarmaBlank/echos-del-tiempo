@@ -292,7 +292,11 @@ import '../../game_engine/serialization/session_json.dart';
 /// a normal boss and charge the normal offering.
 /// 115: optional tutorial and its world invite (combat_tutorial.md § 1.1):
 /// `tutInv`, `tutAns`, `tutNo`, `tut.inv` and the state's `tutInv`.
-const kProtocolVersion = 115;
+/// 116: `TownOp.buyAnimal` says which coop / barn (`target`, animals.md
+/// § 4.1); the 4 × 3 cart station (marks `@cart_yard` / `@cart_small`,
+/// mining_smithing.md § 1.8: it changes collisions); residents carry `mt`
+/// (paid requests) and every peer works out their walks; faster miners.
+const kProtocolVersion = 116;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en
 /// el snapshot, acciones `runStart` / `runVote` / `runReward` /

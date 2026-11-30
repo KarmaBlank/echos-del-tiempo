@@ -7,6 +7,7 @@ import '../../../../game_engine/data/mine_catalog.dart';
 import '../../../../game_engine/rules/autotile.dart';
 import '../../../../game_engine/rules/mine_work_rules.dart';
 import '../../../../game_engine/rules/mining_rules.dart';
+import 'cart_yard.dart';
 import 'map_themes.dart';
 import 'tile_target.dart';
 
@@ -482,60 +483,106 @@ class MineLayer {
     if (_parts.length > 400) _parts.removeRange(0, _parts.length - 400);
   }
 
-  /// The town cart station (§ 1.8): a short rail stub from the town
-  /// exit edge ([railEnd], px; `TownPlan.cartRail`) up into the station,
-  /// carts rolling in along it, parked on the station with their mine and
-  /// biome, and rolling back out.
-  void drawTown(Canvas c, MinesState mines, double now, Rect station,
-      double railEnd, double t,
-      {required MineText text,
-      required String Function(String place) label}) {
-    _step(t);
-    final railX = station.center.dx;
-    // Only the stub: the tiles south of the station that TownPlan
-    // found bare, never over plots, builds or trees.
-    for (var y = station.bottom; y < railEnd; y += 4) {
-      _rect(c, MinePalette.rail, railX - 5, y, 1, 3);
-      _rect(c, MinePalette.rail, railX + 4, y, 1, 3);
-      _rect(c, MinePalette.timber, railX - 6, y, 12, 1);
-    }
+  /// Traffic of the town cart station.
+  final CartYard yard = CartYard();
+  List<YardCart> _yardCarts = const [];
+
+  /// The town cart station (§ 1.8) at [r] (px): its floor, the two
+  /// tracks with their tunnels and the carts. Under the actors. The old
+  /// 2 × 1 one (a town with no room) only shows parked carts.
+  void drawStation(Canvas c, MinesState mines, double now, Rect r) {
     final carts = MineWorkRules.townCarts(mines);
-    final arrive = MiningRules.t.d('cartTravelSec');
-    const anim = 4.0;
-    // Carts come in from just past the edge so they roll into view.
-    final from = railEnd + 12;
-    final parkY = station.top + 3;
-    var slot = 0;
-    for (final (place, cart) in carts) {
-      // Parked carts sit side by side on the station, westward.
-      final slotX = station.right - 16.0 * (slot + 1) + 1;
-      double? y;
-      var onRail = true;
-      switch (cart.phase) {
-        case CartPhase.toTown:
-          final left = cart.t + arrive - now;
-          if (left > anim) continue;
-          y = parkY + (from - parkY) * (left / anim).clamp(0.0, 1.0);
-        case CartPhase.town:
-          y = parkY;
-          onRail = false;
-        case CartPhase.back:
-          final k = (now - cart.t) / anim;
-          if (k >= 1) continue;
-          y = parkY + (from - parkY) * k.clamp(0.0, 1.0);
-        case CartPhase.mine:
-          continue;
+    c.save();
+    c.clipRect(r);
+    _rect(c, MinePalette.timberDark, r.left, r.top, r.width, r.height);
+    for (var y = r.top + 1; y < r.bottom - 1; y += 5) {
+      _rect(c, MinePalette.timber, r.left + 1, y, r.width - 2, 4);
+    }
+    if (r.height < 2 * ts) {
+      _yardCarts = [
+        for (final (i, (place, _)) in carts
+            .where((e) => e.$2.phase == CartPhase.town)
+            .take(r.width ~/ ts)
+            .indexed)
+          (place: place, x: i * ts + 1, y: 2, full: true, bay: i),
+      ];
+      yard.waiting = math.max(
+          0,
+          carts.where((e) => e.$2.phase == CartPhase.town).length -
+              _yardCarts.length);
+    } else {
+      _yardCarts =
+          yard.update(carts, now, MiningRules.t.d('cartTravelSec'));
+      for (final row in [0, 2]) {
+        final y = r.top + row * ts;
+        for (var x = r.left + 2; x < r.right - 2; x += 5) {
+          _rect(c, MinePalette.timberDark, x, y + 9, 2, 6);
+        }
+        _rect(c, MinePalette.rail, r.left, y + 10, r.width, 1);
+        _rect(c, MinePalette.rail, r.left, y + 13, r.width, 1);
       }
-      final m = MiningRules.parse(place);
-      final col = MinePalette.vein(MiningRules.themeOf(m?.$1 ?? ''));
-      _cart(c, onRail ? railX - 7 : slotX, y,
-          cart.phase == CartPhase.back ? 0 : 1, col);
-      if (cart.phase == CartPhase.town) {
-        // Stacked above the station, one line per parked cart.
-        text(label(place), station.center.dx, station.top - 4 - slot * 8.0,
-            MinePalette.label, 6);
+      // One short spur per bay, from track to track.
+      for (var i = 0; i < CartYard.bays; i++) {
+        final x = r.left + i * ts;
+        _rect(c, MinePalette.rail, x + 4, r.top + 14, 1, 28);
+        _rect(c, MinePalette.rail, x + 11, r.top + 14, 1, 28);
+        for (var y = r.top + 17; y < r.top + 41; y += 5) {
+          _rect(c, MinePalette.timberDark, x + 3, y, 10, 1);
+        }
       }
-      slot++;
+      // The way down: the floor sinks into the dark, inside the station.
+      _ramp(c, r.left, r.top, 1);
+      _ramp(c, r.right, r.bottom - ts, -1);
+    }
+    for (final k in _yardCarts) {
+      final theme = MiningRules.themeOf(MiningRules.parse(k.place)?.$1 ?? '');
+      _cart(c, r.left + k.x, r.top + k.y, k.full ? 1 : 0,
+          MinePalette.vein(theme));
+    }
+    if (r.height >= 2 * ts) {
+      // The mouths go over the carts, which come out from behind them.
+      _mouth(c, r.left, r.top, 1);
+      _mouth(c, r.right, r.bottom - ts, -1);
+    }
+    c.restore();
+  }
+
+  /// A tunnel floor from the edge [x] inward ([dir] 1 = to the right).
+  void _ramp(Canvas c, double x, double y, int dir) {
+    for (var i = 0; i < 4; i++) {
+      final left = dir > 0 ? x + 3 + i * 3 : x - 6 - i * 3;
+      _rect(c, MinePalette.cartDark.withValues(alpha: 0.85 - i * 0.2), left,
+          y + 1, 3, ts - 1);
+    }
+  }
+
+  /// The stone and timber mouth of a tunnel at the edge [x].
+  void _mouth(Canvas c, double x, double y, int dir) {
+    final left = dir > 0 ? x : x - 4;
+    _rect(c, MinePalette.cartDark, left, y, 4, ts);
+    _rect(c, MinePalette.timber, dir > 0 ? left + 3 : left, y, 1, ts);
+    _rect(c, MinePalette.timber, dir > 0 ? x : x - 7, y, 7, 2);
+    _rect(c, MinePalette.timberDark, dir > 0 ? x : x - 7, y + 2, 7, 1);
+  }
+
+  /// What the station says, over the actors: one line per parked cart,
+  /// by bay, and how many wait underground ([waiting]).
+  void drawStationLabels(Canvas c, Rect r, double t,
+      {required MineText text,
+      required String Function(String place, int bay) label,
+      required String Function(int n) waiting}) {
+    _step(t);
+    final parked = [
+      for (final k in _yardCarts)
+        if (k.bay case final bay? when k.full) (bay, k.place),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    final lines = [
+      for (final (bay, place) in parked) label(place, bay + 1),
+      if (yard.waiting > 0) waiting(yard.waiting),
+    ];
+    for (final (i, line) in lines.indexed) {
+      text(line, r.center.dx, r.top - 4 - (lines.length - 1 - i) * 8.0,
+          MinePalette.label, 6);
     }
     _drawParticles(c, (_) => null, text, t);
   }

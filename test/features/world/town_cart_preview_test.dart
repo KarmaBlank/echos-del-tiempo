@@ -20,25 +20,22 @@ final _on = Platform.environment['MINING_PREVIEW'] != null;
 void main() {
   testWidgets('preview: estación de vagonetas del pueblo', (tester) async {
     const now = 1000.0;
-    final travel = MiningRules.t.d('cartTravelSec');
-    final town = const TownState()
-        .withMine(
-            MiningRules.placeOf(kBosque, 0),
-            const MineLevelState(
-                station: true,
-                cart: MineCart(phase: CartPhase.town, t: now - 30)))
-        .withMine(
-            MiningRules.placeOf(kBosque, 0, 1),
-            MineLevelState(
-                station: true,
-                cart: MineCart(
-                    phase: CartPhase.toTown, t: now - travel + 2)));
+    var town = const TownState();
+    for (var i = 0; i < 6; i++) {
+      town = town.withMine(
+          MiningRules.placeOf(
+              [kBosque, kRuinas, kCavernas, kGrieta, kBosque, kRuinas][i],
+              0,
+              i ~/ 4),
+          MineLevelState(
+              station: true,
+              cart: MineCart(phase: CartPhase.town, t: now - 60 + i)));
+    }
     final map = MapGenerator.townOf(town);
     final st = TownPlan.landmarkOf(town, TownSpot.carts);
-    final rail = TownPlan.of(town).cartRail(st, town.lights);
-    const ts = 16.0, w = 224.0, h = 128.0, scale = 3.0;
+    const ts = 16.0, w = 224.0, h = 144.0, scale = 4.0;
     final view = Rect.fromLTWH(
-        (st.x - 5) * ts, map.height * ts - h, w, h);
+        (st.x - 5) * ts, (st.y - 4) * ts, w, h);
     final rec = ui.PictureRecorder();
     final c = Canvas(rec)
       ..scale(scale)
@@ -58,15 +55,22 @@ void main() {
       tp.paint(c, Offset(x - tp.width / 2, y - tp.height / 2));
     }
 
-    MineLayer().drawTown(
-        c,
-        town.mines,
-        now,
-        Rect.fromLTWH(st.x * ts, st.y * ts, st.w * ts, st.h * ts),
-        (rail.last.$2 + 1) * ts,
-        0,
+    final r = Rect.fromLTWH(st.x * ts, st.y * ts, st.w * ts, st.h * ts);
+    final mine = MineLayer();
+    // Parked; then the first is emptied and leaves while another waits.
+    mine.drawStation(c, town.mines, now, r);
+    final first = MiningRules.placeOf(kBosque, 0);
+    town = town.withMine(
+        first,
+        town.mine(first).copyWith(
+            cart: const MineCart(phase: CartPhase.back, t: now)));
+    for (var k = 1; k <= 12; k++) {
+      mine.drawStation(c, town.mines, now + k * 0.1, r);
+    }
+    mine.drawStationLabels(c, r, 0,
         text: text,
-        label: (p) => 'MINA 1');
+        label: (p, bay) => '$bay: Mina 1',
+        waiting: (n) => 'Esperan abajo: $n');
     final pic = rec.endRecording();
     if (!_on) {
       pic.dispose();

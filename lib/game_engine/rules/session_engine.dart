@@ -111,6 +111,7 @@ import 'tree_rules.dart';
 import 'rumor_rules.dart';
 import 'town_rules.dart';
 import 'biome_rules.dart';
+import 'cart_station_rules.dart';
 import 'map_discovery_rules.dart';
 import 'waystone_rules.dart';
 import 'world_event_rules.dart';
@@ -349,6 +350,9 @@ class SessionEngine {
       // Self-healing farm (farming.md § 8.7): plots no rule can read.
       s.town = GearRules.repairPlots(s.town);
     }
+    // From here on the cart station never moves by itself
+    // (mining_smithing.md § 1.8).
+    s.town = CartStationRules.settle(s.town);
     // A new world picks its sky seed now, so the biome regions (which
     // come from it, biome_regions.md § 1) do not change after the first
     // sky tick.

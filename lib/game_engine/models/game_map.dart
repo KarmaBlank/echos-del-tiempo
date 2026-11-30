@@ -172,6 +172,9 @@ abstract final class Tile {
   /// solid, they glow at night.
   static const glowPlant = 'v';
 
+  /// The town cart station (solid; `MineLayer` draws it on top).
+  static const cartYard = 'N';
+
   /// Tiles de los puntos de interés de v0.6 (todos sólidos).
   static const poiTiles = {
     cracked, secretFloor, shrine, shrineUsed, waystone, waystoneOn, wind,
@@ -187,7 +190,7 @@ abstract final class Tile {
     waystoneOn, wind,
     shortcut, brazier, brazierLit, lantern, lanternLit, forage, forageUsed, house,
     homeDoor,
-    workshop, shop, mineEntrance, ore, oreUsed, glowPlant,
+    workshop, shop, cartYard, mineEntrance, ore, oreUsed, glowPlant,
     ...MineTile.solid,
   };
 
