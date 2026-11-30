@@ -516,62 +516,6 @@ class WorldHud extends StatelessWidget {
                       closeFocusable: false),
                 ),
               ),
-            Positioned(
-              left: _gap,
-              bottom: _gap,
-              width: chatWidth,
-              child: Memo(
-                deps: [
-                  view.chat,
-                  view.messages,
-                  chatFocus,
-                  _localNameOf(s),
-                  view.saving,
-                ],
-                builder: (_) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Registro de loot (`Ana encontró: ...`) encima del chat.
-                    Consumer(
-                      builder: (context, ref, _) =>
-                          LootLog(feed: ref.watch(lootFeedProvider)),
-                    ),
-                    const SizedBox(height: 6),
-                    chatFocus == null
-                        ? _MessageLog(messages: view.messages)
-                        // CHAT: OCULTO / SIEMPRE VISIBLE (v0.8.1).
-                        : Consumer(builder: (context, ref, _) {
-                            final (chat, notices, duration) = ref.watch(
-                                gameSettingsProvider.select((g) =>
-                                    (g.chat, g.chatNotices, g.noticeDuration)));
-                            final me = s.players[view.localId];
-                            return ChatBox(
-                              lines: view.chat,
-                              focusNode: chatFocus!,
-                              onSend: controller.sendChat,
-                              onDone: onChatDone ?? () {},
-                              collapsible: chat == ChatVisibility.hidden,
-                              notices: notices,
-                              // DURACIÓN DE LOS AVISOS (accessibility.md § 9.5).
-                              noticeDuration:
-                                  duration.scale(ChatBox.toastDuration),
-                              dismissSignal: ref.watch(noticeDismissProvider),
-                              localName: me == null
-                                  ? null
-                                  : heroTitle(me.name, me.profile.classId,
-                                      me.profile.ascension.id),
-                            );
-                          }),
-                    // Aviso de guardado bajo el chat (save_indicator.md § 2).
-                    if (view.saving) ...[
-                      const SizedBox(height: 4),
-                      const SaveIndicator(),
-                    ],
-                  ],
-                ),
-              ),
-            ),
             if (_voteBox(s) case final vote?)
               Positioned(
                 top: _gap + 48,
@@ -593,214 +537,279 @@ class WorldHud extends StatelessWidget {
                   ),
                 ),
               ),
-            // Herramienta en la mano y su aviso (solo en el pueblo): barra
-            // centrada en la PANTALLA (v0.25.9): el chat se angosta para no
-            // correrla; solo la columna derecha en pantallas chicas.
-            if (s.players[view.localId] case final me?
-                when controller.activeTool != null)
-              Positioned(
-                left: toolSide(box.maxWidth, _gap * 2 + chatWidth,
-                        _gap * 2 + rightWidth)
-                    .$1,
-                right: toolSide(box.maxWidth, _gap * 2 + chatWidth,
-                        _gap * 2 + rightWidth)
-                    .$2,
-                bottom: _gap,
-                child: Align(
-                  alignment: Alignment.bottomCenter,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: ToolPrompt(
-                        key: ValueKey('hud-tool-prompt-${me.id}'),
-                        controller: controller),
-                  ),
-                ),
-              ),
-            // `#party`: UNA fila fija de cajas del mismo tamaño
-            // (free_movement.md § 4): no salta de alto ni de ancho cuando
-            // alguien cambia de lugar.
-            Positioned(
-              right: _gap,
-              bottom: _gap,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
+            // Chat, tool prompt, party and the notices in the middle: they
+            // never take each other's place (mining_smithing.md § 1.7).
+            Positioned.fill(
+              child: CustomMultiChildLayout(
+                delegate: _BottomLayout(gap: _gap, chatWidth: chatWidth),
                 children: [
-                  // Pociones fuera de batalla (loot.md § 17.5).
-                  if (s.mode != SessionMode.battle)
-                    if (s.players[view.localId] case final me?)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: SizedBox(
-                            key: const ValueKey('hud-quick-slots'),
-                            width: quickW,
-                            child: PotionShortcuts(
-                                controller: controller, player: me)),
+                  LayoutId(
+                    id: _BottomSlot.chat,
+                    child: Memo(
+                      deps: [
+                        view.chat,
+                        view.messages,
+                        chatFocus,
+                        _localNameOf(s),
+                        view.saving,
+                      ],
+                      builder: (_) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Registro de loot (`Ana encontró: ...`) encima del chat.
+                          Consumer(
+                            builder: (context, ref, _) =>
+                                LootLog(feed: ref.watch(lootFeedProvider)),
+                          ),
+                          const SizedBox(height: 6),
+                          chatFocus == null
+                              ? _MessageLog(messages: view.messages)
+                              // CHAT: OCULTO / SIEMPRE VISIBLE (v0.8.1).
+                              : Consumer(builder: (context, ref, _) {
+                                  final (chat, notices, duration) = ref.watch(
+                                      gameSettingsProvider.select((g) =>
+                                          (g.chat, g.chatNotices, g.noticeDuration)));
+                                  final me = s.players[view.localId];
+                                  return ChatBox(
+                                    lines: view.chat,
+                                    focusNode: chatFocus!,
+                                    onSend: controller.sendChat,
+                                    onDone: onChatDone ?? () {},
+                                    collapsible: chat == ChatVisibility.hidden,
+                                    notices: notices,
+                                    // DURACIÓN DE LOS AVISOS (accessibility.md § 9.5).
+                                    noticeDuration:
+                                        duration.scale(ChatBox.toastDuration),
+                                    dismissSignal: ref.watch(noticeDismissProvider),
+                                    localName: me == null
+                                        ? null
+                                        : heroTitle(me.name, me.profile.classId,
+                                            me.profile.ascension.id),
+                                  );
+                                }),
+                          // Aviso de guardado bajo el chat (save_indicator.md § 2).
+                          if (view.saving) ...[
+                            const SizedBox(height: 4),
+                            const SaveIndicator(),
+                          ],
+                        ],
                       ),
-                  SizedBox(
-                    key: const ValueKey('hud-party-boxes'),
-                    width: partyWidth,
-                    height: cardH == null
-                        ? null
-                        : cardH * (partyWidth / natural).clamp(0.0, 1.0),
+                    ),
+                  ),
+                  // `#party`: UNA fila fija de cajas del mismo tamaño
+                  // (free_movement.md § 4): no salta de alto ni de ancho cuando
+                  // alguien cambia de lugar.
+                  LayoutId(
+                    id: _BottomSlot.side,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Pociones fuera de batalla (loot.md § 17.5).
+                        if (s.mode != SessionMode.battle)
+                          if (s.players[view.localId] case final me?)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: SizedBox(
+                                  key: const ValueKey('hud-quick-slots'),
+                                  width: quickW,
+                                  child: PotionShortcuts(
+                                      controller: controller, player: me)),
+                            ),
+                        SizedBox(
+                          key: const ValueKey('hud-party-boxes'),
+                          width: partyWidth,
+                          height: cardH == null
+                              ? null
+                              : cardH * (partyWidth / natural).clamp(0.0, 1.0),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.bottomRight,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                for (final c in [
+                                  // Los que están en otro lugar: misma caja,
+                                  // atenuada, con dónde y UNIRSE (§ 2.5).
+                                  for (final a in s.away)
+                                    _AwayBox(
+                                        key: ValueKey('hud-away-${a.id}'),
+                                        player: a,
+                                        width: boxW,
+                                        height: cardH,
+                                        onJoin: controller.canJoinPlayer(a)
+                                            ? () => controller.joinPlayer(a)
+                                            : null,
+                                        blocked: controller.joinPlayerBlock(a)),
+                                  // Cada caja se arma solo si cambió lo que muestra.
+                                  for (final p in players)
+                                    Memo(
+                                      key: ValueKey('hud-party-memo-${p.id}'),
+                                      deps: [_boxKey(p, expanded), boxW],
+                                      builder: (_) => Consumer(
+                                        builder: (context, ref, _) => _Toggle(
+                                          key: ValueKey('hud-party-${p.id}'),
+                                          expanded: expanded,
+                                          onTap: () => togglePartyBoxes(ref),
+                                          child: SizedBox(
+                                            height: cardH,
+                                            child: expanded
+                                                ? _PlayerBox(
+                                                    player: p,
+                                                    local: p.id == view.localId,
+                                                    progression:
+                                                        controller.engine.progression,
+                                                  )
+                                                : CompactPlayerBox(
+                                                    player: p,
+                                                    local: p.id == view.localId,
+                                                    progression:
+                                                        controller.engine.progression,
+                                                    width: boxW,
+                                                  ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ])
+                                  Padding(
+                                      padding: const EdgeInsets.only(left: 6),
+                                      child: c),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  // What the held tool does and the answer to the last action.
+                  LayoutId(
+                    id: _BottomSlot.tool,
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      alignment: Alignment.bottomRight,
-                      child: Row(
+                      child: Column(
                         mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          for (final c in [
-                            // Los que están en otro lugar: misma caja,
-                            // atenuada, con dónde y UNIRSE (§ 2.5).
-                            for (final a in s.away)
-                              _AwayBox(
-                                  key: ValueKey('hud-away-${a.id}'),
-                                  player: a,
-                                  width: boxW,
-                                  height: cardH,
-                                  onJoin: controller.canJoinPlayer(a)
-                                      ? () => controller.joinPlayer(a)
-                                      : null,
-                                  blocked: controller.joinPlayerBlock(a)),
-                            // Cada caja se arma solo si cambió lo que muestra.
-                            for (final p in players)
-                              Memo(
-                                key: ValueKey('hud-party-memo-${p.id}'),
-                                deps: [_boxKey(p, expanded), boxW],
-                                builder: (_) => Consumer(
-                                  builder: (context, ref, _) => _Toggle(
-                                    key: ValueKey('hud-party-${p.id}'),
-                                    expanded: expanded,
-                                    onTap: () => togglePartyBoxes(ref),
-                                    child: SizedBox(
-                                      height: cardH,
-                                      child: expanded
-                                          ? _PlayerBox(
-                                              player: p,
-                                              local: p.id == view.localId,
-                                              progression:
-                                                  controller.engine.progression,
-                                            )
-                                          : CompactPlayerBox(
-                                              player: p,
-                                              local: p.id == view.localId,
-                                              progression:
-                                                  controller.engine.progression,
-                                              width: boxW,
-                                            ),
-                                    ),
-                                  ),
-                                ),
+                          Consumer(
+                            builder: (context, ref, _) => ActionNotice(
+                              notice: controller.actionNotice,
+                              duration: ref
+                                  .watch(gameSettingsProvider
+                                      .select((g) => g.noticeDuration))
+                                  .scale(ActionNotice.shown),
+                              dismissSignal: ref.watch(noticeDismissProvider),
+                            ),
+                          ),
+                          if (s.players[view.localId] case final me?
+                              when controller.activeTool != null)
+                            ToolPrompt(
+                                key: ValueKey('hud-tool-prompt-${me.id}'),
+                                controller: controller),
+                        ],
+                      ),
+                    ),
+                  ),
+                  LayoutId(
+                    id: _BottomSlot.middle,
+                    child: Center(
+                      heightFactor: 1,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Avances del plan de build (build_planner.md § 5).
+                          Memo(
+                            deps: const [],
+                            builder: (_) => Consumer(
+                              builder: (context, ref, _) =>
+                                  BuildToasts(feed: ref.watch(buildFeedProvider)),
+                            ),
+                          ),
+                          Memo(
+                            deps: const [],
+                            builder: (_) => Consumer(
+                              builder: (context, ref, _) =>
+                                  LootToasts(feed: ref.watch(lootFeedProvider)),
+                            ),
+                          ),
+                          // Aviso al subir de nivel con puntos de árbol sin usar.
+                          Memo(
+                            deps: [
+                              _unusedKey(_unused(s)),
+                              s.players[view.localId]?.profile.treeLevel,
+                              s.players[view.localId]?.profile.ascension.earned,
+                              s.mode == SessionMode.levelUp || view.panel != null,
+                            ],
+                            builder: (_) => Consumer(
+                              builder: (context, ref, _) => UnusedPointsToast(
+                                points: _unused(s),
+                                treeLevel:
+                                    s.players[view.localId]?.profile.treeLevel ?? 0,
+                                ascensionEarned: s.players[view.localId]?.profile
+                                        .ascension.earned ??
+                                    0,
+                                blocked: s.mode == SessionMode.levelUp ||
+                                    view.panel != null,
+                                reduceMotion: ref.watch(gameSettingsProvider
+                                    .select((g) => g.reduceMotion)),
+                                duration: ref
+                                    .watch(gameSettingsProvider
+                                        .select((g) => g.noticeDuration))
+                                    .scale(UnusedPointsToast.shown),
+                                dismissSignal: ref.watch(noticeDismissProvider),
                               ),
-                          ])
+                            ),
+                          ),
+                          for (final line in _banners(context, s))
                             Padding(
-                                padding: const EdgeInsets.only(left: 6),
-                                child: c),
+                              padding: const EdgeInsets.only(top: 8),
+                              child: DsToast(retroText(line),
+                                  key: const ValueKey('hud-banner'),
+                                  kind: DsToastKind.reward),
+                            ),
+                          // `[E] ...`: caja `#000a` y texto dorado (sello violeta).
+                          // Pesca y huerta: el aviso va en el HUD de herramienta.
+                          // Ayudante con la barra de herramienta abierta: ya lo
+                          // dice la barra (no repetirlo).
+                          if (view.prompt == WorldPrompt.fishing ||
+                              view.prompt == WorldPrompt.farm ||
+                              (view.prompt == WorldPrompt.helper &&
+                                  controller.toolPrompt != null))
+                            const SizedBox.shrink()
+                          else if (view.prompt == WorldPrompt.spent
+                              ? _pickPrompt(context, s)
+                              : null
+                              case final text?)
+                            _pickLabel(text)
+                          else if ((view.promptText ??
+                                  switch (view.prompt) {
+                                    final p? => context.t(p.key),
+                                    null => null,
+                                  })
+                              case final label?)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: _CanvasLabel(label,
+                                  key: const ValueKey('hud-prompt'),
+                                  fontSize: label.startsWith('[E')
+                                      ? RetroType.title
+                                      : RetroType.small,
+                                  color: view.prompt == WorldPrompt.seal
+                                      ? ProtoColors.violet
+                                      : view.prompt == WorldPrompt.spent
+                                          ? ProtoColors.dim
+                                          : label.startsWith('[E')
+                                              ? ProtoColors.gold
+                                              : ProtoColors.sky),
+                            )
+                          else if (_pickPrompt(context, s) case final text?)
+                            _pickLabel(text),
                         ],
                       ),
                     ),
                   ),
                 ],
-              ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 200,
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Avances del plan de build (build_planner.md § 5).
-                    Memo(
-                      deps: const [],
-                      builder: (_) => Consumer(
-                        builder: (context, ref, _) =>
-                            BuildToasts(feed: ref.watch(buildFeedProvider)),
-                      ),
-                    ),
-                    Memo(
-                      deps: const [],
-                      builder: (_) => Consumer(
-                        builder: (context, ref, _) =>
-                            LootToasts(feed: ref.watch(lootFeedProvider)),
-                      ),
-                    ),
-                    // Aviso al subir de nivel con puntos de árbol sin usar.
-                    Memo(
-                      deps: [
-                        _unusedKey(_unused(s)),
-                        s.players[view.localId]?.profile.treeLevel,
-                        s.players[view.localId]?.profile.ascension.earned,
-                        s.mode == SessionMode.levelUp || view.panel != null,
-                      ],
-                      builder: (_) => Consumer(
-                        builder: (context, ref, _) => UnusedPointsToast(
-                          points: _unused(s),
-                          treeLevel:
-                              s.players[view.localId]?.profile.treeLevel ?? 0,
-                          ascensionEarned: s.players[view.localId]?.profile
-                                  .ascension.earned ??
-                              0,
-                          blocked: s.mode == SessionMode.levelUp ||
-                              view.panel != null,
-                          reduceMotion: ref.watch(gameSettingsProvider
-                              .select((g) => g.reduceMotion)),
-                          duration: ref
-                              .watch(gameSettingsProvider
-                                  .select((g) => g.noticeDuration))
-                              .scale(UnusedPointsToast.shown),
-                          dismissSignal: ref.watch(noticeDismissProvider),
-                        ),
-                      ),
-                    ),
-                    for (final line in _banners(context, s))
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: DsToast(retroText(line),
-                            key: const ValueKey('hud-banner'),
-                            kind: DsToastKind.reward),
-                      ),
-                    // `[E] ...`: caja `#000a` y texto dorado (sello violeta).
-                    // Pesca y huerta: el aviso va en el HUD de herramienta.
-                    // Ayudante con la barra de herramienta abierta: ya lo
-                    // dice la barra (no repetirlo).
-                    if (view.prompt == WorldPrompt.fishing ||
-                        view.prompt == WorldPrompt.farm ||
-                        (view.prompt == WorldPrompt.helper &&
-                            controller.toolPrompt != null))
-                      const SizedBox.shrink()
-                    else if (view.prompt == WorldPrompt.spent
-                        ? _pickPrompt(context, s)
-                        : null
-                        case final text?)
-                      _pickLabel(text)
-                    else if ((view.promptText ??
-                            switch (view.prompt) {
-                              final p? => context.t(p.key),
-                              null => null,
-                            })
-                        case final label?)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: _CanvasLabel(label,
-                            key: const ValueKey('hud-prompt'),
-                            fontSize: label.startsWith('[E')
-                                ? RetroType.title
-                                : RetroType.small,
-                            color: view.prompt == WorldPrompt.seal
-                                ? ProtoColors.violet
-                                : view.prompt == WorldPrompt.spent
-                                    ? ProtoColors.dim
-                                    : label.startsWith('[E')
-                                        ? ProtoColors.gold
-                                        : ProtoColors.sky),
-                      )
-                    else if (_pickPrompt(context, s) case final text?)
-                      _pickLabel(text),
-                  ],
-                ),
               ),
             ),
             if (s.mode == SessionMode.levelUp) _LevelUpBanner(session: s),
@@ -994,6 +1003,59 @@ String? turnTimerNote(SessionView view) {
   if (s.mode != SessionMode.lobby && s.mode != SessionMode.prep) return null;
   final host = view.roomCode != null ? ' (anfitrión)' : '';
   return 'Turnos: ${s.turnTimer.label}$host';
+}
+
+enum _BottomSlot { chat, side, tool, middle }
+
+/// Bottom of the HUD (mining_smithing.md § 1.7): chat on the left, party
+/// on the right and the tool prompt centred, never shrunk by them: where
+/// it would touch one it goes above it. The middle notices stay above.
+class _BottomLayout extends MultiChildLayoutDelegate {
+  _BottomLayout({required this.gap, required this.chatWidth});
+
+  final double gap, chatWidth;
+
+  /// Lowest place of the middle notices, from the bottom.
+  static const middleBottom = 200.0;
+
+  @override
+  void performLayout(Size size) {
+    final floor = size.height - gap;
+    final chat = layoutChild(
+        _BottomSlot.chat,
+        BoxConstraints(
+            minWidth: chatWidth, maxWidth: chatWidth, maxHeight: size.height));
+    final chatRect = Offset(gap, floor - chat.height) & chat;
+    positionChild(_BottomSlot.chat, chatRect.topLeft);
+    final side = layoutChild(_BottomSlot.side, BoxConstraints.loose(size));
+    final sideRect =
+        Offset(size.width - gap - side.width, floor - side.height) & side;
+    positionChild(_BottomSlot.side, sideRect.topLeft);
+    final tool = layoutChild(_BottomSlot.tool,
+        BoxConstraints.loose(Size(size.width - gap * 2, size.height)));
+    final x = (size.width - tool.width) / 2;
+    var bottom = floor;
+    for (final r in [chatRect, sideRect]) {
+      if (!r.isEmpty && r.left < x + tool.width + gap && x - gap < r.right) {
+        bottom = math.min(bottom, r.top - gap / 2);
+      }
+    }
+    final top = math.max(0.0, bottom - tool.height);
+    positionChild(_BottomSlot.tool, Offset(x, top));
+    final middle = layoutChild(
+        _BottomSlot.middle,
+        BoxConstraints(
+            minWidth: size.width,
+            maxWidth: size.width,
+            maxHeight: size.height));
+    var end = size.height - middleBottom;
+    if (!tool.isEmpty) end = math.min(end, top - gap / 2);
+    positionChild(_BottomSlot.middle, Offset(0, end - middle.height));
+  }
+
+  @override
+  bool shouldRelayout(_BottomLayout old) =>
+      old.gap != gap || old.chatWidth != chatWidth;
 }
 
 enum _TopSlot { left, bar, room, minimap, objectives }
@@ -1967,16 +2029,6 @@ class _LevelUpBanner extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Márgenes (izq, der) de la barra de herramienta: centrada en la
-/// pantalla de ancho [w]. Solo si la columna de la derecha ([minR]) no
-/// deja lugar se corre lo justo; el chat ([minL]) ya se angosta para no
-/// empujarla (v0.25.9).
-(double, double) toolSide(double w, double minL, double minR) {
-  final c = (w - ToolHud.width) / 2;
-  if (c >= minL && c >= minR) return (c, c);
-  return (minL, minR);
 }
 
 /// Caja de un jugador que está en otro lugar (free_movement.md § 4):

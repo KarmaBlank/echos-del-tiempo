@@ -278,6 +278,9 @@ manejadas para que no muevan el foco entre botones.
     completado, jefe vencido, ascensión, opcional cumplida…), empieza
     con `Misión opcional` (fallida) o termina en `¡Voten!` (propuestas).
     El resto (compras, mejoras, loot, sellos) solo queda en el registro.
+  - Los mensajes y los avisos nunca se cortan con "…": bajan de
+    renglón. El registro mide hasta 40 % del alto de la pantalla y
+    muestra siempre lo último (lo anterior, con la rueda).
   - Con **SIEMPRE VISIBLE** se ve como antes de v0.8.1 (5 líneas +
     campo) y no hay píldora ni avisos.
 - **Desvío / pendiente**: en batalla y en el resultado el chat no se

@@ -7,6 +7,7 @@ import '../../../../game_engine/models/attributes.dart';
 import '../../../../game_engine/models/loot.dart';
 import '../../../../game_engine/models/player_profile.dart';
 import '../../../../game_engine/rules/progression_rules.dart';
+import '../../../inventory/domain/item_names.dart';
 import '../../../inventory/domain/item_text.dart';
 import '../../../inventory/presentation/item_grid.dart';
 import '../../../inventory/presentation/item_hover_tip.dart';
@@ -19,12 +20,15 @@ import '../world_strings.dart';
 /// que se muestra es `ui.world.lost_loot.notice`.
 const kLostLootNotice = 'Se borra al empezar la próxima misión.';
 
-/// The INVENTARIO cell content of a mission drop (item, Eco or stack).
-CellContent dropCellContent(LootDrop d) => d.item != null
+/// The INVENTARIO cell content of a mission drop (item, Eco or stack);
+/// `null` for goods, which have no cell of their own.
+CellContent? dropCellContent(LootDrop d) => d.item != null
     ? CellContent.item(d.item!)
     : d.eco != null
         ? CellContent.eco(d.eco!)
-        : CellContent.stack(d.stack!, d.count);
+        : d.stack != null
+            ? CellContent.stack(d.stack!, d.count)
+            : null;
 
 /// Panel LOOT PERDIDO de la torrecita del pueblo: lo que quedó en el piso
 /// al volver de la misión, compartido por toda la sala. Grilla de
@@ -46,7 +50,7 @@ class _LostLootPanelState extends State<LostLootPanel> {
   /// Id del [GroundLoot] elegido.
   int? _sel;
 
-  static CellContent _content(LootDrop d) => dropCellContent(d);
+  static CellContent? _content(LootDrop d) => dropCellContent(d);
 
   String _markup(ProgressionRules rules, LootDrop d, PlayerProfile? viewer,
       PlayerAttributes attrs) {
@@ -59,6 +63,7 @@ class _LostLootPanelState extends State<LostLootPanel> {
           atlas: widget.controller.engine.atlasOf(widget.view.session),
           players: widget.view.session.players.length);
     }
+    if (d.isGoods) return protoEsc(localGoodsName(d));
     return stackTooltipMarkup(d.stack!, d.count);
   }
 

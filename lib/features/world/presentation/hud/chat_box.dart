@@ -232,16 +232,25 @@ class _ChatBoxState extends State<ChatBox> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (final l in last)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: ProtoText(
-                _markup(l),
-                style: lineStyle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+          // Never truncated; a tall log shows its newest lines.
+          ConstrainedBox(
+            constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.4),
+            child: SingleChildScrollView(
+              key: const ValueKey('chat-log'),
+              reverse: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final l in last)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: ProtoText(_markup(l), style: lineStyle),
+                    ),
+                ],
               ),
             ),
+          ),
           // Sin alto fijo: el campo crece con el tamaño del texto.
           TextField(
             key: const ValueKey('chat-input'),
@@ -286,13 +295,10 @@ class _ChatBoxState extends State<ChatBox> {
             Padding(
               key: ValueKey('chat-toast-$i'),
               padding: const EdgeInsets.only(bottom: 4),
-              // Aviso del sistema (design_system.md § 6), una línea.
+              // Aviso del sistema (design_system.md § 6), entero.
               child: DsToast(
                 '',
-                content: ProtoText(_markup(t.line),
-                    style: lineStyle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis),
+                content: ProtoText(_markup(t.line), style: lineStyle),
                 closeKey: ValueKey('chat-toast-close-$i'),
                 closeFocusable: false,
                 onClose: t.timer == null ? () => _dismiss(t) : null,

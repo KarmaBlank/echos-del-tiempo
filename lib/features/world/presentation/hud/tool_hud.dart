@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/design/design.dart';
@@ -39,6 +41,80 @@ class ToolPrompt extends StatelessWidget {
               textAlign: TextAlign.center,
               style: DsText.subtitle(DsColors.reward)),
         ),
+      ),
+    );
+  }
+}
+
+/// Answer to the local player's last action
+/// ([SessionController.actionNotice]), on screen whatever the chat
+/// setting is (mining_smithing.md § 1.7).
+class ActionNotice extends StatefulWidget {
+  const ActionNotice(
+      {super.key, required this.notice, this.duration, this.dismissSignal});
+
+  /// Its number and text: a new number shows it again.
+  final (int, String)? notice;
+
+  /// How long it stays (`null` = until closed).
+  final Duration? duration;
+  final Listenable? dismissSignal;
+
+  static const shown = Duration(seconds: 4);
+
+  @override
+  State<ActionNotice> createState() => _ActionNoticeState();
+}
+
+class _ActionNoticeState extends State<ActionNotice> {
+  Timer? _timer;
+  bool _open = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.dismissSignal?.addListener(_close);
+  }
+
+  @override
+  void didUpdateWidget(ActionNotice old) {
+    super.didUpdateWidget(old);
+    if (old.dismissSignal != widget.dismissSignal) {
+      old.dismissSignal?.removeListener(_close);
+      widget.dismissSignal?.addListener(_close);
+    }
+    if (old.notice == widget.notice) return;
+    _timer?.cancel();
+    _open = widget.notice != null;
+    final d = widget.duration;
+    if (_open && d != null) _timer = Timer(d, _close);
+  }
+
+  void _close() {
+    _timer?.cancel();
+    if (mounted && _open) setState(() => _open = false);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    widget.dismissSignal?.removeListener(_close);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = widget.notice;
+    if (!_open || n == null) return const SizedBox.shrink();
+    return Padding(
+      padding: EdgeInsets.only(bottom: DsSpace.xs),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: ToolHud.width),
+        child: DsToast(n.$2,
+            key: const ValueKey('hud-action-notice'),
+            closeKey: const ValueKey('hud-action-notice-close'),
+            closeFocusable: false,
+            onClose: widget.duration == null ? _close : null),
       ),
     );
   }

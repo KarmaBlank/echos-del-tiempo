@@ -201,15 +201,21 @@ En la estación del nivel (`Z`, se arma por `stationGold` + `stationIngots`
 lingotes de cobre) se contratan mineros (`minerCost`; G contrata,
 Shift+G despide; usan `HelperStat` del sistema de ayudantes).
 
-**Límite por jugador (protocolo 110).** Cada jugador tiene hasta
-`minerMax` (3) mineros **en todo el mundo**, sumando todas las minas,
-contrate en la estación del nivel que contrate. El dueño es el nombre del
+**Límite por jugador y mina (protocolo 117).** Cada jugador tiene hasta
+`minerMax` (3) mineros **en cada mina**, sumando todos sus niveles; los de
+otras minas no cuentan. Ningún minero cambia de mina. El dueño es el nombre del
 perfil (`MinerState.owner`, JSON `o`), como en § 1.11. El límite sigue
 contando a los mineros de quien no está conectado. Cada uno despide solo
-a los suyos (primero los de este nivel, después los de esta mina, después
-los demás); cualquiera puede mejorar un pico. Los mineros de partidas
+a los suyos **de esta mina** (primero los de este nivel); cualquiera puede mejorar un pico. Los mineros de partidas
 viejas no tienen dueño: siguen trabajando, no cuentan para nadie y
 cualquiera los despide desde su mina.
+
+**Contratar en cada nivel (protocolo 117).** El minero viene con el pico
+que pide ese nivel (`MineWorkRules.hireCost`). Cuesta lo mismo que
+contratarlo con el pico inicial y comprarle cada mejora: `minerCost` más
+la suma de `upgradeCost` hasta ese pico. Sin el oro o los lingotes no se
+contrata, y G dice en pantalla solo lo que falta (también si ya tenés el
+máximo). Los demás bajan solo si su pico alcanza.
 
 **Id fijo.** `MinerState.id` (JSON `id`, > 0, único en el mundo) lo pone
 el anfitrión al contratar, y a los viejos en su primer paso. `upgrade`
@@ -261,9 +267,20 @@ menos del lugar, sin necesidad de mirarlo, el aviso dice
 `[E] Armar estación de vagonetas (₵oro, n lingotes)` (moneda de oro) y E
 la arma aunque se tenga el pico en la mano: las interacciones (estación,
 cofres, hongos, piedras de saber, NPC) le ganan a la herramienta, y
-mantener E después no se convierte en golpes de pico. Sin oro o
-lingotes, un aviso dice qué falta. Los avisos de herramienta nunca se
-cortan con "…": la caja crece y el texto baja de renglón.
+mantener E después no se convierte en golpes de pico. Los avisos de
+herramienta nunca se cortan con "…": la caja crece y el texto baja de
+renglón.
+
+**Avisos siempre a la vista.**
+- El aviso de herramienta (`ToolPrompt`) va centrado abajo y no se achica
+  por el chat ni por la fila del grupo: si los toca, sube arriba de ellos
+  (`_BottomLayout`). Los avisos del medio quedan arriba de él.
+- Sin oro o lingotes, E dice **solo lo que falta** y cuánto (`Para la
+  estación te falta: ₵50 · Lingote de cobre ×4`).
+- Eso, el pico que falta, la roca madre, las piedras de saber y la
+  estación del pueblo sin vagoneta salen también en pantalla, arriba del
+  aviso de herramienta (`ActionNotice`), esté como esté el chat. Dura
+  según DURACIÓN DE LOS AVISOS y Retroceso lo cierra.
 
 - **Pico del minero** (`MinerState.tier`, 0–4, JSON `pt`): solo rompe la
   roca o la veta cuyo nivel pedido (`MiningRules.reqTierOf`: el del
@@ -280,6 +297,8 @@ cortan con "…": la caja crece y el texto baja de renglón.
   Nunca pican en área. Usan el mismo pico y el mismo golpe que el
   jugador (`MineLayer.drawSwing`), hacia el bloque que pican
   (`digTarget`); si no pican, el pico va quieto al hombro.
+- **Filtros de MINEROS:** ESTA MINA y OTRAS MINAS si hay en las dos; el
+  conteo es el de esta mina.
 - **Panel MINEROS** (`WorldPanel.miners`): E sobre la estación armada, o
   G al lado de un minero (como cualquier ayudante), lo abre. Grilla de
   los mineros de este nivel, los del resto de la mina y los propios de

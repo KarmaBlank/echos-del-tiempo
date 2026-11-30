@@ -2025,7 +2025,7 @@ const _smithingLabels = {
   'regrowRadius': 'Vetas: radio donde vuelven',
   'regrowSafeTiles': 'Vetas: tiles mínimos lejos de los jugadores',
   'minerCost': 'Minero: oro para contratar',
-  'minerMax': 'Minero: máximo por jugador en el mundo',
+  'minerMax': 'Minero: máximo por jugador en cada mina',
   'minerBag': 'Minero: unidades para ir a vaciar la bolsa',
   'minerRestSec': 'Minero: descanso si no hay vetas (s)',
   'minerStepSec': 'Minero: segundos por paso',

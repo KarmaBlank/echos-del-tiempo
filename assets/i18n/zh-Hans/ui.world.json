@@ -488,10 +488,9 @@
     "text": "[E] 建造矿车站（₵{gold}，{n} 锭）",
     "status": "draft"
   },
-  "ui.world.mine.station_short": {
-    "text": "矿车站需要 ₵{gold} 和 {n} 个{ingot}锭",
-    "status": "draft"
-  },
+  "ui.world.mine.hire_max": "你在这座矿井已有 {max} 名矿工",
+  "ui.world.mine.hire_missing": "无法在第 {level} 层雇佣：矿工自带{pick}，还缺：{list}",
+  "ui.world.mine.station_missing": "建造矿车站还缺：{list}",
   "ui.world.mine.prompt_torch": {
     "text": "[E] 放置火把",
     "status": "draft"
@@ -591,7 +590,9 @@
     "status": "draft"
   },
   "ui.world.miners.none": "这座矿井里没有矿工，你在其他矿井也没有。在矿工站按 [G] 雇用。",
-  "ui.world.miners.count": "你在这个世界的矿工：{n}/{max}",
+  "ui.world.miners.count": "你在这座矿井的矿工：{n}/{max}",
+  "ui.world.miners.here": "这座矿井",
+  "ui.world.miners.away": "其他矿井",
   "ui.world.miners.have": {
     "text": "你有 ₵{gold}",
     "status": "draft"

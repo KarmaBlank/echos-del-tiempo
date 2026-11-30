@@ -1116,12 +1116,18 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
                   controller.engine
                       .lootVerdict(me.profile, d, wants: controller.localWants),
                   exclusive: kUniques[d.item?.uniqueId]?.exclusive ?? false,
-                  cell: (size, selected) => ItemSlot(
-                      rules: controller.engine.progression,
-                      size: size,
-                      data: ItemSlotData(
-                          content: dropCellContent(d), selected: selected)),
-                  tooltip: d.eco != null
+                  // Goods have no cell or card: the generic ones.
+                  cell: d.isGoods
+                      ? null
+                      : (size, selected) => ItemSlot(
+                          rules: controller.engine.progression,
+                          size: size,
+                          data: ItemSlotData(
+                              content: dropCellContent(d),
+                              selected: selected)),
+                  tooltip: d.isGoods
+                      ? null
+                      : d.eco != null
                       ? ecoTooltipMarkup(controller.engine.progression, d.eco!)
                       : d.item == null
                           ? stackTooltipMarkup(d.stack!, d.count)
