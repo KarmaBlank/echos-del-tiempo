@@ -399,6 +399,9 @@ herramienta de área trabaja menos tiles.
 - Mouse encima de un ayudante (jugando o editando): contorno de su área
   y tooltip fijo (nombre, parcelas, semillas, tareas, "Próximo ciclo:
   regar · 12 s").
+- Solo en el mapa del pueblo: en minas, biomas e interiores, que usan
+  las mismas coordenadas, no hay ayudantes ni carteles del pueblo, ni al
+  pasar el mouse ni al hacer clic (v0.49.53).
 - G al lado de un ayudante ("[G] Ayudante" en el aviso): su pantalla.
 
 ### 8.2 Vuelta del granjero

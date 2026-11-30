@@ -3717,11 +3717,25 @@ class SessionController extends StateNotifier<SessionView?> {
   }
 
   /// El ayudante bajo el mouse (tile del mapa): resalta su área.
-  ({TownBuild build, int index})? hoverHelper;
+  /// Kept only while on the town map (it would stay on screen after
+  /// entering another place without moving the mouse).
+  ({TownBuild build, int index})? get hoverHelper =>
+      _onTownMap ? _hoverHelper : null;
+  set hoverHelper(({TownBuild build, int index})? v) => _hoverHelper = v;
+  ({TownBuild build, int index})? _hoverHelper;
 
+  /// On the town map itself, the only one with its helpers and signs.
+  bool get _onTownMap =>
+      _s?.mode == SessionMode.lobby && !isRun && _s?.place == null;
+
+  /// The helper drawn on that tile: only on the town map. Other places
+  /// (mines, biomes, interiors) share its coordinates, not its people.
   ({TownBuild build, int index})? helperAt(int tx, int ty) =>
-      TownRules.helperNear(town, tx * 16 + 8.0, ty * 16 + 8.0, sessionTime,
-          r: 12);
+      _onTownMap
+          ? TownRules.helperNear(
+              town, tx * 16 + 8.0, ty * 16 + 8.0, sessionTime,
+              r: 12)
+          : null;
 
   /// La pantalla del ayudante abierta (construcción, índice).
   (String, int)? helperPanel;
@@ -4589,6 +4603,7 @@ class SessionController extends StateNotifier<SessionView?> {
 
   /// Cartel bajo el tile ([tx], [ty]) del mapa: título y texto (§ 6).
   (String, String)? signAt(int tx, int ty) {
+    if (!_onTownMap) return null;
     final b = TownRules.buildAtSign(town, tx, ty);
     if (b == null) return null;
     return switch (b.kind) {
