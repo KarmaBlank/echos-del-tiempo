@@ -2468,7 +2468,12 @@ class MapGame extends Game {
     final g = controller.actionTarget;
     if (g == null || !g.outline) return;
     if (_spriteKeys.any(g.key.startsWith)) return;
-    final blank = controller.actionTiles.toSet();
+    // Right after changing maps the target can still be the old map's:
+    // its tiles may not exist here.
+    final blank = {
+      for (final p in controller.actionTiles)
+        if (map.contains(p.$1, p.$2)) p,
+    };
     if (blank.isEmpty) return;
     var x0 = 1 << 30, y0 = 1 << 30, x1 = -1, y1 = -1;
     for (final (x, y) in blank) {
