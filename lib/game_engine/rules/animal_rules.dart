@@ -300,26 +300,30 @@ abstract final class AnimalRules {
 
   // ---------------- buying animals (§ 4.1) ----------------
 
-  /// The first building for [species] with room.
-  static TownBuild? homeFor(TownState s, String species) {
+  /// The building for [species] with room: [home] (its id) or, without
+  /// one, the first. Never another one than [home].
+  static TownBuild? homeFor(TownState s, String species, {String? home}) {
     final d = kAnimals[species];
     if (d == null) return null;
     for (final b in s.builds) {
+      if (home != null && b.id != home) continue;
       if (b.kind != d.home) continue;
       if (b.animals.length < kAnimalHomes[b.kind]!.cap) return b;
     }
     return null;
   }
 
-  static String? cannotBuy(PlayerProfile p, TownState s, String species) {
+  static String? cannotBuy(PlayerProfile p, TownState s, String species,
+      {String? home}) {
     final d = kAnimals[species];
     if (d == null) return 'No existe';
+    if (home != null && s.build(home)?.kind != d.home) return 'No vive acá';
     if (!s.builds.any((b) => b.kind == d.home)) {
       return d.home == BuildKind.gallinero
           ? 'Primero construí un gallinero (EDITAR PUEBLO)'
           : 'Primero construí un establo (EDITAR PUEBLO)';
     }
-    if (homeFor(s, species) == null) return 'No hay lugar: construí otro';
+    if (homeFor(s, species, home: home) == null) return 'No hay lugar: construí otro';
     if (FarmingRules.level(p) < d.level) {
       return 'Necesitás Granjero nivel ${d.level}';
     }
@@ -328,10 +332,11 @@ abstract final class AnimalRules {
   }
 
   static (PlayerProfile, TownState)? buy(
-      PlayerProfile p, TownState s, String species) {
-    if (cannotBuy(p, s, species) != null) return null;
+      PlayerProfile p, TownState s, String species,
+      {String? home}) {
+    if (cannotBuy(p, s, species, home: home) != null) return null;
     final d = kAnimals[species]!;
-    final b = homeFor(s, species)!;
+    final b = homeFor(s, species, home: home)!;
     final uid = b.animals.fold(0, (a, x) => math.max(a, x.uid + 1));
     return (
       p.copyWith(credits: p.credits - d.price),
@@ -617,6 +622,21 @@ abstract final class AnimalRules {
           a = a.copyWith(clearReady: true);
         }
       }
+      // What it left on the floor too; what doesn't fit stays there.
+      if (a.drops.isNotEmpty) {
+        final left = <String>[];
+        out = _with(out, a);
+        for (final id in a.drops) {
+          final before = out.chestTotal;
+          final next = addToChest(out, id);
+          if (next.chestTotal > before) {
+            out = next;
+          } else {
+            left.add(id);
+          }
+        }
+        a = a.copyWith(drops: left);
+      }
       out = _with(out, a);
     }
     return out;
@@ -654,7 +674,16 @@ abstract final class AnimalRules {
         life: p.life.copyWith(farm: f.copyWith(rtools: [...f.rtools, tool.id])));
   }
 
-  /// PICAR FARDOS: [n] of the crop [key] become `hayPerCrop` bales each.
+  /// How many of the crop [key] can become hay now: the ones in the bag,
+  /// as far as the hay fits.
+  static int makeHayMax(PlayerProfile p, String key) {
+    final f = p.life.farm;
+    final room = math.max(0, t.i('hayBagMax') - f.hay) ~/
+        math.max(1, t.i('hayPerCrop'));
+    return math.min(f.cropCount(key), room);
+  }
+
+  /// HACER HENO: [n] of the crop [key] become `hayPerCrop` hay each.
   static PlayerProfile? makeHay(PlayerProfile p, String key, int n) {
     final f = p.life.farm;
     if (n <= 0 || f.cropCount(key) < n) return null;

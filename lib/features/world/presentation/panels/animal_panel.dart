@@ -8,6 +8,7 @@ import '../../../inventory/domain/item_names.dart';
 import '../session_controller.dart';
 import '../session_view.dart';
 import '../world_strings.dart';
+import 'animal_buy_view.dart';
 import 'life_icon.dart';
 import 'ranch_shop_rows.dart' show qualityColor;
 
@@ -33,6 +34,9 @@ class AnimalPanel extends StatefulWidget {
 
 class _AnimalPanelState extends State<AnimalPanel> {
   int? _uid;
+
+  /// AGREGAR ANIMAL is open.
+  bool _adding = false;
 
   /// The controller's pick last seen: a new one (E on another animal)
   /// moves the selection to it.
@@ -86,6 +90,10 @@ class _AnimalPanelState extends State<AnimalPanel> {
             icon: 'heno',
             value: '$hay',
             label: context.t('ui.town.ranch.panel.bag_hay', {'n': hay})),
+        DsButton(context.t('ui.town.ranch.add.button'),
+            key: const ValueKey('animal-add'),
+            kind: DsButtonKind.primary,
+            onPressed: () => setState(() => _adding = true)),
         DsButton(context.t('ui.town.ranch.panel.deposit'),
             key: const ValueKey('animal-deposit'),
             tooltip: depositWhy,
@@ -123,10 +131,16 @@ class _AnimalPanelState extends State<AnimalPanel> {
       fill: true,
       onClose: c.closePanel,
       actions: [
+        if (_adding)
+          PanelButton(context.t('ui.town.edit.back'),
+              key: const ValueKey('animal-add-back'),
+              onPressed: () => setState(() => _adding = false)),
         PanelButton(context.t('ui.town.npc.bye_button'),
             key: const ValueKey('animal-close'), onPressed: c.closePanel),
       ],
-      child: DsGridDetailLayout(
+      child: _adding
+          ? AnimalBuyView(controller: c, buildId: b.id)
+          : DsGridDetailLayout(
         key: ValueKey('animal-grid-${b.id}'),
         keyPrefix: 'animal',
         header: header,

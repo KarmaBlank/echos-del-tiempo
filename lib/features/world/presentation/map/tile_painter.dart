@@ -363,7 +363,11 @@ class TilePainter {
       case Tile.sign:
         _grass(c, th, px, py, h);
         _sign(c, px, py);
-      case Tile.house || Tile.homeDoor || Tile.workshop || Tile.shop:
+      case Tile.house ||
+            Tile.homeDoor ||
+            Tile.workshop ||
+            Tile.shop ||
+            Tile.cartYard:
         _grass(c, th, px, py, h);
       case Tile.spikes:
         // Púas de la Prueba: placa de metal y púas que suben y bajan.
@@ -494,7 +498,8 @@ class TilePainter {
         } else {
           floor();
         }
-        _waystone(c, px, py, t, on: ch == Tile.waystoneOn);
+        _waystone(c, px, py, t,
+            on: ch == Tile.waystoneOn, pale: themeId.startsWith('mina_'));
       // Glowing shore plants (biome_regions.md § 3).
       case Tile.glowPlant:
         _grass(c, th, px, py, h);
@@ -593,6 +598,7 @@ class TilePainter {
             Tile.homeDoor ||
             Tile.workshop ||
             Tile.shop ||
+            Tile.cartYard ||
             Tile.forage ||
             Tile.forageUsed ||
             Tile.glowPlant ||
@@ -665,7 +671,8 @@ class TilePainter {
         Tile.house ||
         Tile.homeDoor ||
         Tile.workshop ||
-        Tile.shop =>
+        Tile.shop ||
+        Tile.cartYard =>
           (0, 0, 0, 0),
         Tile.mineEntrance => (0, 0, 0, 0),
         _ when Tile.entranceZone(ch) != null => (0, 0, 0, 0),
@@ -701,6 +708,7 @@ class TilePainter {
         Tile.homeDoor,
         Tile.workshop,
         Tile.shop,
+        Tile.cartYard,
         Tile.spikes,
         Tile.pulse,
         Tile.grass,
@@ -804,14 +812,21 @@ class TilePainter {
         py - 9, 12, 24);
   }
 
-  void _waystone(Canvas c, double px, double py, double t, {required bool on}) {
+  void _waystone(Canvas c, double px, double py, double t,
+      {required bool on, bool pale = false}) {
     _rect(c, const Color(0x55000000), px + 3, py + 13, ts - 6, 2);
-    _rect(c, const Color(0xFF4E5568), px + 4, py - 6, 8, 20);
-    _rect(c, const Color(0xFF6B7388), px + 4, py - 6, 2, 20);
-    _rect(c, const Color(0xFF4E5568), px + 5, py - 8, 6, 2);
+    final stone = pale ? RegionPalette.stonePale : const Color(0xFF4E5568);
+    _rect(c, stone, px + 4, py - 6, 8, 20);
+    _rect(c, pale ? RegionPalette.stonePaleLight : const Color(0xFF6B7388),
+        px + 4, py - 6, 2, 20);
+    _rect(c, stone, px + 5, py - 8, 6, 2);
     final k = 0.6 + 0.4 * math.sin(t / 300);
     final rune =
-        on ? Color.fromRGBO(255, 209, 102, k) : const Color(0xFF2A2F3D);
+        on
+            ? Color.fromRGBO(255, 209, 102, k)
+            : pale
+                ? RegionPalette.stoneRune
+                : const Color(0xFF2A2F3D);
     _rect(c, rune, px + 7, py - 3, 2, 8);
     _rect(c, rune, px + 6, py, 4, 1);
     if (on) {

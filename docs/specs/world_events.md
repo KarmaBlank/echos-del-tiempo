@@ -179,7 +179,9 @@ sigue con su panel y ENTRAR.
     memoria del anfitrión; si se perdió, el punto de aparición del
     bioma). Perder tampoco es una misión fallida: vuelven igual. Nunca
     marca jefe vencido, ni abre barrera, ni activa la Ofrenda, ni
-    desbloquea zona. Las grietas de eco (§ 3.3) siguen terminando como
+    desbloquea zona. El reloj del mundo sigue durante la pelea: el evento
+    que se está jugando (`s.rift`) no vence hasta terminarla (v0.49.53)
+    (antes, al cambiar el día, el grupo perdía la vuelta al bioma). Las grietas de eco (§ 3.3) siguen terminando como
     misión con su jefe.
   - `trade` (COMERCIAR, solo pueblo): el puesto con el descuento.
   - Pedidos (mostrar un arma, vencer al jefe) quedan para cuando haya

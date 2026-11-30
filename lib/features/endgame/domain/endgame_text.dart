@@ -47,18 +47,10 @@ String? ecoLockText(PlayerProfile p, int zone, int tier, {String? zoneName}) {
 /// (o `null`; ecos_zone.md § 4). [near]: el jugador sigue frente al portal.
 String? ecoZoneOpenBlocked(GameSession s, PlayerProfile p, EcoItem? e,
     int zone, int tier,
-    {required bool near,
-    String? zoneName,
-    List<String> tutorialMissing = const []}) {
+    {required bool near, String? zoneName}) {
   final lock = ecoLockText(p, zone, tier, zoneName: zoneName);
   if (lock != null) return lock;
   if (e == null) return _t('ui.endgame.blocked.need_eco', {'tier': tier});
-  // The engine refuses every proposal while someone lacks the TUTORIAL
-  // (combat_tutorial.md § 2): [tutorialMissing] = `TutorialRules.missing`.
-  if (tutorialMissing.isNotEmpty) {
-    return _t('ui.endgame.blocked.tutorial',
-        {'names': tutorialMissing.join(', ')});
-  }
   if (s.mode != SessionMode.lobby) {
     return _t('ui.endgame.blocked.outside_mission');
   }

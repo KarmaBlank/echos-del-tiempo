@@ -54,7 +54,8 @@
   "ui.world.departure.skip": "",
   "ui.world.chat.hint": "",
   "ui.world.chat.open": "",
-  "ui.world.quests.progress_for": "",
+  "ui.world.quests.progress_for": "用于：{who}（{have}/{need}）",
+  "ui.world.quests.progress_ready": "可以交付：{who}（{have}/{need}）",
   "ui.world.hud.unused_points": "",
   "ui.world.hud.character": "",
   "ui.world.notice.update": "",
@@ -165,15 +166,17 @@
   "ui.world.ctl.farm.plant": "",
   "ui.world.ctl.farm.paused_season": "已暂停：不在季节",
   "ui.world.ctl.farm.water": "",
-  "ui.world.ctl.helper.fisher_title": "",
-  "ui.world.ctl.helper.fisher_line": "",
+  "ui.world.ctl.helper.fisher_title": "渔夫 {n} · 等级 {level}",
+  "ui.world.ctl.helper.fisher_line": "在湖岸钓鱼，并把渔获存进箱子。",
   "ui.world.ctl.helper.fisher_catch": "每轮 {n} 条鱼 · **没有传说品质**",
-  "ui.world.ctl.helper.chest_next": "",
-  "ui.world.ctl.helper.farmer_title": "",
+  "ui.world.ctl.helper.chest_next": "箱子 {n} · {s} 秒后下一轮",
+  "ui.world.ctl.helper.rancher_title": "牧场帮工 {n} · 等级 {level}",
+  "ui.world.ctl.helper.rancher_line": "用干草仓喂食、抚摸动物，并把产品收进箱子。",
+  "ui.world.ctl.helper.farmer_title": "农夫 {n} · 等级 {level}",
   "ui.world.ctl.helper.farmer_area": "只照料 **{n} 块田地**，以绿色标出。",
-  "ui.world.ctl.helper.farmer_seeds": "",
-  "ui.world.ctl.helper.farmer_tasks": "",
-  "ui.world.ctl.helper.none": "",
+  "ui.world.ctl.helper.farmer_seeds": "农场种子：{n}",
+  "ui.world.ctl.helper.farmer_tasks": "任务：{list}",
+  "ui.world.ctl.helper.none": "无",
   "ui.world.ctl.editing": "",
   "ui.world.ctl.other_player": "",
   "ui.world.ctl.no_farms": "",
@@ -230,6 +233,7 @@
   "ui.world.prompt.shop": "[E] 进入商店",
   "ui.world.shop.prompt_exit": "[E] 返回城镇",
   "ui.world.shop.prompt_buy": "[E] {name}的摊位",
+  "ui.world.shop.owner_away": "{name}不在商店里",
   "ui.world.shop.free": "空闲",
   "ui.world.prompt.sign": "",
   "ui.world.prompt.helper": "",
@@ -407,6 +411,11 @@
     "text": "矿洞口 {n}",
     "status": "draft"
   },
+  "ui.world.way.mine_entry": "第 {level} 层：入口",
+  "ui.world.way.mine_shaft": "第 {level} 层：竖井",
+  "ui.world.way.mine_here": "当前位置",
+  "ui.world.way.mine_go": "传送",
+  "ui.world.way.mine_locked": "在矿洞中找到并激活后即可传送。",
   "ui.world.way.close": {
     "text": "关闭",
     "status": "draft"
@@ -431,6 +440,8 @@
     "text": "矿车运输中",
     "status": "draft"
   },
+  "ui.world.mine.cart_bay": "{bay}：{cart}",
+  "ui.world.mine.cart_waiting": "地下等候：{n}",
   "ui.world.mine.cart_fill": {
     "text": "矿车 {n}/{max}",
     "status": "draft"
@@ -479,10 +490,9 @@
     "text": "[E] 建造矿车站（₵{gold}，{n} 锭）",
     "status": "draft"
   },
-  "ui.world.mine.station_short": {
-    "text": "矿车站需要 ₵{gold} 和 {n} 个{ingot}锭",
-    "status": "draft"
-  },
+  "ui.world.mine.hire_max": "你在这座矿井已有 {max} 名矿工",
+  "ui.world.mine.hire_missing": "无法在第 {level} 层雇佣：矿工自带{pick}，还缺：{list}",
+  "ui.world.mine.station_missing": "建造矿车站还缺：{list}",
   "ui.world.mine.prompt_torch": {
     "text": "[E] 放置火把",
     "status": "draft"
@@ -567,6 +577,7 @@
   "ui.world.miners.owner": "雇主：{name}",
   "ui.world.miners.no_owner": "无雇主",
   "ui.world.miners.bag": "背包：{n}/{max}",
+  "ui.world.miners.needs_pick": "要继续在此矿洞工作，需要：{name}（{tier}级）",
   "ui.world.miners.status.working": "工作中",
   "ui.world.miners.status.unloading": "正把背包里的矿石运往矿车",
   "ui.world.miners.status.cartAway": "正在等待矿车返回",
@@ -581,7 +592,9 @@
     "status": "draft"
   },
   "ui.world.miners.none": "这座矿井里没有矿工，你在其他矿井也没有。在矿工站按 [G] 雇用。",
-  "ui.world.miners.count": "你在这个世界的矿工：{n}/{max}",
+  "ui.world.miners.count": "你在这座矿井的矿工：{n}/{max}",
+  "ui.world.miners.here": "这座矿井",
+  "ui.world.miners.away": "其他矿井",
   "ui.world.miners.have": {
     "text": "你有 ₵{gold}",
     "status": "draft"

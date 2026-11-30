@@ -246,7 +246,9 @@ abstract final class LightRules {
           }
           continue;
         }
-        final id = kTileLights[c];
+        final id = mine && c == Tile.waystone
+            ? LightId.piedraMina
+            : kTileLights[c];
         if (id != null) {
           if (c == Tile.house &&
               ((x > 0 && row[x - 1] == c) ||

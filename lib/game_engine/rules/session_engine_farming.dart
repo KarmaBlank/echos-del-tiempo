@@ -121,21 +121,6 @@ extension _FarmingOp on _Op {
       _fa.lastRound = k;
       if (due) _helperRound();
     }
-    if (humans.firstOrNull case final owner?) _fishChestsToBag(owner);
-  }
-
-  /// Fish only ever live in the life bag (fishing.md § 2.4): what the
-  /// lake fishers catch goes straight into the town owner's bag, with
-  /// the usual `helperXpShare`. It also empties fish left in a lake chest
-  /// by an older save (idempotent: an empty chest is skipped).
-  void _fishChestsToBag(SessionPlayer owner) {
-    for (final b in s.town.builds) {
-      if (b.kind != BuildKind.lago || b.chest.isEmpty) continue;
-      final r = TownRules.collectChest(owner.profile, s.town, b.id);
-      if (r == null) continue;
-      s.town = r.$2;
-      _profileChange(owner, r.$1, gain: true);
-    }
   }
 
   /// El reloj del mundo y los rayos de la tormenta (day_night_weather.md
@@ -221,6 +206,7 @@ extension _FarmingOp on _Op {
     // The notice line is added by every peer in its own language when
     // the event shows up in the town (SessionController).
     final (next, _) = WorldEventRules.onDay(ev, day, kWorldEvents,
+        fought: s.rift,
         ctx: WorldEventContext(
             residents: {
               for (final r in s.town.residents.values)
@@ -1042,6 +1028,15 @@ extension _FarmingOp on _Op {
     return true;
   }
 
+  /// The pieces of a tier the town just reached (renown_town_growth.md
+  /// § 5.2), never in the middle of an edit.
+  void townPropsTick() {
+    if (s.run != null || s.place != null || s.townEditor != null) return;
+    final before = s.town;
+    s.town = TownPropsRules.settle(before);
+    if (!identical(before, s.town)) _freeFromFences(before);
+  }
+
   /// Whoever the change from [before] left on a fence (a corral's gate
   /// moved, a new piece) steps onto the nearest free tile.
   void _freeFromFences(TownState before) {
@@ -1140,6 +1135,12 @@ extension _FarmingOp on _Op {
                   life: life.copyWith(
                       farm: life.farm.addTreeSeed(biome, 1))));
         }
+        return true;
+      case TownOp.remove when TownState.parseTreeId(a.target) != null:
+        if (!_mayEdit(p)) return false;
+        final r = TownRules.clearTree(s.town, a.target);
+        if (r == null) return false;
+        s.town = r;
         return true;
       case TownOp.place when a.id == kFaroId:
         final x = a.x, y = a.y;
@@ -1378,7 +1379,8 @@ extension _FarmingOp on _Op {
         if (r == null) return false;
         s.town = r.$2;
         _profileChange(p, r.$1, gain: true);
-        say('${p.name} recogió $n del cofre.');
+        say('${p.name} recogió ${n - s.town.build(id)!.chestTotal} '
+            'del cofre.');
         return true;
     }
   }

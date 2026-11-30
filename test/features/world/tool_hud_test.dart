@@ -52,7 +52,12 @@ void main() {
     final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
     expect(bar.top, lessThan(prompt.top));
     expect(bar.center.dx, greaterThan(screen.width / 2));
-    expect(prompt.bottom, greaterThan(screen.height - 40));
+    // This small screen has no room beside the party: it goes above it.
+    expect(prompt.bottom, greaterThan(screen.height * 0.75));
+    expect(
+        prompt.overlaps(
+            tester.getRect(find.byKey(const ValueKey('hud-party-boxes')))),
+        isFalse);
     final seed = c.session!.players[c.localId]!.profile.life.farm.activeSeed;
     c.cycleSeed();
     await h.frames(2);

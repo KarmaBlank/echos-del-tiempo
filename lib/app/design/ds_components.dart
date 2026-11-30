@@ -395,6 +395,7 @@ class DsListRow extends StatelessWidget {
     this.tapWhenDisabled = false,
     this.shrinkTrailing = false,
     this.wrap = false,
+    this.mark,
   });
 
   /// Título y subtítulo completos (bajan de línea, sin "…"): listas de
@@ -422,6 +423,10 @@ class DsListRow extends StatelessWidget {
   /// Borde azul de "condición lista" ([DsColors.conditionReady]) cuando
   /// no está seleccionada (la selección manda con su dorado).
   final bool highlighted;
+
+  /// Mark that never goes away: the title keeps this colour even when
+  /// selected, and so does the border when it is not.
+  final Color? mark;
 
   /// Foco propio (listas que se recorren con flechas).
   final FocusNode? focusNode;
@@ -462,7 +467,7 @@ class DsListRow extends StatelessWidget {
                     ? DsColors.selected
                     : highlighted && enabled
                         ? DsColors.conditionReady
-                        : Colors.transparent,
+                        : mark ?? Colors.transparent,
                 width: 2),
           ),
           child: _maybeMeasured((box) => Row(children: [
@@ -475,9 +480,10 @@ class DsListRow extends StatelessWidget {
                     overflow: wrap ? null : TextOverflow.ellipsis,
                     style: DsText.body(!enabled
                         ? DsColors.textDisabled
-                        : selected
-                            ? DsColors.selected
-                            : titleColor ?? DsColors.textPrimary)),
+                        : mark ??
+                            (selected
+                                ? DsColors.selected
+                                : titleColor ?? DsColors.textPrimary))),
               ),
               if (detail != null) ...[
                 SizedBox(width: DsSpace.sm),
@@ -892,6 +898,19 @@ class _DsFoldState extends State<DsFold> {
 /// prototype markup also works. Never truncates.
 class DsRichText extends StatelessWidget {
   const DsRichText(this.markup, {super.key, this.style});
+
+  /// An effect line (plain text): body, with every number in the Muted
+  /// role (skill / passive tree tooltips, design_system.md § 3.4).
+  DsRichText.effect(String text, {Key? key})
+      : this(mutedNumbers(text), key: key);
+
+  static final _number = RegExp(r'[+\-−]?\d+(?:[.,]\d+)?(?: ?%)?');
+
+  /// [text] escaped, with its numbers wrapped in `<muted>`.
+  static String mutedNumbers(String text) => protoEsc(text).splitMapJoin(
+      _number,
+      onMatch: (m) => '<muted>${m[0]}</muted>',
+      onNonMatch: (s) => s);
 
   /// Markup, already escaped where it holds free text.
   final String markup;

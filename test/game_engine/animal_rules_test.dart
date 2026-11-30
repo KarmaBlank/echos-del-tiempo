@@ -10,6 +10,7 @@ import 'package:echos_del_tiempo/game_engine/models/session_action.dart';
 import 'package:echos_del_tiempo/game_engine/models/world_save.dart';
 import 'package:echos_del_tiempo/game_engine/rules/animal_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/farming_rules.dart';
+import 'package:echos_del_tiempo/game_engine/rules/mining_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/town_rules.dart';
 import 'package:echos_del_tiempo/game_engine/serialization/json_read.dart';
 import 'package:echos_del_tiempo/game_engine/serialization/session_json.dart';
@@ -213,6 +214,40 @@ void main() {
       expect(b.chestTotal, chest + 1, reason: 'only the product of day 40');
     });
 
+    test('what they leave on the floor goes to the chest, and from there '
+        'to the player', () {
+      final part = animalPartId('gallina', AnimalPart.feather, 1);
+      var b = coop(animals: [
+        FarmAnimal(0, 'gallina', drops: [part, part, 'huevo_dorado@3'])
+      ]).copyWith(helper: 1);
+      TownBuild add(TownBuild bb, String k) => TownRules.addToChest(bb, k, 1);
+      // A full chest takes nothing and nothing is lost.
+      final max = TownRules.t.i('chestMax');
+      final full = AnimalRules.helperCare(
+          b.copyWith(chest: {'huevo@0': max}), 1, add);
+      expect(full.animals.single.drops, hasLength(3));
+      b = AnimalRules.helperCare(b, 1, add);
+      expect(b.animals.single.drops, isEmpty);
+      expect(b.chest, {part: 2, 'huevo_dorado@3': 1});
+
+      final s = const TownState().copyWith(builds: [b]);
+      final base = farmer(level: 10);
+      final (p, town) = TownRules.collectChest(base, s, b.id)!;
+      expect(p.life.ore(part), 2);
+      expect(p.life.farm.goods['huevo_dorado@3'], 1);
+      expect(p.life.farm.xp, base.life.farm.xp);
+      expect(town.build(b.id)!.chest, isEmpty);
+
+      // Over the cap of a part, the rest waits in the chest.
+      final cap = MiningRules.t.i('stackCap');
+      final rich =
+          base.copyWith(life: base.life.copyWith(ores: {part: cap - 1}));
+      final (q, t2) = TownRules.collectChest(rich, s, b.id)!;
+      expect(q.life.ore(part), cap);
+      expect(t2.build(b.id)!.chest, {part: 1});
+      expect(TownRules.collectChest(q, t2, b.id), isNull);
+    });
+
     test('ranch helper hire asks for its own Granjero level', () {
       final s = const TownState().copyWith(builds: [coop()]);
       final low = farmer(level: AnimalRules.helperLevel - 1);
@@ -266,6 +301,30 @@ void main() {
           'No hay lugar: construí otro');
       // A coop with animals cannot be removed (they never leave).
       expect(TownRules.remove(p, s, home.id), isNull);
+    });
+
+    test('an animal goes to the chosen building, never to another one', () {
+      var s = const TownState();
+      for (var i = 0; i < 2; i++) {
+        final (x, y) = spot(s, 'gallinero');
+        s = TownRules.place(s, 'gallinero', x, y).town!;
+      }
+      final [first, second] = [
+        for (final b in s.builds)
+          if (b.kind == BuildKind.gallinero) b.id
+      ];
+      s = AnimalRules.buy(farmer(), s, 'gallina', home: second)!.$2;
+      expect(s.build(first)!.animals, isEmpty);
+      expect(s.build(second)!.animals, hasLength(1));
+      final cap = AnimalRules.homeOf(s.build(second)!)!.cap;
+      for (var i = 1; i < cap; i++) {
+        s = AnimalRules.buy(farmer(), s, 'pato', home: second)!.$2;
+      }
+      // Full: refused although the first one has room.
+      expect(AnimalRules.buy(farmer(), s, 'pato', home: second), isNull);
+      expect(AnimalRules.buy(farmer(), s, 'pato', home: first), isNotNull);
+      expect(AnimalRules.buy(farmer(), s, 'vaca', home: first), isNull);
+      expect(AnimalRules.buy(farmer(), s, 'pato', home: 'nope'), isNull);
     });
 
     test('chop crops into hay and sell products by quality', () {

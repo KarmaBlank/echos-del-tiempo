@@ -33,6 +33,7 @@ class TownPiece {
     this.costItems = const {},
     this.flags = const [],
     this.why,
+    this.unknown = false,
   });
 
   final String id;
@@ -53,6 +54,9 @@ class TownPiece {
 
   /// Por qué no se puede poner ahora (o `null`).
   final String? why;
+
+  /// Not found yet: the cell and its card show ??? (cozy_life.md § 2.0).
+  final bool unknown;
 
   bool get enabled => why == null;
 
@@ -94,7 +98,7 @@ class TownBuildPalette extends StatefulWidget {
             ? s.t('ui.town.edit.missing_gold', {'have': p.credits, 'need': n})
             : null;
     List<String> decorFlags(String id) => [
-          if (id == 'lamp') s.t('ui.town.edit.flag_light'),
+          if (kFarmDecos[id]?.light != null) s.t('ui.town.edit.flag_light'),
           if (id == 'fence' || TreeRules.treeBiome(id) != null)
             s.t('ui.town.edit.flag_blocks'),
           if (id == 'fence_gate') s.t('ui.town.edit.flag_passable'),
@@ -182,10 +186,25 @@ class TownBuildPalette extends StatefulWidget {
             detail: s.t('ui.town.build.${d.id}.info'),
           ),
       // Farm decorations (cozy_life.md § 2): 1×1, cheap, cosmetic.
-      for (final d in kFarmDecos.values)
+      for (final d in kFarmDecos.values.where((d) => !d.town))
+        if (d.found && (p == null || !CozyRules.lightFound(p, d.id)))
+          TownPiece(
+            id: d.id,
+            category: TownPieceCategory.light,
+            name: '???',
+            w: 1,
+            h: 1,
+            detail: s.t('ui.town.decor.${d.id}.hint'),
+            cost: '???',
+            why: s.t('ui.town.decor.undiscovered'),
+            unknown: true,
+          )
+        else
         TownPiece(
           id: d.id,
-          category: d.treeBiome == null
+          category: d.light != null
+              ? TownPieceCategory.light
+              : d.treeBiome == null
               ? TownPieceCategory.farm
               : TownPieceCategory.tree,
           name: s.t('ui.town.decor.${d.id}.name'),
@@ -348,9 +367,14 @@ class _TownBuildPaletteState extends State<TownBuildPalette> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Row(children: [
-          TownPiecePreview(p.id,
-              key: const ValueKey('town-build-detail-preview'),
-              size: TownBuildPalette.detailPreview),
+          if (p.unknown)
+            SizedBox.square(
+                dimension: TownBuildPalette.detailPreview,
+                child: Center(child: Text('???', style: DsText.title())))
+          else
+            TownPiecePreview(p.id,
+                key: const ValueKey('town-build-detail-preview'),
+                size: TownBuildPalette.detailPreview),
           SizedBox(width: DsSpace.sm),
           Expanded(
             child: Column(
@@ -427,11 +451,13 @@ class _TownBuildPaletteState extends State<TownBuildPalette> {
           onTap: () => _tap(p),
           child: DsItemCell(
             dimension: size,
-            icon: Opacity(
-              opacity: p.enabled ? 1 : 0.4,
-              child: TownPiecePreview(p.id,
-                  size: DsSizes.itemIcon * size / DsSizes.itemCell),
-            ),
+            icon: p.unknown
+                ? Center(child: Text('???', style: DsText.detail()))
+                : Opacity(
+                    opacity: p.enabled ? 1 : 0.4,
+                    child: TownPiecePreview(p.id,
+                        size: DsSizes.itemIcon * size / DsSizes.itemCell),
+                  ),
             border: placing ? DsColors.reward : color,
             selected: selected,
           ),

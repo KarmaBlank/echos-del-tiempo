@@ -45,8 +45,9 @@ String activeQuestTitle(Strings s, ActiveQuest a) => a.item != null
 
 /// Encargos seguidos en el HUD (roles.md § 8.2): compacto, debajo del
 /// reloj; nombre y avance de cada uno. Cuando sube lo que tenés de algo
-/// que pide un encargo activo, avisa "Para: Ilda · encargo 3 (1/2)"
-/// unos segundos (§ 7.3).
+/// que pide un encargo **seguido**, avisa "Para: Ilda · encargo 3 (1/2)"
+/// unos segundos: uno solo por encargo, que se actualiza, y ninguno más
+/// después de completarlo (§ 7.3).
 class TrackedQuestsHud extends StatefulWidget {
   const TrackedQuestsHud(
       {super.key,
@@ -68,7 +69,9 @@ class TrackedQuestsHud extends StatefulWidget {
 
 class _TrackedQuestsHudState extends State<TrackedQuestsHud> {
   Map<String, int> _have = {};
-  final _notes = <String>[];
+
+  /// The notice on screen of each quest, by its key.
+  final _notes = <String, (String, bool)>{};
   Timer? _clear;
 
   Map<String, int> _snapshot() => {
@@ -86,20 +89,43 @@ class _TrackedQuestsHudState extends State<TrackedQuestsHud> {
   void didUpdateWidget(TrackedQuestsHud old) {
     super.didUpdateWidget(old);
     final now = _snapshot();
+    var changed = false;
     for (final a in QuestTrackRules.active(widget.profile, widget.town)) {
       final before = _have[a.key];
-      if (a.item != null && before != null && a.have > before) {
-        _notes.add(context.t('ui.world.quests.progress_for', {
-          'who': activeQuestWho(a),
-          'have': a.have.clamp(0, a.need),
-          'need': a.need
-        }));
+      if (a.item != null &&
+          a.tracked &&
+          before != null &&
+          before < a.need &&
+          a.have > before) {
+        final done = a.have >= a.need;
+        // Last one last, and only one per quest.
+        _notes
+          ..remove(a.key)
+          ..[a.key] = (
+            context.t(
+                done
+                    ? 'ui.world.quests.progress_ready'
+                    : 'ui.world.quests.progress_for',
+                {
+                  'who': activeQuestWho(a),
+                  'have': a.have.clamp(0, a.need),
+                  'need': a.need
+                }),
+            done
+          );
+        changed = true;
       }
     }
     _have = now;
-    if (_notes.isNotEmpty) {
+    // Not tracked anymore, or delivered: its notice goes too.
+    final keep = {
+      for (final a in QuestTrackRules.active(widget.profile, widget.town))
+        if (a.tracked) a.key,
+    };
+    _notes.removeWhere((k, _) => !keep.contains(k));
+    if (changed) {
       while (_notes.length > 3) {
-        _notes.removeAt(0);
+        _notes.remove(_notes.keys.first);
       }
       _clear?.cancel();
       _clear = Timer(const Duration(seconds: 3), () {
@@ -128,16 +154,19 @@ class _TrackedQuestsHudState extends State<TrackedQuestsHud> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (final t in _notes)
+          for (final MapEntry(:key, value: (t, done)) in _notes.entries)
             Container(
-              key: const ValueKey('hud-quest-toast'),
+              key: ValueKey('hud-quest-toast-$key'),
               margin: EdgeInsets.only(bottom: DsSpace.xs),
               padding: EdgeInsets.all(DsSpace.xs),
               decoration: BoxDecoration(
                   color: DsColors.surface,
-                  border: Border.all(color: DsColors.reward)),
+                  border: Border.all(
+                      color: done ? DsColors.success : DsColors.border)),
               child: Text(t,
-                  softWrap: true, style: DsText.detail(DsColors.reward)),
+                  softWrap: true,
+                  style: DsText.detail(
+                      done ? DsColors.success : DsColors.textPrimary)),
             ),
           if (tracked.isNotEmpty)
             MouseRegion(
@@ -164,7 +193,7 @@ class _TrackedQuestsHudState extends State<TrackedQuestsHud> {
                             TextSpan(
                                 text: activeQuestWho(a),
                                 style: DsText.detail(a.ready
-                                    ? DsColors.success
+                                    ? DsColors.statusOk
                                     : DsColors.textTitle)),
                             TextSpan(
                                 text: a.item == null

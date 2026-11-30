@@ -16,10 +16,11 @@ import 'life_item_grid.dart';
 typedef RanchRow = ({String kind, bool sell, LifeItemCellData cell});
 
 /// Filter kinds of GRANJA, in order (BUY, then SELL).
-const kRanchBuyKinds = ['animals', 'hay', 'ranch_tools', 'ranch_homes'];
+const kRanchBuyKinds = ['hay', 'ranch_tools', 'ranch_homes'];
 const kRanchSellKinds = ['animal_goods'];
 
-/// Molecule rows of the GRANJA view: animals, hay, ranch tools and the
+/// Molecule rows of the GRANJA view (animals are added from their coop /
+/// barn, animals.md § 4.1): hay, ranch tools and the
 /// buildings (bought in EDITAR PUEBLO) to buy, and the animal products
 /// to sell. Every disabled button says why in a detail line.
 List<RanchRow> ranchShopRows(BuildContext context, SessionController c,
@@ -27,55 +28,8 @@ List<RanchRow> ranchShopRows(BuildContext context, SessionController c,
     {double icon = 32}) {
   final gold = p?.credits ?? 0;
   final f = p?.life.farm;
-  String? why(String? reason) => reason;
   Widget cost(int n) => DsGold(n, affordable: gold >= n);
   return [
-    for (final a in kAnimals.values)
-      () {
-        final reason = p == null ? null : AnimalRules.cannotBuy(p, town, a.id);
-        final home = context.t('ui.town.ranch.${a.home.name}.name');
-        return (
-          kind: 'animals',
-          sell: false,
-          cell: LifeItemCellData(
-            id: 'ranch-animal-${a.id}',
-            icon: LifeIcon(a.sprite, LifeIconKind.herramienta, size: icon),
-            border: DsColors.border,
-            search: a.text,
-            caption: context.t('ui.town.trader.price_short', {'n': a.price}),
-            detail: LifeItemDetail(
-              itemId: a.sprite,
-              name: a.text,
-              nameColor: DsColors.textPrimary,
-              cost: cost(a.price),
-              tags: [
-                (context.t('ui.town.ranch.tag_animal'), DsColors.textSecondary),
-                (home, DsColors.textSecondary),
-              ],
-              lines: [
-                context.t('ui.town.ranch.gives', {
-                  'item': a.productDef.text,
-                  'n': a.every,
-                }),
-                if (a.tool case final t?)
-                  context.t('ui.town.ranch.needs_tool', {'tool': t.text})
-                else
-                  context.t('ui.town.ranch.on_floor'),
-                context.t('ui.town.ranch.lives_in', {'home': home}),
-                context.t('ui.town.ranch.level', {'n': a.level}),
-                if (why(reason) case final r?) r,
-              ],
-              actions: [
-                DsButton(context.t('ui.town.ranch.buy'),
-                    key: ValueKey('ranch-buy-${a.id}'),
-                    size: DsButtonSize.compact,
-                    tooltip: reason,
-                    onPressed: reason == null ? () => c.buyAnimal(a.id) : null),
-              ],
-            ),
-          ),
-        );
-      }(),
     (
       kind: 'hay',
       sell: false,
@@ -98,6 +52,7 @@ List<RanchRow> ranchShopRows(BuildContext context, SessionController c,
             context.t('ui.town.trader.have', {'n': f?.hay ?? 0}),
             context.t('ui.town.ranch.chop_info',
                 {'n': AnimalRules.t.i('hayPerCrop')}),
+            if (_hayCrops(p).isEmpty) context.t('ui.town.ranch.chop_none'),
           ],
           actions: [
             for (final q in const [1, 10])
@@ -109,23 +64,50 @@ List<RanchRow> ranchShopRows(BuildContext context, SessionController c,
                   onPressed: gold >= AnimalRules.hayPrice * q
                       ? () => c.buyHay(q)
                       : null),
-            // PICAR FARDOS: the most plentiful crop of the bag.
-            if (_chopKey(p) case final k?)
-              DsButton(context.t('ui.town.ranch.chop'),
-                  key: const ValueKey('ranch-hay-chop'),
-                  size: DsButtonSize.compact,
-                  tooltip: kCrops[k.split('@').first]?.text ?? k,
-                  onPressed: () => c.makeHay(k, 1))
-            else
-              DsButton(context.t('ui.town.ranch.chop'),
-                  key: const ValueKey('ranch-hay-chop'),
-                  size: DsButtonSize.compact,
-                  tooltip: context.t('ui.town.ranch.chop_none'),
-                  onPressed: null),
           ],
         ),
       ),
     ),
+    // HACER HENO: one cell per crop of the bag, to choose which one.
+    for (final (k, crop, q) in _hayCrops(p))
+      () {
+        final max = AnimalRules.makeHayMax(p!, k);
+        final name = '${crop.text} (${q.label.toLowerCase()})';
+        return (
+          kind: 'hay',
+          sell: false,
+          cell: LifeItemCellData(
+            id: 'ranch-hay-$k',
+            icon: LifeIcon('cosecha_${crop.id}', LifeIconKind.cosecha,
+                size: icon),
+            border: qualityColor(q),
+            search: '$hayText $name',
+            count: f!.cropCount(k),
+            caption: hayText,
+            detail: LifeItemDetail(
+              itemId: crop.id,
+              name: name,
+              nameColor: DsColors.textPrimary,
+              tags: [
+                (context.t('ui.town.ranch.chop'), DsColors.textSecondary)
+              ],
+              lines: [
+                context.t('ui.town.ranch.chop_info',
+                    {'n': AnimalRules.t.i('hayPerCrop')}),
+                context.t('ui.town.trader.have', {'n': f.cropCount(k)}),
+                if (max == 0) context.t('ui.town.ranch.hay_full'),
+              ],
+              actions: [
+                for (final n in {1, 10, if (max > 0) max})
+                  DsButton(context.t('ui.town.ranch.chop_qty', {'n': n}),
+                      key: ValueKey('ranch-hay-make$n'),
+                      size: DsButtonSize.compact,
+                      onPressed: n <= max ? () => c.makeHay(k, n) : null),
+              ],
+            ),
+          ),
+        );
+      }(),
     // Machines are sold in the TALLER DE OFICIOS › MÁQUINAS.
     for (final t in RanchTool.values.where((t) => !t.machine))
       () {
@@ -259,16 +241,10 @@ Color qualityColor(CropQuality q) => switch (q) {
       _ => DsColors.reward,
     };
 
-/// The crop key PICAR FARDOS uses: the one the bag has most of.
-String? _chopKey(PlayerProfile? p) {
-  final crops = p?.life.farm.crops ?? const <String, int>{};
-  String? best;
-  var n = 0;
-  for (final e in crops.entries) {
-    if (e.value > n) {
-      n = e.value;
-      best = e.key;
-    }
-  }
-  return best;
-}
+/// The crops of the bag that can become hay (key, crop, quality).
+List<(String, CropDef, CropQuality)> _hayCrops(PlayerProfile? p) => [
+      for (final e in (p?.life.farm.crops ?? const <String, int>{}).entries)
+        if (e.value > 0)
+          if (parseCropKey(e.key) case (final crop, final q)?)
+            (e.key, crop, q),
+    ];

@@ -750,6 +750,7 @@ class GameSession {
     this.groundSeq = 0,
     this.pausedBy,
     this.pausedName,
+    this.tutorialInvite,
     this.eco,
     this.ecoOwner,
     List<String>? atlas,
@@ -774,6 +775,7 @@ class GameSession {
     this.ownerId,
     this.instance = '',
     List<AwayPlayer>? away,
+    this.shopSlots = const [],
   })  : players = players ?? LinkedHashMap(),
         away = List.unmodifiable(away ?? const <AwayPlayer>[]),
         ground = ground ?? [],
@@ -832,6 +834,9 @@ class GameSession {
 
   /// Su nombre cuando pausó (para el cartel aunque ya no esté).
   String? pausedName;
+
+  /// The world's open tutorial invite (combat_tutorial.md § 1.1).
+  TutorialInvite? tutorialInvite;
 
   /// El Eco que se vota, se prepara o se juega (docs/specs/ecos_atlas.md
   /// § 4), con los modificadores gratis del Atlas ya agregados al empezar.
@@ -917,6 +922,10 @@ class GameSession {
   /// Los jugadores que están en otro lugar (free_movement.md § 3, `aw`).
   List<AwayPlayer> away;
 
+  /// Who has each counter of the shop (player_shop.md § 6, `shp`), from
+  /// the host; `null` = free. Empty with a single room.
+  List<ShopSlot?> shopSlots;
+
   /// Modo de combate elegido por el anfitrión (turn_modes.md § 1);
   /// `null` = el de por defecto según haya uno o varios jugadores.
   CombatMode? combatMode;
@@ -997,6 +1006,7 @@ class GameSession {
         groundSeq: groundSeq,
         pausedBy: pausedBy,
         pausedName: pausedName,
+        tutorialInvite: tutorialInvite,
         eco: eco,
         ecoOwner: ecoOwner,
         atlas: atlas,
@@ -1021,11 +1031,20 @@ class GameSession {
         ownerId: ownerId,
         instance: instance,
         away: away,
+        shopSlots: shopSlots,
       );
 }
 
 /// Un jugador en otra instancia (pueblo, exterior o mazmorra): solo para
 /// la lista del grupo (free_movement.md § 3).
+/// A shop counter in use (player_shop.md § 6): its player, wherever they
+/// are, and what they have on sale (`PlayerStall` cells, up to 4).
+class ShopSlot {
+  const ShopSlot(this.id, this.name, [this.cells = const []]);
+  final String id, name;
+  final List<String> cells;
+}
+
 class AwayPlayer {
   const AwayPlayer(this.id, this.name, this.where,
       [this.placeId = '', this.busy = false]);

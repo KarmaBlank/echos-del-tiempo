@@ -273,9 +273,14 @@ abstract final class WorldEventRules {
     return null;
   }
 
-  /// Drops the events that ended by [day].
-  static WorldEventsState expire(WorldEventsState s, int day) {
-    final keep = [for (final a in s.active) if (day < a.end) a];
+  /// Drops the events that ended by [day], except [fought] (the uid of
+  /// the rift or duel being played: it ends on the next day after it).
+  static WorldEventsState expire(WorldEventsState s, int day,
+      {String? fought}) {
+    final keep = [
+      for (final a in s.active)
+        if (day < a.end || a.uid == fought) a
+    ];
     return keep.length == s.active.length ? s : s.copyWith(active: keep);
   }
 
@@ -283,8 +288,8 @@ abstract final class WorldEventRules {
   /// state and the events that started.
   static (WorldEventsState, List<ActiveWorldEvent>) onDay(
       WorldEventsState s0, int day, WorldEventsConfig cfg,
-      {WorldEventContext ctx = const WorldEventContext()}) {
-    var s = expire(s0, day);
+      {WorldEventContext ctx = const WorldEventContext(), String? fought}) {
+    var s = expire(s0, day, fought: fought);
     // The wilds get their deep actors every day (biome_exploration.md § 6).
     final deep = s.active.any((a) => a.start == day)
         ? const <ActiveWorldEvent>[]

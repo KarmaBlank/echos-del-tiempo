@@ -132,14 +132,37 @@ Niveles (`townTiers`, BORRADOR): caserío 0, aldea 15, pueblo 35, ciudad
 70. `RenownRules.townTier` devuelve el nivel, el siguiente y la fracción
 de avance.
 
-En la FUENTE RÚNICA: "Pueblo: Aldea · Renombre: Conocidos en la zona
-(42)" y una barra (`DsPercent`) hacia el próximo nivel del pueblo.
+En la FUENTE RÚNICA: "Aldea · Renombre: Conocidos en la zona
+(42/90 puntos)" (lo que falta para el próximo nivel de renombre; en el
+último, solo los puntos) y una barra (`DsPercent`) hacia el próximo nivel del pueblo.
 
 ### 5.2 Vestido del pueblo por nivel (fase C, implementado)
 
 Datos en `kTownTierDressing` (`game_engine/data/town_dressing_catalog.dart`),
-una entrada por nivel de `townTiers`. Solo decoración: no cambia el mapa
-jugable ni es sólida; va sobre pasto, nunca sobre camino.
+una entrada por nivel de `townTiers`. Va sobre pasto, nunca sobre camino.
+
+**Piezas del pueblo (v0.49.60, protocolo 120).** Las cercas, faroles,
+estandartes, el pozo y el tablón son decoraciones de `TownState.decor`
+(`fence` y las `FarmDecoDef.town`: no se venden). **Son sólidas** para
+jugadores y habitantes y se mueven o borran en EDITAR PUEBLO.
+
+- `TownPropsRules.settle` las agrega **una vez por nivel**, en el
+  anfitrión y nunca durante una edición. `TownState.dressed` (JSON `td`)
+  guarda hasta qué nivel se hizo: lo borrado no vuelve. Subir de nivel
+  agrega solo lo que falta.
+- Cada pieza va a su lugar de siempre o al libre más cercano (5 tiles);
+  las cercas solo a su lugar, en tramos de hasta 4 con 2 tiles abiertos.
+  Si no entra, no se pone. Nunca se toca lo que pusieron los jugadores.
+- Nunca pisan lugares, construcciones, carteles, cofres, árboles, luces,
+  caminos ni otra decoración (`CozyRules.decorError`). Tampoco van en
+  `keepClear`: plaza, salida, pasillos viejos, frentes de puertas y lo
+  que rodea al agua, carteles, cofres y posibles entradas de corral.
+- `keepsWay`: todo lo que se podía alcanzar se sigue alcanzando y ningún
+  corral cambia su entrada. También vale al mover una pieza del pueblo.
+- Si una aparece sobre un jugador, pasa al tile libre más cercano.
+- Una construcción o un lugar no puede tapar una decoración sólida.
+- El empedrado, los techos y lo de los eventos se siguen calculando; los
+  puestos y el centro del evento esquivan decoraciones, luces y cofres.
 
 | Nivel | Cercas | Faroles | Pozo / tablón | Plaza | Techos | Estandartes |
 |---|---|---|---|---|---|---|
@@ -149,12 +172,13 @@ jugable ni es sólida; va sobre pasto, nunca sobre camino.
 | Ciudad | sí | 6 | sí | empedrada (radio 2 de la fuente) | + veleta | 4 |
 
 - `TownDressingRules.select(town, día)` = nivel del pueblo (§ 5.1) +
-  evento de hoy (§ 6.4). `layout(map, dressing)` elige los lugares en el
+  evento de hoy (§ 6.4). `layout(map, dressing)` elige los lugares de siempre en el
   rectángulo del pueblo base (26 × 14 desde `townOrigin`): faroles en
   pasto junto a las puertas de los lugares, repartidos (pintar caminos no
   los mueve); cercas en el borde (con huecos frente
   a la fuente por los cuatro lados y junto
-  a los caminos); estandartes junto a los caminos que salen o, si
+  a los caminos), con las mismas piezas unidas que las cercas de los
+  jugadores (`CozyRules.decorSprite`, v0.49.53); estandartes junto a los caminos que salen o, si
   no hay, a la salida sur; pozo y tablón
   lo más cerca posible de la fuente; techos sobre cada grupo de tiles de
   casa.

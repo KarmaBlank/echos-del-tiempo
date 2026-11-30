@@ -165,8 +165,15 @@ guardado ni de protocolo. En el campo los objetivos se pliegan con O.
 ### 8.3 HUD y avisos
 
 Debajo del reloj, un recuadro compacto con cada seguido (nombre y
-avance). Cuando sube lo que tenés de algo que pide un encargo activo,
-aparece unos segundos "Para: Ilda · encargo 3 (1/2)".
+avance). Cuando sube lo que tenés de algo que pide un encargo
+**seguido**, aparece unos segundos "Para: Ilda · encargo 3 (1/2)":
+
+- **Un solo aviso por encargo.** Si juntás más, se actualiza el mismo;
+  nunca se apilan copias.
+- Al completarlo avisa una vez "Lista para entregar: …" y ya no avisa
+  más, aunque sigas juntando.
+- Lo que no seguís no avisa. Dejar de seguirlo o entregarlo quita su
+  aviso.
 
 ### 8.4 Marcas sobre la cabeza
 

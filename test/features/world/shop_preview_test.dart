@@ -110,7 +110,7 @@ void main() {
     final rec = ui.PictureRecorder();
     final c = Canvas(rec)..scale(scale);
     layer.drawRoom(c);
-    layer.drawCounters(c, s.players, 'LIBRE', (t, x, y, col, size) => _text(c, t, x, y, col, size));
+    layer.drawCounters(c, s, 'LIBRE', (t, x, y, col, size) => _text(c, t, x, y, col, size));
     // Players walking around (plain markers).
     const cols = [Color(0xFF4CD137), Color(0xFF00A8FF), Color(0xFFE84393)];
     final at = [(6.0, 5.6), (9.6, 8.0), (13.5, 9.6)];

@@ -437,7 +437,8 @@ títulos no.
 infinito sobre la duración de cada aviso: avisos y registro de loot
 (`LootFeed.durationFactor`), carteles de build (`BuildFeed`), avisos del
 chat plegado (`ChatBox.noticeDuration`), aviso de puntos sin usar
-(`UnusedPointsToast.duration`) y cartel de misión opcional del mapa
+(`UnusedPointsToast.duration`), aviso de una acción
+(`ActionNotice`) y cartel de misión opcional del mapa
 (`MapGame.noticeFactor`). HASTA CERRAR: cada aviso del HUD lleva una ×
 (`NoticeClose`, área de clic ≥ 24 px, no toma el foco) y **Retroceso**
 cierra todos (`noticeDismissProvider` + `MapGame.dismissNotices`; con

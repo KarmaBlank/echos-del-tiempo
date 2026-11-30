@@ -54,7 +54,6 @@ class _ProfessionJournalViewState extends State<ProfessionJournalView> {
     final j = journals[tab];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
       children: [
         DsTabBar(
           tabs: [
@@ -66,8 +65,10 @@ class _ProfessionJournalViewState extends State<ProfessionJournalView> {
           onChanged: (i) => setState(() => _tab = i),
         ),
         SizedBox(height: DsSpace.xs),
-        LifeItemGrid(
+        Expanded(
+            child: LifeItemGrid(
           key: ValueKey('prof-journal-grid-${j.name}'),
+          paged: true,
           groups: [
             LifeItemGroup(
                 null,
@@ -78,7 +79,7 @@ class _ProfessionJournalViewState extends State<ProfessionJournalView> {
                 }),
           ],
           empty: context.t('ui.town.journal.prof_empty'),
-        ),
+        )),
       ],
     );
   }

@@ -290,7 +290,21 @@ import '../../game_engine/serialization/session_json.dart';
 /// 114: phased zone bosses (bosses.md § v0.50): `offer` carries `eco`
 /// (the Eco re-fight) and the mission sends `be`; a 113 host would revive
 /// a normal boss and charge the normal offering.
-const kProtocolVersion = 114;
+/// 115: optional tutorial and its world invite (combat_tutorial.md § 1.1):
+/// `tutInv`, `tutAns`, `tutNo`, `tut.inv` and the state's `tutInv`.
+/// 116: `TownOp.buyAnimal` says which coop / barn (`target`, animals.md
+/// § 4.1); the 4 × 3 cart station (marks `@cart_yard` / `@cart_small`,
+/// mining_smithing.md § 1.8: it changes collisions); residents carry `mt`
+/// (paid requests) and every peer works out their walks; faster miners.
+/// Waystones inside the mines: they are solid, `way` works there and
+/// `travel` carries `st` (§ 1.1.1). Town lights found by each character
+/// (`life.gl`, cozy_life.md § 2.0).
+/// 117: the miner limit is per player and mine (mining_smithing.md § 1.7).
+/// 118: the Mundo has no agreed battle order (turn_modes.md § 3.0).
+/// 119: the open zones belong to the world (worldgen.md § 6.4).
+/// 120: shop counters for the whole world (player_shop.md § 6), town
+/// pieces as decorations and cleared loose trees.
+const kProtocolVersion = 120;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en
 /// el snapshot, acciones `runStart` / `runVote` / `runReward` /

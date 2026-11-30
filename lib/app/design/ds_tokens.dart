@@ -60,6 +60,14 @@ abstract final class DsColors {
   static const focus = ProtoColors.gold;
   static const selected = ProtoColors.gold;
 
+  /// Requirement met / unmet: check marks, have/need counts, cost and
+  /// checklist ticks (design_system.md § 3.4). Lime and coral, kept
+  /// apart from every element, rarity and status colour (poison green
+  /// and burn orange included); the icon (check / cross) carries the
+  /// meaning too, so colour-blind players don't rely on hue.
+  static const statusOk = Color(0xFF9CFF2E);
+  static const statusBad = Color(0xFFFF2E63);
+
   static const danger = ProtoColors.red;
   static const success = ProtoColors.green;
   static const reward = ProtoColors.gold;
@@ -74,6 +82,9 @@ abstract final class DsColors {
   /// (habilidad con precondición lista; battle_presentation.md). Distinto
   /// del dorado de selección.
   static const conditionReady = ProtoColors.sky;
+
+  /// Purple: something optional still to do (combat_tutorial.md § 2).
+  static const optional = ProtoColors.purple;
 
   /// What an editor is acting on: selection box and handles on a canvas,
   /// the selected key and the changed values (game_editor.md § 7.7).
@@ -100,10 +111,13 @@ abstract final class DsColors {
         'foco': focus,
         'peligro': danger,
         'éxito': success,
+        'requisito cumplido': statusOk,
+        'requisito pendiente': statusBad,
         'recompensa': reward,
         'Pulso': pulse,
         'MP': mp,
         'Instante': instant,
+        'opcional pendiente': optional,
         'selección de editor': editSelection,
       };
 }
@@ -266,6 +280,10 @@ abstract final class DsSizes {
 
   /// Rows the cell scale is fitted to (INVENTARIO's 5 rows).
   static const gridRows = 5;
+
+  /// Cells of a paged grid, and the height kept for its page buttons.
+  static const gridPage = gridColumns * gridRows;
+  static const gridPagerHeight = 56.0;
 
   /// Minimum width of the actions pane on the right of a grid (it
   /// grows to fill whatever the grid leaves).

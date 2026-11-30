@@ -142,25 +142,24 @@ void main() {
     });
   });
 
-  group('desbloqueo por perfil', () {
-    test('perfil nuevo: zona 1; solo propone lo desbloqueado y jugable', () {
+  group('zonas abiertas del mundo y registro del personaje', () {
+    test('mundo nuevo: zona 1; solo se propone lo desbloqueado y jugable', () {
       final p = newProfile('Ana', 'guerrero');
       expect(p.unlockedZone, 1);
-      expect(ZoneRules.canPropose(cat, p, 'm1'), isTrue);
-      expect(ZoneRules.canPropose(cat, p, 'z2'), isFalse);
-      final p5 = p.copyWith(unlockedZone: 10);
-      expect(ZoneRules.canPropose(cat, p5, 'z5'), isTrue);
-      expect(ZoneRules.canPropose(cat, p5, 'nada'), isFalse);
-      final list = ZoneRules.zoneList(cat, p);
+      expect(ZoneRules.canPropose(cat, 1, 'm1'), isTrue);
+      expect(ZoneRules.canPropose(cat, 1, 'z2'), isFalse);
+      expect(ZoneRules.canPropose(cat, 10, 'z5'), isTrue);
+      expect(ZoneRules.canPropose(cat, 10, 'nada'), isFalse);
+      final list = ZoneRules.zoneList(cat, 1);
       expect(list, hasLength(10));
       expect(list[0].open, isTrue);
       expect(list[0].label, '');
       expect(list[1].open, isFalse);
       expect(list[1].label, 'Bloqueada: vencé a Rey Limo en Pradera Esmeralda');
       expect(list[5].playable, isTrue);
-      expect(ZoneRules.zoneList(cat, p5)[5].label, '');
-      expect(ZoneRules.zoneList(cat, p5)[9].open, isTrue);
-      expect(ZoneRules.canPropose(cat, p5, 'z10'), isTrue);
+      expect(ZoneRules.zoneList(cat, 10)[5].label, '');
+      expect(ZoneRules.zoneList(cat, 10)[9].open, isTrue);
+      expect(ZoneRules.canPropose(cat, 10, 'z10'), isTrue);
     });
 
     test('JSON: zu ida y vuelta; migración de perfiles viejos por nivel', () {

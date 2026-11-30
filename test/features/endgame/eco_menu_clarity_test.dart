@@ -158,7 +158,7 @@ void main() {
     expect(c.view!.me!.profile.material(CraftMaterial.esquirla), 1);
   });
 
-  testWidgets('biome portal: the tutorial lock shows its reason',
+  testWidgets('biome portal: opens without the (optional) tutorial',
       (tester) async {
     final c = await pumpPanel(tester,
         profile: _hero([_eco(5, 2, Rarity.raro)]),
@@ -170,8 +170,7 @@ void main() {
     expect(c.travelToEcoPortal(2, tier: 5), isTrue);
     c.ecoZone = 2;
     await tester.pump();
-    expect(button(tester, 'eco-zone-open').reason,
-        'Primero, todos tienen que hacer el TUTORIAL. Falta: Ana');
+    expect(button(tester, 'eco-zone-open').reason, isNull);
   });
 
   // `ECO_MENU_PREVIEW=1 flutter test <this file>` writes

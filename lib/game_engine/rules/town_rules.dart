@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import '../data/construction_catalog.dart';
-import '../data/cozy_catalog.dart' show kFarmDecos;
 import '../data/fishing_catalog.dart';
 import '../data/town_layout.dart';
 import '../data/tuning_catalog.dart';
@@ -12,10 +11,15 @@ import '../models/world_save.dart';
 import 'animal_rules.dart';
 import 'farming_rules.dart';
 import 'helper_motion.dart';
+import 'life_time_rules.dart';
+import 'weather_rules.dart';
 import 'helper_rules.dart';
 import 'fishing_rules.dart';
 import 'life_tree_rules.dart';
+import 'cart_station_rules.dart';
+import 'mining_rules.dart';
 import 'town_access.dart';
+import 'town_npc_rules.dart';
 import 'town_plan.dart';
 
 //// Costo de una ampliación del pueblo.
@@ -252,12 +256,16 @@ abstract final class TownRules {
     return null;
   }
 
-  /// Town trees of [s] under a building, sign, chest or path, or in
+  /// Town trees and other solid decorations of [s] under a building, sign, chest or path, or in
   /// front of a door (cozy_life.md § 3.1).
   static Set<(int, int)> _coveredTrees(TownState s) {
     final trees = {
       for (final d in s.decor)
-        if (kFarmDecos[d.$1]?.treeBiome != null) (d.$2, d.$3),
+        if (TownAccess.solidDecor(d.$1)) (d.$2, d.$3),
+    };
+    final fences = {
+      for (final d in s.decor)
+        if (d.$1 == 'fence') (d.$2, d.$3),
     };
     if (trees.isEmpty) return const {};
     final (ox, oy) = s.origin;
@@ -265,7 +273,7 @@ abstract final class TownRules {
     final doors = TownPlan.doorClearance(s);
     return {
       for (final (x, y) in trees)
-        if (doors.contains((x, y)) ||
+        if (doors.contains((x, y)) && !fences.contains((x, y)) ||
             plan.at(x + ox, y + oy) != Tile.grass ||
             s.builds.any((b) =>
                 b.contains(x, y) ||
@@ -384,6 +392,29 @@ abstract final class TownRules {
     return null;
   }
 
+  /// The loose tree of the town on map tile ([mx], [my]) that can be
+  /// cleared (cozy_life.md § 3.2), in base-town coordinates, or `null`.
+  /// Never one of the border.
+  static (int, int)? looseTreeAt(TownState s, int mx, int my) {
+    final (ox, oy) = s.origin;
+    final at = (mx - ox, my - oy);
+    return TownLayout.trees.contains(at) &&
+            !s.cleared.contains(at) &&
+            TownPlan.of(s).at(mx, my) == Tile.tree
+        ? at
+        : null;
+  }
+
+  /// Clears the loose tree [id], with no seed; `null` if it can't.
+  static TownState? clearTree(TownState s, String? id) {
+    final at = TownState.parseTreeId(id);
+    if (at == null) return null;
+    final (ox, oy) = s.origin;
+    return looseTreeAt(s, at.$1 + ox, at.$2 + oy) == null
+        ? null
+        : s.copyWith(cleared: {...s.cleared, at});
+  }
+
   /// Comprar y poner un faro en el tile del mapa ([mx], [my]).
   static (PlayerProfile, TownState)? placeLight(
       PlayerProfile p, TownState s, int mx, int my) {
@@ -432,10 +463,20 @@ abstract final class TownRules {
     if (def == null) return (town: null, id: null, error: 'No existe');
     final (ox, oy) = s.origin;
     final x = mx - ox, y = my - oy;
-    final marks = {...s.marks}..remove(id);
-    if ((x, y) != (def.x, def.y)) marks[id] = (x, y);
+    final carts = def.spot == TownSpot.carts;
+    final marks = {...s.marks};
+    if (carts) {
+      // Its own mark: the old one stays (mining_smithing.md § 1.8).
+      marks
+        ..remove(CartStationRules.smallMark)
+        ..[CartStationRules.yardMark] = (x, y);
+    } else {
+      marks.remove(id);
+      if ((x, y) != (def.x, def.y)) marks[id] = (x, y);
+    }
     final next = s.copyWith(marks: marks);
     final err = _invalidLandmarks(next, id) ??
+        (carts ? CartStationRules.covers(next) : null) ??
         TownAccess.cutsOff(s, next, id) ??
         _coversTree(s, next) ??
         TownAccess.closesGate(s, next);
@@ -709,12 +750,16 @@ abstract final class TownRules {
   static List<(int, int)> fisherSpots(TownState s, TownBuild b) {
     final sign = TownPlan.signOf(s, b), chest = chestOf(s, b);
     bool wet(int x, int y) => b.contains(x, y);
+    final shore = shoreTiles(b);
+    final blocked = TownNpcRules.solids(s);
+    bool open((int, int) p) =>
+        !blocked.contains(p) && !s.builds.any((o) => o.contains(p.$1, p.$2));
     final ring = [
-      for (final (x, y) in shoreTiles(b))
+      for (final (x, y) in shore)
         if ((wet(x + 1, y) || wet(x - 1, y) || wet(x, y + 1) || wet(x, y - 1)) &&
             (x, y) != sign &&
             (x, y) != chest &&
-            !s.builds.any((o) => o.contains(x, y)))
+            open((x, y)))
           (x, y)
     ];
     int d((int, int) p) =>
@@ -725,7 +770,32 @@ abstract final class TownRules {
       final cy = a.$2.compareTo(z.$2);
       return cy != 0 ? cy : a.$1.compareTo(z.$1);
     });
-    return ring;
+    if (shore.every(open)) return ring;
+    // Something cuts the shore: everybody stays on the stretch with the
+    // most spots (the closest to the sign if tied), so nobody crosses it.
+    final cut = shore.indexWhere((p) => !open(p));
+    final part = <(int, int), int>{};
+    var n = 0;
+    for (var i = 1; i < shore.length; i++) {
+      final p = shore[(cut + i) % shore.length];
+      if (open(p)) {
+        part[p] = n;
+      } else {
+        n++;
+      }
+    }
+    final count = <int, int>{};
+    for (final p in ring) {
+      count[part[p]!] = (count[part[p]!] ?? 0) + 1;
+    }
+    int? best;
+    for (final e in count.entries) {
+      if (best == null || e.value > count[best]!) best = e.key;
+    }
+    return [
+      for (final p in ring)
+        if (part[p] == best) p
+    ];
   }
 
   /// Tramo de lugares del segundo [time] (farming.md § 8.1): cada
@@ -745,16 +815,24 @@ abstract final class TownRules {
   }
 
   /// Camino por la orilla (en el orden del borde) de [a] a [z], por el
-  /// lado más corto; incluye los dos extremos.
-  static List<(int, int)> shorePath(TownBuild b, (int, int) a, (int, int) z) {
+  /// lado más corto por el que se pueda pasar ([open]); incluye los dos
+  /// extremos.
+  static List<(int, int)> shorePath(TownBuild b, (int, int) a, (int, int) z,
+      [bool Function((int, int))? open]) {
     final ring = shoreTiles(b);
     final ia = ring.indexOf(a), iz = ring.indexOf(z);
     if (ia < 0 || iz < 0 || ia == iz) return [a, z];
     final n = ring.length;
     final fwd = (iz - ia) % n, back = (ia - iz) % n;
     final dir = fwd <= back ? 1 : -1;
-    final len = math.min(fwd, back);
-    return [for (var k = 0; k <= len; k++) ring[(ia + dir * k) % n]];
+    List<(int, int)> way(int dir) => [
+          for (var k = 0; k <= (dir > 0 ? fwd : back); k++)
+            ring[(ia + dir * k) % n]
+        ];
+    final short = way(dir);
+    if (open == null || short.every(open)) return short;
+    final long = way(-dir);
+    return long.every(open) ? long : short;
   }
 
   /// Dónde está el pescador [i] de [b] en el segundo [time] (tiles del
@@ -769,7 +847,13 @@ abstract final class TownRules {
     if (seg > 0) {
       final a = fisherSpotAt(s, b, i, seg - 1);
       if (a != z) {
-        final path = shorePath(b, a, z);
+        final path = shorePath(
+            b,
+            a,
+            z,
+            (p) =>
+                !TownNpcRules.solids(s).contains(p) &&
+                !s.builds.any((o) => o.contains(p.$1, p.$2)));
         final per = math.max(0.05, t.d('fisherWalkTileSec'));
         final local = time - seg * math.max(1.0, t.d('fisherMoveSec'));
         final k = local / per;
@@ -832,7 +916,8 @@ abstract final class TownRules {
     final (ox, oy) = s.origin;
     final (ax, ay) = b.anchor;
     // Bloqueado (§ 8.6): se queda quieto, sin trabajar.
-    final stuck = HelperRules.blocked(b, i);
+    final stuck = HelperRules.blocked(b, i,
+        season: WeatherRules.season(s.sky.day));
     if (b.kind.ranch) {
       // Ranch helper (animals.md § 6): strolls the yard tile by tile.
       final yard = AnimalRules.pastureTiles(b);
@@ -1015,7 +1100,7 @@ abstract final class TownRules {
       for (final (x, y) in helperArea(b, i)) b.plots[plotKey(x, y)]
     ];
     if (on(HelperTask.plantar) &&
-        b.seedTotal > 0 &&
+        helperSeed(b, season: season) != null &&
         plots.any((p) => p == null || !p.planted)) {
       return HelperTask.plantar;
     }
@@ -1062,7 +1147,7 @@ abstract final class TownRules {
       switch (task) {
         case HelperTask.plantar:
           if (pl != null && pl.planted) continue;
-          final sd = helperSeed(b.copyWith(seeds: seeds));
+          final sd = helperSeed(b.copyWith(seeds: seeds), season: season);
           if (sd == null) break;
           seeds[sd] = seeds[sd]! - 1;
           if (seeds[sd]! <= 0) seeds.remove(sd);
@@ -1161,14 +1246,15 @@ abstract final class TownRules {
     );
   }
 
-  /// La semilla que planta el granjero: [prefer] si queda, si no la que
-  /// más tiene. `null` = no le quedan.
-  static String? helperSeed(TownBuild b, [String? prefer]) {
-    if (prefer != null && (b.seeds[prefer] ?? 0) > 0) return prefer;
+  /// The seed the farmer plants: the one it has most of that grows in
+  /// [season] (`null` = no gate, farming.md § 8.2). `null` = none.
+  static String? helperSeed(TownBuild b, {Season? season}) {
     String? best;
     var n = 0;
     for (final e in b.seeds.entries) {
-      if (e.value > n && kCrops.containsKey(e.key)) {
+      if (e.value > n &&
+          kCrops.containsKey(e.key) &&
+          (season == null || LifeTimeRules.cropInSeason(e.key, season))) {
         best = e.key;
         n = e.value;
       }
@@ -1202,10 +1288,21 @@ abstract final class TownRules {
       // Animal products (animals.md § 6): the bag and a share of the XP.
       var f = p.life.farm;
       var xp = 0;
+      final parts = <String, int>{}, left = <String, int>{};
+      final cap = math.max(1, MiningRules.t.i('stackCap'));
       for (final e in b.chest.entries) {
         final pk = parseAnimalGoodsKey(e.key);
-        if (pk == null) continue;
+        if (pk == null) {
+          // A part: a smithing material. Over its cap it stays here.
+          final take =
+              math.min(e.value, math.max(0, cap - p.life.ore(e.key)));
+          if (take > 0) parts[e.key] = take;
+          if (take < e.value) left[e.key] = e.value - take;
+          continue;
+        }
         f = f.addGoods(e.key, e.value);
+        // Legendary ones give no XP, like picking them up by hand.
+        if (pk.$1.legend) continue;
         xp += (pk.$1.xp *
                 AnimalRules.qualityMult(pk.$2) *
                 e.value *
@@ -1213,6 +1310,15 @@ abstract final class TownRules {
             .round();
       }
       prof = p.copyWith(life: p.life.copyWith(farm: f.copyWith(xp: f.xp + xp)));
+      if (parts.isNotEmpty) {
+        prof = MiningRules.give(prof, parts,
+            source: 'ranch', day: math.max(1, s.sky.day));
+      }
+      if (left.length == b.chest.length &&
+          left.entries.every((e) => b.chest[e.key] == e.value)) {
+        return null;
+      }
+      return (prof, s.withBuild(b.copyWith(chest: left)));
     } else if (b.kind == BuildKind.huerta) {
       var f = p.life.farm;
       var xp = 0;

@@ -58,6 +58,7 @@ import 'panels/home_panels.dart';
 import 'panels/player_stall_panel.dart';
 import 'panels/fountain_panel.dart';
 import 'panels/house_assign_panel.dart';
+import 'panels/residents_panel.dart';
 import 'panels/biome_npc_panel.dart';
 import 'panels/biome_fisher_panel.dart';
 import 'panels/mine_npc_panel.dart';
@@ -65,6 +66,7 @@ import 'panels/custom_npc_panel.dart';
 import 'panels/world_event_panel.dart';
 import 'panels/quest_log_panel.dart';
 import 'panels/travel_panel.dart';
+import 'panels/mine_stone_panel.dart';
 import 'panels/waystone_panel.dart';
 import 'panels/helper_panel.dart';
 import 'panels/miner_panel.dart';
@@ -89,6 +91,7 @@ import 'hud/map_hover_tip.dart';
 import 'panels/animal_panel.dart';
 import '../../../core/i18n/i18n_providers.dart';
 import '../domain/player_locations.dart';
+import 'hud/tutorial_invite.dart';
 
 /// Pantalla raíz del juego: dibuja lo que pide `session.mode` (mapa +
 /// HUD + paneles, batalla o resultado) y reparte el teclado. Ver
@@ -1113,12 +1116,18 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
                   controller.engine
                       .lootVerdict(me.profile, d, wants: controller.localWants),
                   exclusive: kUniques[d.item?.uniqueId]?.exclusive ?? false,
-                  cell: (size, selected) => ItemSlot(
-                      rules: controller.engine.progression,
-                      size: size,
-                      data: ItemSlotData(
-                          content: dropCellContent(d), selected: selected)),
-                  tooltip: d.eco != null
+                  // Goods have no cell or card: the generic ones.
+                  cell: d.isGoods
+                      ? null
+                      : (size, selected) => ItemSlot(
+                          rules: controller.engine.progression,
+                          size: size,
+                          data: ItemSlotData(
+                              content: dropCellContent(d),
+                              selected: selected)),
+                  tooltip: d.isGoods
+                      ? null
+                      : d.eco != null
                       ? ecoTooltipMarkup(controller.engine.progression, d.eco!)
                       : d.item == null
                           ? stackTooltipMarkup(d.stack!, d.count)
@@ -1207,15 +1216,18 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
           playerLevel: me.profile.level,
           zones: controller.zones,
           // TUTORIAL: Ecos de práctica (combat_tutorial.md § 1-2).
-          lockText: controller.tutorialRules.lockText(s),
           tutorialDone: controller.tutorialRules.upToDate(me.tutorialVersion),
           tutorial: TutorialSealDetail(
             rules: controller.tutorialRules,
             done: controller.tutorialRules.upToDate(me.tutorialVersion),
-            humans: s.playerList.where((p) => !p.isCompanion).length,
-            companions: s.playerList.where((p) => p.isCompanion).length,
-            isHost: s.playerList.firstOrNull?.id == view.localId,
-            lockText: controller.tutorialRules.lockText(s),
+            humans: s.playerList.where((p) => !p.isCompanion).length +
+                s.away.length,
+            companions:
+                s.playerList.where((p) => p.leaderId == view.localId).length,
+            onInvite: () {
+              if (controller.inviteTutorial()) controller.closePanel();
+            },
+            invite: tutorialInviteCard(controller, view),
             onStart: (companions) {
               if (controller.startTutorial(companions: companions)) {
                 controller.closePanel();
@@ -1254,6 +1266,8 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
         return FountainPanel(view: view, controller: controller);
       case WorldPanel.travel:
         return TravelPanel(view: view, controller: controller);
+      case WorldPanel.mineStone:
+        return MineStonePanel(controller: controller);
       case WorldPanel.waystone:
         return WaystonePanel(view: view, controller: controller);
       case WorldPanel.biomeNpc:
@@ -1270,6 +1284,8 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
         return QuestLogPanel(view: view, controller: controller);
       case WorldPanel.houses:
         return HouseAssignPanel(controller: controller);
+      case WorldPanel.residents:
+        return ResidentsPanel(controller: controller);
       case WorldPanel.helper:
         return HelperPanel(view: view, controller: controller);
       case WorldPanel.miners:

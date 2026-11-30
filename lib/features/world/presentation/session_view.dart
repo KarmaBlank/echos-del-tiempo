@@ -6,6 +6,7 @@ import '../../../game_engine/models/game_map.dart';
 import '../../../game_engine/models/game_session.dart';
 import '../../../game_engine/models/loot.dart';
 import '../../../game_engine/rules/atlas_rules.dart';
+import '../../../game_engine/rules/session_engine.dart' show battleAgreesOrder;
 
 /// Panel abierto sobre el mapa (`panel` del prototipo).
 ///
@@ -28,6 +29,9 @@ enum WorldPanel {
 
   /// Region waystones: fast travel inside a biome (biome_regions.md § 4).
   waystone,
+
+  /// Waystones inside a mine (mining_smithing.md § 1.1.1).
+  mineStone,
 
   /// ARMERÍA: comprar y vender armas (v0.32.3).
   armory,
@@ -95,6 +99,9 @@ enum WorldPanel {
 
   /// ASIGNAR CASAS from the rune fountain (town_editor.md § 1.1).
   houses,
+
+  /// HABITANTES: who lives in town (town_editor.md § 1.2).
+  residents,
   /// Un ayudante (granjero o pescador): semillas, tareas y cofre
   /// (farming.md § 8, v0.25.5).
   helper,
@@ -392,6 +399,7 @@ class SessionView {
   bool get canAgreeQueue {
     final b = session.battle;
     return b != null &&
+        battleAgreesOrder(session) &&
         b.queue.isNotEmpty &&
         b.endTimer == null &&
         _blockHumans.contains(localId);
@@ -400,14 +408,18 @@ class SessionView {
   /// (agreed, needed) of the queue order; `null` without a queue.
   (int, int)? get queueAgreement {
     final b = session.battle;
-    if (b == null || b.queue.isEmpty) return null;
+    if (b == null || b.queue.isEmpty || !battleAgreesOrder(session)) {
+      return null;
+    }
     final need = _blockHumans;
     return (need.where(b.queueReady.contains).length, need.length);
   }
 
-  /// Entries of the action queue, in resolution order for Por fases.
-  List<QueuedBattleCommand> get battleQueue =>
-      session.battle?.queue ?? const [];
+  /// Entries of the action queue to show, in resolution order. None in
+  /// the Mundo, where nobody agrees an order (§ 3.0).
+  List<QueuedBattleCommand> get battleQueue => battleAgreesOrder(session)
+      ? session.battle?.queue ?? const []
+      : const [];
 
   /// El estado de batalla que se dibuja: en el turno del grupo, con
   /// [groupActor] como el de turno (solo vista; el host no cambia).

@@ -24,7 +24,8 @@ Cada jugador decide solo dónde está:
   la entrada del piso actual, y si están peleando entra a la pelea como
   refuerzo (overworld_biomes.md § 5). No se suma a una instancia que ya
   terminó (resultado, vuelta de victoria) ni a un Eco (es de quien lo
-  abrió) ni al TUTORIAL.
+  abrió) ni a un TUTORIAL ya empezado. Para hacerlo en grupo se invita
+  antes (combat_tutorial.md § 1.1).
 - Una pelea solo involucra a los jugadores de **esa** instancia. El que
   pesca en el pueblo o recolecta en el bosque nunca entra a una pelea
   ajena.

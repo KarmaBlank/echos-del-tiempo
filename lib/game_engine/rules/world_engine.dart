@@ -1,11 +1,12 @@
 import '../data/biomes_catalog.dart';
+import '../models/game_map.dart' show WorldPoint;
 import '../models/game_mode.dart';
 import '../models/game_session.dart';
 import '../models/player_profile.dart';
 import '../models/session_action.dart';
 import '../models/session_event.dart';
 import '../models/session_world.dart';
-import '../models/tutorial.dart' show kTutorialVersion;
+import '../models/tutorial.dart' show TutorialInvite, kTutorialVersion;
 import '../models/world_save.dart' show TownState;
 import 'abyss_rules.dart';
 import 'biome_rules.dart';
@@ -15,10 +16,12 @@ import 'session_engine.dart';
 import 'trial_rules.dart';
 import 'renown_rules.dart';
 import 'world_event_rules.dart';
+import 'mine_stone_rules.dart';
 import 'mining_rules.dart';
 import 'shop_interior_rules.dart';
 import 'home_interior_rules.dart';
 import 'town_plan.dart';
+import 'world_rules.dart';
 import 'zone_rules.dart';
 
 export '../models/session_world.dart';
@@ -97,9 +100,22 @@ class WorldEngine {
         return op.join(key, p, action.targetId) ? op.finish() : null;
       }
       if (action is TravelAction) {
-        return op.travel(key, p, action.place, ecoZone: action.ecoZone)
+        return op.travel(key, p, action.place,
+                ecoZone: action.ecoZone, stone: action.stone)
             ? op.finish()
             : null;
+      }
+      // Group tutorial (combat_tutorial.md § 1.1).
+      switch (action) {
+        case InviteTutorialAction():
+          return op.invite(key, p) ? op.finish() : null;
+        case AnswerTutorialInviteAction(:final invite, :final join):
+          return op.answerInvite(key, p, invite, join) ? op.finish() : null;
+        case CancelTutorialInviteAction(:final invite):
+          return op.cancelInvite(key, p, invite) ? op.finish() : null;
+        case StartTutorialAction(:final invite?):
+          return op.startInvite(key, p, invite) ? op.finish() : null;
+        default:
       }
       if (_starts(action) &&
           !SessionWorld.isDungeon(key) &&
@@ -278,6 +294,7 @@ class _W {
           o.worldName == src.worldName &&
           o.pausedBy == src.pausedBy &&
           o.pausedName == src.pausedName &&
+          identical(o.tutorialInvite, src.tutorialInvite) &&
           o.ownerId == src.ownerId) {
         continue;
       }
@@ -290,6 +307,7 @@ class _W {
         ..worldName = src.worldName
         ..pausedBy = src.pausedBy
         ..pausedName = src.pausedName
+        ..tutorialInvite = src.tutorialInvite
         ..ownerId = src.ownerId;
       if (lost) {
         n.lostLoot
@@ -429,7 +447,8 @@ class _W {
     return true;
   }
 
-  bool travel(String key, SessionPlayer p, String place, {int? ecoZone}) {
+  bool travel(String key, SessionPlayer p, String place,
+      {int? ecoZone, int? stone}) {
     final s = w.rooms[key]!;
     final portal = ecoZone == null ? null : EcoPortalRules.of(ecoZone);
     if (ecoZone != null && portal?.biome != place) return false;
@@ -442,10 +461,15 @@ class _W {
                 HomeInteriorRules.housesOf(s.town).isNotEmpty
             : ShopInteriorRules.isShop(place) || ShopInteriorRules.isShop(s.place)
             ? ShopInteriorRules.canTravel(s.place, place)
+            : stone != null
+            ? MineStoneRules.placeOf(s.place, stone) == place &&
+                MineStoneRules.canGo(
+                    s.town, p.profile.name, s.place, p.x, p.y, stone,
+                    worldId: s.worldId)
             : MiningRules.isMine(place) || MiningRules.isMine(s.place)
             ? MiningRules.canTravel(s.place, place)
             : BiomeRules.canTravelTo(place,
-                unlockedZone: ZoneRules.unlockedZone(p.profile)))) {
+                unlockedZone: ZoneRules.worldZone(s.town, p.profile)))) {
       return false;
     }
     final fromMine = MiningRules.parse(s.place);
@@ -459,7 +483,9 @@ class _W {
           leave: '${p.name} viajó a $name.', arrive: '${p.name} llegó.');
       // Out of a mine: in front of its entrance (mining_smithing.md § 1.1);
       // between levels, at the way up or the shaft (§ 1.4).
-      var arrive = MiningRules.arrival(s.place, place, worldId: s.worldId);
+      var arrive = stone == null
+          ? MiningRules.arrival(s.place, place, worldId: s.worldId)
+          : MineStoneRules.arrival(s.place, stone, worldId: s.worldId);
       // Into / out of the shop (player_shop.md § 6).
       if (ShopInteriorRules.isShop(place)) arrive = ShopInteriorRules.arrival;
       if (ShopInteriorRules.isShop(s.place)) {
@@ -509,7 +535,8 @@ class _W {
   }
 
   /// ENTRAR: a la instancia de amigos que juegan lo mismo, o a una nueva.
-  bool enter(String key, SessionPlayer p, SessionAction a) {
+  bool enter(String key, SessionPlayer p, SessionAction a,
+      {List<String> guests = const []}) {
     final s = w.rooms[key]!;
     // Valida como si propusiera acá (sin guardar nada).
     final probe = engine.apply(s, p.id, a);
@@ -525,6 +552,13 @@ class _W {
     w.rooms[to] = _fresh(s.place)..instance = to;
     final (px, py) = (p.x, p.y);
     _move(p, key, to, leave: null);
+    final origin = {p.id: (key, s.place)};
+    for (final id in guests) {
+      final from = w.roomOf(id);
+      if (from == null || from == to) continue;
+      origin[id] = (from, w.rooms[from]!.place);
+      _move(w.rooms[from]!.players[id]!, from, to);
+    }
     // Mismo lugar (p. ej. frente al portal de Ecos, ecos_zone.md § 4).
     if (w.rooms[to]!.players[p.id] case final q?) {
       q
@@ -533,8 +567,13 @@ class _W {
     }
     final ok = _start(to, p.id, a);
     if (!ok) {
-      final back = w.rooms[to]!.players[p.id];
-      if (back != null) _move(back, to, key);
+      for (final e in origin.entries) {
+        final back = w.rooms[to]?.players[e.key];
+        if (back == null) continue;
+        final (room, place) = e.value;
+        w.rooms.putIfAbsent(room, () => _fresh(place)..instance = room);
+        _move(back, to, room);
+      }
       w.rooms.remove(to);
       return false;
     }
@@ -543,6 +582,81 @@ class _W {
           [SystemMessageEvent('${p.name} entró a ${we.placeLabel(w, to)}.')]);
     }
     return true;
+  }
+
+  // ---- group tutorial (combat_tutorial.md § 1.1) ----
+
+  void _setInvite(TutorialInvite? i) =>
+      we.setAll(w, (r) => r.copy()..tutorialInvite = i);
+
+  /// [id] can be taken into a tutorial: out of missions and fights.
+  bool _free(String id) {
+    final key = w.roomOf(id);
+    final r = w.rooms[key];
+    return key != null &&
+        r != null &&
+        !SessionWorld.isDungeon(key) &&
+        r.mode == SessionMode.lobby &&
+        r.run == null;
+  }
+
+  bool invite(String key, SessionPlayer p) {
+    if (w.town.tutorialInvite != null ||
+        w.town.pausedBy != null ||
+        p.isCompanion ||
+        !_free(p.id) ||
+        w.allPlayers.every((q) => q.isCompanion || q.id == p.id)) {
+      return false;
+    }
+    _setInvite(TutorialInvite(w.nextInvite++, p.id, p.name));
+    return true;
+  }
+
+  /// The open invite, only if it is [id] (late messages do nothing).
+  TutorialInvite? _invite(int id) {
+    final i = w.town.tutorialInvite;
+    return i?.id == id && w.town.pausedBy == null ? i : null;
+  }
+
+  bool answerInvite(String key, SessionPlayer p, int id, bool join) {
+    final i = _invite(id);
+    if (i == null ||
+        p.isCompanion ||
+        p.id == i.byId ||
+        (join ? i.yes.containsKey(p.id) : i.no.contains(p.id))) {
+      return false;
+    }
+    _setInvite(i.answer(p.id, p.name, join: join));
+    return true;
+  }
+
+  bool cancelInvite(String key, SessionPlayer p, int id) {
+    if (_invite(id)?.byId != p.id) return false;
+    _setInvite(null);
+    return true;
+  }
+
+  /// Starts with who joined and is free now; the rest stay put. [finish]
+  /// closes the invite (the inviter is now in an instance).
+  bool startInvite(String key, SessionPlayer p, int id) {
+    final i = _invite(id);
+    if (i == null || i.byId != p.id || !_free(p.id)) return false;
+    return enter(key, p, const StartTutorialAction(companions: false),
+        guests: [
+          for (final q in i.yes.keys)
+            if (_free(q)) q
+        ]);
+  }
+
+  /// Closes the invite when the inviter left or went into an instance.
+  void _pruneInvite() {
+    final i = w.town.tutorialInvite;
+    if (i == null) return;
+    final at = w.roomOf(i.byId);
+    final next = at == null || SessionWorld.isDungeon(at)
+        ? null
+        : i.only((id) => w.roomOf(id) != null);
+    if (!identical(next, i)) _setInvite(next);
   }
 
   /// Aplica la acción en la instancia nueva y resuelve sola la votación y
@@ -627,8 +741,66 @@ class _W {
       }
       _dropEmpty(k);
     }
+    _pruneInvite();
     _away();
+    _shop();
     return WorldStep(out);
+  }
+
+  /// One fixed shop counter per player of the world, wherever they are
+  /// (player_shop.md § 6): kept until they leave the world.
+  void _shop() {
+    if (!we.split) return;
+    final all = {
+      for (final p in w.allPlayers)
+        if (!p.isCompanion) p.id: p,
+    };
+    final ids = [for (final o in w.town.shopSlots) o?.id];
+    for (var i = 0; i < ids.length; i++) {
+      if (!all.containsKey(ids[i])) ids[i] = null;
+    }
+    for (final id in all.keys) {
+      if (ids.contains(id)) continue;
+      final free = ids.indexOf(null);
+      if (free >= 0) {
+        ids[free] = id;
+      } else if (ids.length < ShopInteriorRules.counterTiles.length) {
+        ids.add(id);
+      }
+    }
+    while (ids.isNotEmpty && ids.last == null) {
+      ids.removeLast();
+    }
+    final slots = [
+      for (final id in ids)
+        if (all[id] case final p?)
+          ShopSlot(p.id, p.name,
+              [for (final l in p.profile.life.stall.listings.take(4)) l.cell])
+        else
+          null,
+    ];
+    final sig = [
+      ...w.rooms.keys,
+      for (final o in slots)
+        o == null ? '' : '${o.id}\u0001${o.name}\u0001${o.cells.join(',')}',
+    ].join('\u0002');
+    if (sig == w.shopSig) return;
+    w.shopSig = sig;
+    for (final k in [...w.rooms.keys]) {
+      final r = w.rooms[k]!.copy()..shopSlots = slots;
+      w.rooms[k] = r;
+      if (!ShopInteriorRules.isShop(r.place)) continue;
+      // Nobody ends up inside a counter that just appeared.
+      final map = engine.mapFor(r);
+      for (final p in r.playerList) {
+        if (!WorldRules.collides(map, p.x, p.y)) continue;
+        final to = WorldRules.safeLanding(map, WorldPoint(p.x, p.y));
+        p
+          ..x = to.x
+          ..y = to.y
+          ..epoch += 1;
+      }
+    }
   }
 
   void _away() {

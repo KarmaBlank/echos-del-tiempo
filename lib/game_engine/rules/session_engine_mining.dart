@@ -113,13 +113,20 @@ extension _MiningOp on _Op {
         return _useTile(p, place, lvl, st, a.x, a.y);
       case MineOp.hire:
         if (!st.station ||
-            MineWorkRules.owned(s.town.mines, p.profile.name) >=
+            MineWorkRules.owned(s.town.mines, place, p.profile.name) >=
                 _mt.i('minerMax')) {
           return false;
         }
-        if (p.profile.credits < _mt.i('minerCost')) return false;
+        final pay = MineWorkRules.hireCost(lvl.level);
+        if (p.profile.credits < pay.gold ||
+            pay.ingots.entries.any((e) => p.profile.life.ore(e.key) < e.value)) {
+          return false;
+        }
         _profileChange(
-            p, p.profile.copyWith(credits: p.profile.credits - _mt.i('minerCost')));
+            p,
+            MiningRules.give(p.profile,
+                    {for (final e in pay.ingots.entries) e.key: -e.value})
+                .copyWith(credits: p.profile.credits - pay.gold));
         final (mx, my) = MineWorkRules.minerSpawn(lvl, st);
         s.town = s.town.withMine(
             place,
@@ -127,6 +134,7 @@ extension _MiningOp on _Op {
               ...st.miners,
               MinerState(mx, my,
                   at: s.time,
+                  tier: pay.tier,
                   id: MineWorkRules.nextId(s.town.mines),
                   owner: p.profile.name)
             ]));
@@ -231,6 +239,7 @@ extension _MiningOp on _Op {
               source: MiningRules.mineSource(lvl.biome), day: s.town.sky.day),
           gain: true);
     }
+    if (code == MineTile.crystal) _findLightAll('echo_crystal');
     events.add(MineDugEvent(p.id, x, y, code, _oreText(got)));
     smithXp(p, MiningRules.digXp(lvl.biome, code));
   }
@@ -251,6 +260,7 @@ extension _MiningOp on _Op {
                     ? ({...st.grown}..remove(i))
                     : st.grown));
         final relic = code == MineTile.relic;
+        if (relic) _findLightAll('relic_lamp');
         final def = kChestTiers[relic ? ChestTier.oro : ChestTier.madera]!;
         final lvlP = math.max(1, p.profile.level);
         final cr = ((15 + (_rand() * 26).floor()) * def.creditMult).round();
@@ -280,6 +290,7 @@ extension _MiningOp on _Op {
                 life: life.copyWith(
                     crafts: {...life.crafts, 'fibra': life.craft('fibra') + 2})),
             gain: true);
+        _findLightAll('glow_mushroom');
         events.add(MineDugEvent(p.id, x, y, code, '+2'));
         return true;
       case MineTile.station:
@@ -421,7 +432,7 @@ extension _MiningOp on _Op {
     }
     if (!world || s.town.mines.isEmpty) return;
     _mh.stepAcc += dt;
-    final step = math.max(0.1, _mt.d('minerStepSec'));
+    const step = MineWorkRules.tickSec;
     final work = _mh.stepAcc >= step;
     if (work) _mh.stepAcc -= step;
     var mines = s.town.mines;
@@ -446,7 +457,9 @@ extension _MiningOp on _Op {
         mines[e.key] = st;
       }
     }
-    if (work && mines.values.any((st) => st.miners.isNotEmpty)) {
+    if (work &&
+        mines.values.any((st) =>
+            st.station && st.miners.any((m) => MineWorkRules.due(m, s.time)))) {
       final before = mines;
       mines = MineWorkRules.crewStep(mines, s.time, _rand,
           worldId: s.worldId, rest: _mh.rest);

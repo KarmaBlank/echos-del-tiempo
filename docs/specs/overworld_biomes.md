@@ -280,8 +280,8 @@ izquierda y el detalle (cantidad, total, COMPRAR) a la derecha, con alto
 según la pantalla para entrar sin desbordes en 1280×720 y 1920×1080. Lo
 mismo el PUESTO y el PEDIDO del pescador del bioma.
 
-En el pueblo caminan frente a su casa de día (ida y vuelta por la fila de
-abajo, del reloj de la sala) y de noche están adentro. Un "!" encima si
+En el pueblo pasean de día (§ 10.1, del reloj de la sala) y de noche
+están adentro. Un "!" encima si
 tienen pedido u orden. La pantalla sigue con él aunque se aleje.
 
 La relación sube con regalos (el primero de cada día del mundo: +1; se
@@ -316,7 +316,8 @@ pedidos y órdenes.
   atrás, otra sesión) el anfitrión limpia `leftAt` en cada tick
   (`settleDepartures`).
 - **En el pueblo sin casa.** Aparece apenas se lo invita: sin casa da
-  vueltas alrededor de la fuente rúnica (de día y de noche) y lleva la
+  paseos cortos alrededor de la fuente rúnica (`ResidentWalkRules.plaza`,
+  hasta 7 tiles, de día y de noche, solo por tiles libres) y lleva la
   marca de pendiente "!" (`QuestTrackRules.mark`) hasta tener casa.
   *Causa del bug de v0.42.5:* `ResidentRules.position` devolvía `null`
   sin casa, y el bioma ya no lo dibujaba por estar invitado: desaparecía
@@ -330,9 +331,26 @@ pedidos y órdenes.
   `house_thanks.day` de npcs.json (texto del dueño) o
   `house_thanks.night` (**BORRADOR**, a revisar por el
   dueño).
-- **Rutina.** De día camina frente a su casa; de noche entra (no se ve).
+- **Rutina (v0.49.53).** De día pasea por el pueblo
+  (`ResidentWalkRules`): sale de su puerta, va a un lugar a no más de
+  `maxSteps` (22) tiles, se queda un rato y vuelve. Cada uno tiene su
+  propio ciclo (44 a 68 s), momento de salida, pausas y destinos, así que
+  no se mueven a la vez. Solo pisa tiles por donde se llega caminando
+  (`TownAccess.reach`): nunca agua, cercos, árboles, corrales, faros ni
+  cofres. Si la puerta está tapada, sale del tile libre más cercano de
+  su casa; si está encerrada, se queda en la puerta. Todo sale del reloj de la sala y
+  del pueblo: igual en todos y sin red. Al anochecer ya volvió a su
+  puerta; de noche entra (no se ve).
   Salidas nocturnas: cualquier habitante con casa puede salir de noche
   (ver § 10.1.1 "Salidas nocturnas").
+- **Vallas y decoración (v0.49.55).** Ningún habitante, con o sin casa,
+  de día o de noche, atraviesa lo que está parado en el piso
+  (`TownNpcRules.solids`): las vallas y árboles puestos, los cercos de
+  los corrales y la decoración del pueblo por renombre y eventos (vallas,
+  postes, estandartes, pozo, tablero y puestos), en el mismo lugar donde
+  se dibuja. Pasa por las puertas de valla y los huecos. Los pescadores
+  tampoco: si una valla corta la orilla, todos usan el tramo con más
+  lugares. El granjero de corral camina siempre dentro de su cerco.
 - **Casa con su oficio.** Al lado de la puerta de una CASA habitada se
   dibuja el prop de su campamento (§ 9.2: canasta, pergaminos, yunque…).
 - Textos nuevos de la edición (`ui.town.edit.house_*`, `hint_house`) y
@@ -351,7 +369,8 @@ pedidos y órdenes.
 - **Adónde va.** Cada motivo (`NightOuting`) apunta a un lugar del
   pueblo (`TownSpot`) o a la HUERTA más cercana a su casa; si el lugar
   no existe en ese pueblo, a la fuente rúnica. Se queda frente a él, yendo
-  y viniendo ±12 px (`ResidentRules.nightTarget`).
+  y viniendo ±12 px (`ResidentRules.nightTarget`), sin salirse de los
+  tiles libres; si el lugar está tapado, en el tile libre más cercano.
 - **Al hablarle** de noche mientras está afuera, dice la frase de su
   motivo (en vez del saludo del día). El agradecimiento por la casa
   recién asignada tiene prioridad.
@@ -437,6 +456,12 @@ ver roles.md § 9.
   un "!" sobre él y en el registro.
 - Cumplido (construido en la edición, valida el anfitrión): +
   `resRequestRep` (2) de relación y se le pasa el descontento.
+- **Sin repetir (v0.49.53).** Solo pide lo que todavía no está cerca de
+  su casa (`hasRequested`), y cada mejora que no es la casa se pide y
+  paga una sola vez por habitante (`ResidentState.met`, guardado como
+  `mt`): borrarla y volver a construirla no da más relación. Si no le
+  falta nada, no pide. Un pedido ya abierto en una partida vieja se
+  puede cobrar una última vez.
 - Ignorado `resUnhappyDays` (4) días: "descontento", el beneficio baja un
   nivel (nunca debajo de la base). Nunca se va.
 - Subir la casa, en dos lugares con la misma acción y las mismas

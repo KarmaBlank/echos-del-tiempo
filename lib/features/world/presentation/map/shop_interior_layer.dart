@@ -2,7 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../game_engine/models/game_session.dart' show SessionPlayer;
+import '../../../../game_engine/models/game_session.dart' show GameSession;
 import '../../../../game_engine/data/farming_catalog.dart' show parseCropKey;
 import '../../../../game_engine/rules/shop_interior_rules.dart';
 import '../../../combat/presentation/sprite_catalog.dart';
@@ -10,6 +10,7 @@ import '../../../combat/presentation/sprite_catalog.dart';
 /// Draws the shop interior (player_shop.md § 6.1) over its tiles: the
 /// room sprite (`items.vida_shop_room`: floor, walls, shelves, cash
 /// counter, lamps, plants, rug, door) and one display table per player
+/// of the world
 /// (`items.vida_shop_table_<piece>_<cloth>`, autotiled) with their name
 /// and what they have on sale as icons with gold price tags. Every image
 /// comes from the sprite manifest via [icon]; without them (tests, a
@@ -125,14 +126,14 @@ class ShopInteriorLayer {
   /// label (text, x, y, colour, size).
   void drawCounters(
       Canvas c,
-      Map<String, SessionPlayer> players,
+      GameSession s,
       String freeLabel,
       void Function(String, double, double, Color, double) label) {
-    final owners = ShopInteriorRules.owners(players.values);
-    for (var i = 0; i < ShopInteriorRules.counters; i++) {
+    final owners = ShopInteriorRules.owners(s);
+    for (var i = 0; i < ShopInteriorRules.counterCount(s); i++) {
       final (tx, ty) = ShopInteriorRules.counterTiles[i];
       final x0 = tx * _ts, y0 = ty * _ts;
-      final o = i < owners.length ? players[owners[i]] : null;
+      final o = i < owners.length ? owners[i] : null;
       final cloth = clothOf(i, owned: o != null);
       final pieces = tablePieces(2);
       final ims = [for (final pc in pieces) icon('shop_table_${pc}_$cloth', '')];
@@ -151,9 +152,9 @@ class ShopInteriorLayer {
           o == null ? const Color(0xFF8A8F9A) : const Color(0xFFFFE9A8), 6);
       if (o == null) continue;
       final tag = sprites ? icon('shop_tag', '') : null;
-      final ls = o.profile.life.stall.listings;
+      final ls = o.cells;
       for (var k = 0; k < ls.length && k < 4; k++) {
-        final key = iconOf(ls[k].cell);
+        final key = iconOf(ls[k]);
         final im = key == null ? null : icon(key.$1, key.$2);
         // Goods sit on the tabletop; a gold tag hangs on the cloth.
         final r = Rect.fromLTWH(x0 + 1 + k * 7.5, y0 - 4, 7, 7);

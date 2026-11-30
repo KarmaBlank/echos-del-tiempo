@@ -16,6 +16,7 @@ import '../../../../game_engine/rules/quest_track_rules.dart';
 import '../../../../game_engine/rules/resident_rules.dart';
 import '../../../../game_engine/rules/sky_rules.dart';
 import '../../../../game_engine/rules/town_plan.dart';
+import '../../../../game_engine/rules/weather_rules.dart';
 import '../../../../game_engine/rules/town_rules.dart';
 import '../../../combat/presentation/sprite_catalog.dart';
 import 'fishing_layer.dart';
@@ -521,7 +522,8 @@ class MapFarmLayer {
       for (var i = 0; i < b.helper; i++) {
         final pos = TownRules.helperPos(town, b, i, time);
         final farm = b.kind == BuildKind.huerta || b.kind.ranch;
-        final stuck = HelperRules.blocked(b, i);
+        final stuck = HelperRules.blocked(b, i,
+            season: WeatherRules.season(town.sky.day));
         if (farm) {
           final work = pos.work && (t ~/ 400) % 2 == 0;
           final bob = pos.work || stuck
@@ -632,7 +634,8 @@ class MapFarmLayer {
       TownState town, TownBuild b, int i, double time, double t,
       double period) {
     final p = TownRules.fisherAt(town, b, i, time);
-    final stuck = HelperRules.blocked(b, i);
+    final stuck = HelperRules.blocked(b, i,
+            season: WeatherRules.season(town.sky.day));
     if (p.walk) {
       return (
         sprite: 'npc_pescador',

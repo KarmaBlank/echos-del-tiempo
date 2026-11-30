@@ -15,6 +15,9 @@ enum TownEditStep {
   /// Lago elegido: soltar peces de la bolsa.
   stocking,
 
+  /// Coop / barn picked: buy animals for it (animals.md § 4.1).
+  addAnimals,
+
   /// Confirmar el borrado.
   confirmDelete,
 

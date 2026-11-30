@@ -110,6 +110,30 @@ void main() {
         isNull);
   });
 
+  testWidgets('MINEROS: cuenta los de esta mina y filtra los de otras',
+      (tester) async {
+    final c = await _inMine(tester, _profile(),
+        miners: const [MinerState(5, 5, id: 1, owner: 'Ana')]);
+    c.debugTown((t) => t.withMine(
+        MiningRules.placeOf(kBosque, 1),
+        const MineLevelState(station: true, miners: [
+          MinerState(5, 5, id: 2, owner: 'Ana'),
+          MinerState(6, 5, id: 3, owner: 'Ana'),
+        ])));
+    await tester.pumpAndSettle();
+    expect(c.myMiners, 1);
+    expect(find.text('Tus mineros en esta mina: 1/3'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('miners-away')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('miner-1')), findsNothing);
+    expect(find.byKey(const ValueKey('miner-3')), findsOneWidget);
+    _noOverflow(tester);
+    await tester.tap(find.byKey(const ValueKey('miners-here')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('miner-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('miner-3')), findsNothing);
+  });
+
   testWidgets('MINEROS: sin oro el botón queda gris y el costo en rojo',
       (tester) async {
     final c = await _inMine(tester, _profile(credits: 0));

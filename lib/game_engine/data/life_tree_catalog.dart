@@ -501,7 +501,7 @@ const _cultivo = <LifeTreeNode>[
   LifeTreeNode('farm_f1', 'Mano tibia',
       x: 3, y: 1, cost: 1, links: ['farm_r', 'farm_f2'],
       effects: {LifeFx.petCare: 'farm_f1'}, branch: 'f'),
-  LifeTreeNode('farm_f2', 'Fardo ordenado',
+  LifeTreeNode('farm_f2', 'Heno ordenado',
       x: 3, y: 2, cost: 1, links: ['farm_f1', 'farm_f3'],
       effects: {LifeFx.haySilo: 'farm_f2'}, branch: 'f'),
   LifeTreeNode('farm_f3', 'Ojo de pastor',

@@ -64,6 +64,9 @@ abstract final class LightId {
   /// the player sees where to tunnel.
   static const veta = 'veta';
 
+  /// Waystone inside a mine, activated or not (mining_smithing.md § 1.1.1).
+  static const piedraMina = 'piedraMina';
+
   /// A torch placed in a mine: brighter than a dungeon wall torch.
   static const antorchaMina = 'antorcha_mina';
 
@@ -94,6 +97,13 @@ const kLightShaftThemes = <String, ShaftDef>{
 /// Catálogo de luces con sus números (lighting.md § 3). Se ajusta acá,
 /// nunca en los pintores.
 const Map<String, LightDef> kLightDefs = {
+  // Town decorations (cozy_life.md § 2.0): keys of `FarmDecoDef.light`.
+  'farolito':
+      LightDef(radius: 5, intensity: 0.9, tint: 'calida', flicker: 0.04),
+  'hongo_pueblo': LightDef(radius: 4, intensity: 0.7, tint: 'hongo'),
+  'cristal_pueblo': LightDef(radius: 4.5, intensity: 0.75, tint: 'runa'),
+  'planta_pueblo': LightDef(radius: 3.5, intensity: 0.6, tint: 'flora'),
+  'magitec_pueblo': LightDef(radius: 5, intensity: 0.8, tint: 'eco'),
   LightId.faro:
       LightDef(radius: 11, intensity: 1.4, tint: 'calida', flicker: 0.05),
   LightId.forja:
@@ -133,6 +143,7 @@ const Map<String, LightDef> kLightDefs = {
   LightId.antorchaMina:
       LightDef(radius: 6.5, intensity: 1, tint: 'brasa', flicker: 0.12),
   LightId.veta: LightDef(radius: 1.7, intensity: 0.55, tint: 'botin'),
+  LightId.piedraMina: LightDef(radius: 2.6, intensity: 0.6, tint: 'runa'),
   LightId.campfire:
       LightDef(radius: 5, intensity: 0.9, tint: 'brasa', flicker: 0.12),
   LightId.lamparaTienda:

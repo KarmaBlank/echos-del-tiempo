@@ -213,6 +213,29 @@ void main() {
       expect(s.players['p0']!.y, y0);
     });
 
+    test('el día cambia en plena pelea: igual vuelve al mismo lugar', () {
+      const elite = ActiveWorldEvent('explore_elite',
+          biome: kBosque, start: 10, end: 11);
+      final e = _engine();
+      var s = _setup(e, [elite], elite);
+      s.town = s.town.copyWith(sky: s.town.sky.copyWith(day: 10));
+      final (x0, y0) = (s.players['p0']!.x, s.players['p0']!.y);
+      s = duelStart(e, s, elite.uid);
+      s.town = s.town.copyWith(sky: s.town.sky.copyWith(day: 11));
+      for (var i = 0; i < 15; i++) {
+        s = e.tick(s, 0.1).state;
+      }
+      expect(s.mode, SessionMode.battle);
+      expect(WorldEventRules.riftOf(s.town.events, s.rift), isNotNull);
+      s = winBattle(e, s, until: (x) => x.mode == SessionMode.lobby);
+      expect(s.place, kBosque);
+      expect(s.players['p0']!.x, x0);
+      expect(s.players['p0']!.y, y0);
+      // Once it is over, it expires as usual.
+      expect(WorldEventRules.expire(s.town.events, 11, fought: s.rift).active,
+          isNot(contains(elite)));
+    });
+
     test('perder el duelo tampoco termina una misión', () {
       final e = _engine();
       var s = _setup(e, [_auto], _auto);

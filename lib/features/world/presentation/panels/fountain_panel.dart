@@ -4,7 +4,6 @@ import '../../../../app/design/design.dart';
 import '../../../../app/theme/panel_frame.dart';
 import '../../../../game_engine/models/world_save.dart';
 import '../../../../game_engine/rules/renown_rules.dart';
-import '../../../../game_engine/rules/resident_rules.dart';
 import '../session_controller.dart';
 import '../session_view.dart';
 import '../world_strings.dart';
@@ -48,6 +47,10 @@ class FountainPanel extends StatelessWidget {
       ('fountain-travel', context.t('ui.town.fountain.travel'),
           context.t('ui.town.fountain.travel_line'), null,
           () => c.openPanel(WorldPanel.travel)),
+      // Who lives in town (town_editor.md § 1.2).
+      ('fountain-residents', context.t('ui.town.residents.title'),
+          context.t('ui.town.residents.line'), null,
+          () => c.openPanel(WorldPanel.residents)),
       // Free houses and who can move in (town_editor.md § 1.1).
       ('fountain-houses', context.t('ui.town.fountain.houses'),
           context.t('ui.town.fountain.houses_line'), null,
@@ -57,17 +60,7 @@ class FountainPanel extends StatelessWidget {
           context.t('ui.town.fountain.quests_line'), null,
           () => c.openPanel(WorldPanel.questLog)),
     ];
-    // Resumen de los beneficios permanentes (§ 10.3).
     final town = c.town;
-    final living = ResidentRules.living(town);
-    final summary = living.isEmpty
-        ? context.t('ui.town.fountain.residents_none')
-        : context.t('ui.town.fountain.residents', {
-            'list': [
-              for (final n in living)
-                '${n.name}: ${ResidentRules.tier(town.resident(n.id)) < 0 ? context.t('ui.town.fountain.no_house') : ResidentRules.benefitText(n, ResidentRules.tier(town.resident(n.id)))}'
-            ].join(' · ')
-          });
     return PanelFrame(
       key: const ValueKey('panel-fountain'),
       title: context.t('ui.town.fountain.title'),
@@ -86,13 +79,6 @@ class FountainPanel extends StatelessWidget {
             SizedBox(
               width: box.maxWidth,
               child: _TownTier(town: town),
-            ),
-            SizedBox(
-              width: box.maxWidth,
-              child: Text(summary,
-                  key: const ValueKey('fountain-residents'),
-                  softWrap: true,
-                  style: DsText.detail(DsColors.textSecondary)),
             ),
             for (final (key, label, line, why, go) in actions)
               SizedBox(
@@ -134,7 +120,7 @@ class _TownTier extends StatelessWidget {
             context.t('ui.town.renown.summary', {
               'town': tt.tier?.name.text ?? '',
               'tier': rt.tier?.name.text ?? '',
-              'n': fame,
+              'n': rt.next == null ? '$fame' : '$fame/${rt.next!.min}',
             }),
             softWrap: true,
             style: DsText.body()),

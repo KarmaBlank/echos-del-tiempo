@@ -17,23 +17,27 @@ discretos.
 
 ## 1. Qué se refleja
 
-1. **Actores** (jugadores, enemigos, PNJ, balsa) a ≤ `reflActorReach`
-   tiles por encima del agua de su columna: sprite volteado en vertical
-   con los pies en la línea del agua (el borde superior del primer tile
-   de agua de esa columna). Sobre el agua (balsa, v0.49.14) la línea es el borde inferior de la
+1. **Actores** (jugadores, enemigos, PNJ, balsa): sprite volteado en
+   vertical **sobre sus propios pies**, estén donde estén (v0.49.53), y
+   dibujado solo donde hay agua. La tierra entre los pies y la orilla
+   tapa esa misma altura del cuerpo: lejos del agua asoma solo la cabeza
+   en la orilla y, al acercarse, se ve cada vez más cuerpo hasta los
+   pies. Refleja hasta `reflActorLen` px de altura; más lejos no llega
+   nada. Sobre el agua (balsa, v0.49.14) la línea es el borde inferior de la
    balsa (+ `reflFloatDrop`, 0 por defecto): balsa y jinete se espejan
    enteros justo debajo, opacidad plena (sin fundido por orilla), corto
    (`reflMaxLen`) y con las mismas ondas, en cualquier punto del lago. Se
    reflejan como mucho `reflActorsHigh` (ALTA) o `reflActorsLow` (BAJA),
    los más cercanos al centro de la vista.
-   **Fundido por distancia**: la opacidad del reflejo es un smoothstep de
-   la distancia continua (px, sin redondear a tile) del pie a la línea
-   del agua: 1 en la orilla, 0 a `reflActorReach` + `reflActorFadeTiles`
-   tiles (`ReflectionRules.actorFade`). Al acercarse aparece de a poco y
-   al alejarse se desvanece; nunca se prende ni se apaga de golpe.
+   No hay fundido por distancia al pie: el reflejo entra y sale por la
+   orilla de a un píxel, nunca aparece de golpe. La línea de agua
+   (`ReflectionRules.actorLine`, la más cercana bajo el ancho del cuerpo)
+   solo ubica los pasos de desvanecido de § 1.5.
 2. **Orilla**: los tiles de tierra de las `reflRows` filas sobre el agua
    (árboles y matas procedurales, casas, faroles, piedras de paso,
-   rocas, y la propia orilla), volteados respecto de la línea del agua
+   rocas, y la propia orilla) y, en el pueblo, **todo lo puesto por los
+   jugadores** (faroles, árboles, vallas y demás decoraciones, tengan luz
+   o no, v0.49.53), volteados respecto de la línea del agua
    de su columna. Cada columna se recorta a sí misma (con sus vecinas
    dibujadas para que las copas que sobresalen también aparezcan).
 3. **Cielo**: un velo del color del cielo y las nubes como manchas más
@@ -65,10 +69,10 @@ discretos.
 
 ### 1.6 Anclaje a la orilla (v0.49.9)
 
-- Solo se reflejan props y actores cuya base está JUSTO sobre el agua
-  (`reflRows` = `reflActorReach` = 1): un árbol a 2 tiles del agua no
-  se refleja (antes aparecía "flotando" en el medio del lago).
-- El reflejo se voltea sobre la base y la base reflejada cae en la
+- Solo se reflejan **props** cuya base está JUSTO sobre el agua
+  (`reflRows` = 1): un árbol a 2 tiles del agua no se refleja (antes
+  aparecía "flotando" en el medio del lago). Los actores: § 1.1.
+- El reflejo de un prop se voltea sobre la base y la base reflejada cae en la
   primera fila de agua de esa columna: sin hueco. Largo máximo
   `reflMaxLen` (24 px = 1.5 tiles), desvanecido rápido.
 - Los desvanecidos de cada actor solo tocan píxeles del actor: la
@@ -93,7 +97,7 @@ discretos.
 |---|---|---|
 | agua | `~` / `f` al aire libre | todo, alfa `reflAlpha` |
 | pantano | temas de `ReflectionRules.murkyThemes` | todo, alfa `reflMurkyAlpha` (más débil) |
-| cueva | agua bajo techo de región, minas, mazmorras oscuras | estelas de luz y personajes (v0.49.14: misma regla de orilla norte y desvanecido, alfa `reflCaveAlpha` 0.5, sin cielo ni orilla) |
+| cueva | agua bajo techo de región, minas, mazmorras oscuras | estelas de luz y personajes (v0.49.14: misma regla de los pies (§ 1.1), alfa `reflCaveAlpha` 0.5, sin cielo ni orilla) |
 | lava | `%` | nada (se queda su brillo) |
 
 ## 3. Arquitectura de rendimiento

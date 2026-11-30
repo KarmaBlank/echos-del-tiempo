@@ -222,6 +222,8 @@ abstract final class MiningRules {
     }
     final i = lvl.idx(x, y);
     final base = lvl.at(x, y);
+    // Nothing saved from before goes over a waystone (§ 1.1.1).
+    if (base == Tile.waystone) return base;
     if (st.dug.contains(i)) {
       return st.torches.contains(i) ? MineTile.torch : Tile.floor;
     }
@@ -451,8 +453,27 @@ abstract final class MiningRules {
           ? t.i('mineXp') * (kBiomeOres[biome]?.tier ?? 1)
           : t.i('digXp');
 
-  /// Loading a world (the room clock restarts at [now]): no vein waits
-  /// longer than a full regrow and carts keep their remaining time.
+  /// [town] ready to save at room second [now]: its times become the
+  /// seconds left from there (§ 1.5), as the clock restarts when it loads.
+  static TownState toSave(TownState town, double now) {
+    if (town.mines.isEmpty) return town;
+    return town.copyWith(mines: {
+      for (final e in town.mines.entries)
+        e.key: e.value.copyWith(
+          regrow: {
+            for (final r in e.value.regrow.entries)
+              r.key: math.max(0.0, r.value - now)
+          },
+          cart: e.value.cart.phase == CartPhase.mine
+              ? e.value.cart
+              : e.value.cart.copyWith(t: math.min(0.0, e.value.cart.t - now)),
+        ),
+    });
+  }
+
+  /// Loading a world saved with [toSave] (the room clock restarts at
+  /// [now]). In older saves (room seconds) no vein waits longer than a
+  /// full regrow and a cart starts its trip again.
   static TownState rebase(TownState town, double now) {
     if (town.mines.isEmpty) return town;
     final cap = now + t.d('regrowSec');
@@ -461,11 +482,11 @@ abstract final class MiningRules {
         e.key: e.value.copyWith(
           regrow: {
             for (final r in e.value.regrow.entries)
-              r.key: math.min(r.value, cap)
+              r.key: math.min(now + r.value, cap)
           },
           cart: e.value.cart.phase == CartPhase.mine
               ? e.value.cart
-              : e.value.cart.copyWith(t: now),
+              : e.value.cart.copyWith(t: now + math.min(0.0, e.value.cart.t)),
         ),
     });
   }

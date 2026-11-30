@@ -207,6 +207,5 @@
   "ui.endgame.craft.effect.addMod": "增加一个词缀",
   "ui.endgame.craft.effect.rarity": "提升稀有度（最高史诗）",
   "ui.endgame.craft.effect.tier": "提升一个阶级（最高16）",
-  "ui.endgame.craft.have_need": "持有 {have} · 消耗 {need}",
-  "ui.endgame.blocked.tutorial": "所有人都需要先完成教程。尚未完成：{names}"
+  "ui.endgame.craft.have_need": "持有 {have} · 消耗 {need}"
 }

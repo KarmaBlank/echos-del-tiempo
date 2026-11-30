@@ -85,6 +85,9 @@ abstract final class ProtoColors {
   /// ULT cargando.
   static const violet = ThemeColor(UiSlot.violet);
 
+  /// Fixed purple of `DsColors.optional` (the same in every theme).
+  static const purple = Color(0xFFB45CFF);
+
   /// Protege, aturdir del Paladín.
   static const cream = Color(0xFFFFEAA7);
 

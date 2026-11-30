@@ -99,6 +99,7 @@ import 'life_time_rules.dart';
 import 'helper_rules.dart';
 import 'animal_rules.dart';
 import 'light_rules.dart';
+import 'mine_stone_rules.dart';
 import 'mining_rules.dart';
 import 'mine_work_rules.dart';
 import 'shop_interior_rules.dart';
@@ -107,10 +108,12 @@ import '../data/mine_catalog.dart';
 import '../data/smithing_catalog.dart';
 import 'sky_rules.dart';
 import 'town_plan.dart';
+import 'town_props_rules.dart';
 import 'tree_rules.dart';
 import 'rumor_rules.dart';
 import 'town_rules.dart';
 import 'biome_rules.dart';
+import 'cart_station_rules.dart';
 import 'map_discovery_rules.dart';
 import 'waystone_rules.dart';
 import 'world_event_rules.dart';
@@ -349,6 +352,9 @@ class SessionEngine {
       // Self-healing farm (farming.md § 8.7): plots no rule can read.
       s.town = GearRules.repairPlots(s.town);
     }
+    // From here on the cart station never moves by itself
+    // (mining_smithing.md § 1.8).
+    s.town = CartStationRules.settle(s.town);
     // A new world picks its sky seed now, so the biome regions (which
     // come from it, biome_regions.md § 1) do not change after the first
     // sky tick.
@@ -605,7 +611,9 @@ class SessionEngine {
             s.town.felled[lay.id]);
       }
       // Shop interior (player_shop.md § 6).
-      if (ShopInteriorRules.isShop(s.place)) return ShopInteriorRules.map();
+      if (ShopInteriorRules.isShop(s.place)) {
+        return ShopInteriorRules.map(ShopInteriorRules.counterCount(s));
+      }
       // Player house interior (player_house.md § 2).
       if (HomeInteriorRules.isHome(s.place)) {
         return HomeInteriorRules.map(HomeInteriorRules.layoutOf(s));
@@ -1196,6 +1204,12 @@ class _Op {
       if (s.tutorial case final t?) e.tutorials.applyKit(b.state, t, id);
     }
     s.players[id] = p;
+    // An old world takes what its owner had open, once (worldgen.md
+    // § 6.4). Guests never change it.
+    if (s.town.openZone == 0 && s.run == null && leaderId == null) {
+      s.town = s.town
+          .copyWith(openZone: ZoneRules.worldZone(s.town, p.profile));
+    }
     runClaim(p);
     events.add(PlayerJoinedEvent(id));
     say(leaderId == null
@@ -1402,8 +1416,8 @@ class _Op {
         if (s.mode != SessionMode.lobby ||
             s.vote != null ||
             m == null ||
-            !ZoneRules.canPropose(catalog, p.profile, m.id) ||
-            tutorialLocked) {
+            !ZoneRules.canPropose(
+                catalog, ZoneRules.worldZone(s.town, p.profile), m.id)) {
           return false;
         }
         s.vote = MissionVote(m.id, p.name, {p.id});
@@ -1679,6 +1693,11 @@ class _Op {
       case BattleAction():
         return _battleCommand(p, a.command);
 
+      case CancelQueuedBattleAction() ||
+              MoveQueuedBattleAction() ||
+              ConfirmBattleQueueAction()
+          when !battleAgreesOrder(s):
+        return false;
       case CancelQueuedBattleAction():
         final b = s.battle;
         if (s.mode != SessionMode.battle || b == null) return false;
@@ -1744,7 +1763,7 @@ class _Op {
         return _interactPoi(p, a.poiId, toPoi: a.toPoi);
 
       case ProposeEcoAction():
-        return !tutorialLocked && _proposeEco(p, a.uid);
+        return _proposeEco(p, a.uid);
 
       case EcoCraftAction():
         return _ecoCraft(p, a);
@@ -1765,7 +1784,7 @@ class _Op {
 
       // ---- ascensión (docs/specs/ascension.md) ----
       case ProposeTrialAction():
-        return !tutorialLocked && _proposeTrial(p, a.trial);
+        return _proposeTrial(p, a.trial);
 
       case ChooseAscensionAction():
         if (s.mode != SessionMode.lobby &&
@@ -1830,19 +1849,24 @@ class _Op {
 
       // ---- Jefes del Abismo v0.8 (abyss_bosses.md) ----
       case ProposeAbyssAction():
-        return !tutorialLocked && _proposeAbyss(p, a.boss);
+        return _proposeAbyss(p, a.boss);
       case ProposeRiftAction():
-        return !tutorialLocked && _proposeRift(p, a.uid);
+        return _proposeRift(p, a.uid);
       case EventNpcActAction():
-        return !tutorialLocked && _eventNpcAct(p, a.uid, a.index);
+        return _eventNpcAct(p, a.uid, a.index);
       case ScheduleTownEventAction():
-        return !tutorialLocked && _scheduleTownEvent(p, a.id);
+        return _scheduleTownEvent(p, a.id);
       case ProposeTourneyAction():
-        return !tutorialLocked && _proposeTourney(p, a.id);
+        return _proposeTourney(p, a.id);
 
       // TUTORIAL (combat_tutorial.md).
       case StartTutorialAction():
         return startTutorial(p, a);
+      // World-level (`WorldEngine`, combat_tutorial.md § 1.1).
+      case InviteTutorialAction() ||
+            AnswerTutorialInviteAction() ||
+            CancelTutorialInviteAction():
+        return false;
       case TutorialAckAction():
         return ackTutorial(p);
       case TutorialControlAction():
@@ -3221,10 +3245,12 @@ class _Op {
     g('departures',
         () => s.town = ResidentRules.settleDepartures(s.town, s.time));
     if (world) g('farm', () => farmTick(dt));
+    if (world) g('props', townPropsTick);
     if (s.mode == SessionMode.lobby) g('mine', () => mineTick(dt, world));
     g('autoFish', autoFishTick);
     if (s.mode == SessionMode.lobby) g('raftNet', () => raftNetTick(dt));
     g('lore', _loreExplore);
+    if (s.mode == SessionMode.lobby) g('glow', () => glowSeeTick(dt));
     final m = s.mission;
     if (m != null &&
         s.result == null &&
@@ -4588,8 +4614,11 @@ class _Op {
   }
 
   /// Every pending human of the block agreed the queue order.
+  /// In the Mundo nobody has to (§ 3.0).
   bool queueAgreed(SessionBattle b) =>
-      b.queue.isNotEmpty && _blockHumans(b).every(b.queueReady.contains);
+      b.queue.isNotEmpty &&
+      (!battleAgreesOrder(s) ||
+          _blockHumans(b).every(b.queueReady.contains));
 
   /// [playerId] agrees the queue order (`qok`).
   bool _confirmQueue(SessionBattle b, String playerId) {
@@ -4643,7 +4672,18 @@ class _Op {
   void _drainQueue(SessionBattle b, int i) {
     final q = b.queue.removeAt(i);
     final p = players.where((x) => x.id == q.playerId).firstOrNull;
-    if (p != null && _runBattleCommand(p, q.command)) return;
+    if (p != null && _runBattleCommand(p, q.command)) {
+      // INSTANT or extra action: the block stays open for everybody
+      // (§ 3.0); who used it is still pending.
+      final st = b.state;
+      if (!battleAgreesOrder(s) &&
+          !st.ended &&
+          st.currentId == q.playerId &&
+          st.pendingGroup.any((c) => c.id == q.playerId)) {
+        b.state = st.copy()..currentId = null;
+      }
+      return;
+    }
     final name = b.state.byId(q.playerId)?.name ?? q.playerId;
     b.state = b.state.copy()
       ..logLine = LogLine('ui.battle_log.queue_skipped', {'a': name});
@@ -5050,6 +5090,8 @@ class _Op {
         ? null
         : catalog.zone(def.zone);
     final unlocked = <String, int>{};
+    final openBefore =
+        ZoneRules.worldZone(s.town, humans.firstOrNull?.profile);
     if (ok) {
       final firsts = _lootAll(LootSource.mission, null, null,
           chance: dropChance[rank] ?? 0,
@@ -5081,14 +5123,22 @@ class _Op {
       // Desbloqueo de la zona siguiente (worldgen.md § 6.4).
       if (zone != null && zone.index < ZoneRules.maxZone) {
         final next = catalog.zone(zone.index + 1);
+        // The record of each character (§ 6.4.1).
         for (final p in players) {
           if (ZoneRules.unlockedZone(p.profile) != zone.index) continue;
           p.profile = p.profile.copyWith(unlockedZone: zone.index + 1);
-          unlocked[p.id] = zone.index + 1;
-          events.add(ZoneUnlockedEvent(p.id, zone.index + 1));
+        }
+        // The world opens it for everybody.
+        if (openBefore == zone.index) {
+          s.town = s.town.copyWith(openZone: zone.index + 1);
+          for (final p in players) {
+            if (p.isCompanion) continue;
+            unlocked[p.id] = zone.index + 1;
+            events.add(ZoneUnlockedEvent(p.id, zone.index + 1));
+          }
           if (next != null) {
             final soon = next.playable ? '' : ' · Próximamente';
-            say('${p.name} desbloqueó ${next.name} (${next.levelText})$soon');
+            say('Este mundo abrió ${next.name} (${next.levelText})$soon');
           }
         }
       }
@@ -5296,6 +5346,11 @@ class _Op {
     events.add(const ReturnedToLobbyEvent());
   }
 }
+
+/// The players agree the order of the action queue (turn_modes.md
+/// § 3.1): only in Travesía. In the Mundo each action goes out as it
+/// arrives (§ 3.0).
+bool battleAgreesOrder(GameSession s) => s.run != null;
 
 /// The battle of [s] uses the action queue (turn_modes.md section 3.1):
 /// Por fases / porBando, or Por rondas for the party block at the front

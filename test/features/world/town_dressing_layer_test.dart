@@ -5,6 +5,7 @@ import 'package:echos_del_tiempo/features/world/presentation/map/town_dressing_l
 import 'package:echos_del_tiempo/game_engine/data/town_dressing_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/models/game_map.dart';
 import 'package:echos_del_tiempo/game_engine/models/renown.dart';
+import 'package:echos_del_tiempo/game_engine/models/world_save.dart';
 import 'package:echos_del_tiempo/game_engine/rules/town_dressing_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -61,6 +62,24 @@ Future<void> _maybeWrite(ui.Image img, String name) async {
 }
 
 void main() {
+  test('event props leave decorations alone; the rest are decorations', () {
+    final map = dressingTestMap();
+    final d = TownDressingRules.of(3, TownEventKind.festival);
+    final free = TownDressingLayer()
+      ..drawGround(Canvas(ui.PictureRecorder()), map, d, (0, 0), 0,
+          night: false);
+    expect(free.layout.fences, isEmpty);
+    expect(free.layout.well, isNull);
+    final (x, y) = free.layout.centre!;
+    final town = TownState(decor: [('town_well', x, y)]);
+    for (var k = 0; k < 2; k++) {
+      free.drawGround(Canvas(ui.PictureRecorder()), map, d, (0, 0), 0,
+          night: false, town: town);
+    }
+    expect(free.layout.centre, isNot((x, y)));
+    expect(free.rebuilds, 2);
+  });
+
   final map = dressingTestMap();
 
   test('each tier renders differently', () async {
@@ -72,7 +91,8 @@ void main() {
       seen.add(Object.hashAll(bytes));
       await _maybeWrite(img, 'town_tier_$i');
     }
-    expect(seen.length, kTownTierDressing.length);
+    // The first two only differ in their decorations.
+    expect(seen.length, kTownTierDressing.length - 1);
   });
 
   test('festival and tournament dress the town; sky lanterns only at night',

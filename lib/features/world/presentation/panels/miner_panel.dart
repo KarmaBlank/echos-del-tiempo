@@ -42,9 +42,12 @@ class MinerPanel extends StatelessWidget {
     }
     final p = view.me?.profile;
     final pct = (MiningRules.t.d('minerYield') * 100).round();
-    final cells = [
-      for (final (place, m) in c.minerCrew) _cell(context, place, m, p, pct),
-    ];
+    final here = <LifeItemCellData>[], away = <LifeItemCellData>[];
+    for (final (place, m) in c.minerCrew) {
+      (MineWorkRules.sameMine(place, view.session.place ?? '') ? here : away)
+          .add(_cell(context, place, m, p, pct));
+    }
+    final cells = [...here, ...away];
     return PanelFrame(
       key: const ValueKey('panel-miners'),
       title: context.t('ui.world.miners.title'),
@@ -78,7 +81,10 @@ class MinerPanel extends StatelessWidget {
                   ? null
                   : cells[c.minerPanelFocus.clamp(0, cells.length - 1)].id,
               groups: [
-                LifeItemGroup(context.t('ui.world.miners.title'), cells),
+                LifeItemGroup(context.t('ui.world.miners.here'), here,
+                    headerKey: const ValueKey('miners-here')),
+                LifeItemGroup(context.t('ui.world.miners.away'), away,
+                    headerKey: const ValueKey('miners-away')),
               ],
               empty: context.t('ui.world.miners.none'),
             ),
@@ -109,6 +115,10 @@ class MinerPanel extends StatelessWidget {
     final status = lvl == null
         ? null
         : MineWorkRules.statuses(lvl, c.town.mine(place))[m.id];
+    final pick = status == MinerStatus.noVeins
+        ? MineWorkRules.pickNeeded(
+            view.session.town.mines, place, m, view.session.worldId)
+        : null;
     return LifeItemCellData(
       id: 'miner-$i',
       icon: LifeIcon(tool.id, LifeIconKind.herramienta,
@@ -127,6 +137,12 @@ class MinerPanel extends StatelessWidget {
           c.cartLabel(place),
           if (status != null)
             context.t('ui.world.miners.status.${status.name}'),
+          if (pick != null)
+            context.t('ui.world.miners.needs_pick', {
+              'tier': pick,
+              'name': context.t(
+                  'data.materials.smith.${kMineTools[pick].id}.name'),
+            }),
           m.owner.isEmpty
               ? context.t('ui.world.miners.no_owner')
               : context.t('ui.world.miners.owner', {'name': m.owner}),
