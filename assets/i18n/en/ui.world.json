@@ -377,6 +377,8 @@
   "ui.world.mine.prompt_mushroom": "[E] Pick mushrooms",
   "ui.world.mine.prompt_oil": "[E] Use vein oil",
   "ui.world.mine.prompt_station": "[E] Build cart station (₵{gold}, {n} ingots)",
+  "ui.world.mine.hire_max": "You already have {max} miners in this mine",
+  "ui.world.mine.hire_missing": "You can't hire on level {level}: the miner comes with {pick} and you still need: {list}",
   "ui.world.mine.station_missing": "Still needed for the station: {list}",
   "ui.world.mine.prompt_torch": "[E] Place torch",
   "ui.world.mine.prompt_collect": "[E] Take the ore ({n}/{max})",

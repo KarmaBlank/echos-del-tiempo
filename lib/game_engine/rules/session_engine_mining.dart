@@ -117,9 +117,16 @@ extension _MiningOp on _Op {
                 _mt.i('minerMax')) {
           return false;
         }
-        if (p.profile.credits < _mt.i('minerCost')) return false;
+        final pay = MineWorkRules.hireCost(lvl.level);
+        if (p.profile.credits < pay.gold ||
+            pay.ingots.entries.any((e) => p.profile.life.ore(e.key) < e.value)) {
+          return false;
+        }
         _profileChange(
-            p, p.profile.copyWith(credits: p.profile.credits - _mt.i('minerCost')));
+            p,
+            MiningRules.give(p.profile,
+                    {for (final e in pay.ingots.entries) e.key: -e.value})
+                .copyWith(credits: p.profile.credits - pay.gold));
         final (mx, my) = MineWorkRules.minerSpawn(lvl, st);
         s.town = s.town.withMine(
             place,
@@ -127,6 +134,7 @@ extension _MiningOp on _Op {
               ...st.miners,
               MinerState(mx, my,
                   at: s.time,
+                  tier: pay.tier,
                   id: MineWorkRules.nextId(s.town.mines),
                   owner: p.profile.name)
             ]));

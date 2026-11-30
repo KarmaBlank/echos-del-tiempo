@@ -254,6 +254,22 @@ abstract final class MineWorkRules {
     );
   }
 
+  /// Pick tier, gold and ingots of a miner hired on mine [level]: it
+  /// comes with the pick that level needs, for the same price as hiring
+  /// it with the first one and raising it tier by tier (§ 1.7).
+  static ({int tier, int gold, Map<String, int> ingots}) hireCost(int level) {
+    final tier = MiningRules.reqTier(level).clamp(0, kMineTools.last.tier);
+    var gold = t.i('minerCost');
+    final ingots = <String, int>{};
+    for (var i = 1; i <= tier; i++) {
+      final c = upgradeCost(i);
+      if (c == null) continue;
+      gold += c.gold;
+      ingots[c.ingot] = (ingots[c.ingot] ?? 0) + c.n;
+    }
+    return (tier: tier, gold: gold, ingots: ingots);
+  }
+
   /// What a miner gets from [code]: the vein's yield scaled down by
   /// `minerYield` (always less than a player; no tool bonus, no oil).
   static Map<String, int> minerYield(

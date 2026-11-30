@@ -210,6 +210,13 @@ a los suyos **de esta mina** (primero los de este nivel); cualquiera puede mejor
 viejas no tienen dueño: siguen trabajando, no cuentan para nadie y
 cualquiera los despide desde su mina.
 
+**Contratar en cada nivel (protocolo 117).** El minero viene con el pico
+que pide ese nivel (`MineWorkRules.hireCost`). Cuesta lo mismo que
+contratarlo con el pico inicial y comprarle cada mejora: `minerCost` más
+la suma de `upgradeCost` hasta ese pico. Sin el oro o los lingotes no se
+contrata, y G dice en pantalla solo lo que falta (también si ya tenés el
+máximo). Los demás bajan solo si su pico alcanza.
+
 **Id fijo.** `MinerState.id` (JSON `id`, > 0, único en el mundo) lo pone
 el anfitrión al contratar, y a los viejos en su primer paso. `upgrade`
 manda ese id, no la posición en la lista: si el minero cambió de nivel

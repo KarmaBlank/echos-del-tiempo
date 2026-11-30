@@ -2434,23 +2434,24 @@ class SessionController extends StateNotifier<SessionView?> {
     if (p == null) return false;
     final gold = MiningRules.t.i('stationGold');
     final n = MiningRules.t.i('stationIngots');
-    final ing = MiningRules.stationIngot;
-    if (p.credits < gold || p.life.ore(ing) < n) {
-      // Only what is missing, and how much of it.
-      final have = p.life.ore(ing);
+    final missing = _missing(p, gold, {MiningRules.stationIngot: n});
+    if (missing.isNotEmpty) {
       addLocalNotice(
-          strings.t('ui.world.mine.station_missing', {
-            'list': [
-              if (p.credits < gold) '₵${gold - p.credits}',
-              if (have < n)
-                '${strings.t('data.materials.smith.$ing.name')} ×${n - have}',
-            ].join(' · '),
-          }),
+          strings.t('ui.world.mine.station_missing', {'list': missing}),
           onScreen: true);
       return false;
     }
     return _apply(MineAction(MineOp.use, x: x, y: y));
   }
+
+  /// Only what [p] lacks of [gold] and [ingots], and how much of it.
+  String _missing(PlayerProfile p, int gold, Map<String, int> ingots) => [
+        if (p.credits < gold) '₵${gold - p.credits}',
+        for (final e in ingots.entries)
+          if (p.life.ore(e.key) < e.value)
+            '${strings.t('data.materials.smith.${e.key}.name')} '
+                '×${e.value - p.life.ore(e.key)}',
+      ].join(' · ');
 
   /// The current E / click hold started on an interaction (station,
   /// chest, lore…): it does not repeat into the tool.
@@ -2470,7 +2471,32 @@ class SessionController extends StateNotifier<SessionView?> {
       town.mines, _s?.place ?? '', _me);
 
   /// Hire a miner at this level's station / dismiss one of yours.
-  bool hireMiner() => _apply(const MineAction(MineOp.hire));
+  /// Says on screen why it can't (§ 1.7).
+  bool hireMiner() {
+    final p = _s?.players[localId]?.profile;
+    final level = mineLevel?.level;
+    if (p == null || level == null || !mineState.station) return false;
+    final max = MiningRules.t.i('minerMax');
+    if (myMiners >= max) {
+      addLocalNotice(strings.t('ui.world.mine.hire_max', {'max': max}),
+          onScreen: true);
+      return false;
+    }
+    final cost = MineWorkRules.hireCost(level);
+    final missing = _missing(p, cost.gold, cost.ingots);
+    if (missing.isNotEmpty) {
+      addLocalNotice(
+          strings.t('ui.world.mine.hire_missing', {
+            'level': level + 1,
+            'pick': strings.t(
+                'data.materials.smith.${kMineTools[cost.tier].id}.name'),
+            'list': missing,
+          }),
+          onScreen: true);
+      return false;
+    }
+    return _apply(const MineAction(MineOp.hire));
+  }
 
   /// The miner with the weakest pick that can still improve, or `null`.
   int? get _minerToUpgrade {
@@ -2549,10 +2575,15 @@ class SessionController extends StateNotifier<SessionView?> {
       });
     }
     if (nearMineStation) {
+      final hire = MineWorkRules.hireCost(mineLevel?.level ?? 0);
       final base = '${strings.t('ui.world.mine.prompt_open_miners')} · ${strings.t('ui.world.mine.prompt_miners', {
         'n': myMiners,
         'max': MiningRules.t.i('minerMax'),
-        'gold': MiningRules.t.i('minerCost'),
+        'gold': [
+          '${hire.gold}',
+          for (final e in hire.ingots.entries)
+            '${strings.t('data.materials.smith.${e.key}.name')} ×${e.value}',
+        ].join(' + '),
       })}';
       final k = _minerToUpgrade;
       final up = k == null

@@ -4,6 +4,7 @@ import 'package:echos_del_tiempo/features/world/presentation/session_controller.
 import 'package:echos_del_tiempo/game_engine/data/biomes_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/models/player_profile.dart';
 import 'package:echos_del_tiempo/game_engine/models/profile_store.dart';
+import 'package:echos_del_tiempo/game_engine/rules/mine_work_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/mining_rules.dart';
 import 'package:echos_del_tiempo/netcode/contracts/net_session.dart';
 import 'package:echos_del_tiempo/netcode/loopback/loopback_net_session.dart';
@@ -62,6 +63,26 @@ void main() {
     expect(c.lastSwingMs, swing);
     expect(c.session!.players[c.localId]!.profile.credits,
         100000 - MiningRules.t.i('stationGold'));
+  });
+
+  testWidgets('G on level 2: the price has the pick, and says what is missing',
+      (tester) async {
+    final cost = MineWorkRules.hireCost(1);
+    final c = await _atStation(tester, credits: cost.gold - 50);
+    final below = MiningRules.placeOf(kBosque, 0, 1);
+    c.debugTown((t) =>
+        t.copyWith(mines: {below: const MineLevelState(station: true)}));
+    expect(c.travelMine(null, down: true), isTrue);
+    await tester.pumpAndSettle();
+    expect(c.session!.place, below);
+    final (sx, sy) = c.mineLevel!.station;
+    c.teleport((sx + 0.5) * 16, (sy + 1.5) * 16);
+    await tester.pumpAndSettle();
+    expect(c.toolPrompt, contains('₵${cost.gold} + '));
+    expect(c.hireMiner(), isFalse);
+    expect(c.actionNotice!.$2, contains('nivel 2'));
+    expect(c.actionNotice!.$2, contains('₵50'));
+    expect(c.mineState.miners, isEmpty);
   });
 
   testWidgets('without the gold E says what is missing and does not swing',
