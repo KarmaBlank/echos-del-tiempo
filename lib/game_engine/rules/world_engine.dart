@@ -59,7 +59,7 @@ class WorldEngine {
 
   /// Entra un jugador (al pueblo). `null` si la sala está llena o ya está.
   WorldStep? addPlayer(SessionWorld w, String id, PlayerProfile profile,
-      {int tutorialVersion = kTutorialVersion}) {
+      {int tutorialVersion = kTutorialVersion, String? duelKey}) {
     if (w.allPlayers.length >= engine.maxPlayers || w.roomOf(id) != null) {
       return null;
     }
@@ -68,6 +68,7 @@ class WorldEngine {
     if (step == null) return null;
     final op = _W(this, w);
     step.state.ownerId ??= id;
+    if (duelKey != null && split) w.duelKeys[id] = duelKey;
     op.put(kTownRoom, step);
     return op.finish();
   }
@@ -78,6 +79,7 @@ class WorldEngine {
     if (key == null) return null;
     final step = engine.removePlayer(w.rooms[key]!, id);
     if (step == null) return null;
+    w.duelKeys.remove(id);
     final op = _W(this, w)..put(key, step);
     return op.finish();
   }

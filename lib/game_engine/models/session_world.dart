@@ -25,6 +25,25 @@ class SessionWorld {
   /// Next tutorial invite id (combat_tutorial.md § 1.1).
   int nextInvite = 1;
 
+  /// Coliseum key of each connected player (docs/specs/tournament.md
+  /// § 3). Here, and never in a [GameSession], because sessions travel.
+  final duelKeys = <String, String>{};
+
+  /// The player using [key]: the first one who came in with it.
+  String? playerOfKey(String key) {
+    for (final e in duelKeys.entries) {
+      if (e.value == key) return e.key;
+    }
+    return null;
+  }
+
+  /// [playerId]'s key; `null` if it has none or someone connected
+  /// earlier is already using it.
+  String? duelKeyOf(String playerId) {
+    final key = duelKeys[playerId];
+    return key != null && playerOfKey(key) == playerId ? key : null;
+  }
+
   /// Firma de quién está dónde (para recalcular `away` solo si cambia).
   String awaySig = '';
 

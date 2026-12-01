@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../game_engine/data/game_catalog.dart';
 import '../../game_engine/models/game_session.dart';
+import '../../game_engine/models/duel_key.dart';
 import '../../game_engine/models/player_profile.dart';
 import '../../game_engine/models/session_action.dart';
 import '../../game_engine/models/session_event.dart';
@@ -355,7 +356,8 @@ class HelloMessage extends WireMessage {
       {this.version = kProtocolVersion,
       this.balance,
       this.tutorialVersion = kTutorialVersion,
-      this.game = 'mundo'});
+      this.game = 'mundo',
+      this.duelKey});
   final PlayerProfile profile;
   final int version;
 
@@ -371,6 +373,9 @@ class HelloMessage extends WireMessage {
 
   /// `tv`: la `tutV` de la cuenta (docs/specs/combat_tutorial.md § 2).
   final int tutorialVersion;
+
+  /// `dk`: Coliseum key (docs/specs/tournament.md § 3).
+  final String? duelKey;
 }
 
 /// host → cliente: `{"t":"welcome","v":1,"id":"p1","code":"ABCDE"}`.
@@ -481,6 +486,7 @@ class WireCodec {
             if (m.balance != null) 'b': m.balance,
             'tv': m.tutorialVersion,
             if (m.game != null) 'g': m.game,
+            if (m.duelKey != null) 'dk': m.duelKey,
           },
         WelcomeMessage() => {
             't': 'welcome',
@@ -560,7 +566,8 @@ class WireCodec {
               version: j.integer('v'),
               balance: j.strOrNull('b'),
               tutorialVersion: j.intOrNull('tv') ?? 0,
-              game: j.strOrNull('g'));
+              game: j.strOrNull('g'),
+              duelKey: DuelKey.parse(j['dk']));
         case 'welcome':
           return WelcomeMessage(j.str('id'), j.str('code'),
               version: j.integer('v'), max: j.intOrNull('mx'));

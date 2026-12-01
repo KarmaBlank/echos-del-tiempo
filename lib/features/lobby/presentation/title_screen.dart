@@ -418,8 +418,17 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
       try {
         tutV = await ref.read(tutorialStoreProvider).load();
       } catch (_) {}
+      String? duelKey;
+      if (code != null) {
+        try {
+          duelKey = await ref.read(duelKeyStoreProvider).load();
+        } catch (_) {}
+      }
       await net.connect(SessionConfig(
-          profile: p, roomCode: code?.trim(), tutorialVersion: tutV));
+          profile: p,
+          roomCode: code?.trim(),
+          tutorialVersion: tutV,
+          duelKey: duelKey));
     } on Object catch (e) {
       await net.disconnect();
       if (!mounted) return;

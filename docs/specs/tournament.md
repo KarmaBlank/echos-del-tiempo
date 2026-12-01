@@ -66,15 +66,20 @@ días de inscripción) siguen en `TownEventDef`.
   `CharacterSlot` tampoco:** es `c1`, `c2`… en cada cuenta, y el primer
   personaje de casi todos es `c1`.
 - Cada `CharacterSlot` suma `duelKey`: 128 bits al azar y seguros
-  (`Random.secure`), creados una sola vez. Los personajes ya guardados la
-  reciben al cargar la cuenta, y se guarda antes de usarla. Un personaje
-  copiado o importado recibe otra; restaurar un respaldo conserva la suya.
-- La clave va en el `hello`, fuera de `PlayerProfile`, porque el perfil
-  viaja a los demás. El anfitrión la guarda junto al inscripto y no la
+  (`Random.secure`), creados una sola vez, la primera vez que el
+  personaje entra a una sala (`DuelKeyStore`). **Se usa solo si ya quedó
+  guardada en disco**; si no, se juega igual, pero sin inscripción. Si la
+  cuenta trae una clave repetida, la copia recibe otra; restaurar un
+  respaldo conserva la suya.
+- La clave va en el `hello` (`dk`), fuera de `PlayerProfile`, porque el
+  perfil viaja a los demás. En memoria vive en `SessionWorld.duelKeys`,
+  nunca en `GameSession`, que también viaja. El anfitrión la guarda junto al inscripto y no la
   reenvía: los demás reciben el número de inscripto, el nombre y la
   clase. El personaje del anfitrión usa la suya por el mismo camino.
 - El anfitrión asocia la clave con la conexión. Si ya está conectada,
-  **rechaza la segunda**; nunca le pasa el lugar.
+  **rechaza la segunda** en el torneo (esa conexión puede jugar, pero no
+  inscribirse ni manejar al luchador); nunca le pasa el lugar mientras la
+  primera siga conectada.
 - La clave la informa el cliente. Alcanza para partidas entre amigos,
   pero no protege de un cliente modificado.
 - Hay 8 lugares, por orden de inscripción. El resto queda en espera y

@@ -97,6 +97,7 @@ import '../../../game_engine/models/loot.dart';
 import '../../../game_engine/models/session_action.dart';
 import '../../../game_engine/models/session_event.dart';
 import '../../../game_engine/models/upgrade_stat.dart';
+import '../../../game_engine/models/duel_key.dart';
 import '../../../game_engine/models/tutorial_store.dart';
 import '../../../game_engine/rules/abyss_rules.dart';
 import '../../../game_engine/rules/atlas_rules.dart';
@@ -179,6 +180,11 @@ final partyStoreProvider = Provider<PartyStore>((ref) =>
 /// La bandera del TUTORIAL de la cuenta (docs/specs/combat_tutorial.md
 /// § 2); sin registro (tests), una en memoria ya completada (los tests de
 /// siempre no quedan bloqueados por el sello).
+final duelKeyStoreProvider = Provider<DuelKeyStore>((ref) =>
+    sl.isRegistered<DuelKeyStore>()
+        ? sl<DuelKeyStore>()
+        : InMemoryDuelKeyStore());
+
 final tutorialStoreProvider = Provider<TutorialStore>((ref) =>
     sl.isRegistered<TutorialStore>()
         ? sl<TutorialStore>()
@@ -225,6 +231,7 @@ final sessionControllerProvider =
     atlasStore: ref.watch(atlasStoreProvider),
     bestiaryStore: ref.watch(bestiaryStoreProvider),
     tutorialStore: ref.watch(tutorialStoreProvider),
+    duelKeyStore: ref.watch(duelKeyStoreProvider),
     stashStore: ref.watch(stashStoreProvider),
     runSaveStore: ref.watch(runSaveStoreProvider),
     metaStore: ref.watch(travesiaMetaStoreProvider),
@@ -282,6 +289,7 @@ class SessionController extends StateNotifier<SessionView?> {
     AtlasStore? atlasStore,
     BestiaryStore? bestiaryStore,
     TutorialStore? tutorialStore,
+    DuelKeyStore? duelKeyStore,
     TurnTimer turnTimer = TurnTimer.normal,
     CombatMode? combatMode,
     this.party,
@@ -296,6 +304,7 @@ class SessionController extends StateNotifier<SessionView?> {
         _combatMode = combatMode,
         atlasStore = atlasStore ?? InMemoryAtlasStore(),
         bestiaryStore = bestiaryStore ?? InMemoryBestiaryStore(),
+        duelKeyStore = duelKeyStore ?? InMemoryDuelKeyStore(),
         tutorialStore =
             tutorialStore ?? InMemoryTutorialStore(kTutorialVersion),
         super(null);
@@ -634,6 +643,7 @@ class SessionController extends StateNotifier<SessionView?> {
 
   /// La bandera `tutV` de la cuenta (docs/specs/combat_tutorial.md § 2).
   final TutorialStore tutorialStore;
+  final DuelKeyStore duelKeyStore;
 
   /// `tutV` de esta cuenta (cargada al empezar).
   int _tutorialVersion = 0;
@@ -900,11 +910,18 @@ class SessionController extends StateNotifier<SessionView?> {
       _tutorialVersion = 0; // sin disco: el sello pide el tutorial
     }
     if (!mounted) return;
+    String? duelKey;
+    if (!isRun) {
+      try {
+        duelKey = await duelKeyStore.load();
+      } catch (_) {} // no key: it can't sign up
+      if (!mounted) return;
+    }
     // Movimiento libre (free_movement.md): el anfitrión maneja las
     // instancias; esta vista es la del jugador local.
     final w = _w = _we.create(room0);
     final ws = _we.addPlayer(w, localId, profile,
-        tutorialVersion: _tutorialVersion)!;
+        tutorialVersion: _tutorialVersion, duelKey: duelKey)!;
     var step = SessionStep(w.town, ws.eventsFor(localId));
     final code = n?.roomCode;
     if (code != null) {
@@ -1122,12 +1139,13 @@ class SessionController extends StateNotifier<SessionView?> {
       case PeerJoinedEvent(
           :final peerId,
           :final profile,
-          :final tutorialVersion
+          :final tutorialVersion,
+          :final duelKey
         ):
         final w = _w;
         if (s == null || isClient || w == null) return;
         final ws = _we.addPlayer(w, peerId, profile,
-            tutorialVersion: tutorialVersion);
+            tutorialVersion: tutorialVersion, duelKey: duelKey);
         if (ws != null) _world(ws);
       case PeerActionEvent(:final peerId, :final action):
         final w = _w;
