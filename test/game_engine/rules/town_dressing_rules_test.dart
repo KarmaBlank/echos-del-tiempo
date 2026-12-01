@@ -3,6 +3,7 @@ import 'package:echos_del_tiempo/game_engine/models/game_map.dart';
 import 'package:echos_del_tiempo/game_engine/models/renown.dart';
 import 'package:echos_del_tiempo/game_engine/models/world_save.dart';
 import 'package:echos_del_tiempo/game_engine/rules/town_dressing_rules.dart';
+import 'package:echos_del_tiempo/game_engine/models/tournament.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/town_dressing_map.dart';
@@ -25,14 +26,30 @@ void main() {
       TownEventDef(id: 't', kind: TownEventKind.tournament, proposer: 'a'),
       TownEventDef(id: 'f', kind: TownEventKind.festival, proposer: 'b'),
     ]);
-    TownState on(Map<String, int> s) =>
-        TownState(renown: RenownState(scheduled: s));
+    TownState on(Map<String, int> s, [TourneyPhase? phase, int end = 0]) =>
+        TownState(
+            renown: RenownState(scheduled: s),
+            tournament: phase == null
+                ? null
+                : TournamentState(id: 'd' * 32, phase: phase, endDay: end));
     expect(TownDressingRules.eventToday(on({}), 5, cfg), isNull);
-    expect(TownDressingRules.eventToday(on({'t': 6}), 5, cfg), isNull);
-    expect(TownDressingRules.eventToday(on({'t': 5}), 5, cfg),
+    expect(TownDressingRules.eventToday(on({}, TourneyPhase.signup), 5, cfg),
+        isNull);
+    for (final p in [TourneyPhase.ready, TourneyPhase.running]) {
+      expect(TownDressingRules.eventToday(on({}, p), 5, cfg),
+          TownEventKind.tournament);
+      expect(TownDressingRules.eventToday(on({'f': 5}, p), 5, cfg),
+          TownEventKind.festival);
+    }
+    expect(
+        TownDressingRules.eventToday(
+            on({}, TourneyPhase.cooldown, 5), 5, cfg),
         TownEventKind.tournament);
-    expect(TownDressingRules.eventToday(on({'t': 5, 'f': 5}), 5, cfg),
-        TownEventKind.festival);
+    expect(
+        TownDressingRules.eventToday(
+            on({}, TourneyPhase.cooldown, 5), 6, cfg),
+        isNull);
+    expect(TownDressingRules.eventToday(on({'f': 6}), 5, cfg), isNull);
     final d = TownDressingRules.of(0, TownEventKind.festival);
     expect(d.event!.centerpiece, EventCenterpiece.bonfire);
     expect(TownDressingRules.of(0, TownEventKind.tournament).event!.centerpiece,

@@ -173,7 +173,8 @@ import '../../game_engine/serialization/session_json.dart';
 /// 72: weather and seasons (weather_seasons.md): sky seed `sd`, baits,
 /// crop log `cl`, bait actions.
 /// 73: renown and town tier (renown_town_growth.md): `rn` in the town,
-/// `tourney` session state, `tev`/`tourney` actions.
+/// `tourney` session state, `tev`/`tourney` actions (replaced by the
+/// Coliseum, tournament.md § 10).
 /// 74: cooking and meals (farming.md § 17): `ml`/`mlg`/`mb` in the farm
 /// profile, `meal` in the battle build, FarmShopOp.cook/eat.
 /// 75: event NPCs (world_events.md § 3.6): `dn` in `wev` and the

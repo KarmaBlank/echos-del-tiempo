@@ -369,6 +369,9 @@ class ProgressionRules {
       life: raw.life,
       // The house interior (player_house.md § 8).
       home: raw.home,
+      // Coliseum receipts (tournament.md § 8): without them a prize would
+      // be paid again and the title lost.
+      tourneyPrizes: raw.tourneyPrizes,
       // Jefes del Abismo vencidos (v0.8): solo 1..5.
       abyssKills: {
         for (final n in raw.abyssKills)

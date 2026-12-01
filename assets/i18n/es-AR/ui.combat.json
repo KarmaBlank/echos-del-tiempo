@@ -375,5 +375,7 @@
   "ui.combat.boss_bar.next_no_guard": "PRÓX: {move} (Defender no sirve)",
   "ui.combat.boss_bar.label.marea_envolvente": "Marea Envolvente",
   "ui.combat.boss_bar.label.baba_corrosiva": "Baba Corrosiva",
-  "ui.combat.boss_bar.label.rebote_gel": "Rebote de Gel"
+  "ui.combat.boss_bar.label.rebote_gel": "Rebote de Gel",
+  "ui.combat.duel.note": "En este duelo: daño al {dmg} % y curación al {heal} %.",
+  "ui.combat.duel.no_haste": "En un duelo no hay aliados para acelerar."
 }

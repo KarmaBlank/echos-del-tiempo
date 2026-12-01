@@ -47,9 +47,11 @@ abstract final class DuelRules {
         : 1 + _t.d('risePer') * (round - from + 1);
   }
 
-  static int damage(int amount, int round) => amount <= 0
-      ? 0
-      : math.max(1, jsRound(amount * _t.d('dmgMult') * rise(round)));
+  static double damageMult(int round) => _t.d('dmgMult') * rise(round);
+  static double get healMult => _t.d('healMult');
+
+  static int damage(int amount, int round) =>
+      amount <= 0 ? 0 : math.max(1, jsRound(amount * damageMult(round)));
 
   static int heal(int amount) =>
       amount <= 0 ? 0 : math.max(1, jsRound(amount * _t.d('healMult')));

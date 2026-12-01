@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../app/design/design.dart';
 import '../../../../app/theme/panel_frame.dart';
 import '../../../../game_engine/data/renown_catalog.dart';
+import '../../../../game_engine/models/tournament.dart';
+import '../../../../game_engine/rules/tournament_rules.dart';
 import '../../../../game_engine/rules/renown_rules.dart';
 import '../../../../game_engine/data/biomes_catalog.dart';
 import '../../../../game_engine/data/cooking_catalog.dart' show kMeals;
@@ -457,9 +459,8 @@ class _BiomeNpcPanelState extends State<BiomeNpcPanel> {
   NpcTalk? _talk;
 
   /// A town event this resident offers in the dialogue
-  /// (renown_town_growth.md § 6): proposing it, or signing up on its day.
+  /// (docs/specs/tournament.md § 2): it leads to the journal.
   TownEventDef? _offer;
-  bool _offerSignup = false;
 
   /// Aceptó la invitación (overworld_biomes.md § 10.1): dice que sí y, al
   /// cerrar el diálogo, se manda la invitación y sale caminando.
@@ -586,11 +587,9 @@ class _BiomeNpcPanelState extends State<BiomeNpcPanel> {
     final stock = ResidentRules.stock(n, tier, home: !home);
     final talk = _talk ??= NpcTalk(n.id);
     void refresh() => setState(() {});
-    // Town events (renown_town_growth.md § 6): propose, or sign up today.
-    final day = town.sky.day;
-    final proposals =
-        home ? RenownRules.proposals(town, n.id, day) : const <TownEventDef>[];
-    final live = home ? RenownRules.live(town, n.id, day) : null;
+    // The tournament (docs/specs/tournament.md § 2).
+    final event = home ? TournamentRules.def() : null;
+    final cup = town.tournament;
     final offer = _offer;
     final ready = _ready(n, r, p, town, home: home);
     final house = DsChoice(_s.t('ui.town.npc.assign_house'),
@@ -674,7 +673,10 @@ class _BiomeNpcPanelState extends State<BiomeNpcPanel> {
             text: _accepted
                 ? (NpcTalkRules.inviteAccept(n.id) ?? '')
                 : offer != null
-                    ? (_offerSignup ? offer.signup.text : offer.propose.text)
+                    ? (cup != null && TournamentRules.isOpen(cup) ||
+                            cup?.phase == TourneyPhase.running
+                        ? offer.signup.text
+                        : offer.propose.text)
                     : talk.text(_spoken ?? c.npcLine(n)),
             menuId: (n.id, group, offer, talk.active, _accepted),
             onCancel:
@@ -691,17 +693,11 @@ class _BiomeNpcPanelState extends State<BiomeNpcPanel> {
                 : offer != null
                     ? [
                         DsChoice(
-                            _offerSignup
-                                ? _s.t('ui.town.npc.event_signup')
-                                : _s.t('ui.town.npc.event_accept'),
+                            _s.t('ui.town.npc.event_open'),
                             key: const ValueKey('npc-event-yes'),
                             onSelected: () {
                           setState(() => _offer = null);
-                          if (_offerSignup) {
-                            c.signUpTourney(offer.id);
-                          } else {
-                            c.scheduleTownEvent(offer.id);
-                          }
+                          c.openTourney();
                         }),
                         DsChoice(_s.t('ui.town.npc.event_back'),
                             key: const ValueKey('npc-event-no'),
@@ -720,24 +716,11 @@ class _BiomeNpcPanelState extends State<BiomeNpcPanel> {
                                         setState(() => _group = null)),
                               ]
                             : [
-                                if (live != null &&
-                                    live.kind == TownEventKind.tournament)
-                                  DsChoice(
-                                      _s.t('ui.town.npc.event_today',
-                                          {'title': live.title.text}),
-                                      key:
-                                          ValueKey('npc-event-live-${live.id}'),
-                                      onSelected: () => setState(() {
-                                            _offer = live;
-                                            _offerSignup = true;
-                                          })),
-                                for (final d in proposals)
-                                  DsChoice(d.title.text,
-                                      key: ValueKey('npc-event-${d.id}'),
-                                      onSelected: () => setState(() {
-                                            _offer = d;
-                                            _offerSignup = false;
-                                          })),
+                                if (event != null && event.proposer == n.id)
+                                  DsChoice(event.title.text,
+                                      key: ValueKey('npc-event-${event.id}'),
+                                      onSelected: () =>
+                                          setState(() => _offer = event)),
                                 if (ready.quest)
                                   DsChoice(_s.t('ui.town.npc.ready_quest'),
                                       key: const ValueKey('npc-ready-quest'),

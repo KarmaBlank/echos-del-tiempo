@@ -60,6 +60,10 @@ class Bracket {
     return a == null || b == null ? null : (a, b);
   }
 
+  /// Who is on [side] (0 or 1) of [fight]; `null` while unknown.
+  String? sideOf(int fight, int side) =>
+      fight < 0 || fight >= fights ? null : _side(fight, side);
+
   String? _side(int fight, int side) {
     final seat = seats[(fight, side)];
     if (seat != null) return seat;

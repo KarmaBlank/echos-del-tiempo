@@ -857,8 +857,9 @@ class SessionSfx {
   }
 
   // Los ids de jugador son los de la sala; los enemigos usan `e<uid>`.
-  bool _isPlayer(String id) =>
-      _players.contains(id) || (battle?.byId(id)?.isPlayer ?? false);
+  bool _isPlayer(String id) => battle?.isDuel ?? false
+      ? battle!.party.any((c) => c.id == id)
+      : _players.contains(id) || (battle?.byId(id)?.isPlayer ?? false);
   Set<String> _players = const {};
 
   /// Cada vista nueva: estado de la batalla, inicio de tu turno y la
@@ -867,7 +868,7 @@ class SessionSfx {
     if (view == null) return;
     _players = view.session.players.keys.toSet();
     final b = view.session.battle;
-    battle = b?.state ?? battle;
+    battle = view.shownBattle ?? b?.state ?? battle;
     if (b == null || !view.myTurn) {
       _lastTick = null;
       return;

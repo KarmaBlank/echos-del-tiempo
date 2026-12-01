@@ -19,14 +19,20 @@ AscensionDef? ascensionFor(String? classId, String? id) {
 }
 
 /// `Ana, Cronomante` (o solo el nombre si no ascendió). § 5.
-String heroTitle(String name, String? classId, String? ascensionId) {
+/// [champion]: also its Coliseum title (docs/specs/tournament.md § 8).
+String heroTitle(String name, String? classId, String? ascensionId,
+    {bool champion = false}) {
   final a = ascensionFor(classId, ascensionId);
-  return a == null ? name : '$name, ${a.tr}';
+  return [
+    name,
+    if (a != null) a.tr,
+    if (champion) GameText.t('ui.coliseum.champion_title'),
+  ].join(', ');
 }
 
 /// El título de un perfil.
 String profileTitle(PlayerProfile p) =>
-    heroTitle(p.name, p.classId, p.ascension.id);
+    heroTitle(p.name, p.classId, p.ascension.id, champion: p.champion);
 
 /// `#rrggbb` del color de una ascensión.
 String ascensionHex(AscensionDef a) =>

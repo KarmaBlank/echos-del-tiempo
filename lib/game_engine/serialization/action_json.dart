@@ -150,8 +150,6 @@ abstract final class ActionJson {
         ProposeAbyssAction() => {'t': 'abyss', 'n': a.boss},
         ProposeRiftAction() => {'t': 'rift', 'u': a.uid},
         EventNpcActAction() => {'t': 'wevAct', 'u': a.uid, 'i': a.index},
-        ScheduleTownEventAction() => {'t': 'tev', 'u': a.id},
-        ProposeTourneyAction() => {'t': 'tourney', 'u': a.id},
         // TUTORIAL v0.9 (combat_tutorial.md § 6).
         StartTutorialAction() => {
             't': 'tut',
@@ -502,10 +500,6 @@ abstract final class ActionJson {
       case 'wevAct':
         return EventNpcActAction(j.str('u'), j.integer('i'));
 
-      case 'tev':
-        return ScheduleTownEventAction(j.str('u'));
-      case 'tourney':
-        return ProposeTourneyAction(j.str('u'));
       case 'tut':
         return StartTutorialAction(
             companions: j['cmp'] != false, invite: j.intOrNull('inv'));

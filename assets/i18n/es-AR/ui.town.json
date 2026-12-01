@@ -204,10 +204,7 @@
   "ui.town.npc.invite_first": "Primero invitalo al pueblo",
   "ui.town.npc.invite": "Invitar al pueblo",
   "ui.town.npc.bye": "Adiós",
-  "ui.town.npc.event_accept": "Aceptar",
-  "ui.town.npc.event_signup": "Inscribirme",
   "ui.town.npc.event_back": "Ahora no",
-  "ui.town.npc.event_today": "{title}: ¡es hoy!",
   "ui.town.renown.summary": "{town} · Renombre: {tier} ({n} puntos)",
   "ui.town.renown.bar": "Avance del pueblo",
   "ui.town.renown.next": "Próximo nivel: {name}",
@@ -1155,5 +1152,9 @@
   "ui.town.paths.rune.info": "Adoquines engastados en bronce rúnico, como en los caminos del pasado. Alguna runa todavía brilla.",
   "ui.town.mode.click_move": "Clic para levantarlo.",
   "ui.town.mode.click_erase": "Clic para borrarlo.",
-  "ui.town.mode.no_erase_place": "Los lugares del pueblo no se borran; se pueden mover."
+  "ui.town.mode.no_erase_place": "Los lugares del pueblo no se borran; se pueden mover.",
+  "ui.town.npc.event_open": "Ver torneo",
+  "ui.town.home.why.champion": "Solo para quien ganó un torneo del Coliseo.",
+  "ui.town.home.f.champion_trophy.name": "Trofeo de campeón",
+  "ui.town.home.f.champion_trophy.info": "La copa del Coliseo. Es gratis y entra una por casa. Si la sacás, podés volver a ponerla."
 }

@@ -46,6 +46,7 @@ import '../../missions/presentation/mission_board_panel.dart';
 import '../../missions/presentation/prep_panel.dart';
 import '../../missions/presentation/results_panel.dart';
 import '../../settings/presentation/settings_menu.dart';
+import 'hud/tourney_widgets.dart';
 import 'hud/departure_cinematic.dart';
 import 'hud/pause_banner.dart';
 import 'hud/cozy_hud_dim.dart';
@@ -987,6 +988,19 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
                         8,
                     child: PauseMenuButton(onPressed: _openPause),
                   ),
+                  if (view.duel case final duel?)
+                    Positioned.fill(
+                      child: DuelOverlay(
+                        key: ValueKey('duel-overlay-${duel.fight}'),
+                        view: view,
+                        controller: controller,
+                        bottom: BattleViewState.barHeight(
+                            box.maxHeight,
+                            RetroType.factorOf(context),
+                            s.battle?.state.party.length ?? 1,
+                            !s.playerList.any((p) => p.isCompanion)),
+                      ),
+                    ),
                 ],
               ),
             ),

@@ -375,5 +375,7 @@
   "ui.combat.boss_bar.next_no_guard": "NEXT: {move} (Defend won't help)",
   "ui.combat.boss_bar.label.marea_envolvente": "Engulfing Tide",
   "ui.combat.boss_bar.label.baba_corrosiva": "Corrosive Slime",
-  "ui.combat.boss_bar.label.rebote_gel": "Gel Rebound"
+  "ui.combat.boss_bar.label.rebote_gel": "Gel Rebound",
+  "ui.combat.duel.note": "In this duel: {dmg}% damage and {heal}% healing.",
+  "ui.combat.duel.no_haste": "There are no allies to speed up in a duel."
 }

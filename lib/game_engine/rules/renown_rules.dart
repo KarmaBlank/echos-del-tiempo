@@ -4,9 +4,8 @@ import '../data/biomes_catalog.dart';
 import '../data/renown_catalog.dart';
 import '../data/zones_catalog.dart';
 import '../models/localized_text.dart';
-import '../models/mission_def.dart';
 import '../models/world_save.dart';
-import '../models/zone_def.dart';
+import 'tournament_rules.dart';
 
 /// Where a value stands on a ladder of tiers (§ 2.1, § 5.1).
 typedef TierProgress = ({
@@ -132,59 +131,13 @@ abstract final class RenownRules {
 
   // ---------------- town events (§ 6) ----------------
 
-  /// Why [d] cannot be proposed now (`null` = it can).
-  static String? cannotPropose(TownState t, TownEventDef d, int day,
-      [RenownConfig? cfg]) {
-    final r = t.resident(d.proposer);
-    if (!r.invited) return 'No vive en el pueblo';
-    if (t.renown.scheduled.containsKey(d.id)) return 'Ya está programado';
-    final last = t.renown.held[d.id];
-    if (last != null && day - last < d.cooldown) {
-      return 'Faltan ${d.cooldown - (day - last)} días';
-    }
-    if (r.rep < d.minRep) return 'Amistad ${r.rep}/${d.minRep}';
-    final s = score(t, cfg);
-    if (s < d.minRenown) return 'Renombre $s/${d.minRenown}';
-    return null;
-  }
-
-  /// Events [npc] can propose now (only implemented kinds).
-  static List<TownEventDef> proposals(TownState t, String npc, int day,
-          [RenownConfig? cfg]) =>
-      [
-        for (final d in (cfg ?? kRenown).events)
-          if (d.proposer == npc &&
-              d.kind == TownEventKind.tournament &&
-              cannotPropose(t, d, day, cfg) == null)
-            d
-      ];
-
-  /// Accepting [id] on [day] (`null` if not possible).
-  static TownState? schedule(TownState t, String id, int day,
-      [RenownConfig? cfg]) {
-    final d = (cfg ?? kRenown).event(id);
-    if (d == null || cannotPropose(t, d, day, cfg) != null) return null;
-    return t.copyWith(
-        renown: t.renown.copyWith(scheduled: {
-      ...t.renown.scheduled,
-      id: day + math.max(1, d.delay),
-    }));
-  }
-
-  /// The event [npc] holds today (`day == scheduled day`), or `null`.
-  static TownEventDef? live(TownState t, String npc, int day,
-      [RenownConfig? cfg]) {
-    for (final d in (cfg ?? kRenown).events) {
-      if (d.proposer == npc && t.renown.scheduled[d.id] == day) return d;
-    }
-    return null;
-  }
-
   /// Scheduled events whose day passed are missed: held, not scheduled.
-  static RenownState expire(RenownState r, int day) {
+  /// The tournament never is: `TournamentRules.step` moves it.
+  static RenownState expire(RenownState r, int day, [RenownConfig? cfg]) {
+    final tourney = TournamentRules.def(cfg)?.id;
     final gone = {
       for (final e in r.scheduled.entries)
-        if (e.value < day) e.key: e.value
+        if (e.value < day && e.key != tourney) e.key: e.value
     };
     if (gone.isEmpty) return r;
     return r.copyWith(
@@ -199,51 +152,5 @@ abstract final class RenownRules {
         scheduled: {...r.scheduled}..remove(id),
         held: {...r.held, id: day},
         tourneys: won ? r.tourneys + 1 : r.tourneys);
-  }
-
-  // ---------------- tournament fight (§ 6.2) ----------------
-
-  static const tourneyMissionId = 'tourney';
-
-  /// Arena zone: the highest zone won in the world (zone 1 if none),
-  /// one floor, level `maxLevel + levelBonus`.
-  static ZoneDef tourneyZone(TownState t, TownEventDef d) {
-    final top = t.renown.zones.isEmpty ? 1 : t.renown.zones.reduce(math.max);
-    final z = kZones.where((k) => k.index == top).firstOrNull ?? kZones.first;
-    final lv = z.maxLevel + d.levelBonus;
-    return ZoneDef(
-      index: z.index,
-      id: tourneyMissionId,
-      name: d.title.text,
-      gen: z.gen,
-      minLevel: lv,
-      maxLevel: lv,
-      floors: 1,
-      bossId: d.rounds.isEmpty ? z.bossId : d.rounds.last.first,
-      bossName: d.title.text,
-      theme: z.theme,
-      missionId: tourneyMissionId,
-    );
-  }
-
-  static MissionDef tourneyMission(TownState t, TownEventDef d) {
-    final z = tourneyZone(t, d);
-    return MissionDef(
-      id: tourneyMissionId,
-      name: d.title.text,
-      type: 'Torneo',
-      rank: 'B',
-      recommendedLevel: z.maxLevel,
-      theme: z.theme,
-      goal: 0,
-      groups: [for (final r in d.rounds) r],
-      boss: d.rounds.isEmpty ? [z.bossId] : d.rounds.last,
-      sTime: 400,
-      elite: z.bossId,
-      extra: 0,
-      zone: z.index,
-      floors: 1,
-      floorGoal: 0,
-    );
   }
 }

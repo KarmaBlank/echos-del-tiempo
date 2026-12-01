@@ -113,6 +113,7 @@ class TournamentState {
     this.bracket,
     this.callLeft,
     this.callOn = false,
+    this.live = false,
   });
 
   /// 128 random bits: prizes are paid once per id.
@@ -136,6 +137,10 @@ class TournamentState {
   /// saved; clients count down on their own.
   final int? callLeft;
   final bool callOn;
+
+  /// The current fight is in the arena now: anyone can go and watch.
+  /// Not saved.
+  final bool live;
 
   /// The fight being played, as the arena knows it.
   String? get fight {
@@ -175,6 +180,7 @@ class TournamentState {
     Bracket? bracket,
     int? Function()? callLeft,
     bool? callOn,
+    bool? live,
   }) =>
       TournamentState(
         id: id,
@@ -188,6 +194,7 @@ class TournamentState {
         bracket: bracket ?? this.bracket,
         callLeft: callLeft == null ? this.callLeft : callLeft(),
         callOn: callOn ?? this.callOn,
+        live: live ?? this.live,
       );
 
   /// [entrant] changed, by its id.
@@ -208,6 +215,7 @@ class TournamentState {
         if (bracket != null) 'b': bracket!.toJson(),
         if (public && callLeft != null) 'cl': callLeft,
         if (public && callOn) 'co': 1,
+        if (public && live) 'lv': 1,
       };
 
   /// `null` if anything doesn't fit: the world loads without it.
@@ -266,6 +274,7 @@ class TournamentState {
       bracket: bracket,
       callLeft: left is int ? left : null,
       callOn: raw['co'] == 1,
+      live: raw['lv'] == 1,
     );
   }
 }

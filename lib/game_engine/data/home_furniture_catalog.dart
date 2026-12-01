@@ -43,13 +43,17 @@ enum FurnitureKind {
 /// be walked over (a rug).
 class FurnitureDef {
   const FurnitureDef(this.id, this.kind, this.w, this.h,
-      {this.onWall = false, this.walkable = false});
+      {this.onWall = false, this.walkable = false, this.champion = false});
 
   final String id;
   final FurnitureKind kind;
   final int w, h;
   final bool onWall;
   final bool walkable;
+
+  /// A trophy: free, only for champions of the Coliseum and one per
+  /// house (docs/specs/tournament.md § 8).
+  final bool champion;
 
   /// Manifest sprite (`items.vida_home_<id>`).
   String get sprite => 'home_$id';
@@ -73,6 +77,7 @@ const kHomeFurniture = <FurnitureDef>[
   FurnitureDef('plant', FurnitureKind.decor, 1, 1),
   FurnitureDef('candelabra', FurnitureKind.decor, 1, 1),
   FurnitureDef('table', FurnitureKind.decor, 2, 1),
+  FurnitureDef('champion_trophy', FurnitureKind.decor, 1, 1, champion: true),
 ];
 
 FurnitureDef? furniture(String id) =>

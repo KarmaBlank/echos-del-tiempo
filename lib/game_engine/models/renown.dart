@@ -105,9 +105,6 @@ class TownEventDef {
     this.minRenown = 0,
     this.delay = 2,
     this.cooldown = 10,
-    this.rounds = const [],
-    this.levelBonus = 0,
-    this.prize = 0,
     this.title = LocalizedText.empty,
     this.propose = LocalizedText.empty,
     this.accept = LocalizedText.empty,
@@ -121,19 +118,14 @@ class TownEventDef {
   final String proposer;
   final int minRep, minRenown;
 
-  /// Days between accepting and the event day (≥ 1).
+  /// Days between opening (or accepting) it and its day (≥ 1).
   final int delay;
 
   /// Days after it was held before it can be proposed again.
   final int cooldown;
 
-  /// Tournament only: the fighters of each round (enemy ids).
-  final List<List<String>> rounds;
-  final int levelBonus;
-
-  /// Gold per human for winning.
-  final int prize;
-
+  /// In a tournament, its resident says [propose] while it is closed and
+  /// [signup] while it is open; [accept] is the notice when it opens.
   final LocalizedText title, propose, accept, signup;
 
   Iterable<(String, LocalizedText)> get texts => [
@@ -151,9 +143,6 @@ class TownEventDef {
         if (minRenown != 0) 'minRenown': minRenown,
         'delay': delay,
         'cooldown': cooldown,
-        if (rounds.isNotEmpty) 'rounds': rounds,
-        if (levelBonus != 0) 'levelBonus': levelBonus,
-        if (prize != 0) 'prize': prize,
         for (final (k, t) in texts) k: t.toJson(),
       };
 
@@ -170,17 +159,6 @@ class TownEventDef {
       minRenown: i(raw['minRenown'], 0),
       delay: i(raw['delay'], 2),
       cooldown: i(raw['cooldown'], 10),
-      rounds: [
-        if (raw['rounds'] case final List l)
-          for (final r in l)
-            [
-              if (r is List)
-                for (final x in r)
-                  if (x is String) x
-            ]
-      ],
-      levelBonus: i(raw['levelBonus'], 0),
-      prize: i(raw['prize'], 0),
       title: LocalizedText.fromJson(raw['title']),
       propose: LocalizedText.fromJson(raw['propose']),
       accept: LocalizedText.fromJson(raw['accept']),
@@ -259,8 +237,7 @@ class RenownConfig {
       ];
 
   /// Everything that blocks saving (§ 8), empty = valid.
-  List<String> validate(List<String> tags,
-      {Set<String>? residents, Set<String>? enemies}) {
+  List<String> validate(List<String> tags, {Set<String>? residents}) {
     final out = <String>[];
     for (final e in sources.entries) {
       if (e.value < 0) out.add('Peso negativo: ${e.key}.');
@@ -299,19 +276,6 @@ class RenownConfig {
       }
       if (e.delay < 1) out.add('${e.id}: la demora tiene que ser 1 o más.');
       if (e.cooldown < 0) out.add('${e.id}: enfriamiento negativo.');
-      if (e.prize < 0) out.add('${e.id}: premio negativo.');
-      if (e.kind == TownEventKind.tournament) {
-        if (e.rounds.length != 3 || e.rounds.any((r) => r.isEmpty)) {
-          out.add('${e.id}: el torneo necesita 3 rondas con luchadores.');
-        }
-        if (enemies != null) {
-          for (final r in e.rounds) {
-            for (final x in r) {
-              if (!enemies.contains(x)) out.add('${e.id}: enemigo desconocido $x.');
-            }
-          }
-        }
-      }
     }
     for (final m in missingLocales(tags)) {
       out.add('Falta idioma: $m');

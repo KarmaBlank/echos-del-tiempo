@@ -42,9 +42,13 @@ class HomeEditOverlay extends StatelessWidget {
 
   static const filters = ['all', 'bed', 'wall', 'use', 'decor', 'surface'];
 
-  static List<HomePaletteEntry> entries(String filter) => [
+  /// [champion]: also the trophies (docs/specs/tournament.md § 8).
+  static List<HomePaletteEntry> entries(String filter,
+          {bool champion = false}) =>
+      [
         for (final f in kHomeFurniture)
-          if (filter == 'all' || filter == f.kind.filter)
+          if ((champion || !f.champion) &&
+              (filter == 'all' || filter == f.kind.filter))
             HomePaletteEntry(f.id, f.kind.filter),
         if (filter == 'all' || filter == 'surface') ...[
           for (final s in kHomeSurfaces) HomePaletteEntry(s.id, 'surface'),
@@ -221,7 +225,8 @@ class HomePalette extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = controller;
     final edit = c.homeEdit!;
-    final list = HomeEditOverlay.entries(edit.filter);
+    final list = HomeEditOverlay.entries(edit.filter,
+        champion: c.view?.me?.profile.champion ?? false);
     final sel = list.where((x) => x.id == edit.picked).firstOrNull ??
         list.firstOrNull;
     Widget? detail;

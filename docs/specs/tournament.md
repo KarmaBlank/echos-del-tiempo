@@ -1,8 +1,9 @@
 # Spec: Torneo entre jugadores
 
-Estado: **en desarrollo (etapa A), sin publicar.** Al publicarse reemplaza el torneo
-cooperativo de `renown_town_growth.md` § 6.2. Hasta entonces, ese sigue
-siendo el comportamiento real.
+Estado: **etapas A a E hechas en `feat/coliseum`, sin publicar.** En esa
+rama ya reemplaza el torneo cooperativo. En la versión publicada, el viejo
+sigue activo. Falta la etapa F: balance final, una prueba con al menos 3 PC
+por internet y la aprobación del dueño.
 
 ## 1. Objetivo y decisiones del dueño
 
@@ -391,6 +392,10 @@ jugadores, con `breakMult`. Nunca la de los enemigos.
   se dan igual.
 - **Renombre:** suma un torneo cuando termina y al menos un humano peleó,
   gane quien gane. No depende de cuántos jugaron.
+- **Título:** `heroTitle` agrega "Campeón del Coliseo" después de la
+  ascensión, en el HUD y en el chat.
+- **Trofeo:** `champion_trophy` en `kHomeFurniture` (player_house.md
+  § 8.2). Es gratis y no usa los ajustes de costo.
 - **Una sola vez:** cada torneo tiene un id de 128 bits al azar, creado
   por el anfitrión. No se repite aunque se copie o restaure el mundo. Los premios quedan pendientes por personaje y se entregan cuando
   está conectado, aunque el torneo haya terminado antes.
@@ -398,6 +403,11 @@ jugadores, con `breakMult`. Nunca la de los enemigos.
   entrega y ese registro se hacen en el mismo cambio. El anfitrión borra
   el pendiente **solo cuando el cliente confirma que lo guardó**. Si hay
   un corte, se manda de nuevo y el registro evita cobrarlo dos veces.
+- El cliente confirma solo los premios de un perfil que **ya se guardó en
+  el disco**, y reintenta cada 2 s. `ProgressionRules.normalize` revisa el
+  personaje al cargarlo o al unirse, y **tiene que conservar
+  `tourneyPrizes`**. Si no, el premio se pagaría otra vez y se perdería
+  el título.
 
 ## 9. Pantallas
 
@@ -413,6 +423,21 @@ jugadores, con `breakMult`. Nunca la de los enemigos.
 - **Duelo:** reutiliza la pantalla de combate y muestra "TU TURNO" o
   "TURNO DE …", el límite de turnos, RENDIRSE y el contador de
   reconexión. Los espectadores ven "MIRANDO" y SALIR.
+  No les aparece "Tu turno" ni cuánto falta para jugar. Los efectos y
+  sonidos usan el bando que ve cada uno: los golpes al rival se ven como
+  golpes a un enemigo. No aparece el resultado de una pelea normal.
+- **Llamado e invitación:** una tarjeta sobre el pueblo, que no frena el
+  juego. Tiene LISTO y VER TORNEO, o IR A MIRAR y AHORA NO. Quien pelea
+  puede volver a su pelea. No aparece si ya hay una votación o una
+  invitación.
+- **Avisos:** cuando se puede empezar, cuando empieza, cuando te toca
+  pelear, quién ganó y tu premio. Al entrar a un mundo no se repiten los
+  anteriores.
+- **Marca en DIARIO:** inscripción (solo si el personaje puede anotarse),
+  torneo listo para empezar y LISTO.
+- **Kael** ofrece "Ver torneo", que abre DIARIO > TORNEO. Dice `propose`
+  si está cerrado y `signup` si está abierto o en curso.
+- **PRUEBA** aparece en las tres subpestañas, la tarjeta y el duelo.
 - **Resultado:** ganador, motivo (derrota, rendición, abandono, tiempo o
   límite) y próxima pelea.
 - Los botones que no se pueden usar van en gris, con el motivo si no es
@@ -424,7 +449,8 @@ jugadores, con `breakMult`. Nunca la de los enemigos.
   apertura, día en que terminó, inscriptos, semilla, llave y resultados.
   Los premios pendientes van aparte, en `TownState.tourneyPrizes`. Viajan
   también la conexión de cada inscripto, quién está listo y el llamado,
-  que no se guardan. `renown.held` guarda el día en que
+  que no se guardan. `live` (`lv`) avisa que la pelea actual está en la
+  arena, y tampoco se guarda. `renown.held` guarda el día en que
   **termina**, y de ahí sale la espera.
 - El guardado incluye las claves de los personajes. **Los envíos a los
   clientes usan otra versión, sin claves**, y cada uno recibe cuál es su

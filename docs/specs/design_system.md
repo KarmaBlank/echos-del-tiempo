@@ -297,6 +297,10 @@ Medidas en px nominales (Normal, 1280×720); todo escala.
 - DsTab / DsTabBar: pestaña con texto y, opcional, insignia DsBadge
   adentro, a la derecha del texto, separada `xs` (nunca encima). Elegida:
   texto `gold` + subrayado 3 px. Base: `TabBar` + `DsBadge`.
+- DsBracket (organismo): llave con una columna por ronda, unida por
+  líneas. Recibe solo datos (`DsBracketSlot`) y no conoce las reglas del
+  juego. `current` lleva borde grueso, `out` va tachado y `champion` va
+  dorado y con borde grueso. Si no entra, se desplaza.
 - DsBadge: rectángulo de esquinas rectas (no pastilla) con número o
   palabra corta; fondo `gold`, borde de 1 px, texto `bg`, padding `xs`
   horizontal; variante neutra (borde, texto

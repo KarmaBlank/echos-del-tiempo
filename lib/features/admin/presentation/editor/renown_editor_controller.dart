@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../game_engine/data/biomes_catalog.dart';
-import '../../../../game_engine/data/enemies_catalog.dart';
 import '../../../../game_engine/data/renown_catalog.dart';
 import '../admin_controller.dart';
 import 'npc_editor_controller.dart' show NpcEditorController, npcLocaleTags;
@@ -101,8 +100,7 @@ class RenownEditorController extends ChangeNotifier {
     final (d, err) = draft;
     if (d == null) return [err ?? 'inválido'];
     return d.validate(locales,
-        residents: {for (final n in kBiomeNpcs) n.id},
-        enemies: kEnemies.keys.toSet());
+        residents: {for (final n in kBiomeNpcs) n.id});
   }
 
   Map<String, dynamic> _full(Object? m) => <String, dynamic>{
@@ -180,12 +178,6 @@ class RenownEditorController extends ChangeNotifier {
           'minRep': 8,
           'delay': 2,
           'cooldown': 10,
-          'rounds': [
-            ['slime'],
-            ['slime'],
-            ['slime'],
-          ],
-          'prize': 100,
           for (final k in const ['title', 'propose', 'accept', 'signup'])
             k: NpcEditorController.newText('…', locales),
         });

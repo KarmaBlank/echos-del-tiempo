@@ -82,9 +82,9 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('renown-event-tourney_kael')));
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('renown-event-tab-rounds')));
+    await tester.tap(find.byKey(const ValueKey('renown-event-tab-texts')));
     await tester.pump();
-    expect(find.byKey(const ValueKey('renown-event-round-2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('renown-event-text-signup')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

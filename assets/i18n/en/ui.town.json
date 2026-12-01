@@ -204,10 +204,7 @@
   "ui.town.npc.invite_first": "Invite them to town first",
   "ui.town.npc.invite": "Invite to town",
   "ui.town.npc.bye": "Goodbye",
-  "ui.town.npc.event_accept": "Accept",
-  "ui.town.npc.event_signup": "Sign up",
   "ui.town.npc.event_back": "Not now",
-  "ui.town.npc.event_today": "{title}: it is today!",
   "ui.town.renown.summary": "{town} · Renown: {tier} ({n} points)",
   "ui.town.renown.bar": "Town progress",
   "ui.town.renown.next": "Next tier: {name}",
@@ -1155,5 +1152,9 @@
   "ui.town.paths.rune.info": "Cobbles set in runic bronze, like the roads of the past. A rune still glows here and there.",
   "ui.town.mode.click_move": "Click to lift it.",
   "ui.town.mode.click_erase": "Click to delete it.",
-  "ui.town.mode.no_erase_place": "Town places can't be deleted; they can be moved."
+  "ui.town.mode.no_erase_place": "Town places can't be deleted; they can be moved.",
+  "ui.town.npc.event_open": "See tournament",
+  "ui.town.home.why.champion": "Only for someone who won a Coliseum tournament.",
+  "ui.town.home.f.champion_trophy.name": "Champion's trophy",
+  "ui.town.home.f.champion_trophy.info": "The Coliseum cup. It's free, one per house. If you remove it, you can place it again."
 }

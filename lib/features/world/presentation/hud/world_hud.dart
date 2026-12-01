@@ -11,6 +11,7 @@ import '../../../../app/theme/action_box.dart';
 import '../../../../game_engine/rules/cooking_rules.dart' show MealBuff, MealDef;
 import '../../../inventory/domain/item_names.dart' show MealDefText;
 import '../panels/cooking_view.dart' show activeMealLines;
+import 'tourney_widgets.dart';
 import '../../../../app/theme/panel_frame.dart' show RetroTooltip;
 import '../../../../app/theme/party_box.dart';
 import '../../../../app/theme/proto_colors.dart';
@@ -524,7 +525,7 @@ class WorldHud extends StatelessWidget {
                 child: Center(child: vote),
               ),
             // Tutorial invite (combat_tutorial.md § 1.1): never blocks input.
-            if (_inviteBox(s) case final invite?)
+            if (_inviteBox(context, s) case final invite?)
               Positioned(
                 top: _gap + 48,
                 left: 0,
@@ -585,7 +586,8 @@ class WorldHud extends StatelessWidget {
                                     localName: me == null
                                         ? null
                                         : heroTitle(me.name, me.profile.classId,
-                                            me.profile.ascension.id),
+                                            me.profile.ascension.id,
+                                            champion: me.profile.champion),
                                   );
                                 }),
                           // Aviso de guardado bajo el chat (save_indicator.md § 2).
@@ -958,11 +960,12 @@ class WorldHud extends StatelessWidget {
   }
 
   /// Out of missions, and hidden once declined (the board still has it).
-  Widget? _inviteBox(GameSession s) =>
-      s.mode != SessionMode.lobby ||
-              (s.tutorialInvite?.no.contains(view.localId) ?? true)
+  Widget? _inviteBox(BuildContext context, GameSession s) =>
+      s.mode != SessionMode.lobby || s.vote != null
           ? null
-          : tutorialInviteCard(controller, view);
+          : s.tutorialInvite?.no.contains(view.localId) ?? true
+              ? tourneyCallCard(context, controller, view)
+              : tutorialInviteCard(controller, view);
 
   /// Avisos de una línea: barrera abierta (escalera o jefe).
   List<String> _banners(BuildContext context, GameSession s) {

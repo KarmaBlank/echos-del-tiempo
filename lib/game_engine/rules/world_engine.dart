@@ -22,7 +22,6 @@ import 'eco_portal_rules.dart';
 import 'session_engine.dart';
 import 'tournament_rules.dart';
 import 'trial_rules.dart';
-import 'renown_rules.dart';
 import 'world_event_rules.dart';
 import 'mine_stone_rules.dart';
 import 'mining_rules.dart';
@@ -263,7 +262,6 @@ class WorldEngine {
       a is ProposeTrialAction ||
       a is ProposeAbyssAction ||
       a is ProposeRiftAction ||
-      a is ProposeTourneyAction ||
       a is StartTutorialAction;
 
   /// IR CON (free_movement.md § 2.5): desde [from] a [to] solo fuera de
@@ -283,6 +281,7 @@ class WorldEngine {
     if (key == kTownRoom) return 'Pueblo';
     if (key == kArenaRoom) return 'Arena';
     final r = w.rooms[key];
+    if (key == kArenaRoom) return 'Coliseo';
     if (!SessionWorld.isDungeon(key)) return MiningRules.placeName(key);
     if (r == null) return 'Mazmorra';
     if (r.tutorial != null) return 'Tutorial';
@@ -400,7 +399,6 @@ class _W {
       ..abyss = null
       ..abyssOwner = null
       ..rift = null
-      ..tourney = null
       ..tutorial = null
       ..townEditor = null
       ..place = place
@@ -917,8 +915,6 @@ class _W {
           m.missionId == AbyssRules.missionId && r.abyss == boss,
         ProposeRiftAction(:final uid) =>
           m.missionId == WorldEventRules.riftMissionId && r.rift == uid,
-        ProposeTourneyAction(:final id) =>
-          m.missionId == RenownRules.tourneyMissionId && r.tourney == id,
         _ => false,
       };
       if (hit) return e.key;

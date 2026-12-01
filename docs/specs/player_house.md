@@ -135,6 +135,9 @@ renombre del pueblo + 1.
 - **Cocina** (2x1): E abre la misma pantalla de cocina que el edificio COCINA (`SessionController.openKitchen()`, farming.md § 17).
 - **Decoración**: biblioteca, maniquí de armadura, alfombra (se pisa),
   planta, candelabro, mesa.
+- **Trofeo de campeón** (1x1): solo lo ven quienes ganaron el Coliseo
+  (tournament.md § 8). Es gratis, uno por casa, sin nivel ni ajustes
+  de costo. No se pierde al sacarlo.
 
 Sprites `items.vida_home_<id>` del manifiesto, generados por
 `tool/export_player_house_sprites.dart`; las piezas altas crecen hacia

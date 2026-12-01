@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../game_engine/models/battle_command.dart';
 import '../../../game_engine/models/bestiary.dart';
+import '../../../game_engine/models/duel.dart';
 import '../../../game_engine/models/game_session.dart';
 import '../../../game_engine/rules/eco_rules.dart';
 import '../../../game_engine/rules/trial_rules.dart';
@@ -92,11 +93,13 @@ class _SessionBattleScreenState extends State<SessionBattleScreen> {
       events: view.battleEvents,
       eventSeq: view.battleEventSeq,
       battleId: b.id,
+      spectating: view.duel != null && view.duelFighter == null,
       // Con el cartel del tutorial abierto no se actúa (§ 4.1).
       canAct: view.myTurn && view.session.tutorial?.card == null,
       // Sin límite (tiempo de turno de la sala): sin reloj.
       // El TUTORIAL no tiene límite de 30 s (combat_tutorial.md § 4.1).
       turnTimeLeft: b.waitingForPlayer &&
+              _clockRuns(b) &&
               view.session.turnLimit != null &&
               view.session.tutorial == null
           ? view.session.turnLimit! - b.turnTime
@@ -104,7 +107,9 @@ class _SessionBattleScreenState extends State<SessionBattleScreen> {
       turnLimit: view.session.turnLimit ?? 30,
       sprites: widget.sprites,
       arena: _arena,
-      localId: view.localId,
+      localId: view.duel == null
+          ? view.localId
+          : view.duelFighter ?? DuelMatch.a,
       pendingPoints: {
         for (final p in view.session.playerList) p.id: p.profile.points,
       },
@@ -134,6 +139,13 @@ class _SessionBattleScreenState extends State<SessionBattleScreen> {
       queueAgreed: view.queueAgreement,
       bossEco: view.session.mission?.bossEco ?? false,
     );
+  }
+
+  /// In a duel, only a person who is there has a turn clock.
+  static bool _clockRuns(SessionBattle b) {
+    final m = b.duel;
+    return m == null ||
+        (!m.paused && !(m.seats[b.state.currentId]?.npc ?? true));
   }
 
   /// Tipo de encuentro de la batalla de la sesión (las banderas de

@@ -174,7 +174,13 @@ extension _TourneyOp on _W {
             return e.copyWith(playerId: () => id, ready: ready);
           }()
       ];
-      if (changed) _setTourney(test, s.copyWith(entrants: now));
+      final b = w.rooms[kArenaRoom]?.battle;
+      final live = s.fight != null &&
+          b?.duel?.fight == s.fight &&
+          b!.endTimer == null;
+      if (changed || live != s.live) {
+        _setTourney(test, s.copyWith(entrants: now, live: live));
+      }
     }
     _prizes();
   }

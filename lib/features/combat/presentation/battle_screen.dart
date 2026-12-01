@@ -31,6 +31,7 @@ import '../../../game_engine/models/status.dart';
 import '../../../game_engine/rules/battle_engine.dart'
     show BattleEngine, ultReady, ultSilenced, ultimateOf;
 import '../../../game_engine/rules/dual_rules.dart';
+import '../../../game_engine/rules/duel_rules.dart';
 import '../../../game_engine/rules/family_rules.dart'
     show healCanTargetFoe, healOnFoeDamage, isTargetableHeal, skillHealAmount;
 import '../../../game_engine/rules/js_math.dart';
@@ -64,6 +65,7 @@ import 'scene/battle_scene.dart';
 class BattleView extends StatefulWidget {
   const BattleView({
     super.key,
+    this.spectating = false,
     required this.battle,
     required this.onCommand,
     this.events = const [],
@@ -176,6 +178,9 @@ class BattleView extends StatefulWidget {
 
   /// Jugador de este dispositivo (nombre dorado en la escena, `.pbox.me`).
   final String? localId;
+
+  /// Watching a duel: nobody here is me (tournament.md § 6.1).
+  final bool spectating;
 
   /// Azar de las partículas (los tests lo fijan).
   final math.Random? random;
@@ -565,11 +570,29 @@ class BattleViewState extends State<BattleView>
   /// `est(v, all)`: daño estimado en dorado y el crítico en `#7d8bc4`.
   /// Sin [crit] (filas del menú) solo la cifra: el crítico va en la
   /// descripción.
-  String _est(Combatant p, num v, {bool all = false, bool crit = true}) =>
-      ' <span style="color:#ffd166">${jsRound(v)}${all ? _s.t('ui.combat.menu.each') : ''}</span>'
+  String _est(Combatant p, num amount, {bool all = false, bool crit = true}) {
+    final v = widget.battle.isDuel
+        ? DuelRules.damage(jsRound(amount), widget.battle.round)
+        : amount;
+    return ' <span style="color:#ffd166">${jsRound(v)}${all ? _s.t('ui.combat.menu.each') : ''}</span>'
       '${crit ? '<span style="color:#7d8bc4"> ${_s.t('ui.combat.menu.crit_est', {
               'n': jsRound(v * p.critMultiplier)
             })}</span>' : ''}';
+  }
+
+  int _heal(int v) => widget.battle.isDuel ? DuelRules.heal(v) : v;
+
+  /// Nobody to haste in a duel.
+  bool _duelUseless(SkillDef sk) =>
+      widget.battle.isDuel && sk.kind == SkillKind.haste;
+
+  /// The numbers of a description are the ones of a normal fight.
+  String get _duelNote => !widget.battle.isDuel
+      ? ''
+      : '<br>${hexSpan('#ffd166', _s.t('ui.combat.duel.note', {
+              'dmg': jsRound(DuelRules.damageMult(widget.battle.round) * 100),
+              'heal': jsRound(DuelRules.healMult * 100)
+            }))}';
 
   /// `+N` / `P%` y la letra del estado en su color.
   static String _stTag(StatusApplication st) => hexSpan(
@@ -587,7 +610,7 @@ class BattleViewState extends State<BattleView>
   String _skillInfoBase(SkillDef tk, Combatant p, {bool crit = true}) {
     switch (tk.kind) {
       case SkillKind.heal:
-        return ' ${hexSpan('#7bed9f', '+${jsRound(p.magic * tk.power + 6)}${tk.lowestAlly ? '' : _s.t('ui.combat.menu.each')}')}';
+        return ' ${hexSpan('#7bed9f', '+${_heal(jsRound(p.magic * tk.power + 6))}${tk.lowestAlly ? '' : _s.t('ui.combat.menu.each')}')}';
       case SkillKind.haste:
         return ' ${hexSpan('#ffd166', _s.t('ui.combat.menu.info.haste'))}';
       case SkillKind.taunt:
@@ -597,7 +620,7 @@ class BattleViewState extends State<BattleView>
       case SkillKind.guard:
         return ' ${hexSpan('#74b9ff', _s.t('ui.combat.menu.info.guard'))}';
       case SkillKind.regen:
-        return ' ${hexSpan('#7bed9f', '+${jsRound(p.magic * tk.power + 4)}${tk.lowestAlly ? '' : _s.t('ui.combat.menu.each')}${_s.t('ui.combat.menu.info.regen')}')}';
+        return ' ${hexSpan('#7bed9f', '+${_heal(jsRound(p.magic * tk.power + 4))}${tk.lowestAlly ? '' : _s.t('ui.combat.menu.each')}${_s.t('ui.combat.menu.info.regen')}')}';
       case SkillKind.defenseUp:
         // Fortaleza del Guardián: también escudo al grupo.
         return ' ${hexSpan('#74b9ff', _s.t('ui.combat.menu.info.defense_up', {
@@ -722,10 +745,15 @@ class BattleViewState extends State<BattleView>
   BattleAction _skillAction(
       SkillDef sk, Combatant cur, String? tg, List<String> missing,
       {String? separatorBefore}) {
-    final ok = missing.isEmpty;
+    final ok = missing.isEmpty && !_duelUseless(sk);
     // Instante: ya encadenaste una en este turno, esta lo termina.
     final instant = sk.instant && !cur.chained;
-    final miss = ok
+    final miss = _duelUseless(sk)
+        ? (
+            all: [_s.t('ui.combat.duel.no_haste')],
+            needs: [_s.t('ui.combat.duel.no_haste')]
+          )
+        : ok
         ? (all: const <String>[], needs: const <String>[])
         : localMissingLines(sk, cur, _foes.where((e) => e.id == tg).firstOrNull,
             foes: _foes);
@@ -747,7 +775,7 @@ class BattleViewState extends State<BattleView>
       mpCost: sk.mp > 0 || sk.pulse == 0 ? sk.mp : null,
       pulseCost: sk.pulse > 0 ? sk.pulse : null,
       summary: skillSummaryMarkup(sk, cur),
-      description: describeSkillMarkup(sk, cur),
+      description: describeSkillMarkup(sk, cur) + _duelNote,
       // Una línea roja por condición que falta (arriba del detalle).
       reason: ok ? null : lines.join('\n'),
       separatorBefore: separatorBefore,
@@ -772,7 +800,7 @@ class BattleViewState extends State<BattleView>
   /// aliado vivo (si es de un blanco) y cada enemigo al que la cura daña (con el daño previsto).
   List<BattleAction> _healTargets(SkillDef sk, Combatant cur) {
     final b = widget.battle;
-    final a = skillHealAmount(cur, sk);
+    final a = _heal(skillHealAmount(cur, sk));
     final mult = const ComboRulesDef().healFoeMult;
     return [
       BattleAction(
@@ -951,7 +979,8 @@ class BattleViewState extends State<BattleView>
               reach: skillReach(ult),
               summary: skillSummaryMarkup(ult, cur),
               dual: true,
-              description: describeSkillMarkup(ult, cur, ultimate: true),
+              description:
+                  describeSkillMarkup(ult, cur, ultimate: true) + _duelNote,
               reason: ready
                   ? null
                   : _s.t(ultSilenced(cur)
@@ -965,7 +994,9 @@ class BattleViewState extends State<BattleView>
               hexSpan(ready ? '#ee70ad' : '#a29bfe', '${cur.ult.floor()}%')));
     }
 
-    out.add(BattleCategoryEntry(
+    // No items in a duel (docs/specs/tournament.md § 5.1).
+    if (!b.isDuel) {
+      out.add(BattleCategoryEntry(
         BattleCategory.items,
         [
           BattleAction(
@@ -1033,6 +1064,7 @@ class BattleViewState extends State<BattleView>
         ],
         badge:
             hexSpan('#9fb4ff', 'x${cur.potions + cur.ethers + cur.aethers}')));
+    }
 
     // Pasar turno (v0.8.3, combat.md § "Pasar turno"). AUTO nunca pasa.
     // Después de una Instante, la misma tecla termina el turno sin el
@@ -1275,7 +1307,7 @@ class BattleViewState extends State<BattleView>
   Widget? _hoverCard() {
     final best = widget.bestiary, at = _hoverAt;
     final hv = _foes.where((e) => e.id == _hoverId).firstOrNull;
-    if (best == null || at == null || hv == null) return null;
+    if (best == null || at == null || hv == null || hv.isPlayer) return null;
     return Positioned.fill(
       child: IgnorePointer(
         child: CustomSingleChildLayout(
@@ -1437,7 +1469,7 @@ class BattleViewState extends State<BattleView>
               ),
             ),
             // El cartel final espera a que termine la cinemática.
-            if (b.outcome != null)
+            if (b.outcome != null && !b.isDuel)
               ListenableBuilder(
                 listenable: scene,
                 builder: (context, _) => scene.ult != null || scene.holding
@@ -1527,7 +1559,7 @@ class BattleViewState extends State<BattleView>
               child: _LogBand(
                 battle: b,
                 turnTimeLeft: widget.turnTimeLeft,
-                localId: widget.localId,
+                localId: widget.spectating ? null : widget.localId,
                 scale: s,
               ),
             ),
@@ -1674,7 +1706,7 @@ class BattleViewState extends State<BattleView>
     final String who;
     if (cur == null) {
       who = hexSpan('#7d8bc4', '…');
-    } else if (cur.id == me?.id) {
+    } else if (cur.id == me?.id && !widget.spectating) {
       who = '<b>${_s.t('ui.combat.turn.yours')}</b>';
     } else if (widget.companions.contains(cur.id)) {
       // Compañero con AUTO (sin AUTO se abre la ventana de comandos).
@@ -1690,7 +1722,7 @@ class BattleViewState extends State<BattleView>
           })}</b>';
     }
     var mine = '';
-    if (me != null && cur?.id != me.id) {
+    if (me != null && cur?.id != me.id && !widget.spectating) {
       final i = predictTurns(b, turnWindow(b)).indexOf(me.id);
       if (!me.alive) {
         mine = hexSpan('#7d8bc4', _s.t('ui.combat.turn.knocked_out'));
