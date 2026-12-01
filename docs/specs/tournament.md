@@ -124,15 +124,20 @@ días de inscripción) siguen en `TownEventDef`.
 
 ### 5.1 Reglas
 
-- **Línea de tiempo siempre** (`TurnRule.velocidad`), sin importar el
-  modo de combate de la sala. `porRonda` y `porFases` agrupan a los
-  jugadores en un bando y usan una cola que hay que confirmar entre
-  todos; eso no sirve para rivales.
+- **Siempre por rondas** (`TurnRule.porRonda`, el modo por defecto del
+  juego; decisión del dueño, 30/11/2026), sin importar el modo de la
+  sala. Cada luchador tiene un turno por ronda: la velocidad decide quién
+  va primero, nunca cuántos turnos tiene.
+- **No hay bloques:** aunque los dos sean jugadores seguidos, cada uno
+  tiene su propio turno (`currentId`). Retrasos, Congelación, Prisa y
+  turnos extra siguen las reglas de turn_modes.md § 4. ESPERAR deja ir
+  antes al rival, una vez por ronda; TERMINAR TURNO es Pasar.
 - Vida y maná llenos, definitiva en 0 y sin estados. Sin pociones,
   comidas, bendiciones, ayudas del pueblo, compañeros controlados ni
   acciones dobles. Las invocaciones de la clase sí valen y pelean para su
   dueño.
-- El orden inicial sale de la velocidad; si empatan, de la semilla.
+- El orden de cada ronda sale de la velocidad; si empatan, de la
+  semilla.
 - **Tiempo por turno:** `turnSec` (60 s). Con el ajuste de la sala en
   "sin límite", `turnSecLong` (120 s). Si se acaba, el luchador se
   defiende. Al tercer turno seguido sin jugar (`maxTimeouts`), pierde.
@@ -142,9 +147,8 @@ días de inscripción) siguen en `TownEventDef`.
   mayor porcentaje de vida; después, quien hizo más daño real a la vida
   rival (sin exceso, escudos ni invocaciones); después, la semilla.
 - Si caen los dos en la misma acción, se usan el daño real y la semilla.
-- Prisa (la que acelera a los aliados) no se puede usar: sin aliados
-  devuelve el turno, y repetirla gastaría el límite sin que el rival
-  juegue.
+- Prisa (la que acelera a los aliados) no se puede usar: no hay
+  aliados.
 - Gana quien derrota al **luchador** rival. Sus invocaciones no lo
   mantienen en pelea, y perder una no es perder el duelo.
 
@@ -455,6 +459,9 @@ frena y se consulta al dueño.**
 
 ### 12.1 Primera medición (30/11/2026)
 
+> **Ya no vale:** se midió con línea de tiempo y los duelos van por
+> rondas (§ 5.1).
+
 **No cumple los objetivos y falta una decisión del dueño.** Medida sobre
 la base v0.49.60, con 200 duelos por cada par ordenado de clases. No
 reemplaza la etapa F. Cada luchador prueba una habilidad al azar en la
@@ -480,6 +487,111 @@ como una persona. Las armas se sortean y las pasivas también, con 0 %,
 - **Opciones para el dueño:** builds prearmadas e iguales para todos, o
   atributos comunes para todas las clases y pasivas apagadas. Hay que
   medir cualquiera de las dos. Los números aprobados no se cambiaron.
+
+### 12.2 Con el personaje propio (30/11/2026)
+
+> **Los números ya no valen:** se midieron con línea de tiempo y los
+> duelos van por rondas (§ 5.1).
+
+El dueño pidió probar cómo equilibrarlo **con el personaje propio**, en
+lugar de usar prearmados. Esta medición corrige la de § 12.1, que usaba
+pasivas al azar.
+
+- `duel_lab.dart` usa las 20 plantillas de build (5 por clase), con los
+  puntos, pasivas y ascensión de cada nivel y un arma sorteada de una
+  rareza acorde. Cada luchador prueba sus acciones en una copia, con otra
+  suerte, y elige la mejor. Sigue sin jugar como una persona. No
+  cuenta la forja ni las mecánicas propias de Maestría.
+- Los números de abajo salen de **400 peleas por cruce y nivel**, con
+  semillas que no se usaron para elegirlos. Cada clase se mide contra las
+  otras tres; las peleas entre iguales cuentan solo para los turnos y el
+  límite.
+
+Ajustes nuevos, **todos apagados por defecto** y solo para duelos:
+`speedMix` y `speedBase` (cuánto se iguala la velocidad de referencia),
+`hp.<clase>`, `power.<clase>`, `maxPassives` y `maxAscension` (los
+primeros nodos que cuentan, en el orden en que se tomaron).
+
+**Candidato F:** `speedMix` 1, `dmgMult` 0,45, `healMult` 0,3, `statMin` y
+`statMax` 1, `hp.maga` 1,35, `power.maga` 1,15, `hp.paladin` 0,9,
+`hp.tirador` 0,95 y `maxPassives` 15.
+
+| Victorias (meta 40–60 %) | Guerrero | Maga | Paladín | Tirador |
+|---|---|---|---|---|
+| Nivel 20, actual → F | 48 → 71 | 32 → 52 | 25 → 31 | 93 → 45 |
+| Nivel 30 | 43 → 50 | 31 → 45 | 36 → 51 | 88 → 53 |
+| Nivel 40 | 45 → 39 | 22 → 39 | 48 → 64 | 84 → 57 |
+| Nivel 50 | 37 → 39 | 23 → 48 | 52 → 59 | 87 → 52 |
+
+| Misma plantilla, gana el más avanzado (máx. 65 %) | Actual | F |
+|---|---|---|
+| 50 contra 30 | 47–63 % | 49–60 % |
+| 30 contra 20 | 62–85 % | 57–80 % |
+| 50 contra 15 | 83–96 % | 60–80 % |
+
+| | Meta | Actual | F |
+|---|---|---|---|
+| Turnos por luchador | 6–14 | 5,3–6,4 | 7,0–8,1 |
+| Llegan al límite | < 10 % | 11–16 % | 13–17 % |
+| Alguien no llega a jugar | sin meta | 1–14 % | 0 % |
+
+- **Causa principal de la ventaja del Tirador: la velocidad.** Con 100
+  peleas por cruce en los niveles 20, 30 y 50, igualarla sin tocar nada
+  más lo baja de 87–93 % a 59–62 %.
+- **Falta:** el nivel 20 (Guerrero 71 % y Paladín 31 %), el 40 y el
+  Guerrero en el 50. También hay cruces de más del 70 %, el límite, y la
+  ventaja contra personajes sin ascensión. Subir al Paladín para el nivel
+  20 lo pasa en el 50: hace falta algo que dependa del progreso, no solo
+  un número por clase.
+- **Siguiente prueba:** repetir con mínimos de progreso (por ejemplo,
+  nivel 30 y ascensión) y con daño que suba en peleas largas. **Las dos
+  son reglas nuevas y las decide el dueño.**
+- Nada de esto se probó con personas. Ningún valor aprobado cambió.
+
+### 12.3 Por rondas, con el personaje propio (30/11/2026)
+
+**Esta es la medición vigente.** Usa las mismas builds y el mismo
+simulador de § 12.2 (sin valorar `nextTurn`, que no da más turnos por
+rondas), con 400 peleas por cruce y nivel, y semillas que no se usaron
+para elegir los números. El luchador simulado no usa ESPERAR.
+
+**Candidato R3:** `dmgMult` 0,45, `healMult` 0,3, `statMin` y `statMax` 1,
+`maxPassives` 15, `hp.maga` 1,5, `power.maga` 1,25, `hp.paladin` 0,8,
+`hp.tirador` 0,85, `hp.guerrero` y `power.guerrero` 1,05. No toca la
+velocidad ni la ascensión. **No está activado:** falta que el dueño lo
+apruebe.
+
+| Victorias (meta 40–60 %), actual → R3 | Guerrero | Maga | Paladín | Tirador |
+|---|---|---|---|---|
+| Nivel 20 | 58 → 64 | 29 → 61 | 46 → 26 | 64 → 47 |
+| Nivel 30 | 54 → 51 | 13 → 50 | 64 → 45 | 67 → 51 |
+| Nivel 40 | 53 → 44 | 6 → 45 | 75 → 54 | 64 → 55 |
+| Nivel 50 | 50 → 39 | 15 → 55 | 68 → 54 | 65 → 51 |
+
+| Misma plantilla, gana el más avanzado (máx. 65 %) | Actual | R3 |
+|---|---|---|
+| 40 contra 30 | 36–63 % | 38–63 % |
+| 50 contra 30 | 51–67 % | 45–62 % |
+| 30 contra 20 | 68–82 % | 60–74 % |
+| 50 contra 15 | 86–97 % | 58–85 % |
+
+| Desde el nivel 30 | Meta | Actual | R3 |
+|---|---|---|---|
+| Cruce más desparejo | máx. 70 % | 95 % | 68 % |
+| Turnos por luchador | 6–14 | 5,3–5,8 | 6,8–7,6 |
+| Llegan al límite | < 10 % | 12 % | 13–16 % |
+| Alguien no llega a jugar | sin meta | 8–10 % | 0 % |
+
+- **Por rondas, igualar la velocidad casi no cambia nada.** No hace falta
+  tocarla. El problema principal es la Maga.
+- Desde el nivel 30, R3 cumple todas las metas medidas salvo el Guerrero
+  en el 50 (39 %) y el límite de turnos.
+- Por debajo del nivel 30 (sin ascensión) no cumple: en el 20, la Maga y
+  el Guerrero pasan del 60 % y el Paladín no llega al 40 %.
+- Faltan las 1000 peleas por lado de la etapa F, personajes de más del
+  nivel 50, y partidas con personas.
+- **Decide el dueño:** pedir nivel 30 y ascensión para entrar, y probar
+  daño que suba en las peleas largas.
 
 ## 13. Fuera de alcance
 

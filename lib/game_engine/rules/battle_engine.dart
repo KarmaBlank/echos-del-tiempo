@@ -490,6 +490,7 @@ class BattleEngine {
     final state = BattleState(
       party: [fighter(a)],
       enemies: [fighter(b)],
+      turnRule: TurnRule.porRonda,
       duel: DuelState(
         seed: seed,
         first: ids[seed.abs() % 2],
@@ -741,11 +742,10 @@ class BattleEngine {
   BattleStep? command(BattleState state, String playerId, BattleCommand cmd) {
     final cur = state.current;
     if (state.isDuel &&
-        (cmd is ItemCommand || cmd is DualCommand || cmd is WaitCommand)) {
+        (cmd is ItemCommand || cmd is DualCommand)) {
       return null;
     }
-    // Haste with nobody to haste gives the turn back: in a duel that
-    // would use up the turn limit before the rival ever plays.
+    // Haste has nobody to haste in a duel.
     if (state.isDuel &&
         cmd is SkillCommand &&
         catalog.skills[cmd.skillId]?.kind == SkillKind.haste) {
@@ -753,8 +753,8 @@ class BattleEngine {
     }
     if (cmd is WaitCommand) return _wait(state, playerId);
     if (cmd is EndTurnCommand) {
-      // Línea de tiempo: TERMINAR TURNO es Pasar.
-      if (!state.grouped) return command(state, playerId, const PassCommand());
+      // Línea de tiempo (y duelos, sin bloque): TERMINAR TURNO es Pasar.
+      if (!state.grouped || state.isDuel) return command(state, playerId, const PassCommand());
       return _endTurnCmd(state, playerId);
     }
     if (state.awaitingGroup) {
@@ -878,8 +878,13 @@ class BattleEngine {
   /// final de la ronda. Una vez por ronda, antes de actuar, y solo si
   /// queda alguien detrás suyo.
   BattleStep? _wait(BattleState state, String playerId) {
-    if (!state.porRonda || !state.awaitingGroup) return null;
-    if (!state.pendingGroup.any((p) => p.id == playerId)) return null;
+    // A duel has no blocks: only the fighter whose turn it is can wait.
+    if (state.isDuel) {
+      if (state.ended || state.currentId != playerId) return null;
+    } else {
+      if (!state.porRonda || !state.awaitingGroup) return null;
+      if (!state.pendingGroup.any((p) => p.id == playerId)) return null;
+    }
     if (state.waited.contains(playerId)) return null;
     final rest = state.roundRemaining;
     final i = rest.indexWhere((c) => c.id == playerId);
@@ -891,6 +896,7 @@ class BattleEngine {
       ..remove(playerId)
       ..add(playerId);
     s.waited.add(playerId);
+    if (s.isDuel) s.currentId = null;
     s.logLine = _l('wait_round', {'a': p.name});
     return BattleStep(s, const []);
   }
@@ -1061,7 +1067,8 @@ class BattleEngine {
     if (build == null) return;
     final d = duel
         ? DuelRules.even(stats.calculate(build),
-            stats.calculate(DuelRules.reference(build, stats, catalog)))
+            stats.calculate(DuelRules.reference(build, stats, catalog)),
+            build.classId)
         : stats.calculate(build.withBonusDefense(c.bonusDefense));
     // Battle bonuses come after the duel limits.
     final extraDef = duel ? c.bonusDefense : 0;
@@ -1463,7 +1470,16 @@ class _Turn {
             .compareTo(first.contains(b.id) ? 0 : 1);
         if (h != 0) return h;
         final d = iv[a.id]!.compareTo(iv[b.id]!);
-        return d != 0 ? d : idx[a.id]!.compareTo(idx[b.id]!);
+        if (d != 0) return d;
+        // In a duel the sides never break a tie: the seed does.
+        if (state.duel case final duel?) {
+          int rank(Combatant c) =>
+              (c.isSummon ? 2 : 0) +
+              ((c.summonOwner ?? c.id) == duel.first ? 0 : 1);
+          final r = rank(a).compareTo(rank(b));
+          if (r != 0) return r;
+        }
+        return idx[a.id]!.compareTo(idx[b.id]!);
       });
       state.hasteNext.clear();
       state
@@ -1478,7 +1494,13 @@ class _Turn {
     final rest = state.roundRemaining;
     if (rest.isEmpty) return;
     final first = rest.first;
-    if (!first.isPlayer || first.isSummon) {
+    if (state.isDuel &&
+        (first.extraTurn == 2 || state.waited.contains(first.id))) {
+      // Its turn already started: an extra action, or it waited.
+      state.currentId = first.id;
+      return;
+    }
+    if (!first.isPlayer || first.isSummon || state.isDuel) {
       _beginTurn(first);
       return;
     }
@@ -1677,6 +1699,7 @@ class _Turn {
         cur.extraTurn = 2;
       } else {
         state.acted.add(cur.id);
+        if (state.isDuel) cur.extraTurn = 0;
       }
     } else if (cur != null && cur.isPlayer && !cur.isSummon) {
       _markActed(cur);

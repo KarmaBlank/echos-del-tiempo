@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import '../data/game_catalog.dart';
 import '../data/tuning_catalog.dart';
 import '../models/attributes.dart';
+import '../models/passive_tree.dart';
 import '../models/player_state.dart';
 import '../models/weapon.dart';
 import 'js_math.dart';
@@ -25,16 +26,27 @@ abstract final class DuelRules {
   static int heal(int amount) =>
       amount <= 0 ? 0 : math.max(1, jsRound(amount * _t.d('healMult')));
 
-  /// [b] at the duel level, without meals or trade power.
+  static double _class(String stat, String classId) =>
+      (_t.values['$stat.$classId'] ?? 1).toDouble();
+
+  static List<String> _first(List<String> nodes, String cap) {
+    final n = _t.i(cap);
+    return n <= 0 || nodes.length <= n ? nodes : nodes.sublist(0, n);
+  }
+
+  /// [b] at the duel level, without meals or trade power, and with the
+  /// nodes that count in a duel.
   static PlayerBuild build(PlayerBuild b) => PlayerBuild(
         classId: b.classId,
         level: level,
         attributes: b.attributes,
         equippedWeapon: b.equippedWeapon,
         weaponUpgrades: b.weaponUpgrades,
-        passiveProgress: b.passiveProgress,
+        passiveProgress: PlayerPassiveProgress(
+            _first(b.passiveProgress.takenNodeIds, 'maxPassives')),
         item: b.item,
-        ascension: b.ascension,
+        ascension: b.ascension.copyWith(
+            nodes: _first(b.ascension.nodes, 'maxAscension')),
         ultSel: b.ultSel,
         ultLevel: b.ultLevel,
         mastery: b.mastery,
@@ -87,10 +99,17 @@ abstract final class DuelRules {
   /// [d] (the fighter's stats, without battle bonuses) kept between
   /// `statMin` and `statMax` of [ref]; stats whose reference is 0 have
   /// their own cap.
-  static DerivedStats even(DerivedStats d, DerivedStats ref) {
+  ///
+  /// [classId] adds what evens out the classes between themselves.
+  static DerivedStats even(
+      DerivedStats d, DerivedStats ref, String classId) {
+    final hp = _class('hp', classId), power = _class('power', classId);
+    final speed = ref.speed +
+        (_t.d('speedBase') - ref.speed) * _t.d('speedMix').clamp(0.0, 1.0);
     final lo = _t.d('statMin'), hi = _t.d('statMax');
     double near(double v, double r) => v.clamp(r * lo, r * hi).toDouble();
-    int nearI(int v, int r) => jsRound(near(v.toDouble(), r.toDouble()));
+    int nearI(int v, int r, [double mult = 1]) =>
+        jsRound(near(v.toDouble(), r.toDouble()) * mult);
     double cap(double v, String stat) {
       final c = _t.d('cap.$stat');
       return v.clamp(-c, c).toDouble();
@@ -98,15 +117,17 @@ abstract final class DuelRules {
 
     final stacks = _t.i('cap.status');
     return DerivedStats(
-      maxHp: math.max(1, nearI(d.maxHp, ref.maxHp)),
+      maxHp: math.max(1, nearI(d.maxHp, ref.maxHp, hp)),
       maxMp: nearI(d.maxMp, ref.maxMp),
-      speed: near(d.speed, ref.speed),
+      speed: ref.speed <= 0
+          ? speed
+          : near(d.speed, ref.speed) / ref.speed * speed,
       critChance: near(d.critChance, ref.critChance),
       critMultiplier: near(d.critMultiplier, ref.critMultiplier),
       defense: nearI(d.defense, ref.defense),
       defensePercent: near(d.defensePercent, ref.defensePercent),
-      attack: math.max(1, nearI(d.attack, ref.attack)),
-      magic: math.max(1, nearI(d.magic, ref.magic)),
+      attack: math.max(1, nearI(d.attack, ref.attack, power)),
+      magic: math.max(1, nearI(d.magic, ref.magic, power)),
       ultChargeBonus: cap(d.ultChargeBonus, 'ult'),
       healBonus: cap(d.healBonus, 'heal'),
       keystones: d.keystones,

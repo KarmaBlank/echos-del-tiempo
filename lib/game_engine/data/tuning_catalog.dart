@@ -734,6 +734,22 @@ const Map<String, TuningDef> kTuningDefaults = {
     'maxControl': 1,
     'maxTurns': 20,
     'maxTimeouts': 3,
+    // Evens out the classes (tournament.md § 5.2.1), only in duels. How
+    // much of each class reference speed becomes `speedBase` (0 to 1).
+    'speedMix': 0.0,
+    'speedBase': 10.0,
+    'hp.guerrero': 1.0,
+    'hp.maga': 1.0,
+    'hp.tirador': 1.0,
+    'hp.paladin': 1.0,
+    'power.guerrero': 1.0,
+    'power.maga': 1.0,
+    'power.tirador': 1.0,
+    'power.paladin': 1.0,
+    // Passive and ascension nodes that count, in the order they were
+    // taken (0 = all).
+    'maxPassives': 0,
+    'maxAscension': 0,
     // Stats whose class reference is 0.
     'cap.ult': 0.15,
     'cap.heal': 0.15,

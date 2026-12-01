@@ -5,6 +5,7 @@ import 'package:echos_del_tiempo/game_engine/data/ascension_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/game_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/passive_tree_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/skills_catalog.dart';
+import 'package:echos_del_tiempo/game_engine/data/tuning_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/models/ascension.dart';
 import 'package:echos_del_tiempo/game_engine/models/attributes.dart';
 import 'package:echos_del_tiempo/game_engine/models/battle_command.dart';
@@ -68,7 +69,8 @@ BattleCommand _command(double Function() r, BattleState s, Combatant p) {
     return SkillCommand(_pick(r, p.skillIds), targetId: target);
   }
   if (x < 0.8) return UltimateCommand(targetId: target);
-  if (x < 0.88) return const DefendCommand();
+  if (x < 0.86) return const DefendCommand();
+  if (x < 0.88) return const WaitCommand();
   return AttackCommand(targetId: foe);
 }
 
@@ -200,7 +202,7 @@ void main() {
         .startDuel(a: swap ? b : a, b: swap ? a : b, seed: i)
         .state;
     s.byId('f0')!
-      ..nextTurn = 0
+      ..speed = 999
       ..hp = s.byId('f0')!.maxHp ~/ 2;
     s.byId('f1')!.hp = s.byId('f1')!.maxHp ~/ 2;
     final ready = engine.nextTurn(s).state;
@@ -273,7 +275,7 @@ void main() {
       final b = _fighter('f1', classes[(i + 1) % classes.length], seed: i + 5);
       final s =
           engine.startDuel(a: swap ? b : a, b: swap ? a : b, seed: i).state;
-      s.byId('f0')!.nextTurn = 0;
+      s.byId('f0')!.speed = 999;
       final ready = engine.nextTurn(s).state;
       ready.byId('f0')!.ult = 100;
       final out = engine
@@ -341,7 +343,7 @@ void main() {
 
     BattleState turnOf(BattleState s, String id) {
       final ready = s.copy();
-      ready.byId(id)!.nextTurn = ready.clock;
+      ready.byId(id)!.speed = 999;
       final out = engine.nextTurn(ready).state;
       expect(out.currentId, id);
       return out;
@@ -401,7 +403,6 @@ void main() {
         s.byId('f1')!.hp = 0;
         s.byId('f0')!
           ..hp = 1
-          ..nextTurn = 0
           ..statuses[StatusKind.poison] = 5;
         s.duel!.fighters[winner]!.dealt = 999;
         final end = engine.nextTurn(s).state;
@@ -417,13 +418,84 @@ void main() {
       for (final cmd in const <BattleCommand>[
         ItemCommand(BattleItem.potion),
         DualCommand('f1'),
-        WaitCommand(),
       ]) {
         expect(engine.command(s, 'f0', cmd), isNull);
       }
       final joined = engine.join(s, _fighter('x', classes.last)).state;
       expect((joined.party.length, joined.enemies.length), (1, 1));
       expect(engine.leave(s, 'f0').state.byId('f0'), isNotNull);
+    });
+  });
+
+  group('by rounds', () {
+    final engine = BattleEngine(stats: statsCalc, random: () => 0.5);
+    BattleState start({double fast = 12, int seed = 2}) {
+      final s = engine
+          .startDuel(
+              a: _fighter('f0', 'guerrero'),
+              b: _fighter('f1', 'guerrero'),
+              seed: seed)
+          .state;
+      expect(s.turnRule, TurnRule.porRonda);
+      s.byId('f0')!.speed = fast;
+      s.byId('f1')!.speed = 10;
+      return s;
+    }
+
+    BattleState play(BattleState s, String id, BattleCommand c) =>
+        engine.command(s, id, c)!.state;
+
+    test('once per round each, however fast; the faster one first', () {
+      for (final fast in [100.0, 1.0]) {
+        final order = fast > 10 ? const ['f0', 'f1'] : const ['f1', 'f0'];
+        var s = start(fast: fast);
+        for (var round = 1; round <= 5; round++) {
+          for (final id in order) {
+            s = engine.nextTurn(s).state;
+            expect((s.round, s.currentId, s.awaitingGroup), (round, id, false));
+            s = play(s, id, const PassCommand());
+          }
+        }
+        expect({for (final f in s.duel!.fighters.values) f.turns}, {5});
+      }
+    });
+
+    test('a speed tie is decided by the seed, not by the side', () {
+      for (final seed in [2, 3]) {
+        final s = engine.nextTurn(start(fast: 10, seed: seed)).state;
+        expect(s.currentId, s.duel!.first);
+      }
+    });
+
+    test('WAIT goes after the rival, once, without starting again', () {
+      var s = engine.nextTurn(start()).state;
+      final pulse = s.byId('f0')!.pulse;
+      expect(engine.command(s, 'f1', const WaitCommand()), isNull);
+      s = play(s, 'f0', const WaitCommand());
+      s = engine.nextTurn(s).state;
+      expect(s.currentId, 'f1');
+      expect(engine.command(s, 'f1', const WaitCommand()), isNotNull);
+      expect(engine.command(s, 'f0', const WaitCommand()), isNull);
+      s = play(s, 'f1', const PassCommand());
+      s = engine.nextTurn(s).state;
+      expect((s.currentId, s.round, s.byId('f0')!.pulse), ('f0', 1, pulse));
+      expect(engine.command(s, 'f0', const WaitCommand()), isNull);
+      s = play(s, 'f0', const PassCommand());
+      expect(engine.nextTurn(s).state.round, 2);
+    });
+
+    test('an extra action is in the same turn, once', () {
+      var s = engine.nextTurn(start()).state;
+      s.byId('f0')!.extraTurn = 1;
+      s = engine.timeout(s)!.state;
+      s = engine.nextTurn(s).state;
+      expect((s.currentId, s.round), ('f0', 1));
+      s = play(s, 'f0', const PassCommand());
+      s = engine.nextTurn(s).state;
+      expect((s.currentId, s.duel!.fighters['f0']!.turns), ('f1', 1));
+      s = play(s, 'f1', const EndTurnCommand());
+      s = engine.nextTurn(s).state;
+      expect((s.currentId, s.round), ('f0', 2));
     });
   });
 
@@ -443,6 +515,47 @@ void main() {
         expect((me.hp, me.ult), (me.maxHp, 0));
       }
     }
+  });
+
+  test('class settings even out speed, HP, power and the nodes that count',
+      () {
+    final base = tuning(TuningId.duel);
+    addTearDown(() => kTuning[TuningId.duel] = base);
+    Combatant of(String c, [Map<String, num> values = const {}]) {
+      kTuning[TuningId.duel] =
+          TuningDef(base.name, {...base.values, ...values});
+      final plain = _fighter('f0', c).build;
+      final f = BattlePartyMember(
+          id: 'f0',
+          name: 'f0',
+          build: PlayerBuild(
+              classId: c,
+              level: 30,
+              attributes: plain.attributes,
+              equippedWeapon: plain.equippedWeapon));
+      return BattleEngine(stats: statsCalc, random: () => 0.5)
+          .startDuel(a: f, b: _fighter('f1', c), seed: 1)
+          .state
+          .byId('f0')!;
+    }
+
+    for (final c in classes) {
+      final a = of(c);
+      final b = of(c, {'hp.$c': 2.0, 'power.$c': 2.0});
+      expect(b.maxHp, closeTo(a.maxHp * 2, 1));
+      expect(b.attack, closeTo(a.attack * 2, 1));
+      expect(b.speed, a.speed);
+      final s = of(c, {'speedMix': 1.0, 'statMin': 1.0, 'statMax': 1.0});
+      expect(s.speed, closeTo(10, 0.001));
+    }
+    final build = _fighter('f0', classes.first).build;
+    kTuning[TuningId.duel] = TuningDef(
+        base.name, {...base.values, 'maxPassives': 5, 'maxAscension': 2});
+    final cut = DuelRules.build(build);
+    expect(cut.passiveProgress.takenNodeIds,
+        build.passiveProgress.takenNodeIds.take(5));
+    expect(cut.ascension.nodes, build.ascension.nodes.take(2));
+    expect(cut.ascension.id, build.ascension.id);
   });
 
   test('a duel never touches the fighter it was made from', () {
