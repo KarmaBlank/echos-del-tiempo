@@ -12,6 +12,7 @@ import 'package:echos_del_tiempo/game_engine/models/battle_command.dart';
 import 'package:echos_del_tiempo/game_engine/models/battle_event.dart';
 import 'package:echos_del_tiempo/game_engine/models/battle_state.dart';
 import 'package:echos_del_tiempo/game_engine/models/duel.dart';
+import 'package:echos_del_tiempo/game_engine/models/passive_mechanic.dart';
 import 'package:echos_del_tiempo/game_engine/models/passive_tree.dart';
 import 'package:echos_del_tiempo/game_engine/models/player_state.dart';
 import 'package:echos_del_tiempo/game_engine/models/skill.dart';
@@ -517,6 +518,84 @@ void main() {
         expect((me.hp, me.ult), (me.maxHp, 0));
       }
     }
+  });
+
+  test('reflected damage is reduced for the duel only once', () {
+    final engine = BattleEngine(stats: statsCalc, random: () => 0.5);
+    for (final id in ['f0', 'f1']) {
+      final foe = id == 'f0' ? 'f1' : 'f0';
+      BattlePartyMember plain(String id) {
+        final m = _fighter(id, 'guerrero');
+        return BattlePartyMember(
+          id: id,
+          name: id,
+          build: PlayerBuild(
+            classId: 'guerrero',
+            level: 30,
+            attributes: m.build.attributes,
+            equippedWeapon: m.build.equippedWeapon,
+          ),
+        );
+      }
+
+      final s = engine
+          .startDuel(a: plain('f0'), b: plain('f1'), seed: 2)
+          .state
+        ..currentId = id;
+      s.byId(foe)!.effects = [
+        TimedEffect(
+            sourceId: 'egidaEspinosa',
+            stat: BuffStat.shield,
+            value: 9999,
+            turns: 2,
+            ownerId: foe),
+      ];
+      final out = engine.command(s, id, AttackCommand(targetId: foe))!;
+      final absorbed = out.events
+          .whereType<ShieldEvent>()
+          .firstWhere((e) => e.targetId == foe && e.absorbed)
+          .amount;
+      final back = out.events
+          .whereType<DamageEvent>()
+          .firstWhere((e) => e.targetId == id)
+          .amount;
+      expect(absorbed, greaterThan(5));
+      expect(back,
+          (absorbed * _catalog.skills['egidaEspinosa']!.shieldReflect).round());
+    }
+  });
+
+  test('fighters are never Fissured and summons are never a target', () {
+    _each({
+      for (final (i, c) in classes.indexed)
+        c: () {
+          final engine =
+              BattleEngine(stats: statsCalc, random: mulberry32(40 + i));
+          final r = mulberry32(80 + i);
+          var s = engine
+              .startDuel(
+                  a: _fighter('f0', c, seed: i),
+                  b: _fighter('f1', 'maga', seed: i + 3, skills: ['enjambre']),
+                  seed: i)
+              .state;
+          for (var k = 0; k < 600 && !s.ended; k++) {
+            expect(s.byId('f0')!.fissured || s.byId('f1')!.fissured, isFalse);
+            final cur = s.current;
+            BattleStep? next;
+            if (cur != null && cur.isPlayer && cur.alive) {
+              for (final x in s.summons) {
+                expect(s.foesOf(cur), isNot(contains(x)));
+              }
+              next = engine.command(s, cur.id, _command(r, s, cur)) ??
+                  engine.timeout(s);
+            } else if (cur != null && cur.isSummon) {
+              next = engine.enemyTurn(s);
+            }
+            if (next == null && cur != null) s = s.copy()..currentId = null;
+            s = (next ?? engine.nextTurn(s)).state;
+          }
+        },
+    });
   });
 
   group('rising damage', () {

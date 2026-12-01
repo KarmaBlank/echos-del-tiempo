@@ -189,6 +189,16 @@ días de inscripción) siguen en `TownEventDef`.
   los dos, incluye estados y daño directo, y no cambia la curación ni las
   peleas normales. Usa la ronda guardada en la pelea, así que no hace
   falta guardar nada más. **El dueño decide si se activa.**
+- **Daño que sale de otro daño:** los reflejos y la parte extra de una
+  reacción que detona una mecánica parten de un golpe que ya tiene
+  `dmgMult`, así que no lo aplican otra vez (`scaled`).
+- **Quebrar:** un luchador usa la barra de quiebre de los jugadores y
+  nunca queda Fisurado. Las habilidades base de Quebrar no se pueden usar
+  en un duelo.
+- **Invocaciones:** no se pueden elegir como objetivo. Se van por sus
+  reglas de siempre, como su duración o el máximo activo.
+- Juramento Eterno (daño compartido) solo reparte golpes de enemigos y
+  los remates no afectan a jugadores: ninguno actúa en un duelo.
 - **Límite conocido:** un personaje avanzado tiene más habilidades,
   pasivas y mecánicas. Los atributos se emparejan, pero eso no. La etapa
   F mide esa diferencia. Si pesa demasiado, **lo decide el dueño**: por
@@ -635,6 +645,18 @@ confirmaron con 400 peleas que no se usaron para elegirlas, sobre R3:
 - **Recomendación:** `riseFrom` 12 y `risePer` 0,3. Cumple estas metas y
   es la que menos acorta los duelos de las dos. El Guerrero en el 50
   llega justo al mínimo (39 → 40 %), una diferencia que puede ser azar.
+- **Después de corregir la doble reducción** (§ 5.2, daño que sale de
+  otro daño), con las mismas 400 peleas. Estos números reemplazan a los de
+  R3 en § 12.3 y a los de la tabla de arriba:
+
+| Niveles 30 a 50 | Meta | Apagado (R3) | Ronda 10, +0,25 | Ronda 12, +0,3 |
+|---|---|---|---|---|
+| Llegan al límite | < 10 % | 12–15 % | 3–5 % | 4–6 % |
+| Turnos por luchador | 6–14 | 6,5–7,4 | 6,0–6,7 | 6,2–6,9 |
+| Victorias por clase | 40–60 % | 40–56 % | 40–56 % | 40–56 % |
+| Cruce más desparejo | máx. 70 % | 69 % | 69 % | 69 % |
+| 40 o 50 contra 30 | máx. 65 % | 38–63 % | 42–63 % | 42–63 % |
+
 - **No corrige las diferencias entre builds** (§ 12.3): no se midieron
   otra vez por build.
 - **Sigue apagado. Falta que el dueño decida si se activa.**

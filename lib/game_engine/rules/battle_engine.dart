@@ -1270,10 +1270,12 @@ class _Turn {
   bool _duelist(Combatant t) => state.isDuel && t.isPlayer && !t.isSummon;
 
   /// What [dmg] takes from duelist [t] after defence (unless [direct]),
-  /// shields and death saves. Also charges its ULT.
-  int _duelTaken(Combatant t, int dmg, {Combatant? from, bool direct = false}) {
+  /// shields and death saves. Also charges its ULT. [scaled]: it comes
+  /// from damage that already has the duel multiplier.
+  int _duelTaken(Combatant t, int dmg,
+      {Combatant? from, bool direct = false, bool scaled = false}) {
     if (dmg <= 0) return 0;
-    dmg = DuelRules.damage(dmg, state.round);
+    if (!scaled) dmg = DuelRules.damage(dmg, state.round);
     if (!direct) {
       final guard = math.min(
           BattleEngine.maxGuard,
@@ -2241,7 +2243,8 @@ class _Turn {
       }
       events.add(ProcEvent(owner.id, sk.id, targetId: from.id));
       final d = _procDamage(
-          owner, from, math.max(1, jsRound(use * sk.shieldReflect)), sk.id);
+          owner, from, math.max(1, jsRound(use * sk.shieldReflect)), sk.id,
+          scaled: true);
       _notes.add(_l('reflects', {'s': _sk(sk), 'd': d, 'a': from.name}));
     }
     for (final (o, sk) in bursts) {
@@ -2265,7 +2268,8 @@ class _Turn {
         final src = _sourceOf(owner, BuffStat.shieldReflect) ?? 'escudo';
         events.add(ProcEvent(owner.id, src, targetId: from.id));
         final d =
-            _procDamage(owner, from, math.max(1, jsRound(e.value * r)), src);
+            _procDamage(owner, from, math.max(1, jsRound(e.value * r)), src,
+                scaled: true);
         _notes.add(_l('src_dmg_to', {'m': _disp(src), 'd': d, 'a': from.name}));
       }
     }
@@ -3231,7 +3235,9 @@ class _Turn {
 
   /// Daño secundario de una mecánica: sin crítico, solo la Marca del
   /// objetivo. No dispara nada (salvo las muertes).
-  int _procDamage(Combatant owner, Combatant e, int amount, String sourceId) {
+  /// [scaled]: see [_duelTaken].
+  int _procDamage(Combatant owner, Combatant e, int amount, String sourceId,
+      {bool scaled = false}) {
     if (!e.alive) return 0;
     final taken = e.effectTotal(BuffStat.damageTaken);
     final vul = e.broken;
@@ -3247,7 +3253,7 @@ class _Turn {
                     _echoFactor(e) *
                     abyss *
                     (vul ? 1 + _brokenBonus(e) : 1))));
-    if (_duelist(e)) dmg = _duelTaken(e, dmg, direct: true);
+    if (_duelist(e)) dmg = _duelTaken(e, dmg, direct: true, scaled: scaled);
     final before = e.hp;
     e.hp = math.max(0, e.hp - dmg);
     final shift = _gatePhase(e);
@@ -3365,7 +3371,8 @@ class _Turn {
     final mult = _reactionMult(k) * (1 + rb);
     final total = math.max(h.damage, jsRound(h.damage * mult));
     if (total > h.damage) {
-      _rawDamage(owner, target, total - h.damage, reactionSourceId(k));
+      _rawDamage(owner, target, total - h.damage, reactionSourceId(k),
+          scaled: true);
     }
     _react(owner, target, k, total, hitStatus: st);
   }
@@ -3640,11 +3647,14 @@ class _Turn {
 
   /// Daño directo (reacciones, curas que dañan): sin crítico ni
   /// multiplicadores; a un jugador lo absorben sus escudos. Devuelve el
-  /// daño hecho.
-  int _rawDamage(Combatant? by, Combatant t, int amount, String sourceId) {
+  /// daño hecho. [scaled]: see [_duelTaken].
+  int _rawDamage(Combatant? by, Combatant t, int amount, String sourceId,
+      {bool scaled = false}) {
     if (!t.alive || amount <= 0) return 0;
     if (t.isPlayer) {
-      if (_duelist(t)) amount = DuelRules.damage(amount, state.round);
+      if (_duelist(t) && !scaled) {
+        amount = DuelRules.damage(amount, state.round);
+      }
       final absorbed = _absorb(t, amount);
       var taken = amount - absorbed;
       if (taken >= t.hp) taken = _cheatDeath(t, taken);
@@ -4593,7 +4603,7 @@ class _Turn {
         if (target == null || !target.alive) return;
         final d = math.max(1, jsRound(amount * fx.value));
         events.add(ProcEvent(owner.id, m.id, targetId: target.id));
-        final dealt = _procDamage(owner, target, d, m.id);
+        final dealt = _procDamage(owner, target, d, m.id, scaled: true);
         _notes.add(
             _l('src_dmg_to', {'m': _mech(m), 'd': dealt, 'a': target.name}));
       case ProcEffectKind.shatterStun:
