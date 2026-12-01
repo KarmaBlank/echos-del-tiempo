@@ -149,7 +149,7 @@ Widget trackButton(
     SessionController c, PlayerProfile? p, String npc, QuestTrackKind kind) {
   final key = QuestTrackRules.trackKey(kind, npc);
   final on = p?.tracked.contains(key) ?? false;
-  final full = (p?.tracked.length ?? 0) >= QuestTrackRules.maxTracked;
+  final full = p != null && QuestTrackRules.isFull(p, c.town);
   return Builder(builder: (context) {
     final s = worldStrings(context);
     return DsButton(on ? s.t('ui.town.npc.untrack') : s.t('ui.town.npc.track'),
