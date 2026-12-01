@@ -736,6 +736,13 @@ const Map<String, TuningDef> kTuningDefaults = {
     'maxControl': 1,
     'maxTurns': 20,
     'maxTimeouts': 3,
+    // Seconds: each turn (normal / room without limit), to come back in
+    // a whole fight, the introduction and the final pause (§ 4.1 and § 6).
+    'turnSec': 60,
+    'turnSecLong': 120,
+    'reconnectSec': 60,
+    'introSec': 4,
+    'endSec': 4,
     // Damage that rises each round from `riseFrom` on (0 = off).
     'riseFrom': 0,
     'risePer': 0.0,

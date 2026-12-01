@@ -27,6 +27,13 @@ abstract final class DuelRules {
           required AscensionProgress ascension}) =>
       level >= minLevel && kAscensions[ascension.id]?.classId == classId;
 
+  /// [limit]: the room's seconds per turn, `null` without limit.
+  static double turnSec(double? limit) =>
+      _t.d(limit == null ? 'turnSecLong' : 'turnSec');
+  static double get reconnectSec => _t.d('reconnectSec');
+  static double get introSec => _t.d('introSec');
+  static double get endSec => _t.d('endSec');
+
   static int get maxTurns => _t.i('maxTurns');
   static int get maxTimeouts => _t.i('maxTimeouts');
   static int get maxControl => _t.i('maxControl');

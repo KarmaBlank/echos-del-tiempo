@@ -47,6 +47,24 @@ class TravelAction extends SessionAction {
   const TravelAction(this.place, {this.ecoZone, this.stone});
 }
 
+class ArenaEnterAction extends SessionAction {
+  /// Go to the arena where [fight] is being played
+  /// (docs/specs/tournament.md § 6.1): to watch, or back to one's fighter.
+  final String fight;
+  const ArenaEnterAction(this.fight);
+}
+
+/// A spectator goes back to town.
+class ArenaLeaveAction extends SessionAction {
+  const ArenaLeaveAction();
+}
+
+/// Give up [fight].
+class DuelSurrenderAction extends SessionAction {
+  final String fight;
+  const DuelSurrenderAction(this.fight);
+}
+
 /// `leaveD` (protocolo 57, free_movement.md § 2.4): salir solo de la
 /// mazmorra, caminando a la entrada del piso 1 o desde una piedra de paso
 /// activada ([poiId]). Los demás siguen adentro.

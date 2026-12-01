@@ -594,6 +594,22 @@ class SessionJson {
         'end': b.endTimer,
         if (b.endHold > 0) 'hold': b.endHold,
         if (b.level != 0) 'lv': b.level,
+        // Arena (tournament.md § 6): connections, never keys.
+        if (b.duel case final d?)
+          'dm': {
+            'f': d.fight,
+            't': d.turnSec,
+            if (!d.clockOn) 'off': true,
+            if (d.done) 'end': true,
+            's': {
+              for (final e in d.seats.entries)
+                e.key: {
+                  if (e.value.npc) 'npc': true,
+                  if (e.value.playerId != null) 'p': e.value.playerId,
+                  'a': e.value.away,
+                },
+            },
+          },
         // Action queue (turn_modes.md § 3.1, protocol 65).
         if (b.queue.isNotEmpty)
           'q': [
@@ -615,6 +631,7 @@ class SessionJson {
         endTimer: j.dblOrNull('end'),
         endHold: j.dblOrNull('hold') ?? 0,
         level: j.intOrNull('lv') ?? 0,
+        duel: _duelMatchFromJson(j.objOrNull('dm')),
         queue: j['q'] == null
             ? null
             : [
@@ -626,6 +643,23 @@ class SessionJson {
             ? null
             : {for (final raw in j.list('qr')) raw as String},
       );
+
+  static DuelMatch? _duelMatchFromJson(Json? j) => j == null
+      ? null
+      : DuelMatch(
+          fight: j.str('f'),
+          turnSec: j.dbl('t'),
+          clockOn: j['off'] != true,
+          done: j['end'] == true,
+          seats: {
+            for (final e in j.obj('s').entries)
+              e.key: DuelSeat(
+                npc: asJson(e.value)['npc'] == true,
+                playerId: asJson(e.value).strOrNull('p'),
+                away: asJson(e.value).dbl('a'),
+              ),
+          },
+        );
 
   Json battleStateToJson(BattleState s) => {
         'party': [for (final c in s.party) combatantToJson(c)],

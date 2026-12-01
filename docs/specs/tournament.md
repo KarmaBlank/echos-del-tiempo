@@ -251,8 +251,13 @@ días de inscripción) siguen en `TownEventDef`.
 - Antes de cada pelea con humanos, todos reciben una invitación a mirar
   que no interrumpe lo que hacen.
 - Van los dos luchadores y quien quiera mirar. Nadie está obligado, y el
-  resto del mundo sigue con lo suyo. Al salir, cada uno vuelve a la
-  entrada de la arena en el pueblo.
+  resto del mundo sigue con lo suyo. La arena se abre con cada pelea
+  (`WorldEngine.startDuel`) y se cierra al terminar: todos vuelven al
+  pueblo. Solo hay una a la vez.
+- Para ir a mirar hay que estar fuera de misiones y peleas. Un espectador
+  puede salir cuando quiera; un luchador no sale: se rinde.
+- Un duelo no toca la vida, el maná, la definitiva, los consumibles, la
+  experiencia ni las hazañas del personaje.
 - Un espectador ve todo, pero **no puede actuar**. El anfitrión solo
   acepta comandos del luchador que tiene el turno. Esconder los botones
   no alcanza.
@@ -267,18 +272,19 @@ días de inscripción) siguen en `TownEventDef`.
 - Si un luchador se va, **no se llama a `battles.leave`**: hoy saca al
   personaje sin revisar si terminó la pelea. El duelo queda en pausa y se
   muestra un contador de `reconnectSec` (60 s).
-- Si vuelve con su clave, el anfitrión cambia el id de conexión de su
-  luchador, incluidas las referencias de invocaciones y efectos. La pelea
-  sigue igual y con el tiempo de turno que quedaba.
-- Para no reescribir ids por todos lados, los luchadores de un duelo usan
-  ids fijos (`f0` y `f1`). Un mapa aparte dice qué conexión maneja cada
-  uno, y al volver **solo cambia ese mapa**.
+- Si vuelve con su clave, entra directo a la arena y retoma su luchador.
+  La pelea sigue igual y con el tiempo de turno que quedaba. En la pausa
+  no se puede jugar, pero el rival sí puede rendirse.
+- Los luchadores de un duelo usan ids fijos (`f0` y `f1`).
+  `SessionBattle.duel` (`DuelMatch`) dice qué conexión maneja cada uno, y
+  al volver **solo cambia eso**. El anfitrión lo calcula en cada paso con
+  las claves (`SessionWorld.arenaKeys`), que no viajan.
 - La pausa es por jugador y por pelea: cada uno tiene 60 s en total, así
   que desconectarse varias veces no da más tiempo.
 - Si se termina el tiempo, gana el rival. Si faltan los dos, gana quien
   tenga tiempo; si ninguno tiene, se aplica el desempate de § 5.1. Si la
-  arena queda sin inscriptos, el contador se detiene y la pelea se repite
-  cuando vuelva alguno.
+  arena queda sin inscriptos, el contador se detiene. Si queda vacía, se
+  cierra sin resultado y la pelea se repite cuando vuelva alguno.
 - **Se va el anfitrión:** el mundo se cierra, porque no hay cambio de
   anfitrión. Al volver a abrirlo, la llave sigue y la pelea sin terminar
   **empieza de nuevo** con la misma semilla. Un corte antes de guardar

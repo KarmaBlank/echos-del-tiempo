@@ -1,4 +1,6 @@
 import '../data/biomes_catalog.dart';
+import '../models/battle_state.dart';
+import '../models/duel.dart';
 import '../models/game_map.dart' show WorldPoint;
 import '../models/game_mode.dart';
 import '../models/game_session.dart';
@@ -10,6 +12,7 @@ import '../models/tutorial.dart' show TutorialInvite, kTutorialVersion;
 import '../models/world_save.dart' show TownState;
 import 'abyss_rules.dart';
 import 'biome_rules.dart';
+import 'duel_rules.dart';
 import 'dungeon_rules.dart';
 import 'eco_portal_rules.dart';
 import 'session_engine.dart';
@@ -69,8 +72,27 @@ class WorldEngine {
     final op = _W(this, w);
     step.state.ownerId ??= id;
     if (duelKey != null && split) w.duelKeys[id] = duelKey;
-    op.put(kTownRoom, step);
+    op
+      ..put(kTownRoom, step)
+      ..arenaBack(id);
     return op.finish();
+  }
+
+  /// Starts [fight] in the arena (tournament.md § 6) and takes its human
+  /// fighters there. `null` if there is a duel already, or a human is
+  /// not free or not the owner of its key. [entrants]: the keys of
+  /// everyone signed up.
+  WorldStep? startDuel(
+    SessionWorld w, {
+    required String fight,
+    required DuelSide a,
+    required DuelSide b,
+    required int seed,
+    Set<String> entrants = const {},
+  }) {
+    if (!split || w.rooms.containsKey(kArenaRoom)) return null;
+    final op = _W(this, w);
+    return op.startDuel(fight, a, b, seed, entrants) ? op.finish() : null;
   }
 
   /// Un jugador se fue de la sala.
@@ -106,6 +128,13 @@ class WorldEngine {
                 ecoZone: action.ecoZone, stone: action.stone)
             ? op.finish()
             : null;
+      }
+      // Arena (tournament.md § 6.1).
+      if (action is ArenaEnterAction) {
+        return op.arenaEnter(key, p, action.fight) ? op.finish() : null;
+      }
+      if (action is ArenaLeaveAction) {
+        return op.arenaLeave(key, p) ? op.finish() : null;
       }
       // Group tutorial (combat_tutorial.md § 1.1).
       switch (action) {
@@ -239,6 +268,7 @@ class WorldEngine {
   /// Dónde está la instancia [key], listo para mostrar.
   String placeLabel(SessionWorld w, String key) {
     if (key == kTownRoom) return 'Pueblo';
+    if (key == kArenaRoom) return 'Arena';
     final r = w.rooms[key];
     if (!SessionWorld.isDungeon(key)) return MiningRules.placeName(key);
     if (r == null) return 'Mazmorra';
@@ -256,6 +286,14 @@ class WorldEngine {
     final id = r.mission?.missionId ?? r.vote?.missionId ?? r.prep?.missionId;
     return id == null ? '' : 'm:$id';
   }
+}
+
+/// One side of a duel: a connected human, by its key, or an [npc].
+class DuelSide {
+  const DuelSide.human(String this.key) : npc = null;
+  const DuelSide.npc(BattlePartyMember this.npc) : key = null;
+  final String? key;
+  final BattlePartyMember? npc;
 }
 
 /// Un paso del mundo en curso.
@@ -586,6 +624,164 @@ class _W {
     return true;
   }
 
+  // ---- arena (tournament.md § 6) ----
+
+  bool startDuel(
+      String fight, DuelSide a, DuelSide b, int seed, Set<String> entrants) {
+    final sides = {DuelMatch.a: a, DuelMatch.b: b};
+    final ids = <String, String>{};
+    final members = <String, BattlePartyMember>{};
+    for (final e in sides.entries) {
+      var m = e.value.npc;
+      if (e.value.key case final key?) {
+        final id = w.playerOfKey(key);
+        if (id == null || ids.containsValue(id) || !_free(id)) return false;
+        ids[e.key] = id;
+        m = engine.partyMember(w.rooms[w.roomOf(id)]!.players[id]!);
+      }
+      members[e.key] = BattlePartyMember(
+        id: e.key,
+        name: m!.name,
+        build: m.build,
+        fusedSkillId: m.fusedSkillId,
+        extraSkills: m.extraSkills,
+        skillScale: m.skillScale,
+      );
+    }
+    final room = _fresh(null)..instance = kArenaRoom;
+    w.arenaKeys
+      ..clear()
+      ..addAll({
+        for (final e in sides.entries)
+          if (e.value.key case final key?) e.key: key
+      });
+    w.arenaEntrants
+      ..clear()
+      ..addAll(entrants)
+      ..addAll(w.arenaKeys.values);
+    w.duelResult = null;
+    w.rooms[kArenaRoom] = room
+      ..mode = SessionMode.battle
+      ..battle = SessionBattle(
+        id: room.seq,
+        state: engine.battles
+            .startDuel(
+                a: members[DuelMatch.a]!, b: members[DuelMatch.b]!, seed: seed)
+            .state,
+        fieldEnemyId: -1,
+        boss: false,
+        elite: false,
+        wait: DuelRules.introSec,
+        duel: DuelMatch(
+          fight: fight,
+          turnSec: DuelRules.turnSec(room.turnTimer.seconds),
+          seats: {
+            for (final id in sides.keys)
+              id: DuelSeat(
+                  npc: !ids.containsKey(id),
+                  playerId: ids[id],
+                  away: ids.containsKey(id) ? DuelRules.reconnectSec : 0),
+          },
+        ),
+      );
+    for (final id in ids.values) {
+      final from = w.roomOf(id)!;
+      _move(w.rooms[from]!.players[id]!, from, kArenaRoom);
+    }
+    return true;
+  }
+
+  bool arenaEnter(String key, SessionPlayer p, String fight) {
+    final b = w.rooms[kArenaRoom]?.battle;
+    if (key == kArenaRoom ||
+        b?.duel?.fight != fight ||
+        b!.endTimer != null ||
+        p.isCompanion ||
+        w.town.pausedBy != null ||
+        !_free(p.id)) {
+      return false;
+    }
+    _move(p, key, kArenaRoom);
+    return true;
+  }
+
+  /// Fighters don't leave: they give up.
+  bool arenaLeave(String key, SessionPlayer p) {
+    if (key != kArenaRoom ||
+        p.isCompanion ||
+        w.rooms[key]!.battle?.duel?.fighterOf(p.id) != null) {
+      return false;
+    }
+    _move(p, key, kTownRoom);
+    return true;
+  }
+
+  /// A fighter that comes back to the world goes straight to its duel.
+  void arenaBack(String id) {
+    final key = w.duelKeyOf(id);
+    if (key == null ||
+        !w.arenaKeys.containsValue(key) ||
+        !w.rooms.containsKey(kArenaRoom)) {
+      return;
+    }
+    _move(w.town.players[id]!, kTownRoom, kArenaRoom);
+  }
+
+  /// Who controls each fighter, worked out again after every change: the
+  /// connection that owns its key, if it is in the arena. Closes a
+  /// finished or empty arena.
+  void _arena() {
+    var r = w.rooms[kArenaRoom];
+    final b = r?.battle, m = b?.duel;
+    if (r != null && (m == null || m.done)) {
+      final duel = b?.state.duel;
+      if (duel?.winner case final winner?) {
+        w.duelResult = DuelResult(m!.fight, winner, duel!.end!, {
+          for (final e in duel.fighters.entries)
+            if (e.value.actions > 0 && !m.seats[e.key]!.npc) e.key
+        });
+      }
+      for (final p in [...r.playerList.where((q) => !q.isCompanion)]) {
+        if (!(w.rooms[kArenaRoom]?.players.containsKey(p.id) ?? false)) {
+          continue;
+        }
+        _move(w.rooms[kArenaRoom]!.players[p.id]!, kArenaRoom, kTownRoom);
+      }
+      for (final p in [...?w.rooms[kArenaRoom]?.playerList]) {
+        if (!w.rooms.containsKey(kArenaRoom)) break;
+        _move(p, kArenaRoom, kTownRoom);
+      }
+      w.rooms.remove(kArenaRoom);
+      r = null;
+    }
+    if (r == null) {
+      w.arenaKeys.clear();
+      w.arenaEntrants.clear();
+      return;
+    }
+    final now = {
+      for (final e in w.arenaKeys.entries)
+        e.key: switch (w.playerOfKey(e.value)) {
+          final id? when r.players.containsKey(id) => id,
+          _ => null,
+        }
+    };
+    final on = r.players.keys.any((id) {
+      final key = w.duelKeyOf(id);
+      return key != null && w.arenaEntrants.contains(key);
+    });
+    if (m!.clockOn == on &&
+        now.entries.every((e) => m.seats[e.key]!.playerId == e.value)) {
+      return;
+    }
+    final n = r.copy();
+    final d = n.battle!.duel!..clockOn = on;
+    for (final e in now.entries) {
+      d.seats[e.key]!.playerId = e.value;
+    }
+    w.rooms[kArenaRoom] = n;
+  }
+
   // ---- group tutorial (combat_tutorial.md § 1.1) ----
 
   void _setInvite(TutorialInvite? i) =>
@@ -597,6 +793,7 @@ class _W {
     final r = w.rooms[key];
     return key != null &&
         r != null &&
+        key != kArenaRoom &&
         !SessionWorld.isDungeon(key) &&
         r.mode == SessionMode.lobby &&
         r.run == null;
@@ -743,6 +940,7 @@ class _W {
       }
       _dropEmpty(k);
     }
+    _arena();
     _pruneInvite();
     _away();
     _shop();

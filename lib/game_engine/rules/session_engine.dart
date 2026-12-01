@@ -81,6 +81,8 @@ import 'run_rules.dart';
 import 'run_tuning.dart';
 import 'trial_rules.dart';
 import 'tutorial_rules.dart';
+import 'duel_rules.dart';
+import '../models/duel.dart';
 import 'companion_ai.dart';
 import 'consumable_rules.dart';
 import 'world_rules.dart';
@@ -133,6 +135,7 @@ part 'session_engine_biome.dart';
 part 'session_engine_mining.dart';
 part 'session_engine_cozy.dart';
 part 'session_engine_home.dart';
+part 'session_engine_duel.dart';
 
 /// Genera la semilla de cada misión (`(Math.random() * 1e9) | 0`).
 typedef SeedSource = int Function();
@@ -883,7 +886,10 @@ class SessionEngine {
     }
     op.settleOficios(snap);
     op.learnEarnedUlts(p);
-    op.achievements(actor: p, action: action, before: before);
+    // A duel never counts for achievements (tournament.md § 12).
+    if (op.s.battle?.duel == null) {
+      op.achievements(actor: p, action: action, before: before);
+    }
     op.settleMaterials();
     return op.result;
   }
@@ -905,7 +911,7 @@ class SessionEngine {
       SessionEngine.guardRule('sleep', op.sleepCheck);
     }
     op.settleOficios(snap);
-    op.achievements();
+    if (op.s.battle?.duel == null) op.achievements();
     op.settleMaterials();
     return op.result;
   }
@@ -1189,7 +1195,7 @@ class _Op {
       tutorialVersion: tutorialVersion,
     );
     final b = s.battle;
-    if (s.mode == SessionMode.battle && b != null) {
+    if (s.mode == SessionMode.battle && b != null && b.duel == null) {
       // Refuerzo (overworld_biomes.md § 5): entra con turno demorado.
       b.state = e.battles
           .join(b.state, e.partyMember(p, blessing: s.mission?.blessing),
@@ -1237,7 +1243,8 @@ class _Op {
     refresh(p);
     if (s.mode == SessionMode.lobby || s.mode == SessionMode.prep) fill(p);
     final b = s.battle;
-    if (s.mode == SessionMode.battle && b != null) {
+    // In a duel, whoever comes in watches.
+    if (s.mode == SessionMode.battle && b != null && b.duel == null) {
       b.state = e.battles
           .join(b.state, e.partyMember(p, blessing: s.mission?.blessing),
               delay: s.tutorial == null ? BiomeRules.reinforceDelay : 0)
@@ -1691,7 +1698,14 @@ class _Op {
         return true;
 
       case BattleAction():
+        if (s.battle?.duel != null) return duelCommand(p, a.command);
         return _battleCommand(p, a.command);
+
+      case DuelSurrenderAction(:final fight):
+        return duelSurrender(p, fight);
+
+      case ArenaEnterAction() || ArenaLeaveAction():
+        return false; // `WorldEngine`
 
       case CancelQueuedBattleAction() ||
               MoveQueuedBattleAction() ||
@@ -3261,7 +3275,9 @@ class _Op {
       case SessionMode.field:
         g('field', () => fieldTick(dt));
       case SessionMode.battle:
-        if (s.tutorial != null) {
+        if (s.battle?.duel != null) {
+          g('duel', () => duelTick(dt));
+        } else if (s.tutorial != null) {
           g('tutorial', () => tutorialTick(dt));
         } else {
           g('battle', () => battleTick(dt));

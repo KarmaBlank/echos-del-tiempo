@@ -323,6 +323,9 @@ abstract final class ActionJson {
             if (a.parts.isNotEmpty) 'p': a.parts,
           },
         // Protocolo 57 (v0.33.0): salir solo de la mazmorra.
+        ArenaEnterAction() => {'t': 'arIn', 'f': a.fight},
+        ArenaLeaveAction() => {'t': 'arOut'},
+        DuelSurrenderAction() => {'t': 'duGiveUp', 'f': a.fight},
         LeaveDungeonAction() => {
             't': 'leaveD',
             if (a.poiId != null) 'i': a.poiId,
@@ -504,6 +507,12 @@ abstract final class ActionJson {
       case 'tutAns':
         return AnswerTutorialInviteAction(j.integer('inv'),
             join: j.boolean('yes'));
+      case 'arIn':
+        return ArenaEnterAction(j.str('f'));
+      case 'arOut':
+        return const ArenaLeaveAction();
+      case 'duGiveUp':
+        return DuelSurrenderAction(j.str('f'));
       case 'tutNo':
         return CancelTutorialInviteAction(j.integer('inv'));
       case 'tutOk':

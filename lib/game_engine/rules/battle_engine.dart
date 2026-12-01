@@ -511,6 +511,14 @@ class BattleEngine {
     return t.result;
   }
 
+  /// Nobody came back in time: the limit tiebreak decides (§ 6.2).
+  BattleStep? abandonDuel(BattleState state) {
+    if (state.ended || !state.isDuel) return null;
+    final t = _Turn(this, state.copy());
+    t._endDuel(t._duelLeader(), DuelEnd.forfeit);
+    return t.result;
+  }
+
   /// Tanks that do not act first start with their ward up (combat.md §
   /// "Tanques"). Reads the opening order from [state] as built, so it
   /// works with any initiative rule.
@@ -1740,17 +1748,36 @@ class _Turn {
     events.add(BattleEndedEvent(victory, 0, 0));
   }
 
+  /// Who did more real damage, then the seed.
+  String _duelByDamage() {
+    final duel = state.duel!;
+    final a = state.party.first.id, b = state.enemies.first.id;
+    final da = duel.fighters[a]!.dealt, db = duel.fighters[b]!.dealt;
+    return da == db
+        ? duel.first
+        : da > db
+            ? a
+            : b;
+  }
+
+  /// Who has the bigger HP share, then [_duelByDamage].
+  String _duelLeader() {
+    final a = state.party.first, b = state.enemies.first;
+    // Cross products: no rounding.
+    final ha = a.hp * b.maxHp, hb = b.hp * a.maxHp;
+    return ha == hb
+        ? _duelByDamage()
+        : ha > hb
+            ? a.id
+            : b.id;
+  }
+
   /// End of a duel (docs/specs/tournament.md § 5.1). Only the fighters
   /// count, never their summons.
   void _checkDuelEnd(DuelState duel) {
     final a = state.party.first, b = state.enemies.first;
     final fa = duel.fighters[a.id]!, fb = duel.fighters[b.id]!;
-    String byDamage() => fa.dealt == fb.dealt
-        ? duel.first
-        : fa.dealt > fb.dealt
-            ? a.id
-            : b.id;
-    if (!a.alive && !b.alive) return _endDuel(byDamage(), DuelEnd.doubleKo);
+    if (!a.alive && !b.alive) return _endDuel(_duelByDamage(), DuelEnd.doubleKo);
     if (!a.alive || !b.alive) {
       return _endDuel(a.alive ? a.id : b.id, DuelEnd.ko);
     }
@@ -1759,15 +1786,7 @@ class _Turn {
     final max = DuelRules.maxTurns;
     if (math.min(fa.turns, fb.turns) >= max ||
         math.max(fa.turns, fb.turns) >= max * 2) {
-      // Cross products: no rounding.
-      final ha = a.hp * b.maxHp, hb = b.hp * a.maxHp;
-      _endDuel(
-          ha == hb
-              ? byDamage()
-              : ha > hb
-                  ? a.id
-                  : b.id,
-          DuelEnd.limit);
+      _endDuel(_duelLeader(), DuelEnd.limit);
     }
   }
 

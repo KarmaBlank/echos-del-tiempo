@@ -1,9 +1,13 @@
 import 'dart:collection';
 
+import 'duel.dart';
 import 'game_session.dart';
 
 /// Clave de la instancia del pueblo (siempre existe).
 const kTownRoom = 'pueblo';
+
+/// The duel being played (docs/specs/tournament.md § 6.1): one at a time.
+const kArenaRoom = 'arena';
 
 /// Las instancias de una sala (docs/specs/free_movement.md § 2): el
 /// pueblo, los exteriores de bioma con alguien y las mazmorras en juego.
@@ -28,6 +32,22 @@ class SessionWorld {
   /// Coliseum key of each connected player (docs/specs/tournament.md
   /// § 3). Here, and never in a [GameSession], because sessions travel.
   final duelKeys = <String, String>{};
+
+  /// Key of each human fighter of the arena (`f0` / `f1`).
+  final arenaKeys = <String, String>{};
+
+  /// Keys of everyone signed up: one of them in the arena keeps the time
+  /// to come back running.
+  final arenaEntrants = <String>{};
+
+  /// The last finished duel, until someone takes it ([takeDuel]).
+  DuelResult? duelResult;
+
+  DuelResult? takeDuel() {
+    final r = duelResult;
+    duelResult = null;
+    return r;
+  }
 
   /// The player using [key]: the first one who came in with it.
   String? playerOfKey(String key) {
@@ -72,4 +92,17 @@ class SessionWorld {
 
   static final _dungeonKey = RegExp(r'^d\d+$');
   static bool isDungeon(String key) => _dungeonKey.hasMatch(key);
+}
+
+/// How a duel of the arena ended.
+class DuelResult {
+  const DuelResult(this.fight, this.winner, this.end, this.played);
+  final String fight;
+
+  /// `f0` or `f1`.
+  final String winner;
+  final DuelEnd end;
+
+  /// Human fighters that chose at least one action.
+  final Set<String> played;
 }

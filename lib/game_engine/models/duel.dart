@@ -46,6 +46,68 @@ class DuelFighter {
       turns: turns, dealt: dealt, idle: idle, lost: lost, actions: actions);
 }
 
+/// Who plays a duel fighter (docs/specs/tournament.md § 6).
+class DuelSeat {
+  DuelSeat({this.npc = false, this.playerId, this.away = 0});
+
+  final bool npc;
+
+  /// Connection in control; `null` for an NPC or while its owner is away.
+  String? playerId;
+
+  /// Seconds left to come back, for the whole fight.
+  double away;
+
+  bool get missing => !npc && playerId == null;
+
+  DuelSeat copy() => DuelSeat(npc: npc, playerId: playerId, away: away);
+}
+
+/// The room side of a duel: the fight never knows about connections, it
+/// only has the fixed fighters [a] and [b].
+class DuelMatch {
+  DuelMatch({
+    required this.fight,
+    required this.seats,
+    required this.turnSec,
+    this.clockOn = true,
+    this.done = false,
+  });
+
+  static const a = 'f0', b = 'f1';
+
+  /// Late messages of another fight do nothing.
+  final String fight;
+  final Map<String, DuelSeat> seats;
+
+  /// Seconds of each turn.
+  final double turnSec;
+
+  /// Somebody signed up is in the arena: the time to come back runs.
+  bool clockOn;
+
+  /// The final pause is over: the arena can close.
+  bool done;
+
+  bool get paused => seats.values.any((s) => s.missing);
+
+  /// The fighter [playerId] controls, or `null` (a spectator).
+  String? fighterOf(String playerId) {
+    for (final e in seats.entries) {
+      if (!e.value.npc && e.value.playerId == playerId) return e.key;
+    }
+    return null;
+  }
+
+  DuelMatch copy() => DuelMatch(
+        fight: fight,
+        seats: {for (final e in seats.entries) e.key: e.value.copy()},
+        turnSec: turnSec,
+        clockOn: clockOn,
+        done: done,
+      );
+}
+
 /// A 1v1 between player kits. It lives in the battle, never in the
 /// engine, which every room shares.
 class DuelState {
