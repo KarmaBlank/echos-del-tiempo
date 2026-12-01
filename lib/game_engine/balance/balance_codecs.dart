@@ -1901,6 +1901,7 @@ final duelCodec =
 
 const _duelLabels = {
   'duelLevel': 'Nivel de los dos luchadores',
+  'minLevel': 'Nivel mínimo para inscribirse (y con ascensión)',
   'statMin': 'Atributos: mínimo (× la referencia)',
   'statMax': 'Atributos: máximo (× la referencia)',
   'dmgMult': '× daño',

@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
+import '../data/ascension_catalog.dart';
 import '../data/game_catalog.dart';
 import '../data/tuning_catalog.dart';
+import '../models/ascension.dart';
 import '../models/attributes.dart';
 import '../models/passive_tree.dart';
 import '../models/player_state.dart';
@@ -15,6 +17,16 @@ abstract final class DuelRules {
   static TuningDef get _t => tuning(TuningId.duel);
 
   static int get level => _t.i('duelLevel');
+  static int get minLevel => _t.i('minLevel');
+
+  /// Whether a character can sign up (§ 3): level and ascension. Only for
+  /// the real tournament; the test mode asks for nothing.
+  static bool canEnter(
+          {required String classId,
+          required int level,
+          required AscensionProgress ascension}) =>
+      level >= minLevel && kAscensions[ascension.id]?.classId == classId;
+
   static int get maxTurns => _t.i('maxTurns');
   static int get maxTimeouts => _t.i('maxTimeouts');
   static int get maxControl => _t.i('maxControl');

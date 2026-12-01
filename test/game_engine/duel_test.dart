@@ -510,10 +510,26 @@ void main() {
             .byId('f0')!;
         final ref = statsCalc.calculate(
             DuelRules.reference(DuelRules.build(f.build), statsCalc, _catalog));
-        expect(me.maxHp / ref.maxHp, inInclusiveRange(0.89, 1.11),
+        expect(me.maxHp / ref.maxHp,
+            closeTo(tuning(TuningId.duel).d('hp.$c'), 0.01),
             reason: '$c $level');
         expect((me.hp, me.ult), (me.maxHp, 0));
       }
+    }
+  });
+
+  test('signing up needs level 30 and an ascension of the class', () {
+    for (final a in kAscensions.values) {
+      bool can(int level, String? id, [String? classId]) => DuelRules.canEnter(
+          classId: classId ?? a.classId,
+          level: level,
+          ascension: AscensionProgress(id: id));
+      expect(can(30, a.id), isTrue);
+      expect(can(50, a.id), isTrue);
+      expect(can(29, a.id), isFalse);
+      expect(can(30, null), isFalse);
+      expect(can(30, 'nothing'), isFalse);
+      expect(can(30, a.id, classes.firstWhere((c) => c != a.classId)), isFalse);
     }
   });
 
@@ -540,7 +556,7 @@ void main() {
     }
 
     for (final c in classes) {
-      final a = of(c);
+      final a = of(c, {'hp.$c': 1.0, 'power.$c': 1.0});
       final b = of(c, {'hp.$c': 2.0, 'power.$c': 2.0});
       expect(b.maxHp, closeTo(a.maxHp * 2, 1));
       expect(b.attack, closeTo(a.attack * 2, 1));

@@ -56,6 +56,11 @@ días de inscripción) siguen en `TownEventDef`.
 
 - Se inscribe un personaje, no la persona. Cada jugador conectado anota
   solo el que está usando. Los compañeros controlados no se anotan.
+- **Requisito:** nivel `minLevel` (30) y una ascensión elegida (decisión
+  del dueño, 30/11/2026). Lo comprueba el anfitrión con
+  `DuelRules.canEnter`. El modo de prueba no lo pide (§ 4.2). Los NPC
+  también tienen ascensión. **Todavía falta conectarlo a la inscripción
+  (etapa D).**
 - **Clave estable:** el id de conexión cambia al volver a entrar y el
   nombre se puede repetir, así que ninguno sirve. **El id de
   `CharacterSlot` tampoco:** es `c1`, `c2`… en cada cuenta, y el primer
@@ -159,16 +164,22 @@ días de inscripción) siguen en `TownEventDef`.
 - Los dos usan el nivel `duelLevel` (30) para la vida, el ataque y los
   demás atributos básicos. Se conservan la clase, el tipo de arma, las
   habilidades, las pasivas y las mecánicas.
-- Los atributos finales quedan entre `statMin` (90 %) y `statMax`
-  (110 %) de la referencia de su clase **y tipo de arma** (una build
+- Los atributos finales quedan entre `statMin` y `statMax` (los dos en
+  100 %) de la referencia de su clase **y tipo de arma** (una build
   estándar de nivel `duelLevel`, sin equipo extra ni árbol), con equipo, pasivas y mejoras ya
   sumados. `_refreshStats` recalcula durante la pelea, así que **el
   límite se aplica ahí** y no solo al empezar. Los efectos temporales
   del combate se suman después.
 - Los atributos cuya referencia es 0 usan su propio tope (`cap.<stat>`),
   porque un porcentaje de 0 no sirve. Cada uno tiene que declarar el suyo.
+- **Entre clases** (`hp.<clase>` y `power.<clase>`, después de la
+  referencia): Guerrero ×1,05 de vida y ATQ / MAG; Maga ×1,5 de vida y
+  ×1,25 de ATQ / MAG; Paladín ×0,8 de vida; Tirador ×0,85 de vida.
+- Cuentan las primeras `maxPassives` (15) pasivas, en el orden en que se
+  tomaron. La ascensión cuenta completa. El dueño aprobó estos números el
+  30/11/2026 (R3, § 12.3).
 - Multiplicadores propios, una sola vez por impacto o curación: daño
-  (`dmgMult` 0,6), curación (`healMult` 0,6) y quiebre (`breakMult` 0,5).
+  (`dmgMult` 0,45), curación (`healMult` 0,3) y quiebre (`breakMult` 0,5).
   También hay un máximo de turnos seguidos sin poder jugar
   (`maxControl`, 1). Después, el luchador queda inmune hasta completar un
   turno.
@@ -491,7 +502,8 @@ como una persona. Las armas se sortean y las pasivas también, con 0 %,
 ### 12.2 Con el personaje propio (30/11/2026)
 
 > **Los números ya no valen:** se midieron con línea de tiempo y los
-> duelos van por rondas (§ 5.1).
+> duelos van por rondas (§ 5.1). Los ajustes que acá figuran apagados
+> ahora usan los valores de R3 (§ 12.3).
 
 El dueño pidió probar cómo equilibrarlo **con el personaje propio**, en
 lugar de usar prearmados. Esta medición corrige la de § 12.1, que usaba
@@ -558,8 +570,8 @@ para elegir los números. El luchador simulado no usa ESPERAR.
 **Candidato R3:** `dmgMult` 0,45, `healMult` 0,3, `statMin` y `statMax` 1,
 `maxPassives` 15, `hp.maga` 1,5, `power.maga` 1,25, `hp.paladin` 0,8,
 `hp.tirador` 0,85, `hp.guerrero` y `power.guerrero` 1,05. No toca la
-velocidad ni la ascensión. **No está activado:** falta que el dueño lo
-apruebe.
+velocidad ni la ascensión. **El dueño lo aprobó y son los valores por
+defecto.** "Actual" en las tablas son los números anteriores.
 
 | Victorias (meta 40–60 %), actual → R3 | Guerrero | Maga | Paladín | Tirador |
 |---|---|---|---|---|
@@ -586,12 +598,19 @@ apruebe.
   tocarla. El problema principal es la Maga.
 - Desde el nivel 30, R3 cumple todas las metas medidas salvo el Guerrero
   en el 50 (39 %) y el límite de turnos.
+- Con los valores ya activados se repitió la medición de los niveles 30,
+  40 y 50, y de 40 y 50 contra 30. Coincide con la columna R3.
+- **Las metas son por clase y esconden diferencias entre builds.** Entre
+  los niveles 30 y 50, contra las otras clases, las builds simuladas van
+  del 0 % al 85 %. La más baja es `pal_eclipse` (0–4 %) y la más alta,
+  `gue_berserker` (75–85 %). No se midió la causa: puede ser la build o
+  cómo la juega el simulador. Hay que revisarlo antes de la etapa F.
 - Por debajo del nivel 30 (sin ascensión) no cumple: en el 20, la Maga y
   el Guerrero pasan del 60 % y el Paladín no llega al 40 %.
 - Faltan las 1000 peleas por lado de la etapa F, personajes de más del
   nivel 50, y partidas con personas.
-- **Decide el dueño:** pedir nivel 30 y ascensión para entrar, y probar
-  daño que suba en las peleas largas.
+- El dueño aprobó pedir nivel 30 y ascensión (§ 3). **Falta que decida**
+  si se prueba daño que suba en las peleas largas.
 
 ## 13. Fuera de alcance
 

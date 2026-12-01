@@ -726,10 +726,12 @@ const Map<String, TuningDef> kTuningDefaults = {
   // tournament.md § 5: 1v1 duels.
   TuningId.duel: TuningDef('Duelos', {
     'duelLevel': 30,
-    'statMin': 0.9,
-    'statMax': 1.1,
-    'dmgMult': 0.6,
-    'healMult': 0.6,
+    // To sign up, with an ascension chosen (§ 3).
+    'minLevel': 30,
+    'statMin': 1.0,
+    'statMax': 1.0,
+    'dmgMult': 0.45,
+    'healMult': 0.3,
     'breakMult': 0.5,
     'maxControl': 1,
     'maxTurns': 20,
@@ -738,17 +740,17 @@ const Map<String, TuningDef> kTuningDefaults = {
     // much of each class reference speed becomes `speedBase` (0 to 1).
     'speedMix': 0.0,
     'speedBase': 10.0,
-    'hp.guerrero': 1.0,
-    'hp.maga': 1.0,
-    'hp.tirador': 1.0,
-    'hp.paladin': 1.0,
-    'power.guerrero': 1.0,
-    'power.maga': 1.0,
+    'hp.guerrero': 1.05,
+    'hp.maga': 1.5,
+    'hp.tirador': 0.85,
+    'hp.paladin': 0.8,
+    'power.guerrero': 1.05,
+    'power.maga': 1.25,
     'power.tirador': 1.0,
     'power.paladin': 1.0,
     // Passive and ascension nodes that count, in the order they were
     // taken (0 = all).
-    'maxPassives': 0,
+    'maxPassives': 15,
     'maxAscension': 0,
     // Stats whose class reference is 0.
     'cap.ult': 0.15,
