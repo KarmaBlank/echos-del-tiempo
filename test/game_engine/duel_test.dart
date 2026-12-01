@@ -604,8 +604,13 @@ void main() {
         kTuning[TuningId.duel] = TuningDef(base.name, {...base.values, ...v});
     tearDown(() => kTuning[TuningId.duel] = base);
 
-    test('is off by default', () {
-      for (final round in [1, 10, 20, 40]) {
+    test('starts at round 12 with +30%, and 0 turns it off', () {
+      expect(DuelRules.rise(1), 1);
+      expect(DuelRules.rise(11), 1);
+      expect(DuelRules.rise(12), closeTo(1.3, 1e-9));
+      expect(DuelRules.rise(13), closeTo(1.6, 1e-9));
+      use({'riseFrom': 0});
+      for (final round in [1, 12, 40]) {
         expect(DuelRules.rise(round), 1);
       }
     });

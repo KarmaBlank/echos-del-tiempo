@@ -198,12 +198,13 @@ días de inscripción) siguen en `TownEventDef`.
   También hay un máximo de turnos seguidos sin poder jugar
   (`maxControl`, 1). Después, el luchador queda inmune hasta completar un
   turno.
-- **Daño creciente (apagado, en prueba, § 12.4):** desde la ronda
+- **Daño creciente (activo, § 12.5):** desde la ronda 12, +30 % por
+  ronda (aprobado el 01/12/2026). Desde la ronda
   `riseFrom` (0 = apagado), el daño a los luchadores suma `risePer` en
   cada ronda: ×(1 + `risePer` × (ronda − `riseFrom` + 1)). Vale igual para
   los dos, incluye estados y daño directo, y no cambia la curación ni las
   peleas normales. Usa la ronda guardada en la pelea, así que no hace
-  falta guardar nada más. **El dueño decide si se activa.**
+  falta guardar nada más.
 - **Daño que sale de otro daño:** los reflejos y la parte extra de una
   reacción que detona una mecánica parten de un golpe que ya tiene
   `dmgMult`, así que no lo aplican otra vez (`scaled`).
@@ -234,6 +235,68 @@ días de inscripción) siguen en `TownEventDef`.
 - Juegan con `CompanionAi`, que hoy lee `party` y `enemies` directamente.
   Pasa a pedir aliados y rivales según el luchador. Para curarse solo usa
   habilidades, porque no hay pociones.
+
+#### 5.3.1 Poder de los NPC (propuesta, sin programar)
+
+**Pedido del dueño (01/12/2026):**
+
+- El desafío sube con el **poder general**, no solo con el nivel. En el
+  endgame se sigue ganando poder y el torneo tiene que seguir siendo un
+  reto.
+- Si participa una sola persona, se usa su poder. Si son varias, el
+  **promedio**. Hay NPC **por debajo y por encima** de ese valor.
+
+**Problema:** § 5.2 empareja a todos los luchadores con los atributos de
+nivel 30. Si solo subieran los NPC, mejorar el equipo haría más difícil
+la pelea sin ayudar al jugador. Además, hoy no hay una medida de poder
+general. **Entre jugadores, el dueño aprobó el poder parejo el
+01/12/2026**, en el Coliseo y en un futuro modo competitivo (que sigue
+solo en análisis). El resto de esta sección es una **propuesta**:
+
+- **Persona contra NPC:** la persona usa sus atributos reales (nivel,
+  equipo, mejoras, pasivas, ascensión y Maestría). El NPC sube al poder
+  que le toca. Siguen los límites de turnos y de control y el resto de
+  las reglas de duelo. Los multiplicadores de R3 se miden otra vez para
+  estas peleas.
+- **Persona contra persona (aprobado):** sigue el poder parejo de § 5.2,
+  con R3. Se emparejan los atributos, pero todavía cuentan la pasiva
+  especial, el elemento y las habilidades del arma. Falta decidir si
+  también se empareja la pasiva.
+- **NPC contra NPC:** cada uno usa su propio poder.
+- **Medida (`DuelPower`, Dart puro):** con las fórmulas del juego, junta
+  el daño que hace y el que aguanta, y los compara con la referencia de
+  nivel 30 de su clase y tipo de arma. 1,0 es esa referencia. Así se
+  pueden promediar clases distintas. No cuentan las comidas, las pociones
+  ni las ayudas del pueblo. Las habilidades y mecánicas no se miden bien
+  solo con atributos, así que los números se ajustan con simulaciones.
+- **Promedio:** solo los jugadores con un lugar en la llave. No cuentan
+  la lista de espera, quienes miran ni los compañeros controlados. Lo
+  calcula el anfitrión al tocar EMPEZAR y lo guarda con el torneo. Cambiar
+  de equipo después no cambia a los NPC. El poder de quien se anotó y no
+  está conectado es el último que se guardó.
+- **NPC:** cada uno recibe un poder fijo, repartido de forma pareja entre
+  `npcPowerMin` y `npcPowerMax` por el promedio (para probar: 0,85 a
+  1,15). El orden se sortea con la semilla. Un reemplazo usa el promedio.
+  Con un solo lugar para NPC, también. Si hay más de uno, siempre hay al
+  menos uno por debajo y otro por encima.
+- **Sin tope por nivel:** si el poder de los jugadores sigue subiendo, el
+  de los NPC también. Las builds de los NPC pasan a las de nivel 30, 40 o
+  50, según el nivel promedio. El resto del poder sale de sus atributos.
+- **En pantalla:** la llave muestra el poder de cada luchador. Antes de
+  cada pelea se aclara si es **con tu poder** o **con poder parejo**.
+- **Riesgo:** si los poderes del grupo son muy distintos, al más débil le
+  puede tocar un NPC demasiado fuerte, y al más fuerte, uno fácil. El
+  promedio que pidió el dueño no lo evita. Hay que medirlo con grupos
+  parejos y desparejos.
+- **Meta inicial:** contra un NPC de poder igual al suyo, la persona
+  simulada gana entre el 40 % y el 60 %. Gana más contra los de abajo y
+  menos contra los de arriba. Se mide de nivel 30 al endgame.
+
+**Mediciones con las reglas actuales** (01/12/2026, con daño creciente y
+400 duelos por NPC): los NPC ganan en promedio el 46 % contra builds de
+nivel 30 y el 36 % contra builds de nivel 50. Si los NPC también usan
+builds de nivel 50, ganan el 48 % contra las de 50. Los atributos estaban
+emparejados, así que **esto no mide el poder del equipo**.
 
 ### 5.4 Sin consecuencias fuera del duelo
 
@@ -712,13 +775,14 @@ confirmaron con 400 peleas que no se usaron para elegirlas, sobre R3:
 
 - **No corrige las diferencias entre builds** (§ 12.3): no se midieron
   otra vez por build.
-- **Sigue apagado. Falta que el dueño decida si se activa.**
+- **El dueño aprobó activarlo con 12 y 0,3 el 01/12/2026 (§ 12.5).**
 
 ### 12.5 Simulación final (01/12/2026)
 
 1000 duelos por lado en cada cruce de clases distintas (12.000 por nivel
 y opción), con las 20 builds y `duel_lab`. Estos números reemplazan a
-los anteriores. Sin cambios en los valores aprobados.
+los anteriores. Después de ver estos resultados, el dueño activó el daño
+creciente (la última columna). Lo demás de R3 no cambió.
 
 | Niveles 30 / 40 / 50 | Meta | Apagado (R3) | Ronda 12, +0,3 |
 |---|---|---|---|
@@ -762,13 +826,23 @@ los anteriores. Sin cambios en los valores aprobados.
   (Ulises).
 - Ninguna de las dos IA juega como una persona. **No alcanza para decir
   que el Coliseo es justo con cualquier build.**
+- **Más mediciones con daño creciente (01/12/2026):**
+  - **Empezar, misma clase, build y nivel** (1000 duelos por clase y
+    nivel), gana quien empieza: en el nivel 30, Guerrero 57 %, Maga 62 %,
+    Paladín 66 % y Tirador 73 %; en el nivel 50, 68 %, 50 %, 50 % y 67 %.
+  - **Con el arma de otra build de su clase** (480 duelos por caso):
+    `pal_eclipse` no pasa del 3 % con ningún arma, así que cambiarle el
+    arma no alcanza. `pal_templario`, la build de Greta, pasa del 11 % al
+    49 % en el nivel 30 y del 49 % al 81 % en el nivel 50 con maza y
+    escudo. Con espada y escudo, al 46 % y al 70 %.
 - **Al medir:** la paridad de la semilla decide quién empieza. Cambiar de
   lado con la misma paridad hace que siempre empiece el mismo luchador.
   Una primera tanda tuvo ese error y se descartó. La final reparte por
   separado el lado y quién empieza.
 
-Falta que el dueño decida sobre el daño creciente, las builds, los NPC y
-las metas que no se cumplen. También faltan las partidas reales y la
+El dueño aprobó estudiar las builds, los NPC, la ventaja de empezar y las
+metas que no se cumplen. **Tiene que ver las opciones antes de que se
+cambie algo.** También faltan las partidas reales y la
 prueba con al menos 3 PC.
 
 ## 13. Fuera de alcance

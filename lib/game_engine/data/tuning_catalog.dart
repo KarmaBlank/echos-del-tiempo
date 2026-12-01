@@ -754,8 +754,8 @@ const Map<String, TuningDef> kTuningDefaults = {
     'introSec': 4,
     'endSec': 4,
     // Damage that rises each round from `riseFrom` on (0 = off).
-    'riseFrom': 0,
-    'risePer': 0.0,
+    'riseFrom': 12,
+    'risePer': 0.3,
     // Evens out the classes (tournament.md § 5.2.1), only in duels. How
     // much of each class reference speed becomes `speedBase` (0 to 1).
     'speedMix': 0.0,
