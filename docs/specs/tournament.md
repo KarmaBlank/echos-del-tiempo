@@ -246,51 +246,39 @@ días de inscripción) siguen en `TownEventDef`.
 - Si participa una sola persona, se usa su poder. Si son varias, el
   **promedio**. Hay NPC **por debajo y por encima** de ese valor.
 
-**Problema:** § 5.2 empareja a todos los luchadores con los atributos de
-nivel 30. Si solo subieran los NPC, mejorar el equipo haría más difícil
-la pelea sin ayudar al jugador. Además, hoy no hay una medida de poder
-general. **Entre jugadores, el dueño aprobó el poder parejo el
-01/12/2026**, en el Coliseo y en un futuro modo competitivo (que sigue
-solo en análisis). El resto de esta sección es una **propuesta**:
+**Decisión del dueño (01/12/2026): poder parejo en todas las peleas**,
+entre jugadores (también en un futuro modo competitivo, que sigue solo en
+análisis) y contra NPC. Se descartó usar el poder real contra los NPC.
 
-- **Persona contra NPC:** la persona usa sus atributos reales (nivel,
-  equipo, mejoras, pasivas, ascensión y Maestría). El NPC sube al poder
-  que le toca. Siguen los límites de turnos y de control y el resto de
-  las reglas de duelo. Los multiplicadores de R3 se miden otra vez para
-  estas peleas.
-- **Persona contra persona (aprobado):** sigue el poder parejo de § 5.2,
-  con R3. Se emparejan los atributos, pero todavía cuentan la pasiva
-  especial, el elemento y las habilidades del arma. Falta decidir si
-  también se empareja la pasiva.
-- **NPC contra NPC:** cada uno usa su propio poder.
-- **Medida (`DuelPower`, Dart puro):** con las fórmulas del juego, junta
-  el daño que hace y el que aguanta, y los compara con la referencia de
-  nivel 30 de su clase y tipo de arma. 1,0 es esa referencia. Así se
-  pueden promediar clases distintas. No cuentan las comidas, las pociones
-  ni las ayudas del pueblo. Las habilidades y mecánicas no se miden bien
-  solo con atributos, así que los números se ajustan con simulaciones.
-- **Promedio:** solo los jugadores con un lugar en la llave. No cuentan
-  la lista de espera, quienes miran ni los compañeros controlados. Lo
-  calcula el anfitrión al tocar EMPEZAR y lo guarda con el torneo. Cambiar
-  de equipo después no cambia a los NPC. El poder de quien se anotó y no
-  está conectado es el último que se guardó.
-- **NPC:** cada uno recibe un poder fijo, repartido de forma pareja entre
-  `npcPowerMin` y `npcPowerMax` por el promedio (para probar: 0,85 a
-  1,15). El orden se sortea con la semilla. Un reemplazo usa el promedio.
-  Con un solo lugar para NPC, también. Si hay más de uno, siempre hay al
-  menos uno por debajo y otro por encima.
-- **Sin tope por nivel:** si el poder de los jugadores sigue subiendo, el
-  de los NPC también. Las builds de los NPC pasan a las de nivel 30, 40 o
-  50, según el nivel promedio. El resto del poder sale de sus atributos.
-- **En pantalla:** la llave muestra el poder de cada luchador. Antes de
-  cada pelea se aclara si es **con tu poder** o **con poder parejo**.
-- **Riesgo:** si los poderes del grupo son muy distintos, al más débil le
-  puede tocar un NPC demasiado fuerte, y al más fuerte, uno fácil. El
-  promedio que pidió el dueño no lo evita. Hay que medirlo con grupos
-  parejos y desparejos.
-- **Meta inicial:** contra un NPC de poder igual al suyo, la persona
-  simulada gana entre el 40 % y el 60 %. Gana más contra los de abajo y
-  menos contra los de arriba. Se mide de nivel 30 al endgame.
+Los atributos se emparejan (§ 5.2), así que tener más nivel o mejor
+equipo casi no cambia los de la persona. **Subir los atributos de los NPC
+según el equipo castigaría a quien lo mejora.** Lo que sí crece en un
+duelo es lo que § 5.2 no empareja: las habilidades, las pasivas (hasta
+15), la ascensión, el nivel de la definitiva y la pasiva especial del
+arma. Falta decidir si la pasiva del arma también se empareja.
+
+El resto es una **propuesta, sin aprobar ni programar**:
+
+- **Medida (`DuelPower`, Dart puro):** un puntaje de lo que cuenta en un
+  duelo. No suma nivel, atributos ni mejoras de atributos. El peso de
+  cada parte sale de simulaciones.
+- **Promedio:** solo los jugadores con un lugar en la llave; con una sola
+  persona, su puntaje. Lo calcula el anfitrión al tocar EMPEZAR y lo
+  guarda con el torneo. De quien no está conectado se usa el último
+  guardado.
+- **NPC:** el promedio decide qué tan completa es su build (pasivas,
+  ascensión, definitiva y pasiva del arma). Hay NPC por debajo y por
+  encima, y el orden se sortea. Un reemplazo, o un único NPC, usa el
+  promedio. Todos tienen los mismos atributos parejos que las personas.
+- **Tope:** cuando las builds están completas, no pueden subir más. Desde
+  ahí, el poder que los duelos no cuentan tampoco da ventaja. Si todos
+  están en el tope, no puede haber NPC por encima solo con la build. Si
+  igual resultan fáciles, se muestran opciones antes de cambiar algo (por
+  ejemplo, mejores builds o una IA mejor), nunca atributos extra.
+- **Riesgo:** en grupos desparejos, el promedio puede dar un NPC difícil
+  al más débil y uno fácil al más fuerte. Hay que medirlo.
+- **Meta inicial:** contra un NPC de puntaje igual al suyo, la persona
+  simulada gana entre el 40 % y el 60 %.
 
 **Mediciones con las reglas actuales** (01/12/2026, con daño creciente y
 400 duelos por NPC): los NPC ganan en promedio el 46 % contra builds de
