@@ -183,6 +183,12 @@ días de inscripción) siguen en `TownEventDef`.
   También hay un máximo de turnos seguidos sin poder jugar
   (`maxControl`, 1). Después, el luchador queda inmune hasta completar un
   turno.
+- **Daño creciente (apagado, en prueba, § 12.4):** desde la ronda
+  `riseFrom` (0 = apagado), el daño a los luchadores suma `risePer` en
+  cada ronda: ×(1 + `risePer` × (ronda − `riseFrom` + 1)). Vale igual para
+  los dos, incluye estados y daño directo, y no cambia la curación ni las
+  peleas normales. Usa la ronda guardada en la pelea, así que no hace
+  falta guardar nada más. **El dueño decide si se activa.**
 - **Límite conocido:** un personaje avanzado tiene más habilidades,
   pasivas y mecánicas. Los atributos se emparejan, pero eso no. La etapa
   F mide esa diferencia. Si pesa demasiado, **lo decide el dueño**: por
@@ -609,8 +615,29 @@ defecto.** "Actual" en las tablas son los números anteriores.
   el Guerrero pasan del 60 % y el Paladín no llega al 40 %.
 - Faltan las 1000 peleas por lado de la etapa F, personajes de más del
   nivel 50, y partidas con personas.
-- El dueño aprobó pedir nivel 30 y ascensión (§ 3). **Falta que decida**
-  si se prueba daño que suba en las peleas largas.
+- El dueño aprobó pedir nivel 30 y ascensión (§ 3). También pidió
+  probar daño que suba en las peleas largas (§ 12.4).
+
+### 12.4 Daño creciente (30/11/2026)
+
+El dueño pidió probarlo. Primero se compararon 6 opciones con 200 peleas
+por cruce y nivel. Las 6 bajan del 10 % de peleas al límite. Dos se
+confirmaron con 400 peleas que no se usaron para elegirlas, sobre R3:
+
+| Niveles 30 a 50 | Meta | Apagado | Ronda 10, +0,25 | Ronda 12, +0,3 |
+|---|---|---|---|---|
+| Llegan al límite | < 10 % | 13–16 % | 3–5 % | 4–6 % |
+| Turnos por luchador | 6–14 | 6,8–7,6 | 6,1–6,8 | 6,4–7,1 |
+| Victorias por clase | 40–60 % | 39–55 % | 40–55 % | 40–55 % |
+| Cruce más desparejo | máx. 70 % | 68 % | 68 % | 68 % |
+| 40 o 50 contra 30 | máx. 65 % | 38–63 % | 42–63 % | 42–63 % |
+
+- **Recomendación:** `riseFrom` 12 y `risePer` 0,3. Cumple estas metas y
+  es la que menos acorta los duelos de las dos. El Guerrero en el 50
+  llega justo al mínimo (39 → 40 %), una diferencia que puede ser azar.
+- **No corrige las diferencias entre builds** (§ 12.3): no se midieron
+  otra vez por build.
+- **Sigue apagado. Falta que el dueño decida si se activa.**
 
 ## 13. Fuera de alcance
 

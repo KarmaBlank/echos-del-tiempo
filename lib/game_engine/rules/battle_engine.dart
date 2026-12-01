@@ -1273,7 +1273,7 @@ class _Turn {
   /// shields and death saves. Also charges its ULT.
   int _duelTaken(Combatant t, int dmg, {Combatant? from, bool direct = false}) {
     if (dmg <= 0) return 0;
-    dmg = DuelRules.damage(dmg);
+    dmg = DuelRules.damage(dmg, state.round);
     if (!direct) {
       final guard = math.min(
           BattleEngine.maxGuard,
@@ -1882,7 +1882,7 @@ class _Turn {
     if (total > 0) {
       total = _limitEnemyHit(a, total);
       if (_duelist(a)) {
-        total = DuelRules.damage(total);
+        total = DuelRules.damage(total, state.round);
         _countDuelDamage(a, math.min(total, a.hp));
       }
       _chargeUlt(a, math.min(total, a.hp));
@@ -3644,7 +3644,7 @@ class _Turn {
   int _rawDamage(Combatant? by, Combatant t, int amount, String sourceId) {
     if (!t.alive || amount <= 0) return 0;
     if (t.isPlayer) {
-      if (_duelist(t)) amount = DuelRules.damage(amount);
+      if (_duelist(t)) amount = DuelRules.damage(amount, state.round);
       final absorbed = _absorb(t, amount);
       var taken = amount - absorbed;
       if (taken >= t.hp) taken = _cheatDeath(t, taken);

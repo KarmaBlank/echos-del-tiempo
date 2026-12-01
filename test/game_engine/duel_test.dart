@@ -9,6 +9,7 @@ import 'package:echos_del_tiempo/game_engine/data/tuning_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/models/ascension.dart';
 import 'package:echos_del_tiempo/game_engine/models/attributes.dart';
 import 'package:echos_del_tiempo/game_engine/models/battle_command.dart';
+import 'package:echos_del_tiempo/game_engine/models/battle_event.dart';
 import 'package:echos_del_tiempo/game_engine/models/battle_state.dart';
 import 'package:echos_del_tiempo/game_engine/models/duel.dart';
 import 'package:echos_del_tiempo/game_engine/models/passive_tree.dart';
@@ -516,6 +517,83 @@ void main() {
         expect((me.hp, me.ult), (me.maxHp, 0));
       }
     }
+  });
+
+  group('rising damage', () {
+    final base = tuning(TuningId.duel);
+    void use(Map<String, num> v) =>
+        kTuning[TuningId.duel] = TuningDef(base.name, {...base.values, ...v});
+    tearDown(() => kTuning[TuningId.duel] = base);
+
+    test('is off by default', () {
+      for (final round in [1, 10, 20, 40]) {
+        expect(DuelRules.rise(round), 1);
+      }
+    });
+
+    test('rises each round from riseFrom on; healing stays the same', () {
+      final heal = DuelRules.heal(1000);
+      use({'riseFrom': 8, 'risePer': 0.25, 'dmgMult': 0.5});
+      expect([for (final r in [1, 7, 8, 9, 12]) DuelRules.rise(r)],
+          [1, 1, 1.25, 1.5, 2.25]);
+      expect(DuelRules.damage(100, 7), 50);
+      expect(DuelRules.damage(100, 9), 75);
+      expect(DuelRules.damage(0, 9), 0);
+      expect(DuelRules.heal(1000), heal);
+    });
+
+    test('hits and statuses in a fight use its round, for both', () {
+      use({'riseFrom': 8, 'risePer': 1.0});
+      final engine = BattleEngine(stats: statsCalc, random: () => 0.5);
+      for (final id in ['f0', 'f1']) {
+        final foe = id == 'f0' ? 'f1' : 'f0';
+        int hit(int round) {
+          final s = engine
+              .startDuel(
+                  a: _fighter('f0', 'guerrero'),
+                  b: _fighter('f1', 'guerrero'),
+                  seed: 2)
+              .state
+            ..round = round
+            ..currentId = id;
+          final out = engine.command(s, id, AttackCommand(targetId: foe))!;
+          return s.byId(foe)!.hp - out.state.byId(foe)!.hp;
+        }
+
+        int poison(int round) {
+          final s = engine
+              .startDuel(
+                  a: _fighter('f0', 'guerrero'),
+                  b: _fighter('f1', 'guerrero'),
+                  seed: 2)
+              .state
+            ..round = round;
+          s.byId(id)!
+            ..speed = 999
+            ..statuses[StatusKind.poison] = 3;
+          final out = engine.nextTurn(s);
+          return out.events
+              .whereType<DamageEvent>()
+              .where((e) => e.targetId == id && e.fromStatus)
+              .fold(0, (a, e) => a + e.amount);
+        }
+
+        expect(hit(1), greaterThan(0));
+        expect(hit(9), greaterThan(hit(1) * 2));
+        expect(poison(1), greaterThan(0));
+        expect(poison(9), greaterThan(poison(1) * 2));
+      }
+    });
+
+    test('is the same from both sides and after loading', () {
+      use({'riseFrom': 2, 'risePer': 0.3});
+      for (final c in classes) {
+        final a = _fighter('f0', c), b = _fighter('f1', classes.first, seed: 2);
+        final steps = _duel(a, b, 5).steps;
+        expect(_duel(b, a, 5).steps, steps, reason: c);
+        expect(_duel(a, b, 5, saved: true).steps, steps, reason: c);
+      }
+    });
   });
 
   test('signing up needs level 30 and an ascension of the class', () {

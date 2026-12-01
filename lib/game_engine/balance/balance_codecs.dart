@@ -1910,6 +1910,8 @@ const _duelLabels = {
   'maxControl': 'Turnos seguidos sin poder jugar',
   'maxTurns': 'Límite de turnos de cada uno',
   'maxTimeouts': 'Turnos seguidos sin jugar para perder',
+  'riseFrom': 'Daño creciente: desde qué ronda (0 = apagado)',
+  'risePer': 'Daño creciente: cuánto suma cada ronda',
   'speedMix': 'Velocidad: cuánto se igualan las clases (0 a 1)',
   'speedBase': 'Velocidad común',
   'hp.guerrero': '× vida: Guerrero',

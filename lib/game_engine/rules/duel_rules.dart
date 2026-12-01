@@ -32,8 +32,17 @@ abstract final class DuelRules {
   static int get maxControl => _t.i('maxControl');
   static double get breakMult => _t.d('breakMult');
 
-  static int damage(int amount) =>
-      amount <= 0 ? 0 : math.max(1, jsRound(amount * _t.d('dmgMult')));
+  /// Damage multiplier of [round], for duels that take too long (§ 5.2).
+  static double rise(int round) {
+    final from = _t.i('riseFrom');
+    return from <= 0 || round < from
+        ? 1
+        : 1 + _t.d('risePer') * (round - from + 1);
+  }
+
+  static int damage(int amount, int round) => amount <= 0
+      ? 0
+      : math.max(1, jsRound(amount * _t.d('dmgMult') * rise(round)));
 
   static int heal(int amount) =>
       amount <= 0 ? 0 : math.max(1, jsRound(amount * _t.d('healMult')));
