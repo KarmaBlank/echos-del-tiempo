@@ -326,6 +326,13 @@ abstract final class ActionJson {
         ArenaEnterAction() => {'t': 'arIn', 'f': a.fight},
         ArenaLeaveAction() => {'t': 'arOut'},
         DuelSurrenderAction() => {'t': 'duGiveUp', 'f': a.fight},
+        TourneySignupAction() => {'t': 'toIn', 'i': a.id},
+        TourneyLeaveAction() => {'t': 'toOut', 'i': a.id},
+        TourneyStartAction() => {'t': 'toGo', 'i': a.id},
+        TourneyCancelAction() => {'t': 'toNo', 'i': a.id},
+        TourneyReadyAction() => {'t': 'toRdy', 'i': a.id, 'r': a.ready},
+        TourneyPrizeAckAction() => {'t': 'toAck', 'i': a.id},
+        TourneyTestAction() => {'t': 'toTest'},
         LeaveDungeonAction() => {
             't': 'leaveD',
             if (a.poiId != null) 'i': a.poiId,
@@ -513,6 +520,20 @@ abstract final class ActionJson {
         return const ArenaLeaveAction();
       case 'duGiveUp':
         return DuelSurrenderAction(j.str('f'));
+      case 'toIn':
+        return TourneySignupAction(j.str('i'));
+      case 'toOut':
+        return TourneyLeaveAction(j.str('i'));
+      case 'toGo':
+        return TourneyStartAction(j.str('i'));
+      case 'toNo':
+        return TourneyCancelAction(j.str('i'));
+      case 'toRdy':
+        return TourneyReadyAction(j.str('i'), j.boolean('r'));
+      case 'toAck':
+        return TourneyPrizeAckAction(j.str('i'));
+      case 'toTest':
+        return const TourneyTestAction();
       case 'tutNo':
         return CancelTutorialInviteAction(j.integer('inv'));
       case 'tutOk':

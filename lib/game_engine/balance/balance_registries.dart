@@ -170,6 +170,7 @@ class BalanceBase {
         BalanceKind.regions ||
         BalanceKind.bosses ||
         BalanceKind.duel ||
+        BalanceKind.tourney ||
         BalanceKind.ascension =>
           {k.jsonKey: kTuningDefaults[k.jsonKey]!},
         BalanceKind.featReward => kAchievementsById,

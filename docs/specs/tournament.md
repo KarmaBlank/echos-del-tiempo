@@ -59,8 +59,7 @@ días de inscripción) siguen en `TownEventDef`.
 - **Requisito:** nivel `minLevel` (30) y una ascensión elegida (decisión
   del dueño, 30/11/2026). Lo comprueba el anfitrión con
   `DuelRules.canEnter`. El modo de prueba no lo pide (§ 4.2). Los NPC
-  también tienen ascensión. **Todavía falta conectarlo a la inscripción
-  (etapa D).**
+  también tienen ascensión.
 - **Clave estable:** el id de conexión cambia al volver a entrar y el
   nombre se puede repetir, así que ninguno sirve. **El id de
   `CharacterSlot` tampoco:** es `c1`, `c2`… en cada cuenta, y el primer
@@ -99,15 +98,24 @@ días de inscripción) siguen en `TownEventDef`.
   Las peleas entre dos NPC se resuelven al instante con la semilla.
 - **Si hay ausentes al empezar**, quien toca EMPEZAR ve sus nombres y
   tiene que confirmar.
-- **Llamado:** cuando te toca, tenés `callSec` (120 s) para ir con el
-  botón IR, que respeta las reglas para salir de una mazmorra. El
-  contador solo corre con otro inscripto esperando en la arena.
+- **Llamado:** no hay sala de espera. Cuando te toca, marcás LISTO y
+  seguís donde estás; solo se puede fuera de misiones y peleas, y se
+  desmarca si entrás en una. Cuando están listos todos los humanos de la
+  pelea, `startDuel` los lleva a la arena. Hay `callSec` (120 s) para
+  marcarlo, y el contador solo corre si espera otro inscripto que también
+  marcó LISTO (el rival o alguien de otra pelea, incluso eliminado). Se
+  reinicia en cada pelea y al volver a abrir el mundo.
 - Si no llegás, un NPC ocupa tu lugar desde esa pelea y no podés volver a
   la llave. Conservás lo ganado en rondas anteriores. Si faltan los dos,
   entran dos NPC. Antes de que te toque, estar ausente no te saca.
+- **Dejar el torneo en curso:** si estás en un duelo, te rendís. Si no,
+  perdés tu próxima pelea sin jugarla. Si la dejaron los dos rivales de
+  una pelea, entran dos NPC.
 - Si eliminan a todos los humanos, lo que queda se resuelve entre NPC.
 - Las reglas están en `bracket_rules.dart` (clase
-  `Bracket`, Dart puro). Todavía nada las usa.
+  `Bracket`, Dart puro) y las del torneo en `tournament_rules.dart`. El
+  anfitrión las corre en `world_engine_tourney.dart`. Al empezar se
+  termina la lista de espera.
 - Cada resultado se guarda una sola vez, con el id de su pelea. Un
   mensaje repetido o atrasado no cambia nada.
 
@@ -216,8 +224,11 @@ días de inscripción) siguen en `TownEventDef`.
 
 - Usan clases, habilidades y límites de jugador, no estadísticas de
   enemigo. Por eso **las peleas contra NPC también necesitan el duelo**.
-- El catálogo tiene al menos 8, todos distintos y originales, con textos
-  en los tres idiomas y sprites del manifiesto.
+- El catálogo (`kDuelNpcs`) tiene 8, todos distintos y originales: dos
+  por clase, con una plantilla de build y ascensión. Alcanzan siempre:
+  cada persona de la llave deja uno libre para reemplazarla. El nombre es
+  igual en todos los idiomas, la frase se traduce y usan los sprites de su
+  clase.
 - Juegan con `CompanionAi`, que hoy lee `party` y `enemies` directamente.
   Pasa a pedir aliados y rivales según el luchador. Para curarse solo usa
   habilidades, porque no hay pociones.
@@ -287,7 +298,9 @@ días de inscripción) siguen en `TownEventDef`.
   cierra sin resultado y la pelea se repite cuando vuelva alguno.
 - **Se va el anfitrión:** el mundo se cierra, porque no hay cambio de
   anfitrión. Al volver a abrirlo, la llave sigue y la pelea sin terminar
-  **empieza de nuevo** con la misma semilla. Un corte antes de guardar
+  **empieza de nuevo**. La semilla es la misma, pero en un duelo con
+  humanos solo decide los empates: los demás dados no se repiten. Las
+  peleas entre NPC sí dan siempre el mismo resultado. Un corte antes de guardar
   puede repetir la última pelea, pero no dar dos veces el premio (§ 8).
 
 ## 7. Cambios en el combate
@@ -408,8 +421,10 @@ jugadores, con `breakMult`. Nunca la de los enemigos.
 ## 10. Datos, red y guardado
 
 - **`TownState.tournament`** (`TournamentState`): id, estado, día de
-  apertura, día en que terminó, inscriptos, semilla, llave, resultados,
-  pelea actual y premios pendientes. `renown.held` guarda el día en que
+  apertura, día en que terminó, inscriptos, semilla, llave y resultados.
+  Los premios pendientes van aparte, en `TownState.tourneyPrizes`. Viajan
+  también la conexión de cada inscripto, quién está listo y el llamado,
+  que no se guardan. `renown.held` guarda el día en que
   **termina**, y de ahí sale la espera.
 - El guardado incluye las claves de los personajes. **Los envíos a los
   clientes usan otra versión, sin claves**, y cada uno recibe cuál es su
@@ -419,7 +434,7 @@ jugadores, con `breakMult`. Nunca la de los enemigos.
   reconexión. Viaja para que todos vean lo mismo, pero no se guarda en el
   mundo.
 - **Acciones:** `tourneySignup`, `tourneyLeave`, `tourneyStart`,
-  `tourneyCancel`, `arenaEnter`, `arenaLeave`, `duelSurrender` y
+  `tourneyCancel`, `tourneyReady`, `tourneyTest`, `arenaEnter`, `arenaLeave`, `duelSurrender` y
   `tourneyPrizeAck`. El anfitrión valida estado, identidad, sala y
   permisos en todas. Las que se refieren a una pelea llevan su id, y se
   ignoran si ya terminó.

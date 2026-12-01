@@ -81,6 +81,7 @@ import 'run_rules.dart';
 import 'run_tuning.dart';
 import 'trial_rules.dart';
 import 'tutorial_rules.dart';
+import 'duel_npc_rules.dart';
 import 'duel_rules.dart';
 import '../models/duel.dart';
 import 'companion_ai.dart';
@@ -418,6 +419,11 @@ class SessionEngine {
   final ProgressionRules progression;
   final RandomSource _random;
   final SeedSource _seeds;
+
+  /// Seed of a tournament bracket (docs/specs/tournament.md § 4).
+  int tourneySeed() => _seeds();
+
+  late final duelNpcs = DuelNpcRules(progression);
 
   /// Loot v2: con `true` el loot cae al piso del mapa (instanciado por
   /// jugador) y se levanta caminando encima o con E (`PickUpAction`).
@@ -1704,7 +1710,7 @@ class _Op {
       case DuelSurrenderAction(:final fight):
         return duelSurrender(p, fight);
 
-      case ArenaEnterAction() || ArenaLeaveAction():
+      case ArenaEnterAction() || ArenaLeaveAction() || TourneyAction():
         return false; // `WorldEngine`
 
       case CancelQueuedBattleAction() ||

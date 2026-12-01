@@ -65,6 +65,47 @@ class DuelSurrenderAction extends SessionAction {
   const DuelSurrenderAction(this.fight);
 }
 
+/// Something about the tournament [id] (docs/specs/tournament.md § 10).
+/// Late messages of another one do nothing.
+sealed class TourneyAction extends SessionAction {
+  final String id;
+  const TourneyAction(this.id);
+}
+
+class TourneySignupAction extends TourneyAction {
+  const TourneySignupAction(super.id);
+}
+
+/// Before it starts, out of the list; later, gives it up.
+class TourneyLeaveAction extends TourneyAction {
+  const TourneyLeaveAction(super.id);
+}
+
+class TourneyStartAction extends TourneyAction {
+  const TourneyStartAction(super.id);
+}
+
+/// Only the owner of the world.
+class TourneyCancelAction extends TourneyAction {
+  const TourneyCancelAction(super.id);
+}
+
+/// Ready for the next fight, or not anymore.
+class TourneyReadyAction extends TourneyAction {
+  final bool ready;
+  const TourneyReadyAction(super.id, this.ready);
+}
+
+/// The prize of [id] is already saved.
+class TourneyPrizeAckAction extends TourneyAction {
+  const TourneyPrizeAckAction(super.id);
+}
+
+/// Opens a test tournament (only the owner of the world, § 4.2).
+class TourneyTestAction extends TourneyAction {
+  const TourneyTestAction() : super('');
+}
+
 /// `leaveD` (protocolo 57, free_movement.md § 2.4): salir solo de la
 /// mazmorra, caminando a la entrada del piso 1 o desde una piedra de paso
 /// activada ([poiId]). Los demás siguen adentro.

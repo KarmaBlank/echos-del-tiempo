@@ -118,6 +118,7 @@ enum BalanceKind {
 
   /// Duels: even power, limits and end (tournament.md § 5).
   duel('duel', 'Duelos', 'Ajustes de los duelos'),
+  tourney('tourney', 'Torneo', 'Ajustes del torneo'),
 
   /// Points, branch stats and Trades conditions of the ascension tree
   /// (ascension.md § 3).
@@ -1899,6 +1900,17 @@ final bossesCodec =
 final duelCodec =
     _tuningCodec(BalanceKind.duel, _autoFields('duel', _duelLabels));
 
+final tourneyCodec =
+    _tuningCodec(BalanceKind.tourney, _autoFields('tourney', _tourneyLabels));
+
+const _tourneyLabels = {
+  'callSec': 'Segundos para ir a la pelea',
+  'revealSec': 'Segundos entre peleas de la llave',
+  'goldEntry': 'Oro por pelear al menos una vez',
+  'goldWin': 'Oro por cada victoria jugada',
+  'goldChampion': 'Oro extra del campeón',
+};
+
 const _duelLabels = {
   'duelLevel': 'Nivel de los dos luchadores',
   'minLevel': 'Nivel mínimo para inscribirse (y con ascensión)',
@@ -2313,6 +2325,7 @@ EntityCodec codecOf(BalanceKind k) => switch (k) {
       BalanceKind.regions => regionsCodec,
       BalanceKind.bosses => bossesCodec,
       BalanceKind.duel => duelCodec,
+      BalanceKind.tourney => tourneyCodec,
       BalanceKind.ascension => ascensionCodec,
     };
 
@@ -2338,5 +2351,6 @@ const kTuningKinds = [
   BalanceKind.regions,
   BalanceKind.bosses,
   BalanceKind.duel,
+  BalanceKind.tourney,
   BalanceKind.ascension,
 ];

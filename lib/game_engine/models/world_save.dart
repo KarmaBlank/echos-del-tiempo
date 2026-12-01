@@ -11,6 +11,7 @@ import 'resident.dart';
 import 'sky.dart';
 import 'town_build.dart';
 import 'renown.dart';
+import 'tournament.dart';
 import 'world_event.dart';
 
 export 'dungeon_save.dart';
@@ -65,6 +66,9 @@ class TownState {
       this.dungeons = const {},
       this.events = const WorldEventsState(),
       this.renown = const RenownState(),
+      this.tournament,
+      this.tournamentTest,
+      this.tourneyPrizes = const [],
       this.mines = const {},
       this.openZone = 0,
       this.dressed = 0,
@@ -106,6 +110,13 @@ class TownState {
   /// Renown milestones and town events (renown_town_growth.md § 1):
   /// travel and are saved (`rn`).
   final RenownState renown;
+
+  /// Coliseum (docs/specs/tournament.md § 10): the real tournament (`to`),
+  /// the test one (`tot`) and the prizes nobody confirmed yet (`tpz`,
+  /// apart so a damaged tournament never loses them). The save has the
+  /// private keys; `farmJson`, which travels, doesn't.
+  final TournamentState? tournament, tournamentTest;
+  final List<TourneyPrize> tourneyPrizes;
 
   /// Mazmorras de zona del mundo (persistent_dungeons.md), por id de
   /// misión. Solo del anfitrión: se guarda (`dg`) pero no viaja en
@@ -320,6 +331,9 @@ class TownState {
     Map<String, DungeonSave>? dungeons,
     WorldEventsState? events,
     RenownState? renown,
+    TournamentState? Function()? tournament,
+    TournamentState? Function()? tournamentTest,
+    List<TourneyPrize>? tourneyPrizes,
     MinesState? mines,
     int? openZone,
     int? dressed,
@@ -348,6 +362,10 @@ class TownState {
         dungeons: dungeons ?? this.dungeons,
         events: events ?? this.events,
         renown: renown ?? this.renown,
+        tournament: tournament == null ? this.tournament : tournament(),
+        tournamentTest:
+            tournamentTest == null ? this.tournamentTest : tournamentTest(),
+        tourneyPrizes: tourneyPrizes ?? this.tourneyPrizes,
         mines: mines ?? this.mines,
         openZone: openZone ?? this.openZone,
         dressed: dressed ?? this.dressed,
@@ -405,6 +423,7 @@ class TownState {
         if (daily.isNotEmpty) 'dy': daily,
         if (!events.isEmpty) 'wev': events.toJson(),
         if (!renown.isEmpty) 'rn': renown.toJson(),
+        ..._tourneyJson(public: true),
         if (openZone > 0) 'oz': openZone,
         if (dressed > 0) 'td': dressed,
         if (cleared.isNotEmpty) 'ct': [for (final c in cleared) [c.$1, c.$2]],
@@ -414,6 +433,15 @@ class TownState {
             for (final k in (bonds.keys.toList()..sort())) bonds[k]!.toJson()
           ],
       };
+
+  Map<String, Object?> _tourneyJson({required bool public}) => {
+        'to': tournament?.toJson(public: public),
+        'tot': tournamentTest?.toJson(public: public),
+        'tpz': [
+          for (final p in tourneyPrizes)
+            if (!public || p.playerId != null) p.toJson(public: public)
+        ],
+      }..removeWhere((_, v) => v == null || (v is List && v.isEmpty));
 
   /// [r] guardado (por su id).
   TownState withResident(ResidentState r) =>
@@ -428,6 +456,7 @@ class TownState {
         if (lostLoot.isNotEmpty) 'lost': lostLoot,
         if (cycle != 0) 'cycle': cycle,
         ...farmJson(),
+        ..._tourneyJson(public: false),
         if (dungeons.isNotEmpty)
           'dg': [
             for (final k in (dungeons.keys.toList()..sort()))
@@ -538,6 +567,14 @@ class TownState {
       sky: SkyState.fromJson(raw['sky']),
       events: WorldEventsState.fromJson(raw['wev']),
       renown: RenownState.fromJson(raw['rn']),
+      tournament: TournamentState.fromJson(raw['to']),
+      tournamentTest: TournamentState.fromJson(raw['tot']),
+      tourneyPrizes: raw['tpz'] is List
+          ? [
+              for (final v in raw['tpz'] as List)
+                if (TourneyPrize.fromJson(v) case final p?) p,
+            ]
+          : const [],
       openZone: switch (raw['oz']) {
         final num n when n.isFinite => n.round().clamp(0, 10),
         _ => 0,

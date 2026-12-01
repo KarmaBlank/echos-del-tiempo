@@ -42,6 +42,7 @@ abstract final class TuningId {
 
   /// Duels: even power, limits and end (tournament.md § 5).
   static const duel = 'duel';
+  static const tourney = 'tourney';
   static const smithing = 'smithing';
   static const regions = 'regions';
   static const ascension = 'ascension';
@@ -722,6 +723,15 @@ const Map<String, TuningDef> kTuningDefaults = {
     'ecoLegendBonus': 0.15,
     'bossMat': 1,
     'ecoMat': 3,
+  }),
+  // tournament.md § 4 and § 8: seconds to get ready when it is your
+  // fight and between fights, and the prizes in gold.
+  TuningId.tourney: TuningDef('Torneo', {
+    'callSec': 120,
+    'revealSec': 2,
+    'goldEntry': 100,
+    'goldWin': 100,
+    'goldChampion': 300,
   }),
   // tournament.md § 5: 1v1 duels.
   TuningId.duel: TuningDef('Duelos', {

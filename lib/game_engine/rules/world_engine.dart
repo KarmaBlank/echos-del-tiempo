@@ -1,6 +1,8 @@
 import '../data/biomes_catalog.dart';
+import '../data/duel_npc_catalog.dart';
 import '../models/battle_state.dart';
 import '../models/duel.dart';
+import '../models/duel_key.dart';
 import '../models/game_map.dart' show WorldPoint;
 import '../models/game_mode.dart';
 import '../models/game_session.dart';
@@ -8,14 +10,17 @@ import '../models/player_profile.dart';
 import '../models/session_action.dart';
 import '../models/session_event.dart';
 import '../models/session_world.dart';
+import '../models/tournament.dart';
 import '../models/tutorial.dart' show TutorialInvite, kTutorialVersion;
 import '../models/world_save.dart' show TownState;
 import 'abyss_rules.dart';
 import 'biome_rules.dart';
+import 'bracket_rules.dart';
 import 'duel_rules.dart';
 import 'dungeon_rules.dart';
 import 'eco_portal_rules.dart';
 import 'session_engine.dart';
+import 'tournament_rules.dart';
 import 'trial_rules.dart';
 import 'renown_rules.dart';
 import 'world_event_rules.dart';
@@ -28,6 +33,8 @@ import 'world_rules.dart';
 import 'zone_rules.dart';
 
 export '../models/session_world.dart';
+
+part 'world_engine_tourney.dart';
 
 /// Lo que dejó un paso del mundo: los eventos de cada jugador (los de su
 /// instancia, más los de la que dejó si se movió).
@@ -136,6 +143,9 @@ class WorldEngine {
       if (action is ArenaLeaveAction) {
         return op.arenaLeave(key, p) ? op.finish() : null;
       }
+      if (action is TourneyAction) {
+        return op.tourneyAction(key, p, action) ? op.finish() : null;
+      }
       // Group tutorial (combat_tutorial.md § 1.1).
       switch (action) {
         case InviteTutorialAction():
@@ -192,7 +202,10 @@ class WorldEngine {
       SessionEngine.guardRule('room',
           () => op.put(k, engine.tick(s, dt, world: k == kTownRoom || !split)));
     }
-    if (split) SessionEngine.guardRule('sleep', () => _sleep(w, op));
+    if (split) {
+      SessionEngine.guardRule('sleep', () => _sleep(w, op));
+      SessionEngine.guardRule('tourney', () => op.tourneyTick(dt));
+    }
     return op.finish();
   }
 
@@ -941,6 +954,7 @@ class _W {
       _dropEmpty(k);
     }
     _arena();
+    if (we.split) SessionEngine.guardRule('tourney', tourneySync);
     _pruneInvite();
     _away();
     _shop();

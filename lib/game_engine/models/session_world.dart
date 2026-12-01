@@ -43,6 +43,11 @@ class SessionWorld {
   /// The last finished duel, until someone takes it ([takeDuel]).
   DuelResult? duelResult;
 
+  /// Seconds until the next fight of the bracket, and what is left of
+  /// the call (`null` = all of it). The bracket itself is in the town.
+  double tourneyWait = 0;
+  double? tourneyCall;
+
   DuelResult? takeDuel() {
     final r = duelResult;
     duelResult = null;
