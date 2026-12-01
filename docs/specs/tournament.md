@@ -2,7 +2,8 @@
 
 Estado: **etapas A a E hechas en `feat/coliseum`, sin publicar.** En esa
 rama ya reemplaza el torneo cooperativo. En la versión publicada, el viejo
-sigue activo. Falta la etapa F: balance final, una prueba con al menos 3 PC
+sigue activo. La etapa F ya se simuló, pero **no
+cumple todas las metas** (§ 12.5). Faltan esas decisiones, una prueba con al menos 3 PC
 por internet y la aprobación del dueño.
 
 ## 1. Objetivo y decisiones del dueño
@@ -712,6 +713,63 @@ confirmaron con 400 peleas que no se usaron para elegirlas, sobre R3:
 - **No corrige las diferencias entre builds** (§ 12.3): no se midieron
   otra vez por build.
 - **Sigue apagado. Falta que el dueño decida si se activa.**
+
+### 12.5 Simulación final (01/12/2026)
+
+1000 duelos por lado en cada cruce de clases distintas (12.000 por nivel
+y opción), con las 20 builds y `duel_lab`. Estos números reemplazan a
+los anteriores. Sin cambios en los valores aprobados.
+
+| Niveles 30 / 40 / 50 | Meta | Apagado (R3) | Ronda 12, +0,3 |
+|---|---|---|---|
+| Llegan al límite | < 10 % | 8,0 / **10,4** / **10,6** % | 2,1 / 1,3 / 3,0 % |
+| Turnos por luchador | 6–14 | **5,96** / 6,5 / 6,7 | **5,7** / 6,0 / 6,4 |
+| Victorias por clase | 40–60 % | 40,0–58,7 % | 40,7–57,8 % |
+| Cruce más desparejo | máx. 70 % | **70,8 %** (Paladín–Guerrero, 50) | 69,4 % |
+| 40 o 50 contra 30 | máx. 65 % | **65,5 %** (Tirador, 50) | **65,5 %** |
+| 50 con Maestría 20 contra 30 | máx. 65 % | **65,4 %** (Tirador) | **65,4 %** |
+| 50 con Maestría 20 contra 50 | máx. 65 % | 50 % | 50–51 % |
+
+- En negrita, lo que no cumple. El daño creciente corrige el límite y el
+  cruce, pero acorta los duelos: en el nivel 30 duran 5,7 turnos. Al
+  Tirador le sobra medio punto, que puede ser azar.
+- **Empezar:** en general gana el 50 %. Con la misma clase y build, entre
+  un nivel 40 o 50 y uno 30, sin daño creciente, gana quien empieza el
+  67–70 % en Tirador, el 63–64 % en Paladín y el 53–58 % en Guerrero y
+  Maga. No se midió entre personajes del mismo nivel. Quién empieza se
+  decide por la semilla.
+- **Maestría:** suma sus nodos después de los 15 que cuentan
+  (`maxPassives`), así que casi no cambia el duelo.
+- **Builds (nivel 50, sin daño creciente): no están parejas.** Ganan
+  entre el 4 % (`pal_eclipse`) y el 82 % (`pal_grupo`). También quedan
+  abajo `gue_quiebre` (11 %) y `gue_tormenta_filo` (16 %). En el nivel 30,
+  `pal_eclipse` gana el 0 % y `gue_berserker` el 84 %.
+  - Con solo 1 pasiva o solo 1 nodo de ascensión (240 duelos por build),
+    `pal_eclipse` (4–7 %) y `gue_quiebre` (13–15 %) siguen muy abajo. Las
+    pasivas y la ascensión no explican esos dos casos.
+  - Con la IA del juego en lugar de la que prueba cada acción,
+    `pal_eclipse` sigue en 0 %. En cambio, `gue_quiebre` sube de 11 a
+    62 % y las Magas bajan a 13–29 %. **Esos resultados dependen mucho de
+    cómo juega cada IA**, no solo de la build.
+  - Causa probable en `pal_eclipse`: tiene muchas habilidades de apoyo y
+    poco daño. `pal_guardian` usa la misma arma y tiene los mismos
+    atributos, pero lleva tres habilidades distintas, y gana el 81 %.
+    También cambian sus pasivas y su ascensión, y no se probó cambiando
+    solo las habilidades, así que no está confirmado.
+- **NPC, nivel 50:** con la IA del juego, entre ellos ganan del 0 % (Greta)
+  al 84 % (Runa). **Greta no ganó ninguna de 1000 peleas.** Contra las 20
+  builds, con la IA que prueba cada acción, ganan del 6 % (Greta) al 60 %
+  (Ulises).
+- Ninguna de las dos IA juega como una persona. **No alcanza para decir
+  que el Coliseo es justo con cualquier build.**
+- **Al medir:** la paridad de la semilla decide quién empieza. Cambiar de
+  lado con la misma paridad hace que siempre empiece el mismo luchador.
+  Una primera tanda tuvo ese error y se descartó. La final reparte por
+  separado el lado y quién empieza.
+
+Falta que el dueño decida sobre el daño creciente, las builds, los NPC y
+las metas que no se cumplen. También faltan las partidas reales y la
+prueba con al menos 3 PC.
 
 ## 13. Fuera de alcance
 
