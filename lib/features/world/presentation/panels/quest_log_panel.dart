@@ -11,6 +11,7 @@ import '../session_view.dart';
 import 'biome_npc_panel.dart' show trackButton;
 import 'quest_entries.dart';
 import 'profession_journal.dart';
+import 'tourney_view.dart';
 import 'world_event_cells.dart';
 import '../world_strings.dart';
 
@@ -31,7 +32,15 @@ class QuestLogPanel extends StatefulWidget {
 }
 
 class _QuestLogPanelState extends State<QuestLogPanel> {
-  int _tab = 0;
+  /// 0 tracked, 1 events, 2 tournament, then the residents.
+  late int _tab = widget.controller.journalTourney ? 2 : 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _tab; // reads the flag before it is cleared
+    widget.controller.journalTourney = false;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,22 +54,23 @@ class _QuestLogPanelState extends State<QuestLogPanel> {
           if (QuestTrackRules.met(p, n.id)) n
     ];
     // Last tab: the profession journals (cozy_life.md § 4).
-    final profTab = npcs.length + 2;
+    final profTab = npcs.length + 3;
     final tab = _tab.clamp(0, profTab);
     final prof = tab == profTab;
     final events = tab == 1;
+    final tourney = tab == 2;
     final tracked = p == null
         ? const <ActiveQuest>[]
         : [
             for (final a in QuestTrackRules.active(p, town))
               if (a.tracked) a
           ];
-    final n = tab <= 1 || prof ? null : npcs[tab - 2];
+    final n = tab <= 2 || prof ? null : npcs[tab - 3];
     final r = n == null ? null : town.resident(n.id);
     return PanelFrame(
       key: const ValueKey('panel-quest-log'),
       title: context.t('ui.town.journal.title'),
-      width: 760,
+      width: 960,
       onClose: c.closePanel,
       actions: [
         PanelButton(context.t('ui.town.journal.close'),
@@ -80,6 +90,9 @@ class _QuestLogPanelState extends State<QuestLogPanel> {
                       ? null
                       : '${town.events.active.length}',
                   key: const ValueKey('quest-log-tab-eventos')),
+              DsTab(context.t('ui.coliseum.tab.title'),
+                  badge: tourneyBadge(c, widget.view) ? '!' : null,
+                  key: const ValueKey('quest-log-tab-torneo')),
               for (var i = 0; i < npcs.length; i++)
                 () {
                   final mark = p == null
@@ -117,7 +130,15 @@ class _QuestLogPanelState extends State<QuestLogPanel> {
                 softWrap: true,
                 style: DsText.detail(DsColors.textSecondary)),
           SizedBox(height: DsSpace.xs),
-          if (prof && p != null)
+          if (tourney)
+            SizedBox(
+              height: 440,
+              child: TourneyView(
+                  key: const ValueKey('quest-log-tourney'),
+                  view: widget.view,
+                  controller: c),
+            )
+          else if (prof && p != null)
             SizedBox(
               height: 420,
               child: ProfessionJournalView(

@@ -565,7 +565,11 @@ List<BattleFx> mapBattleEvents(
   int? segStart;
   var segOffset = 0;
 
-  bool isPlayer(String id) => state.byId(id)?.isPlayer ?? false;
+  /// In a duel both are heroes: the side I see as rival is hit like an
+  /// enemy (tournament.md § 6.1).
+  bool isPlayer(String id) => state.isDuel
+      ? state.party.any((c) => c.id == id)
+      : state.byId(id)?.isPlayer ?? false;
 
   /// La etiqueta de [id] ya muestra la insignia de [kind] (stacks > 0;
   /// los enemigos caídos no tienen etiqueta).
@@ -1935,7 +1939,7 @@ List<BattleFx> mapBattleEvents(
         // Nuevo en datos (§ 7.4): el caído vuelve con luz.
         moment('revive', caster: targetId, dl: afterUlt(0));
       case BattleEndedEvent(:final victory, :final credits):
-        if (victory) {
+        if (victory && !state.isDuel) {
           for (final p in state.party) {
             txt(p.id, -40, '+₵$credits', _gold);
           }

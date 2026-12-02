@@ -195,37 +195,22 @@ jugadores y habitantes y se mueven o borran en EDITAR PUEBLO.
 (`tournament` | `festival`), `proposer` (habitante), `minRep` (amistad
 con él), `minRenown`, `delay` (días entre aceptar y el día del evento),
 `cooldown` (días antes de poder proponerlo otra vez), textos (`title`,
-`propose`, `accept`, `signup`), y para el torneo `rounds` (3 grupos de
-ids de enemigo: los luchadores), `levelBonus` y `prize` (oro por
-jugador).
+`propose`, `accept`, `signup`).
 
-### 6.1 Proponer y programar (fase B, implementado)
+### 6.1 Cuándo se puede hacer
 
-- Disponible si el habitante vive en el pueblo, su amistad ≥ `minRep`,
-  el renombre ≥ `minRenown`, no está programado y pasó el `cooldown`
-  desde la última vez.
-- En su charla aparece una opción con `title`: muestra `propose` y
-  ACEPTAR. Aceptar manda `ScheduleTownEventAction(id)` (`tev`); el
-  anfitrión valida y guarda `scheduled[id] = día + delay`. Aviso en el
-  chat con `accept`.
-- El día llegó (`día >= scheduled`): el evento está **en curso** ese día.
-  Si el día pasa sin jugarlo, se pierde (sale de `scheduled`, cuenta el
-  `cooldown`).
+El torneo usa los requisitos, la demora y la espera de su
+`TownEventDef` (tournament.md § 2). Ya no se acepta en la charla. Si un
+mundo viejo lo tenía aceptado, `RenownRules.expire` **conserva la
+fecha aunque haya pasado** para que el torneo nuevo la use. Un festival que
+pasó se pierde, y queda anotado en `held`.
 
-### 6.2 Torneo (fase B, implementado)
+### 6.2 Torneo
 
-- En curso, hablar con el habitante muestra INSCRIBIRSE (`signup`).
-  Manda `ProposeTourneyAction(id)` (`tourney`): abre la votación de
-  misión `tourney` igual que una grieta (v0.49.20: entra
-  directo; en coop los demás se suman con UNIRSE).
-- Arena: un piso del tipo de la zona más alta vencida del mundo (zona 1
-  si ninguna), nivel `maxLevel` de esa zona + `levelBonus`.
-- Llave de 3 peleas: tres luchadores (`rounds`) en el campo; solo el
-  primero está despierto. Ganarle despierta al siguiente; el tercero es
-  el campeón (jefe): ganarle termina la misión.
-- Al ganar: `prize` de oro para cada humano, `t++` en el renombre,
-  el evento sale de `scheduled` y anota `held[id] = día`. Perder = se
-  termina igual (sin premio) y se anota `held`.
+Es el torneo entre jugadores de `tournament.md`. Reemplazó la misión
+cooperativa de tres peleas, con su votación, `ScheduleTownEventAction` y
+`ProposeTourneyAction`. Renombre suma un torneo cuando termina y peleó
+al menos un humano.
 
 ### 6.3 Festival (especificado, pendiente)
 
@@ -241,8 +226,9 @@ jugador).
 
 ### 6.4 Vestido del día del evento (implementado)
 
-Mientras un evento está en curso (`scheduled[id] == día`; si hay dos, gana
-el festival), `kTownEventDressing[kind]` suma al vestido del nivel:
+El festival se ve en su día (`scheduled[id] == día`). El torneo se ve
+mientras está listo o en curso, y el día que termina. Si hay dos, gana el
+festival. `kTownEventDressing[kind]` suma al vestido del nivel:
 
 | Tipo | Centro | Guirnaldas | Puestos | Gente | Farolillos al cielo |
 |---|---|---|---|---|---|
@@ -261,9 +247,8 @@ el festival), `kTownEventDressing[kind]` suma al vestido del nivel:
 ## 7. Red y guardado
 
 - `RenownState` viaja en `TownState.farmJson` (`rn`: `z`, `r`, `l`, `t`,
-  `lb`, `lp`, `sc` programados, `hd` celebrados). Session: `tourney`
-  (id del torneo en curso). Acciones `tev` y `tourney`. Sube
-  `kProtocolVersion` (70 → 71).
+  `lb`, `lp`, `sc` programados, `hd` celebrados). El torneo
+  viaja aparte (tournament.md § 10).
 - El catálogo (`assets/data/renown/renown.json`) no viaja: cada par lee
   el mismo archivo; el anfitrión manda. Lector único `RenownLoader`
   (lib/core/data); archivo roto o ausente = `kRenownDefaults` y se loguea.
@@ -280,20 +265,19 @@ primer problema a la vista, y subpestañas:
   renombre mínimo y el texto en todos los idiomas (con las fichas de § 3
   como ayuda).
 - **EVENTOS DEL PUEBLO:** grilla de torneos / festivales con el detalle:
-  habitante, amistad, renombre, demora, enfriamiento, luchadores, premio
+  habitante, amistad, renombre, demora, enfriamiento
   y textos.
 
 Validación (`RenownConfig.validate`): falta de idioma en cualquier texto,
 niveles que no empiezan en 0 o no suben, pesos negativos, ids repetidos,
-`who` desconocido, habitante o enemigo desconocido, torneo sin 3 rondas.
+`who` o habitante desconocido.
 
 ## 9. Tests
 
 `test/game_engine/renown_test.dart`: renombre desde hitos, umbrales de
 nivel, fichas, temas y eventos con renombre, nivel del pueblo, ida y
 vuelta JSON (catálogo y estado), validación del editor.
-`test/game_engine/tourney_session_test.dart`: proponer, programar,
-inscribirse, tres peleas, premio.
+El torneo: tournament.md § 12.
 `test/game_engine/rules/town_dressing_rules_test.dart`: vestido por nivel,
 evento de hoy, lugares sin tapar caminos. `test/features/world/
 town_dressing_layer_test.dart`: render por nivel y evento, movimiento

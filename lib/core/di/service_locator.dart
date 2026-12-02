@@ -19,6 +19,7 @@ import '../../features/run/data/json_file_travesia_meta_store.dart';
 import '../../game_engine/models/travesia_meta.dart';
 import '../../game_engine/models/run_save.dart';
 import '../../game_engine/models/bestiary.dart';
+import '../../game_engine/models/duel_key.dart';
 import '../../game_engine/models/tutorial_store.dart';
 import '../../game_engine/models/party_store.dart';
 import '../../game_engine/models/profile_store.dart';
@@ -185,6 +186,9 @@ void registerSharedDependencies(
     () => AccountBestiaryStore(sl<AccountRepository>()),
   );
   // TUTORIAL: bandera `tutV` por cuenta (docs/specs/combat_tutorial.md § 2).
+  sl.registerLazySingleton<DuelKeyStore>(
+    () => AccountDuelKeyStore(sl<AccountRepository>()),
+  );
   sl.registerLazySingleton<TutorialStore>(
     () => AccountTutorialStore(sl<AccountRepository>()),
   );

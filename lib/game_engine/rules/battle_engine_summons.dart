@@ -15,7 +15,9 @@ const kCoroEcosSource = 'coroEcos';
 
 extension _SummonTurn on _Turn {
   Combatant? _ownerOf(Combatant s) =>
-      state.party.where((p) => p.id == s.summonOwner).firstOrNull;
+      [...state.party, if (state.isDuel) ...state.enemies]
+          .where((p) => p.id == s.summonOwner)
+          .firstOrNull;
 
   SummonDef _defOf(Combatant s) =>
       kSummons[SummonKind.values.byName(s.summonKind!)]!;
@@ -163,7 +165,7 @@ extension _SummonTurn on _Turn {
         final s1 = _summon(p, SummonKind.espiritu);
         final s2 = _summon(p, SummonKind.espiritu);
         final amount = math.max(1, jsRound(p.maxHp * kMareaShield));
-        for (final q in _aliveParty) {
+        for (final q in _aliveAllies(p)) {
           q.effects = [
             for (final fx in q.effects)
               if (!(fx.sourceId == tk.id && fx.stat == BuffStat.shield)) fx,
@@ -198,7 +200,7 @@ extension _SummonTurn on _Turn {
       Combatant p, LogLine head, Iterable<Combatant> list, double mult) {
     final parts = <LogLine>[];
     for (final s in list.toList()) {
-      if (state.enemies.every((e) => !e.alive)) break;
+      if (_aliveFoes(p).isEmpty) break;
       _summonAction(s, p, mult);
       parts.add(state.logLine);
     }
@@ -280,7 +282,7 @@ extension _SummonTurn on _Turn {
     final d = _defOf(s);
     final ritual = _smod(p, SummonMod.sacrificeStatus) > 0;
     final parts = <String>[];
-    for (final e in state.enemies.where((e) => e.alive).toList()) {
+    for (final e in _aliveFoes(p).toList()) {
       final h = _damageEnemy(e, p.magic * kSacrificePower, p.critChance,
           element: d.element,
           physical: d.element == GameElement.fisico,
@@ -324,8 +326,8 @@ extension _SummonTurn on _Turn {
   /// La acción de [s] según su tipo (IA de datos, summoner.md § 3).
   void _summonAction(Combatant s, Combatant owner, double mult) {
     final d = _defOf(s);
-    final foes = state.enemies.where((e) => e.alive && !_passive(e)).toList();
-    final anyFoe = state.enemies.where((e) => e.alive).toList();
+    final foes = _aliveFoes(owner).where((e) => !_passive(e)).toList();
+    final anyFoe = _aliveFoes(owner).toList();
     final pool = foes.isEmpty ? anyFoe : foes;
     switch (d.role) {
       case SummonRole.elemental:
@@ -342,7 +344,7 @@ extension _SummonTurn on _Turn {
           if (d.status != null && t.alive) _statusText(d.status!),
         ]);
       case SummonRole.golem:
-        final q = _lowest(_aliveParty, (c) => c.hp / c.maxHp);
+        final q = _lowest(_aliveAllies(owner), (c) => c.hp / c.maxHp);
         Combatant? shielded, hitTarget;
         var shieldAmount = 0, hitDamage = 0;
         if (q != null) {
@@ -380,7 +382,7 @@ extension _SummonTurn on _Turn {
           'd': hitDamage,
         });
       case SummonRole.espiritu:
-        final q = _lowest(_aliveParty, (c) => c.hp / c.maxHp);
+        final q = _lowest(_aliveAllies(owner), (c) => c.hp / c.maxHp);
         if (q != null && q.hp < q.maxHp * 0.8) {
           final h = math.max(1, jsRound(owner.magic * kSpiritHeal * mult));
           _heal(q, h);
@@ -461,7 +463,7 @@ extension _SummonTurn on _Turn {
     if ((burst || ofrenda > 0) && power > 0) {
       final d = _defOf(s);
       final parts = <String>[];
-      for (final e in state.enemies.where((e) => e.alive).toList()) {
+      for (final e in _aliveFoes(owner).toList()) {
         final prevA = _attacker, prevAct = _act;
         _attacker = s;
         _act = null;

@@ -470,7 +470,7 @@ extension _AbyssTurn on _Turn {
       p.effects = kept;
       if (p.bonusDefense > 0) {
         p.bonusDefense = 0;
-        engine._refreshStats(p);
+        engine._refreshStats(p, townHp: state.townHp, duel: state.isDuel);
         n++;
       }
     }

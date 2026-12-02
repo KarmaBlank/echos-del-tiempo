@@ -5,6 +5,8 @@ import '../models/game_map.dart';
 import '../models/world_save.dart';
 import 'renown_rules.dart';
 import 'town_rules.dart';
+import '../models/tournament.dart';
+import 'tournament_rules.dart';
 
 /// What the town shows today: its tier dressing and, if an event is on,
 /// the event dressing (renown_town_growth.md § 5.2 and § 6.4).
@@ -55,12 +57,23 @@ abstract final class TownDressingRules {
   static TownTierDressing tierDressing(int index) =>
       kTownTierDressing[index.clamp(0, kTownTierDressing.length - 1)];
 
-  /// The kind of the town event on today, or `null` (§ 6.1: `day ==
-  /// scheduled`). Several on the same day: the festival wins.
+  /// The kind of the town event on today, or `null`: a festival on its
+  /// day, or a tournament from when it can start until the day it ended.
+  /// The festival wins.
   static TownEventKind? eventToday(TownState t, int day, [RenownConfig? cfg]) {
     TownEventKind? kind;
     for (final d in (cfg ?? kRenown).events) {
-      if (t.renown.scheduled[d.id] != day) continue;
+      if (d.kind == TownEventKind.tournament) {
+        final o = t.tournament;
+        if (o == null ||
+            d.id != TournamentRules.def(cfg)?.id ||
+            o.phase == TourneyPhase.signup ||
+            (o.phase == TourneyPhase.cooldown && o.endDay != day)) {
+          continue;
+        }
+      } else if (t.renown.scheduled[d.id] != day) {
+        continue;
+      }
       if (d.kind == TownEventKind.festival) return d.kind;
       kind = d.kind;
     }

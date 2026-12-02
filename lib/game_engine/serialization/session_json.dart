@@ -6,6 +6,7 @@ import '../data/game_catalog.dart';
 import '../models/ascension.dart';
 import '../models/attributes.dart';
 import '../models/battle_state.dart';
+import '../models/duel.dart';
 import '../models/combat_mode.dart';
 import '../models/eco.dart';
 import '../models/fish_line.dart';
@@ -91,7 +92,6 @@ class SessionJson {
         if (s.abyss != null) 'abyss': s.abyss,
         if (s.abyssOwner != null) 'abyssBy': s.abyssOwner,
         if (s.rift != null) 'rift': s.rift,
-        if (s.tourney != null) 'tourney': s.tourney,
         // TUTORIAL v0.9 (combat_tutorial.md § 6): opcionales.
         if (s.tutorial != null) 'tut': s.tutorial!.toJson(),
         if (s.tutorialRuns != 0) 'tutN': s.tutorialRuns,
@@ -176,7 +176,6 @@ class SessionJson {
       abyss: j.intOrNull('abyss'),
       abyssOwner: j.strOrNull('abyssBy'),
       rift: j.strOrNull('rift'),
-      tourney: j.strOrNull('tourney'),
       tutorial: j.objOrNull('tut') == null
           ? null
           : TutorialState.fromJson(j.objOrNull('tut')!),
@@ -593,6 +592,22 @@ class SessionJson {
         'end': b.endTimer,
         if (b.endHold > 0) 'hold': b.endHold,
         if (b.level != 0) 'lv': b.level,
+        // Arena (tournament.md § 6): connections, never keys.
+        if (b.duel case final d?)
+          'dm': {
+            'f': d.fight,
+            't': d.turnSec,
+            if (!d.clockOn) 'off': true,
+            if (d.done) 'end': true,
+            's': {
+              for (final e in d.seats.entries)
+                e.key: {
+                  if (e.value.npc) 'npc': true,
+                  if (e.value.playerId != null) 'p': e.value.playerId,
+                  'a': e.value.away,
+                },
+            },
+          },
         // Action queue (turn_modes.md § 3.1, protocol 65).
         if (b.queue.isNotEmpty)
           'q': [
@@ -614,6 +629,7 @@ class SessionJson {
         endTimer: j.dblOrNull('end'),
         endHold: j.dblOrNull('hold') ?? 0,
         level: j.intOrNull('lv') ?? 0,
+        duel: _duelMatchFromJson(j.objOrNull('dm')),
         queue: j['q'] == null
             ? null
             : [
@@ -625,6 +641,23 @@ class SessionJson {
             ? null
             : {for (final raw in j.list('qr')) raw as String},
       );
+
+  static DuelMatch? _duelMatchFromJson(Json? j) => j == null
+      ? null
+      : DuelMatch(
+          fight: j.str('f'),
+          turnSec: j.dbl('t'),
+          clockOn: j['off'] != true,
+          done: j['end'] == true,
+          seats: {
+            for (final e in j.obj('s').entries)
+              e.key: DuelSeat(
+                npc: asJson(e.value)['npc'] == true,
+                playerId: asJson(e.value).strOrNull('p'),
+                away: asJson(e.value).dbl('a'),
+              ),
+          },
+        );
 
   Json battleStateToJson(BattleState s) => {
         'party': [for (final c in s.party) combatantToJson(c)],
@@ -644,6 +677,25 @@ class SessionJson {
               },
         'boss': s.boss,
         'elite': s.elite,
+        if (s.duel case final d?)
+          'du': {
+            'sd': d.seed,
+            'fi': d.first,
+            'f': {
+              for (final e in d.fighters.entries)
+                e.key: [
+                  e.value.turns,
+                  e.value.dealt,
+                  e.value.idle,
+                  e.value.lost,
+                  e.value.actions,
+                ],
+            },
+            if (d.winner != null) 'w': d.winner,
+            if (d.end != null) 'e': d.end!.name,
+          },
+        if (s.townHp != 0) 'th': s.townHp,
+        if (s.townPotion != 0) 'tp': s.townPotion,
         // Travesía, turnos porBando (roguelike.md § 6); el Mundo no los
         // manda (mismo formato que el protocolo 31).
         // Por fases y Por rondas (turn_modes.md, protocolo 39) usan las
@@ -661,6 +713,25 @@ class SessionJson {
           'wt': s.waited.toList(),
         },
       };
+
+  DuelState? duelFromJson(Json? j) {
+    if (j == null) return null;
+    DuelFighter fighter(Object? raw) {
+      final v = [for (final n in raw! as List) (n as num).toInt()];
+      return DuelFighter(
+          turns: v[0], dealt: v[1], idle: v[2], lost: v[3], actions: v[4]);
+    }
+
+    return DuelState(
+      seed: j.integer('sd'),
+      first: j.str('fi'),
+      fighters: {
+        for (final e in j.obj('f').entries) e.key: fighter(e.value),
+      },
+      winner: j.strOrNull('w'),
+      end: j.enumOrNull('e', DuelEnd.values),
+    );
+  }
 
   BattleState battleStateFromJson(Json j) {
     final out = j.objOrNull('out');
@@ -686,6 +757,9 @@ class SessionJson {
             ),
       boss: j.boolean('boss'),
       elite: j.boolean('elite'),
+      duel: duelFromJson(j.objOrNull('du')),
+      townHp: j.dblOrNull('th') ?? 0,
+      townPotion: j.dblOrNull('tp') ?? 0,
       turnRule: j.enumOrNull('tr', TurnRule.values) ?? TurnRule.velocidad,
       groupPhase: j['gp'] as bool? ?? false,
       acted: j['act'] == null ? null : j.strings('act').toSet(),

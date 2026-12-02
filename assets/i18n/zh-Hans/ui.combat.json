@@ -375,5 +375,7 @@
   "ui.combat.boss_bar.next_no_guard": "下一招：{move}（防御无效）",
   "ui.combat.boss_bar.label.marea_envolvente": "吞没之潮",
   "ui.combat.boss_bar.label.baba_corrosiva": "腐蚀黏液",
-  "ui.combat.boss_bar.label.rebote_gel": "凝胶反弹"
+  "ui.combat.boss_bar.label.rebote_gel": "凝胶反弹",
+  "ui.combat.duel.note": "本场决斗：伤害为{dmg}%，治疗为{heal}%。",
+  "ui.combat.duel.no_haste": "决斗中没有可以加速的队友。"
 }

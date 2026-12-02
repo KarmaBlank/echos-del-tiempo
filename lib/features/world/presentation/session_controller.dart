@@ -97,6 +97,10 @@ import '../../../game_engine/models/loot.dart';
 import '../../../game_engine/models/session_action.dart';
 import '../../../game_engine/models/session_event.dart';
 import '../../../game_engine/models/upgrade_stat.dart';
+import '../../../game_engine/models/tournament.dart';
+import '../../../game_engine/rules/tournament_rules.dart';
+import '../domain/tourney_text.dart';
+import '../../../game_engine/models/duel_key.dart';
 import '../../../game_engine/models/tutorial_store.dart';
 import '../../../game_engine/rules/abyss_rules.dart';
 import '../../../game_engine/rules/atlas_rules.dart';
@@ -179,6 +183,11 @@ final partyStoreProvider = Provider<PartyStore>((ref) =>
 /// La bandera del TUTORIAL de la cuenta (docs/specs/combat_tutorial.md
 /// § 2); sin registro (tests), una en memoria ya completada (los tests de
 /// siempre no quedan bloqueados por el sello).
+final duelKeyStoreProvider = Provider<DuelKeyStore>((ref) =>
+    sl.isRegistered<DuelKeyStore>()
+        ? sl<DuelKeyStore>()
+        : InMemoryDuelKeyStore());
+
 final tutorialStoreProvider = Provider<TutorialStore>((ref) =>
     sl.isRegistered<TutorialStore>()
         ? sl<TutorialStore>()
@@ -225,6 +234,7 @@ final sessionControllerProvider =
     atlasStore: ref.watch(atlasStoreProvider),
     bestiaryStore: ref.watch(bestiaryStoreProvider),
     tutorialStore: ref.watch(tutorialStoreProvider),
+    duelKeyStore: ref.watch(duelKeyStoreProvider),
     stashStore: ref.watch(stashStoreProvider),
     runSaveStore: ref.watch(runSaveStoreProvider),
     metaStore: ref.watch(travesiaMetaStoreProvider),
@@ -282,6 +292,7 @@ class SessionController extends StateNotifier<SessionView?> {
     AtlasStore? atlasStore,
     BestiaryStore? bestiaryStore,
     TutorialStore? tutorialStore,
+    DuelKeyStore? duelKeyStore,
     TurnTimer turnTimer = TurnTimer.normal,
     CombatMode? combatMode,
     this.party,
@@ -296,6 +307,7 @@ class SessionController extends StateNotifier<SessionView?> {
         _combatMode = combatMode,
         atlasStore = atlasStore ?? InMemoryAtlasStore(),
         bestiaryStore = bestiaryStore ?? InMemoryBestiaryStore(),
+        duelKeyStore = duelKeyStore ?? InMemoryDuelKeyStore(),
         tutorialStore =
             tutorialStore ?? InMemoryTutorialStore(kTutorialVersion),
         super(null);
@@ -634,6 +646,7 @@ class SessionController extends StateNotifier<SessionView?> {
 
   /// La bandera `tutV` de la cuenta (docs/specs/combat_tutorial.md § 2).
   final TutorialStore tutorialStore;
+  final DuelKeyStore duelKeyStore;
 
   /// `tutV` de esta cuenta (cargada al empezar).
   int _tutorialVersion = 0;
@@ -847,6 +860,13 @@ class SessionController extends StateNotifier<SessionView?> {
         _tutorialVersion = await tutorialStore.load();
       } catch (_) {}
       if (!mounted) return;
+      try {
+        // Only whether there is one: the host got it when joining.
+        hasDuelKey = await duelKeyStore.load() != null;
+      } catch (_) {
+        hasDuelKey = false;
+      }
+      if (!mounted) return;
       await _loadStash();
       if (!mounted) return;
       await _loadMeta();
@@ -900,11 +920,19 @@ class SessionController extends StateNotifier<SessionView?> {
       _tutorialVersion = 0; // sin disco: el sello pide el tutorial
     }
     if (!mounted) return;
+    String? duelKey;
+    if (!isRun) {
+      try {
+        duelKey = await duelKeyStore.load();
+      } catch (_) {} // no key: it can't sign up
+      hasDuelKey = duelKey != null;
+      if (!mounted) return;
+    }
     // Movimiento libre (free_movement.md): el anfitrión maneja las
     // instancias; esta vista es la del jugador local.
     final w = _w = _we.create(room0);
     final ws = _we.addPlayer(w, localId, profile,
-        tutorialVersion: _tutorialVersion)!;
+        tutorialVersion: _tutorialVersion, duelKey: duelKey)!;
     var step = SessionStep(w.town, ws.eventsFor(localId));
     final code = n?.roomCode;
     if (code != null) {
@@ -916,6 +944,7 @@ class SessionController extends StateNotifier<SessionView?> {
       ]);
     }
     _lastSaved = null;
+    _savedPrizes.clear();
     await _loadRunSave();
     await _loadMeta();
     if (!mounted) return;
@@ -1104,6 +1133,7 @@ class SessionController extends StateNotifier<SessionView?> {
     _retryStash(dt);
     _sinceSave += dt;
     _save();
+    _ackPrizes();
   }
 
   // ------------------------------------------------------------------
@@ -1122,12 +1152,13 @@ class SessionController extends StateNotifier<SessionView?> {
       case PeerJoinedEvent(
           :final peerId,
           :final profile,
-          :final tutorialVersion
+          :final tutorialVersion,
+          :final duelKey
         ):
         final w = _w;
         if (s == null || isClient || w == null) return;
         final ws = _we.addPlayer(w, peerId, profile,
-            tutorialVersion: tutorialVersion);
+            tutorialVersion: tutorialVersion, duelKey: duelKey);
         if (ws != null) _world(ws);
       case PeerActionEvent(:final peerId, :final action):
         final w = _w;
@@ -1170,6 +1201,7 @@ class SessionController extends StateNotifier<SessionView?> {
       _world(_we.tick(_w!, dt));
       _autoTurn();
       _save();
+      _ackPrizes();
     } catch (e, st) {
       // Never silent and never every tick: once per distinct error.
       if (_tickErrors.add('${e.runtimeType}|$e') && _tickErrors.length <= 16) {
@@ -1576,6 +1608,8 @@ class SessionController extends StateNotifier<SessionView?> {
         'Así queda un rincón sin paso' => strings.t('ui.town.home.why.blocked'),
         'Tiene que quedar una cama' => strings.t('ui.town.home.why.one_bed'),
         'Ya está puesto' => strings.t('ui.town.home.why.already'),
+        'Es para campeones del Coliseo' =>
+          strings.t('ui.town.home.why.champion'),
         _ => why,
       };
 
@@ -1584,6 +1618,10 @@ class SessionController extends StateNotifier<SessionView?> {
   String? homeBuyWhy(String id) {
     final p = _homeMe;
     if (p == null) return strings.t('ui.town.edit.no_character');
+    if (furniture(id)?.champion ?? false) {
+      final why = HomeInteriorRules.cannotBuy(p, town, id);
+      return why == null ? null : homeReason(why);
+    }
     final need = HomeInteriorRules.levelOf(id);
     final now = HomeInteriorRules.level(town);
     if (now < need) {
@@ -1876,16 +1914,154 @@ class SessionController extends StateNotifier<SessionView?> {
     openPanel(WorldPanel.worldEvent);
   }
 
-  /// Accept a resident's town event proposal (renown_town_growth.md
-  /// § 6.1; the host schedules it).
-  bool scheduleTownEvent(String id) =>
-      _apply(ScheduleTownEventAction(id));
+  // ---------------- the Coliseum (docs/specs/tournament.md) ----------------
 
-  /// INSCRIBIRSE in the town tournament [id] on its day (§ 6.2).
-  bool signUpTourney(String id) {
+  /// My character has a saved key: without it, it can't sign up (§ 3).
+  bool hasDuelKey = true;
+
+  /// The journal opens on its tournament tab.
+  bool journalTourney = false;
+
+  void openTourney() {
+    journalTourney = true;
+    openPanel(WorldPanel.questLog);
+  }
+
+  /// The tournament being played and whether it is the test one.
+  ({TournamentState state, bool test})? get runningTourney {
+    final t = town;
+    for (final (s, test) in [(t.tournament, false), (t.tournamentTest, true)]) {
+      if (s != null && s.phase == TourneyPhase.running) {
+        return (state: s, test: test);
+      }
+    }
+    return null;
+  }
+
+  bool tourneyAct(TourneyAction a) => _apply(a);
+
+  /// Go to the arena: to watch, or back to my fighter.
+  bool enterArena(String fight) {
     closePanel();
     stopFishing();
-    return _apply(ProposeTourneyAction(id));
+    return _apply(ArenaEnterAction(fight));
+  }
+
+  bool leaveArena() => _apply(const ArenaLeaveAction());
+
+  bool surrenderDuel(String fight) => _apply(DuelSurrenderAction(fight));
+
+  /// The duel whose invitation to watch I closed.
+  String? hiddenDuel;
+
+  void hideDuelInvite(String fight) {
+    hiddenDuel = fight;
+    _emit();
+  }
+
+  /// Prizes whose receipt is in a profile already written to disk.
+  final _savedPrizes = <String>{};
+  final _prizeSaves = <String>{};
+  DateTime? _prizeAckAt;
+
+  /// Confirms my prizes to the host, only once the profile with their
+  /// receipt is on disk (§ 8). It asks again if the answer got lost.
+  void _ackPrizes() {
+    final me = _s?.players[localId]?.profile;
+    if (me == null || isRun) return;
+    final mine = [
+      for (final p in town.tourneyPrizes)
+        if (p.playerId == localId && me.tourneyPrizes.containsKey(p.id)) p.id
+    ];
+    if (mine.isEmpty) return;
+    if (mine.any((id) => !_savedPrizes.contains(id) && _prizeSaves.add(id))) {
+      _save(force: true);
+    }
+    final now = DateTime.now();
+    final last = _prizeAckAt;
+    if (last != null && now.difference(last) < const Duration(seconds: 2)) {
+      return;
+    }
+    for (final id in mine) {
+      if (!_savedPrizes.contains(id)) continue;
+      _prizeAckAt = now;
+      _apply(TourneyPrizeAckAction(id));
+    }
+  }
+
+  /// What must be on the world's disk right away: sign-ups, results and
+  /// prizes. Connections and the call are not.
+  static bool _tourneyChanged(TownState a, TownState b) {
+    bool differs(TournamentState? x, TournamentState? y) =>
+        !identical(x, y) &&
+        (x == null ||
+            y == null ||
+            x.id != y.id ||
+            x.phase != y.phase ||
+            !identical(x.bracket, y.bracket) ||
+            x.entrants.map((e) => '${e.id}${e.out}').join() !=
+                y.entrants.map((e) => '${e.id}${e.out}').join());
+    return differs(a.tournament, b.tournament) ||
+        differs(a.tournamentTest, b.tournamentTest) ||
+        a.tourneyPrizes.map((p) => '${p.id}${p.key}').join() !=
+            b.tourneyPrizes.map((p) => '${p.id}${p.key}').join();
+  }
+
+  /// Notices of what just changed. Nothing old when joining.
+  void _announceTourney(GameSession? was, GameSession now) {
+    if (was == null) return;
+    for (final test in const [false, true]) {
+      final a = test ? was.town.tournamentTest : was.town.tournament;
+      final b = test ? now.town.tournamentTest : now.town.tournament;
+      if (b == null || identical(a, b)) continue;
+      final before = a?.id == b.id ? a : null;
+      final name = strings
+          .t(test ? 'ui.coliseum.title_test' : 'ui.coliseum.title_real');
+      void say(StringKey key, [Map<String, Object?> args = const {}]) =>
+          addLocalNotice(strings.t(key, {'title': name, ...args}));
+      if (before?.phase != b.phase) {
+        switch (b.phase) {
+          case TourneyPhase.signup:
+            if (before == null) {
+              addLocalNotice(
+                  TournamentRules.def()?.accept.text ?? name);
+            }
+          case TourneyPhase.ready:
+            say('ui.coliseum.notice.ready');
+          case TourneyPhase.running:
+            say('ui.coliseum.notice.started');
+          case TourneyPhase.cooldown:
+            if (b.bracket?.champion case final id?) {
+              say('ui.coliseum.notice.champion', {'name': tourneyName(b, id)});
+            }
+        }
+      }
+      final me = b.byPlayer(localId);
+      final f = b.bracket?.current;
+      if (me != null &&
+          b.phase == TourneyPhase.running &&
+          f != null &&
+          before?.bracket?.current != f) {
+        final p = b.bracket!.pair(f)!;
+        if (p.$1 == me.id || p.$2 == me.id) {
+          say('ui.coliseum.notice.turn',
+              {'name': tourneyName(b, p.$1 == me.id ? p.$2 : p.$1)});
+        }
+      }
+    }
+    final old = was.players[localId]?.profile.tourneyPrizes;
+    final mine = now.players[localId]?.profile.tourneyPrizes;
+    if (old != null && mine != null && !identical(old, mine)) {
+      for (final id in mine.keys) {
+        if (old.containsKey(id)) continue;
+        final p = now.town.tourneyPrizes
+            .where((p) => p.id == id && p.playerId == localId)
+            .firstOrNull;
+        addLocalNotice(p == null
+            ? strings.t('ui.coliseum.notice.prize')
+            : strings.t('ui.coliseum.notice.prize_gold', {'n': p.gold}));
+      }
+    }
   }
 
   // ---------------- rumor marks (world_events.md § 3.6.1) ----------------
@@ -7160,6 +7336,8 @@ class SessionController extends StateNotifier<SessionView?> {
     LocalizedText.tokens = RenownRules.tokens(step.state.town,
         worldName: step.state.worldName);
     _announceWorldEvents(_s?.town.events, step.state.town.events);
+    final was = _s;
+    _announceTourney(was, step.state);
     // Also when there is no `MissionStartedEvent`: a saved dungeon or a
     // late join (missions.md).
     if (_s?.mission == null && step.state.mission != null) {
@@ -7172,7 +7350,8 @@ class SessionController extends StateNotifier<SessionView?> {
     if (step.state.battle case final b?) _lastBattle = b.state;
     if (role == SessionRole.host && _w == null) _unsent.addAll(step.events);
     var forceSave = false;
-    var worldSave = false;
+    var worldSave =
+        was != null && _tourneyChanged(was.town, step.state.town);
     // Un mismo tick puede traer varios pasos de batalla (p. ej. el turno
     // del enemigo y el inicio del siguiente): se juntan todos para que la
     // UI anime cada uno, en orden.
@@ -7189,7 +7368,8 @@ class SessionController extends StateNotifier<SessionView?> {
           _addChat(ChatLine(
               prof == null
                   ? from
-                  : heroTitle(from, prof.classId, prof.ascension.id),
+                  : heroTitle(from, prof.classId, prof.ascension.id,
+                      champion: prof.champion),
               text));
         // Pausa de grupo: aviso en el chat (jugando solo no hace falta).
         case PausedEvent(:final name) when net != null:
@@ -7528,6 +7708,7 @@ class SessionController extends StateNotifier<SessionView?> {
   String? _saveError;
 
   void _saveOk(PlayerProfile p) {
+    _savedPrizes.addAll(p.tourneyPrizes.keys);
     if (_saveError == null || !identical(_lastSaved, p)) return;
     _saveError = null;
     _emit();

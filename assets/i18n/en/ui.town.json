@@ -1173,5 +1173,9 @@
   "ui.town.npc.accept": "ACCEPT",
   "ui.town.npc.accepted_left": "Accepted · {n} days left",
   "ui.town.npc.accepted_late": "Accepted · overdue",
-  "ui.town.npc.accept_tip": "If you accept it and do not finish within {n} days, their mood drops. If you do not accept it, nothing happens."
+  "ui.town.npc.accept_tip": "If you accept it and do not finish within {n} days, their mood drops. If you do not accept it, nothing happens.",
+  "ui.town.npc.event_open": "See tournament",
+  "ui.town.home.why.champion": "Only for someone who won a Coliseum tournament.",
+  "ui.town.home.f.champion_trophy.name": "Champion's trophy",
+  "ui.town.home.f.champion_trophy.info": "The Coliseum cup. It's free, one per house. If you remove it, you can place it again."
 }

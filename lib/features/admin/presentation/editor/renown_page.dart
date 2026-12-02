@@ -452,8 +452,8 @@ class _EventDetailState extends State<_EventDetail> {
 
   static const _fields = [
     ('title', 'TÍTULO'),
-    ('propose', 'PROPUESTA'),
-    ('accept', 'AL ACEPTAR'),
+    ('propose', 'CERRADO'),
+    ('accept', 'AL ABRIRSE'),
     ('signup', 'INSCRIPCIÓN'),
   ];
 
@@ -463,13 +463,6 @@ class _EventDetailState extends State<_EventDetail> {
     num n(String k, num d) => e[k] is num ? e[k] as num : d;
     bool missing(String k) => c.locales
         .any((t) => '${((e[k] as Map?) ?? const {})[t] ?? ''}'.trim().isEmpty);
-    final rounds = [
-      for (final r in (e['rounds'] as List? ?? const []))
-        [for (final x in r as List) '$x']
-    ];
-    while (rounds.length < 3) {
-      rounds.add(<String>[]);
-    }
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: DsSpace.md),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -487,8 +480,6 @@ class _EventDetailState extends State<_EventDetail> {
           onChanged: (i) => setState(() => tab = i),
           tabs: [
             const DsTab('FICHA', key: ValueKey('renown-event-tab-sheet')),
-            const DsTab('LUCHADORES',
-                key: ValueKey('renown-event-tab-rounds')),
             DsTab('TEXTOS',
                 badge: _fields.any((f) => missing(f.$1)) ? '!' : null,
                 key: const ValueKey('renown-event-tab-texts')),
@@ -533,38 +524,6 @@ class _EventDetailState extends State<_EventDetail> {
                           min: 1),
                       _Num('Días antes de repetirlo', n('cooldown', 10),
                           (v) => c.edit(() => e['cooldown'] = v.round())),
-                      _Num('Nivel extra', n('levelBonus', 0),
-                          (v) => c.edit(() => e['levelBonus'] = v.round())),
-                      _Num('Premio (oro por jugador)', n('prize', 0),
-                          (v) => c.edit(() => e['prize'] = v.round())),
-                    ]),
-              1 => Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                          'Ids de enemigo separados por coma. La ronda 3 es '
-                          'el campeón.',
-                          softWrap: true,
-                          style: DsText.detail(DsColors.textSecondary)),
-                      for (var k = 0; k < 3; k++)
-                        DsListRow(
-                          compact: true,
-                          title: 'Ronda ${k + 1}',
-                          trailing: SizedBox(
-                            width: 320,
-                            child: _TextBox(
-                                key: ValueKey('renown-event-round-$k'),
-                                value: rounds[k].join(', '),
-                                missing: rounds[k].isEmpty,
-                                onChanged: (v) => c.edit(() {
-                                      rounds[k] = [
-                                        for (final x in v.split(','))
-                                          if (x.trim().isNotEmpty) x.trim()
-                                      ];
-                                      e['rounds'] = rounds;
-                                    })),
-                          ),
-                        ),
                     ]),
               _ => Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,

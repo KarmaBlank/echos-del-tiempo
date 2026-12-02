@@ -40,6 +40,8 @@
   "ui.battle_log.dmg_to": "",
   "ui.battle_log.doom": "",
   "ui.battle_log.drained": "",
+  "ui.battle_log.duel_end": "{a} 赢得了决斗！",
+  "ui.battle_log.duel_start": "决斗：{a} 对 {b}",
   "ui.battle_log.echoes_return": "",
   "ui.battle_log.end_turn": "",
   "ui.battle_log.enemy_hit": "",

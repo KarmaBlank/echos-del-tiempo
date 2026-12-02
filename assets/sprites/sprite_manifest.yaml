@@ -771,6 +771,7 @@ items:
   vida_home_bed_canopy: { idle: items/vida_home_bed_canopy.png, size: [32, 36] }
   vida_home_bed_quilted: { idle: items/vida_home_bed_quilted.png, size: [16, 32] }
   vida_home_bookshelf: { idle: items/vida_home_bookshelf.png, size: [32, 20] }
+  vida_home_champion_trophy: { idle: items/vida_home_champion_trophy.png, size: [16, 20] }
   vida_home_candelabra: { idle: items/vida_home_candelabra.png, size: [16, 20] }
   vida_home_floor_carpet: { idle: items/vida_home_floor_carpet.png, size: [16, 16] }
   vida_home_floor_planks: { idle: items/vida_home_floor_planks.png, size: [16, 16] }

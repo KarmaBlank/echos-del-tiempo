@@ -35,6 +35,7 @@ const kHomeArtPieces = [
   ('plant', 1, 1),
   ('candelabra', 1, 1),
   ('table', 2, 1),
+  ('champion_trophy', 1, 1),
 ];
 
 /// Same ids as `kHomeSurfaces`.
@@ -352,6 +353,20 @@ RgbaImage piece(String id, int w, int h, {int extra = 0}) {
       p.rect(2, extra + 8, 2, 7, _w3);
       p.rect(W - 4, extra + 8, 2, 7, _w3);
       p.oval(12, extra - 1, 5, 4, 0xf0ead8);
+    case 'champion_trophy':
+      // Stone base, stem and a gold cup with two handles and a blue gem.
+      p.rect(3, H - 4, 10, 3, _s2);
+      p.rect(4, H - 6, 8, 2, _s1);
+      p.rect(7, H - 10, 2, 4, 0xa07a30);
+      p.rect(1, 4, 3, 2, 0xa07a30);
+      p.rect(12, 4, 3, 2, 0xa07a30);
+      p.rect(1, 4, 1, 5, 0xa07a30);
+      p.rect(14, 4, 1, 5, 0xa07a30);
+      p.rect(2, 8, 12, 1, 0xa07a30);
+      p.round(4, 2, 8, 9, 0xe0b040);
+      p.rect(4, 2, 8, 2, 0xfff0a0);
+      p.rect(5, 4, 1, 4, 0xfff0a0);
+      p.rect(7, 5, 2, 2, 0x5a9ae0);
   }
   p.outline();
   return p.img;
@@ -364,6 +379,7 @@ const kHomeArtExtra = <String, int>{
   'armor_stand': 4,
   'plant': 4,
   'candelabra': 4,
+  'champion_trophy': 4,
 };
 
 void main() {

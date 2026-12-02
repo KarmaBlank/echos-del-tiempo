@@ -40,6 +40,8 @@
   "ui.battle_log.dmg_to": "{d} to {a}",
   "ui.battle_log.doom": "{s}! {a} takes {d}",
   "ui.battle_log.drained": "drained: −{p} power",
+  "ui.battle_log.duel_end": "{a} wins the duel!",
+  "ui.battle_log.duel_start": "Duel: {a} vs {b}",
   "ui.battle_log.echoes_return": "{n, plural, one{# echo returns} other{# echoes return}}",
   "ui.battle_log.end_turn": "{a} ends their turn",
   "ui.battle_log.enemy_hit": "{a} → {b}: {d}",

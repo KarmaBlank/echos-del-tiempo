@@ -34,7 +34,9 @@ void main() {
   test('every piece and surface has a level, a gold cost and a sprite', () {
     for (final f in kHomeFurniture) {
       expect(HomeInteriorRules.levelOf(f.id), greaterThanOrEqualTo(1));
-      expect(HomeInteriorRules.costOf(f.id).gold, greaterThan(0), reason: f.id);
+      expect(HomeInteriorRules.costOf(f.id).gold,
+          f.champion ? 0 : greaterThan(0),
+          reason: f.id);
       expect(f.sprite, 'home_${f.id}');
     }
     for (final s in kHomeSurfaces) {
@@ -42,6 +44,24 @@ void main() {
       if (s.mat.isNotEmpty) expect(c.mats[s.mat], greaterThan(0), reason: s.id);
     }
     expect(HomeInteriorRules.paintGold, greaterThan(0));
+  });
+
+  test('the trophy: champions only, free, one per house, never lost', () {
+    const id = 'champion_trophy';
+    expect(HomeInteriorRules.placePiece(rich(0), town, id, 5, 3).profile,
+        isNull);
+    final second =
+        rich(0).copyWith(home: empty, tourneyPrizes: {'a' * 32: false});
+    expect(HomeInteriorRules.cannotBuy(second, town, id), isNotNull);
+    final p = rich(0).copyWith(home: empty, tourneyPrizes: {'a' * 32: true});
+    final one = HomeInteriorRules.placePiece(p, town, id, 5, 3).profile!;
+    expect(one.credits, 0);
+    expect(HomeInteriorRules.placePiece(one, town, id, 7, 3).profile, isNull);
+    final uid = one.home.pieces.firstWhere((x) => x.id == id).uid;
+    final off = HomeInteriorRules.remove(one, uid)!;
+    expect(off.champion, isTrue);
+    expect(HomeInteriorRules.placePiece(off, town, id, 7, 3).profile,
+        isNotNull);
   });
 
   test('the default layout fits: four beds and a window, all reachable', () {

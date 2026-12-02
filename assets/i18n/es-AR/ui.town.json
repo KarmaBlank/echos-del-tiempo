@@ -1173,5 +1173,9 @@
   "ui.town.npc.accept": "ACEPTAR",
   "ui.town.npc.accepted_left": "Aceptado · quedan {n} días",
   "ui.town.npc.accepted_late": "Aceptado · venció",
-  "ui.town.npc.accept_tip": "Si lo aceptás y no lo cumplís en {n} días, baja su ánimo. Si no lo aceptás, no pasa nada."
+  "ui.town.npc.accept_tip": "Si lo aceptás y no lo cumplís en {n} días, baja su ánimo. Si no lo aceptás, no pasa nada.",
+  "ui.town.npc.event_open": "Ver torneo",
+  "ui.town.home.why.champion": "Solo para quien ganó un torneo del Coliseo.",
+  "ui.town.home.f.champion_trophy.name": "Trofeo de campeón",
+  "ui.town.home.f.champion_trophy.info": "La copa del Coliseo. Es gratis y entra una por casa. Si la sacás, podés volver a ponerla."
 }

@@ -40,6 +40,8 @@
   "ui.battle_log.dmg_to": "{d} a {a}",
   "ui.battle_log.doom": "¡{s}! {a} recibe {d}",
   "ui.battle_log.drained": "drenada: −{p} de poder",
+  "ui.battle_log.duel_end": "¡{a} gana el duelo!",
+  "ui.battle_log.duel_start": "Duelo: {a} contra {b}",
   "ui.battle_log.echoes_return": "vuelven {n, plural, one{# eco} other{# ecos}}",
   "ui.battle_log.end_turn": "{a} termina su turno",
   "ui.battle_log.enemy_hit": "{a} → {b}: {d}",

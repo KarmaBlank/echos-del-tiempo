@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:echos_del_tiempo/game_engine/data/biomes_catalog.dart';
-import 'package:echos_del_tiempo/game_engine/data/enemies_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/npc_talk_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/renown_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/world_events_catalog.dart';
@@ -11,6 +10,7 @@ import 'package:echos_del_tiempo/game_engine/rules/npc_talk_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/renown_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/world_event_rules.dart';
 import 'package:echos_del_tiempo/game_engine/serialization/npc_data_json.dart';
+import 'package:echos_del_tiempo/game_engine/rules/tournament_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // docs/specs/renown_town_growth.md § 9.
@@ -174,28 +174,24 @@ void main() {
   });
 
   group('eventos del pueblo', () {
-    test('proponer, programar, el día llega y vence si no se juega', () {
-      final d = kRenownDefaults.event('tourney_kael')!;
-      var t = const TownState(
-          builds: [],
-          residents: {'kael': ResidentState('kael', invited: true)},
-          renown: RenownState(zones: {1, 2, 3}));
-      expect(RenownRules.cannotPropose(t, d, 1), startsWith('Amistad'));
-      t = t.withResident(t.resident('kael').copyWith(rep: d.minRep));
-      expect(RenownRules.score(t), greaterThanOrEqualTo(d.minRenown));
-      expect(RenownRules.proposals(t, 'kael', 1).map((x) => x.id),
-          ['tourney_kael']);
-      t = RenownRules.schedule(t, d.id, 1)!;
-      expect(t.renown.scheduled[d.id], 1 + d.delay);
-      expect(RenownRules.proposals(t, 'kael', 1), isEmpty);
-      expect(RenownRules.live(t, 'kael', 1 + d.delay)?.id, d.id);
-      final missed = RenownRules.expire(t.renown, 2 + d.delay);
-      expect(missed.scheduled, isEmpty);
-      expect(missed.held[d.id], 1 + d.delay);
-      // Cooldown.
-      t = t.copyWith(renown: missed);
-      expect(RenownRules.cannotPropose(t, d, 2 + d.delay), startsWith('Faltan'));
-      expect(RenownRules.cannotPropose(t, d, 1 + d.delay + d.cooldown), isNull);
+    test('un festival que pasó se pierde; el torneo aceptado queda', () {
+      const cfg = RenownConfig(events: [
+        TownEventDef(id: 't', kind: TownEventKind.tournament, proposer: 'a'),
+        TownEventDef(id: 'f', kind: TownEventKind.festival, proposer: 'b'),
+      ]);
+      const r = RenownState(scheduled: {'t': 4, 'f': 4});
+      expect(RenownRules.expire(r, 4, cfg), same(r));
+      final late = RenownRules.expire(r, 9, cfg);
+      expect(late.scheduled, {'t': 4});
+      expect(late.held, {'f': 4});
+      // The Coliseum takes it, even late.
+      final t = TournamentRules.step(
+          TownState(sky: const SkyState(day: 9), renown: late),
+          () => 'd' * 32,
+          cfg);
+      expect(t.tournament!.openDay, 4);
+      expect(t.renown.scheduled, isEmpty);
+      expect(t.renown.held.containsKey('t'), isFalse);
     });
   });
 
@@ -227,14 +223,13 @@ void main() {
       final cfg = RenownConfig.fromJson(jsonDecode(raw));
       expect(
           cfg.validate(_tags,
-              residents: {for (final n in kBiomeNpcs) n.id},
-              enemies: kEnemies.keys.toSet()),
+              residents: {for (final n in kBiomeNpcs) n.id}),
           isEmpty);
     });
   });
 
   group('validación del editor', () {
-    test('idiomas faltantes, umbrales y torneo incompleto', () {
+    test('idiomas faltantes, umbrales y demora', () {
       const bad = RenownConfig(
         sources: {RenownSource.zone: -1},
         tiers: [
@@ -251,26 +246,21 @@ void main() {
               id: 't',
               kind: TownEventKind.tournament,
               proposer: 'kael',
-              rounds: [
-                ['noexiste']
-              ]),
+              delay: 0),
         ],
       );
       final p = bad.validate(_tags,
-          residents: {for (final n in kBiomeNpcs) n.id},
-          enemies: kEnemies.keys.toSet());
+          residents: {for (final n in kBiomeNpcs) n.id});
       bool has(String s) => p.any((x) => x.contains(s));
       expect(has('Peso negativo'), isTrue);
       expect(has('empieza en 0'), isTrue);
       expect(has('tienen que subir'), isTrue);
       expect(has('Pueblo: hace falta'), isTrue);
       expect(has('quién desconocido'), isTrue);
-      expect(has('3 rondas'), isTrue);
-      expect(has('enemigo desconocido'), isTrue);
+      expect(has('la demora'), isTrue);
       expect(has('Falta idioma: tiers.0:zh-Hans'), isTrue);
       expect(kRenownDefaults.validate(_tags,
-          residents: {for (final n in kBiomeNpcs) n.id},
-          enemies: kEnemies.keys.toSet()), isEmpty);
+          residents: {for (final n in kBiomeNpcs) n.id}), isEmpty);
     });
   });
 }
