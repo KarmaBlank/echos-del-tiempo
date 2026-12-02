@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:echos_del_tiempo/game_engine/data/biomes_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/enemies_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/mine_catalog.dart';
@@ -194,6 +196,31 @@ void main() {
     s = moveTo(e, s, 'p0', (w.ax + 0.5) * 16, (w.ay + 0.5) * 16);
     s = wait(e, s, 0.2);
     expect(WaystoneRules.isActive(s.town, 'Ana', lay, deep), isTrue);
+  });
+
+  test('exploration content is fair between biomes', () {
+    final cfg = kWorldEventsDefaults;
+    const ctx = WorldEventContext();
+    final all = ctx.biomes;
+    final days = <String, int>{};
+    for (var seed = 1; seed <= 6; seed++) {
+      for (var day = 1; day <= 200; day++) {
+        final got = WorldEventRules.exploreRoll(seed, day, cfg, ctx: ctx);
+        for (final b in {for (final x in got) x.biome}) {
+          days[b] = (days[b] ?? 0) + 1;
+        }
+        // Same result whatever order the biomes come in.
+        if (day == 5) {
+          final rev = WorldEventRules.exploreRoll(seed, day, cfg,
+              ctx: WorldEventContext(openBiomes: [...all.reversed]));
+          expect([for (final x in rev) '${x.def}@${x.biome}'],
+              [for (final x in got) '${x.def}@${x.biome}']);
+        }
+      }
+    }
+    final counts = [for (final b in all) days[b] ?? 0];
+    final lo = counts.reduce(math.min), hi = counts.reduce(math.max);
+    expect(lo / hi, greaterThan(0.6), reason: '$days');
   });
 
   test('exploration content is seeded per biome and day', () {

@@ -224,7 +224,16 @@ abstract final class WorldEventRules {
         if (a.start == day) a.def
     };
     final out = <ActiveWorldEvent>[];
+    // Sorted, then shuffled per (seed, day): the biomes share the day's
+    // defs, so a fixed order starved the last ones (v0.49.61).
     final biomes = [...ctx.biomes]..sort();
+    final mix = mulberry32(_mix(seed ^ 0x5bd1e995, day));
+    for (var i = biomes.length - 1; i > 0; i--) {
+      final j = (mix() * (i + 1)).floor().clamp(0, i);
+      final b = biomes[i];
+      biomes[i] = biomes[j];
+      biomes[j] = b;
+    }
     for (final biome in biomes) {
       final rng = mulberry32(_mix(seed ^ _hash(biome), day));
       if (rng() >= t.d('exploreChance')) continue;

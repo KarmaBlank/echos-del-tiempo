@@ -126,7 +126,10 @@ Sembrado por `(semilla del mundo, bioma, día)`; se reusan los eventos del
 mundo (world_events.md § 3.6), no se duplica nada:
 - Eventos con `params.deep = 1` no entran a la tirada general: los tira
   `WorldEventRules.exploreRoll` cada día, por bioma abierto, con
-  `exploreChance` y `exploreMax`.
+  `exploreChance` y `exploreMax`. Los biomas comparten los eventos del
+  día (uno no se repite en dos biomas), así que se recorren en un orden
+  mezclado por `(semilla, día)`, igual en todas las PC. Antes de v0.49.61
+  iban en orden alfabético y los últimos casi no tenían (Ruinas ~3 %).
 - Se paran en un `exploreSpot` de lo profundo (no junto al camino
   principal), elegido por hash del uid.
 - No se anuncian en el chat (se encuentran explorando). Descubrir una
