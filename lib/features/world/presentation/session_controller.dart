@@ -3685,8 +3685,8 @@ class SessionController extends StateNotifier<SessionView?> {
       _apply(FarmShopAction(FarmShopOp.buySeed, id: id, n: n));
 
   // Habitantes (overworld_biomes.md § 10): todo lo valida el anfitrión.
-  bool residentOp(TownOp op, String npc, {String? target}) =>
-      _apply(TownAction(op, id: npc, target: target));
+  bool residentOp(TownOp op, String npc, {String? target, int n = 1}) =>
+      _apply(TownAction(op, id: npc, target: target, n: n));
 
   /// Claims milestone [i] of resident [npc] (roles.md § 9). Host-validated.
   bool claimMilestone(String npc, int i) =>

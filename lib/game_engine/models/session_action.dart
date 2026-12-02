@@ -1020,6 +1020,11 @@ enum TownOp {
   /// resident [TownAction.id] (chest, materials, meal, weapon, Eco...).
   claimMilestone,
 
+  /// Protocol 121 (town_mood.md § 2): the group accepts the improvement
+  /// request ([TownAction.n] 0) or the delivery order (1) of the
+  /// resident [TownAction.id].
+  accept,
+
   /// Protocol 99 (animals.md § 4): buy the species [TownAction.id] (goes
   /// to the first home with room); feed / pet / collect the animal
   /// [TownAction.n] of the coop or barn [TownAction.target]; put the

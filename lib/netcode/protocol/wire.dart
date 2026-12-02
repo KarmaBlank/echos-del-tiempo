@@ -304,7 +304,9 @@ import '../../game_engine/serialization/session_json.dart';
 /// 119: the open zones belong to the world (worldgen.md § 6.4).
 /// 120: shop counters for the whole world (player_shop.md § 6), town
 /// pieces as decorations and cleared loose trees.
-const kProtocolVersion = 120;
+/// 121: the town mood: the group accepts requests and orders
+/// (town_mood.md).
+const kProtocolVersion = 121;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en
 /// el snapshot, acciones `runStart` / `runVote` / `runReward` /

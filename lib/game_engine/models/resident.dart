@@ -33,7 +33,25 @@ class ResidentState {
       this.orderDay = 0,
       this.orders = 0,
       this.leftAt = 0,
-      this.met = const {}});
+      this.met = const {},
+      this.mood,
+      this.sad = 0,
+      this.reqAccepted = 0,
+      this.orderAccepted = 0,
+      this.why = const []});
+
+  /// Town mood (town_mood.md § 1): 0–100; `null` = `moodStart`.
+  final int? mood;
+
+  /// Days in a row sad (§ 4.2).
+  final int sad;
+
+  /// World day the group accepted [request] / [order] (§ 2); 0 = not.
+  final int reqAccepted;
+  final int orderAccepted;
+
+  /// Why the mood changed on the last world day (text keys, § 3).
+  final List<String> why;
 
   /// Improvements already paid (§ 10.4; never the house): each one is
   /// asked for and rewarded once.
@@ -71,7 +89,8 @@ class ResidentState {
   /// Día del mundo en que pidió [request] (o en que se cumplió el último).
   final int requestDay;
 
-  /// "Descontento" (§ 10.4): pedido ignorado demasiados días.
+  /// Sad `moodSadDays` in a row: one benefit tier less (town_mood.md
+  /// § 4.2; replaces the old "descontento").
   final bool unhappy;
 
   /// Vive en el pueblo (lo invitaron).
@@ -102,7 +121,12 @@ class ResidentState {
           int? orderDay,
           int? orders,
           double? leftAt,
-          Set<ResidentRequest>? met}) =>
+          Set<ResidentRequest>? met,
+          int? mood,
+          int? sad,
+          int? reqAccepted,
+          int? orderAccepted,
+          List<String>? why}) =>
       ResidentState(npc,
           house: house ?? this.house,
           rep: rep ?? this.rep,
@@ -120,7 +144,14 @@ class ResidentState {
           orderDay: orderDay ?? this.orderDay,
           orders: orders ?? this.orders,
           leftAt: leftAt ?? this.leftAt,
-          met: met ?? this.met);
+          met: met ?? this.met,
+          mood: mood ?? this.mood,
+          sad: sad ?? this.sad,
+          reqAccepted:
+              clearRequest ? 0 : (reqAccepted ?? this.reqAccepted),
+          orderAccepted:
+              clearOrder ? 0 : (orderAccepted ?? this.orderAccepted),
+          why: why ?? this.why);
 
   Map<String, Object?> toJson() => {
         'n': npc,
@@ -130,7 +161,7 @@ class ResidentState {
         if (progress > 0) 'p': progress,
         if (request != null) 'rq': request!.name,
         if (requestDay > 0) 'rd': requestDay,
-        if (unhappy) 'u': true,
+        if (unhappy) 'su': true,
         if (invited) 'i': true,
         if (giftDay > 0) 'gd': giftDay,
         if (relic) 'rl': true,
@@ -143,6 +174,11 @@ class ResidentState {
             for (final q in ResidentRequest.values)
               if (met.contains(q)) q.name
           ],
+        if (mood != null) 'md': mood,
+        if (sad > 0) 'sd': sad,
+        if (reqAccepted > 0) 'ra': reqAccepted,
+        if (orderAccepted > 0) 'oa': orderAccepted,
+        if (why.isNotEmpty) 'mw': why,
       };
 
   static ResidentState? fromJson(Object? j) {
@@ -159,7 +195,8 @@ class ResidentState {
             .where((r) => r.name == j['rq'])
             .firstOrNull,
         requestDay: i('rd'),
-        unhappy: j['u'] == true,
+        // The old 'u' ("descontento") is dropped (town_mood.md § 4.2).
+        unhappy: j['su'] == true,
         invited: j['i'] == true,
         giftDay: i('gd'),
         relic: j['rl'] == true,
@@ -178,6 +215,17 @@ class ResidentState {
                 if (l.contains(q.name)) q
             },
           _ => const {},
+        },
+        mood: switch (j['md']) {
+          final num v => v.toInt().clamp(0, 100),
+          _ => null,
+        },
+        sad: i('sd'),
+        reqAccepted: i('ra'),
+        orderAccepted: i('oa'),
+        why: switch (j['mw']) {
+          final List l => [for (final x in l) if (x is String) x],
+          _ => const [],
         });
   }
 
@@ -202,10 +250,25 @@ class ResidentState {
       other.orders == orders &&
       other.leftAt == leftAt &&
       other.met.length == met.length &&
-      other.met.containsAll(met);
+      other.met.containsAll(met) &&
+      other.mood == mood &&
+      other.sad == sad &&
+      other.reqAccepted == reqAccepted &&
+      other.orderAccepted == orderAccepted &&
+      _sameList(other.why, why);
+
+  static bool _sameList(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 
   @override
   int get hashCode => Object.hash(npc, house, rep, quest, progress, request,
       requestDay, unhappy, invited, giftDay, relic, order, orderN, orderDay,
-      orders, leftAt, Object.hashAllUnordered(met));
+      orders, leftAt, Object.hashAllUnordered(met),
+      Object.hash(mood, sad, reqAccepted,
+      orderAccepted, Object.hashAll(why)));
 }

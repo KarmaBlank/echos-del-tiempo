@@ -107,6 +107,7 @@ import 'home_interior_rules.dart';
 import '../data/mine_catalog.dart';
 import '../data/smithing_catalog.dart';
 import 'sky_rules.dart';
+import 'town_mood_rules.dart';
 import 'town_plan.dart';
 import 'town_props_rules.dart';
 import 'tree_rules.dart';

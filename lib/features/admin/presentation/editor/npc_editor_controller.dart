@@ -369,8 +369,23 @@ class NpcEditorController extends ChangeNotifier {
           ]),
           const NpcGenerator('PEDIDOS DEL PUEBLO', BalanceKind.town, [
             ('resRequestEveryDays', 'Cada cuántos días'),
-            ('resUnhappyDays', 'Días hasta descontento'),
             ('resRequestRep', 'Relación al cumplir'),
+          ]),
+          const NpcGenerator('ÁNIMO DEL PUEBLO', BalanceKind.town, [
+            ('moodStart', 'Valor inicial y al que vuelve'),
+            ('moodNormal', 'Desde normal'),
+            ('moodContent', 'Desde contento (deja crecer el pueblo)'),
+            ('moodHappy', 'Desde feliz'),
+            ('moodRequestDays', 'Días para cumplir un pedido aceptado'),
+            ('moodOrderDays', 'Días para entregar una orden aceptada'),
+            ('moodOverdue', 'Baja por día con algo aceptado y vencido'),
+            ('moodRequest', 'Sube al cumplir un pedido'),
+            ('moodOrder', 'Sube al entregar una orden'),
+            ('moodEvilDays', 'Días de grieta abierta para los rumores'),
+            ('moodEvil', 'Baja por día con rumores del mal'),
+            ('moodYard', 'Baja por día sin lugar para su patio'),
+            ('moodDrift', 'Cuánto vuelve por día al inicial'),
+            ('moodSadDays', 'Días triste para dar menos beneficio'),
           ]),
           // roles.md § 9: milestone track (same for every resident).
           const NpcGenerator('HITOS DE RELACIÓN', BalanceKind.town, [

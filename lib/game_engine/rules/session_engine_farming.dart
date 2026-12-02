@@ -143,6 +143,8 @@ extension _FarmingOp on _Op {
               1, (a, h) => math.max(a, FarmingRules.level(h.profile))),
           smithLv: worldHumans.fold(
               0, (a, h) => math.max(a, SmithRules.level(h.profile))));
+      // Town mood, then the town may grow (town_mood.md § 3, § 4.1).
+      s.town = TownMoodRules.grow(TownMoodRules.dayAll(s.town, sky.day));
       s.town = s.town.copyWith(daily: {
         for (final e in s.town.daily.entries)
           if (e.key.endsWith(':${sky.day}')) e.key: e.value,
@@ -923,6 +925,16 @@ extension _FarmingOp on _Op {
           }
         }
         return true;
+      case TownOp.accept:
+        if (!home) return false;
+        final next = TownMoodRules.accept(s.town.resident(npc), day,
+            order: a.n == 1);
+        if (next == null) return false;
+        s.town = s.town.withResident(next);
+        say(a.n == 1
+            ? '${p.name} aceptó la orden de ${n.name}.'
+            : '${p.name} aceptó el pedido de ${n.name}.');
+        return true;
       case TownOp.fulfil:
         if (!home || ResidentRules.requestUnmet(s.town, npc) != null) {
           return false;
@@ -1259,7 +1271,8 @@ extension _FarmingOp on _Op {
             TownOp.invest ||
             TownOp.order ||
             TownOp.commission ||
-            TownOp.claimMilestone:
+            TownOp.claimMilestone ||
+            TownOp.accept:
         return _residentAction(p, a);
       case TownOp.fisherReq:
         // Pescador nativo (fishing.md § 12): solo en su bioma.
