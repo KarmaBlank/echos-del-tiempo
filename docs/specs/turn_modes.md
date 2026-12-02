@@ -232,5 +232,9 @@ Distorsión del Jefe del Abismo. Los enemigos siguen las mismas reglas
   número de ronda y el bloque activo resaltado (íconos grandes).
 - En el menú de acción (categoría Pasar): TERMINAR TURNO en Por rondas y
   Por fases; ESPERAR en Por rondas, en gris si ya esperó en esta ronda.
+- **Solo lo útil (v0.49.63):** en Por rondas y Por fases no aparece "Pasar
+  turno" (su adelanto ×½ no existe sin línea de tiempo: TERMINAR TURNO
+  hace eso). En la línea de tiempo solo está Pasar turno (o Terminar
+  turno tras una Instante). Cada opción lleva una explicación de una línea.
 - La IA de los compañeros con AUTO y la de los enemigos funcionan igual en
   los tres modos (actúa el primero con AUTO que falta del bloque o fase).
