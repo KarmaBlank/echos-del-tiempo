@@ -2,7 +2,6 @@ import 'dart:ui' as ui;
 
 import 'package:echos_del_tiempo/features/world/presentation/map/region_light_layer.dart';
 import 'package:echos_del_tiempo/game_engine/data/biomes_catalog.dart';
-import 'package:echos_del_tiempo/game_engine/models/game_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
