@@ -35,6 +35,10 @@ abstract final class DuelRules {
   static double get endSec => _t.d('endSec');
 
   static int get maxTurns => _t.i('maxTurns');
+  static int get maxPassives => _t.i('maxPassives');
+
+  /// Step of NPC power above or below the players' average (§ 5.3.1).
+  static double get npcSpread => _t.d('npcSpread');
   static int get maxTimeouts => _t.i('maxTimeouts');
   static int get maxControl => _t.i('maxControl');
   static double get breakMult => _t.d('breakMult');

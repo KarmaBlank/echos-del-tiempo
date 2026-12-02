@@ -239,7 +239,7 @@ días de inscripción) siguen en `TownEventDef`.
   Pasa a pedir aliados y rivales según el luchador. Para curarse solo usa
   habilidades, porque no hay pociones.
 
-#### 5.3.1 Poder de los NPC (propuesta, sin programar)
+#### 5.3.1 Poder de los NPC (P7 "A", programado en v0.49.63)
 
 **Pedido del dueño (01/12/2026):**
 
@@ -260,7 +260,25 @@ duelo es lo que § 5.2 no empareja: las habilidades, las pasivas (hasta
 15), la ascensión, el nivel de la definitiva y la pasiva especial del
 arma. Falta decidir si la pasiva del arma también se empareja.
 
-El resto es una **propuesta, sin aprobar ni programar**:
+**Lo programado (02/12/2026, P7 "A" del dueño):**
+
+- `DuelNpcRules.power(build)` (0–1): mitad pasivas que cuentan (de
+  `maxPassives`), mitad puntos de ascensión gastados (de los que da el
+  nivel del duelo). Nivel, atributos y equipo no cuentan.
+- El anfitrión promedia el poder de los inscriptos que están en el mundo
+  y arma cada NPC con `member(npc, power:)`: esa parte de sus pasivas y de
+  sus puntos de ascensión. Los atributos nunca cambian.
+- Cada NPC queda a pasos de `npcSpread` (0,15) por debajo o por encima del
+  promedio: −2, −1, 0, +1, +2, −1, +1, 0, según un sorteo con la semilla
+  del torneo (estable en todas las PC). Sin nadie presente: builds
+  completas.
+- **Medido** (8 NPC × 100 duelos, cada lado empieza la mitad): un paso
+  arriba gana el 62 % con promedio 0,5 y el 53 % cerca del tope; dos
+  pasos, el 67 %; build completa contra vacía, el 66 %.
+- **Pendiente:** con todos en el tope no hay NPC por encima. Una IA más
+  lista para los NPC de arriba se muestra como opción antes de programarla.
+
+La propuesta original:
 
 - **Medida (`DuelPower`, Dart puro):** un puntaje de lo que cuenta en un
   duelo. No suma nivel, atributos ni mejoras de atributos. El peso de

@@ -17,6 +17,7 @@ import 'abyss_rules.dart';
 import 'biome_rules.dart';
 import 'bracket_rules.dart';
 import 'duel_rules.dart';
+import 'duel_npc_rules.dart';
 import 'dungeon_rules.dart';
 import 'eco_portal_rules.dart';
 import 'session_engine.dart';

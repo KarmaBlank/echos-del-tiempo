@@ -299,8 +299,24 @@ extension _TourneyOp on _W {
     _setTourney(test, n);
   }
 
-  BattlePartyMember _npc(String id) =>
-      engine.duelNpcs.member(duelNpc(id) ?? kDuelNpcs.first);
+  /// NPC [id] with its build scaled to the average power of the players
+  /// signed up that are here now (tournament.md § 5.3.1); with nobody
+  /// here, full builds.
+  BattlePartyMember _npc(String id) {
+    final def = duelNpc(id) ?? kDuelNpcs.first;
+    final s = _running()?.$2;
+    final powers = <double>[
+      for (final e in s?.entrants ?? const <TourneyEntrant>[])
+        if (e.key.isNotEmpty)
+          if (w.playerOfKey(e.key) case final pid?)
+            if (w.rooms[w.roomOf(pid)]?.players[pid] case final p?)
+              engine.duelNpcs.power(engine.partyMember(p).build),
+    ];
+    if (powers.isEmpty || s == null) return engine.duelNpcs.member(def);
+    final avg = powers.reduce((a, b) => a + b) / powers.length;
+    return engine.duelNpcs
+        .member(def, power: DuelNpcRules.npcPower(def.id, avg, s.seed));
+  }
 
   int _fightSeed(TournamentState s) =>
       (s.seed + s.bracket!.current! * 7919) & 0x7FFFFFFF;

@@ -759,6 +759,9 @@ const Map<String, TuningDef> kTuningDefaults = {
     // The first hit of a duel (nobody has dealt damage yet) is weaker, so
     // starting first is less of an edge (tournament.md § 5.2).
     'firstHitMult': 0.75,
+    // NPC builds follow the players' average power (tournament.md
+    // § 5.3.1): each NPC sits this many steps below or above it.
+    'npcSpread': 0.15,
     // Evens out the classes (tournament.md § 5.2.1), only in duels. How
     // much of each class reference speed becomes `speedBase` (0 to 1).
     'speedMix': 0.0,

@@ -23,7 +23,12 @@ class DuelNpcRules {
   /// [npc] at the duel level, always the same. Without its template (a
   /// damaged data file) it has a plain build and the first ascension of
   /// its class, so a tournament never gets stuck.
-  BattlePartyMember member(DuelNpcDef npc) {
+  ///
+  /// [power] (0–1, tournament.md § 5.3.1): how complete its build is —
+  /// that share of the passives and of the ascension points that count in
+  /// a duel. Attributes never change.
+  BattlePartyMember member(DuelNpcDef npc, {double power = 1}) {
+    power = power.clamp(0.0, 1.0).toDouble();
     final catalog = progression.catalog;
     final rules = BuildTemplateRules(progression);
     final level = DuelRules.level;
@@ -58,8 +63,10 @@ class DuelNpcRules {
             .firstOrNull;
     final nodes = <String>[];
     if (t != null && asc != null) {
-      var points =
-          BuildTemplateRules.trialsAt(level) * AscensionProgress.pointsPerTrial;
+      var points = (BuildTemplateRules.trialsAt(level) *
+              AscensionProgress.pointsPerTrial *
+              power)
+          .round();
       for (final n in t.ascensionOrder) {
         final cost = asc.node(n)?.cost ?? 0;
         if (cost == 0) continue;
@@ -79,11 +86,16 @@ class DuelNpcRules {
                 catalog.classes[npc.classId]!.baseAttributes)
             : rules.attributesAt(npc.classId, t.attributes, level),
         equippedWeapon: weapon!,
-        passiveProgress: PlayerPassiveProgress([
-          if (t != null)
-            for (final s in rules.timeline(t).steps)
-              if (s.level <= level) s.node
-        ]),
+        passiveProgress: PlayerPassiveProgress(() {
+          final all = [
+            if (t != null)
+              for (final s in rules.timeline(t).steps)
+                if (s.level <= level) s.node
+          ];
+          final cap = DuelRules.maxPassives;
+          final full = cap > 0 && all.length > cap ? cap : all.length;
+          return all.sublist(0, (full * power).round());
+        }()),
         ascension: asc == null
             ? AscensionProgress.empty
             : AscensionProgress(id: asc.id, nodes: nodes),
@@ -91,6 +103,46 @@ class DuelNpcRules {
       ),
     );
   }
+
+  /// How complete [b] is for a duel (0–1, tournament.md § 5.3.1): the
+  /// passives that count (out of `maxPassives`) and the ascension points
+  /// spent (out of what the duel level gives), half each. Level,
+  /// attributes and gear don't count: duels even them out.
+  double power(PlayerBuild b) {
+    final cap = DuelRules.maxPassives;
+    final passives = cap <= 0
+        ? 1.0
+        : (b.passiveProgress.takenNodeIds.length / cap).clamp(0.0, 1.0);
+    final asc = kAscensions[b.ascension.id];
+    final have = BuildTemplateRules.trialsAt(DuelRules.level) *
+        AscensionProgress.pointsPerTrial;
+    var spent = 0;
+    for (final n in b.ascension.nodes) {
+      spent += asc?.node(n)?.cost ?? 0;
+    }
+    final ascension = have <= 0 ? 1.0 : (spent / have).clamp(0.0, 1.0);
+    return (passives + ascension) / 2;
+  }
+
+  /// The power of NPC [id] for players of average power [average]: each
+  /// NPC sits a fixed step below or above it (`npcSpread`), by its place
+  /// in a draw of the tournament [seed]; a lone NPC uses the average.
+  static double npcPower(String id, double average, int seed) {
+    final ids = [for (final n in kDuelNpcs) n.id]
+      ..sort((a, b) => _draw(a, seed).compareTo(_draw(b, seed)));
+    final i = ids.indexOf(id);
+    if (i < 0) return average;
+    final steps = [-2, -1, 0, 1, 2, -1, 1, 0];
+    final spread = DuelRules.npcSpread;
+    return (average + steps[i % steps.length] * spread)
+        .clamp(0.0, 1.0)
+        .toDouble();
+  }
+
+  /// A stable draw of [id] for [seed] (no `hashCode`: it must match on
+  /// every machine).
+  static int _draw(String id, int seed) =>
+      id.codeUnits.fold<int>(seed & 0x7FFFFFFF, (h, c) => (h * 31 + c) & 0x7FFFFFFF);
 
   /// Plays a whole duel at once; the same [seed] gives the same winner.
   /// Returns whether [a] won.

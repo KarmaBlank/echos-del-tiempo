@@ -13,6 +13,7 @@ import 'package:echos_del_tiempo/game_engine/models/session_action.dart';
 import 'package:echos_del_tiempo/game_engine/models/tournament.dart';
 import 'package:echos_del_tiempo/game_engine/models/world_save.dart';
 import 'package:echos_del_tiempo/game_engine/rules/bracket_rules.dart';
+import 'package:echos_del_tiempo/game_engine/rules/duel_npc_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/tournament_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/world_engine.dart';
 import 'package:echos_del_tiempo/game_engine/serialization/action_json.dart';
@@ -388,6 +389,33 @@ void main() {
       expect(t.tournament, isNull, reason: '$broken');
       expect(t.tourneyPrizes, hasLength(again.town.tourneyPrizes.length));
     }
+  });
+
+  test('NPC power follows the players (tournament.md § 5.3.1)', () {
+    final rules = sessionEngine().duelNpcs;
+    final n = kDuelNpcs.first;
+    final full = rules.member(n);
+    final none = rules.member(n, power: 0);
+    final half = rules.member(n, power: 0.5);
+    int passives(m) => m.build.passiveProgress.takenNodeIds.length;
+    expect(passives(full), lessThanOrEqualTo(15));
+    expect(passives(none), 0);
+    expect(none.build.ascension.nodes, isEmpty);
+    expect(passives(half), lessThan(passives(full)));
+    expect(passives(half), greaterThan(0));
+    // Attributes never change with the power.
+    expect(none.build.attributes.values, full.build.attributes.values);
+    // The measure: a full NPC is near 1, an empty one 0.
+    expect(rules.power(full.build), greaterThan(0.8));
+    expect(rules.power(none.build), 0);
+    expect(rules.power(half.build), closeTo(0.5, 0.15));
+    // NPCs sit below and above the average, the same for a seed.
+    final ps = [for (final x in kDuelNpcs) DuelNpcRules.npcPower(x.id, 0.5, 7)];
+    expect(ps.any((p) => p < 0.5), isTrue);
+    expect(ps.any((p) => p > 0.5), isTrue);
+    expect([for (final x in kDuelNpcs) DuelNpcRules.npcPower(x.id, 0.5, 7)],
+        ps);
+    expect(DuelNpcRules.npcPower(n.id, 1, 7), lessThanOrEqualTo(1));
   });
 
   test('NPC fighters: one kit each and the same result for a seed', () {
