@@ -337,8 +337,10 @@ renglón.
   - **Herramienta.** Mientras camina el pico queda quieto en la mano;
     solo se balancea al picar.
 - **Rinde menos que un jugador**: cada veta da `minerYield` (< 1) de lo
-  normal, sin bonus de herramienta, aceite de veta, pasivas ni nodos de
-  oficio.
+  normal en promedio, sin bonus de herramienta, aceite de veta, pasivas ni
+  nodos de oficio. Se redondea al azar (`valor × minerYield + azar`, sin
+  pasar lo que da la veta), así que una gema o un raro de 1 unidad sale
+  con esa chance en vez de nunca (antes de v0.49.61 daba siempre 0).
 
 ### 1.8 Vagonetas
 

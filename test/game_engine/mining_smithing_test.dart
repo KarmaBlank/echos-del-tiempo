@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:echos_del_tiempo/game_engine/data/biomes_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/mine_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/smithing_catalog.dart';
@@ -495,6 +497,18 @@ void main() {
       }
       expect(miner, lessThan(player));
       expect(miner, greaterThan(0));
+      // Single drops (gems, rares) too: about half the time, never more.
+      final rnd = math.Random(5);
+      var gems = 0, rolls = 0;
+      for (var k = 0; k < 2000; k++) {
+        final g = MineWorkRules.minerYield(rnd.nextDouble, kBosque, MineTile.gem);
+        for (final e in g.entries) {
+          expect(e.value, 1); // a gem vein gives 1: never more
+          gems += e.value;
+        }
+        rolls++;
+      }
+      expect(gems / rolls, inInclusiveRange(0.35, 0.65));
     });
 
     test('la vagoneta llega al pueblo, se descarga y vuelve', () {
