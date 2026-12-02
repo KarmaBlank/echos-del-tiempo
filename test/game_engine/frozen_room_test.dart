@@ -1,8 +1,10 @@
 import 'package:echos_del_tiempo/game_engine/models/game_session.dart';
+import 'package:echos_del_tiempo/game_engine/models/player_stall.dart';
 import 'package:echos_del_tiempo/game_engine/models/session_action.dart';
 import 'package:echos_del_tiempo/game_engine/models/world_save.dart';
 import 'package:echos_del_tiempo/game_engine/rules/profession_gear_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/session_engine.dart';
+import 'package:echos_del_tiempo/game_engine/rules/sky_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/town_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/world_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,6 +65,55 @@ void main() {
       expect(errors, isEmpty);
     });
   }
+
+  // v0.49.61: helpers and stalls only counted the people in the town
+  // room, so they stopped while everyone was out (biomes, dungeons, beds).
+  test('helpers keep working while nobody is in the town room', () {
+    final (we, w) = world(weaponPlot: false);
+    expect(we.apply(w, 'p0', const ProposeMissionAction('m1')), isNotNull);
+    expect(w.roomOf('p0'), isNot(kTownRoom));
+    expect(w.town.players, isEmpty);
+    final period = TownRules.t.d('helperEverySec');
+    for (var i = 0; i < (period * 2.2 / 0.5).ceil(); i++) {
+      we.tick(w, 0.5);
+    }
+    expect(w.town.town.build('h0')!.chestTotal, greaterThan(0));
+  });
+
+  test('the stall sells once a day to a player out of town', () {
+    final we = WorldEngine(sessionEngine(freeMovement: true));
+    final w = we.create(we.engine.create());
+    final p = newProfile('Ana', 'guerrero');
+    we.addPlayer(
+        w,
+        'p0',
+        p.copyWith(
+            life: p.life.copyWith(
+                stall: PlayerStall(listings: [
+          const StallListing('ore:ingot_copper', 2, 40),
+        ]))));
+    expect(we.apply(w, 'p0', const ProposeMissionAction('m1')), isNotNull);
+    final room = w.roomOf('p0')!;
+    expect(room, isNot(kTownRoom));
+    we.tick(w, 1.2);
+    // Right before midnight: the next tick starts a new world day.
+    we.setAll(
+        w,
+        (s) => s
+          ..town = s.town.copyWith(
+              sky: s.town.sky.copyWith(clock: SkyRules.length - 0.5)));
+    final day0 = w.town.town.sky.day;
+    we.tick(w, 1.2);
+    final day = w.town.town.sky.day;
+    expect(day, day0 + 1);
+    final st = w.rooms[room]!.players['p0']!.profile.life.stall;
+    expect(st.day, day);
+    // Ticking again the same day changes nothing.
+    final before = w.rooms[room]!.players['p0']!.profile;
+    we.tick(w, 1.2);
+    expect(w.town.town.sky.day, day);
+    expect(identical(w.rooms[room]!.players['p0']!.profile, before), isTrue);
+  });
 
   test('load repair: unknown seeds go back to tilled, items are kept', () {
     final b = kBaseFarm.copyWith(plots: {

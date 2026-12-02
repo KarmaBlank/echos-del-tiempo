@@ -43,7 +43,11 @@ precio de referencia (≤ 0) no se puede poner.
 - **Depósito:** lo publicado **sale de la bolsa** al ponerlo (no se puede
   vender dos veces ni darlo). RETIRAR devuelve lo que quede.
 - **Visitantes (NPC):** en cada día nuevo del mundo (el mismo cambio de
-  día que los habitantes, `_skyTick`) cada humano de la sala recibe
+  día que los habitantes, `_skyTick`) cada humano del mundo recibe
+  (los de la sala del pueblo ahí; los de otras salas, biomas o
+  mazmorras, por `WorldEngine` con `SessionEngine.stallDay`, una vez por
+  día cada uno; antes de v0.49.61 solo vendían los que estaban en el
+  pueblo)
   `stallVisitors` (3) visitantes. Cada uno elige una publicación al azar
   (generador del anfitrión) y compra con chance
   `clamp(stallBaseChance × (ref × demanda / precio)^stallElasticity, 0,

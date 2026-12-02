@@ -894,9 +894,13 @@ class SessionEngine {
   /// [world]: corre también el reloj del pueblo (huerta, cielo, ayudantes,
   /// habitantes). Con varias instancias (free_movement.md § 2) solo la del
   /// pueblo lo hace, una vez por tick.
-  SessionStep tick(GameSession session, double dt, {bool world = true}) {
+  ///
+  /// [away]: the humans of the other rooms (read only), so helpers and
+  /// town levels count everyone in the world (v0.49.61).
+  SessionStep tick(GameSession session, double dt,
+      {bool world = true, List<SessionPlayer> away = const []}) {
     if (session.paused) return SessionStep(session, const []);
-    final op = _Op(this, session.copy());
+    final op = _Op(this, session.copy())..away = away;
     final snap = op.snapshot();
     op.tick(dt, world: world);
     // One room (no instances): the beds are checked here; with instances
@@ -912,13 +916,24 @@ class SessionEngine {
 
   /// Sleeps [session] forward [seconds] of world time with the normal
   /// step (player_house.md § 4) and wakes everyone up.
-  SessionStep fastForward(GameSession session, double seconds) {
-    final op = _Op(this, session.copy());
+  SessionStep fastForward(GameSession session, double seconds,
+      {List<SessionPlayer> away = const []}) {
+    final op = _Op(this, session.copy())..away = away;
     final snap = op.snapshot();
     op.fastForward(seconds);
     op.settleOficios(snap);
     op.achievements();
     op.settleMaterials();
+    return op.result;
+  }
+
+  /// Stall visitors of world [day] for the humans of [session], a room
+  /// other than the town (player_shop.md § 3). Once a day per player.
+  SessionStep stallDay(GameSession session, int day) {
+    final op = _Op(this, session.copy());
+    final snap = op.snapshot();
+    op.stallDay(day);
+    op.settleOficios(snap);
     return op.result;
   }
 
@@ -993,6 +1008,17 @@ class _Op {
   /// Los humanos (sin compañeros): votan, se preparan y reparten puntos
   /// (solo_party.md § 3.3).
   Iterable<SessionPlayer> get humans => players.where((p) => !p.isCompanion);
+
+  /// Humans of the other rooms of the world (read only; set by
+  /// `WorldEngine`). Empty with a single room.
+  List<SessionPlayer> away = const [];
+
+  /// Every human of the world: this room's first.
+  List<SessionPlayer> get worldHumans => [
+        ...humans,
+        for (final p in away)
+          if (!p.isCompanion && !s.players.containsKey(p.id)) p
+      ];
 
   void say(String text) => events.add(SystemMessageEvent(text));
 
