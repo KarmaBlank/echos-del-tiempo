@@ -1,4 +1,5 @@
 import '../data/path_catalog.dart';
+import '../data/cozy_catalog.dart';
 import '../data/tuning_catalog.dart';
 import '../models/game_map.dart' show Tile;
 import '../models/player_profile.dart';
@@ -102,9 +103,9 @@ abstract final class PathRules {
       out.add(TownPlan.signOf(s, b));
       if (b.kind != BuildKind.casa) out.add(TownRules.chestOf(s, b));
     }
-    out.addAll(s.lights);
+    // Lighthouses and light decorations stand over paths (§ 4.6).
     for (final d in s.decor) {
-      out.add((d.$2, d.$3));
+      if (kFarmDecos[d.$1]?.light == null) out.add((d.$2, d.$3));
     }
     return out;
   }
