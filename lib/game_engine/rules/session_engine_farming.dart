@@ -113,7 +113,11 @@ extension _FarmingOp on _Op {
     if (s.town.builds.any((b) => b.helper > 0)) {
       // Vueltas alineadas al reloj de la sala: los clientes saben cuánto
       // falta (`TownRules.nextRoundIn`).
-      final k = (s.time / TownRules.helperPeriod(humans.map((h) => h.profile)))
+      // The people the town room's clients see count, or everyone in
+      // the world when the town is empty (v0.49.61).
+      final k = (s.time /
+              TownRules.helperPeriod(
+                  (humans.isNotEmpty ? humans : away).map((h) => h.profile)))
           .floor();
       // The round is marked done before it runs: a failing round must
       // never be retried on every tick (v0.49.32, farming.md § 8.2).
@@ -133,18 +137,20 @@ extension _FarmingOp on _Op {
     if (sky.day != _fa.residentDay) {
       _fa.residentDay = sky.day;
       s.town = ResidentRules.onDayAll(s.town, sky.day,
-          fishLv: humans.fold(
+          fishLv: worldHumans.fold(
               1, (a, h) => math.max(a, FishingRules.level(h.profile))),
-          farmLv: humans.fold(
+          farmLv: worldHumans.fold(
               1, (a, h) => math.max(a, FarmingRules.level(h.profile))),
-          smithLv: humans.fold(
+          smithLv: worldHumans.fold(
               0, (a, h) => math.max(a, SmithRules.level(h.profile))));
+      // Town mood, then the town may grow (town_mood.md § 3, § 4.1).
+      s.town = TownMoodRules.grow(TownMoodRules.dayAll(s.town, sky.day));
       s.town = s.town.copyWith(daily: {
         for (final e in s.town.daily.entries)
           if (e.key.endsWith(':${sky.day}')) e.key: e.value,
       });
       _worldEventsDay(sky.day);
-      _stallDay(sky.day);
+      stallDay(sky.day);
       animalsDay(sky.day);
     }
     if (SkyRules.now(sky) != Weather.tormenta) {
@@ -181,8 +187,9 @@ extension _FarmingOp on _Op {
   }
 
   /// Stall visitors of the new world [day] (player_shop.md § 3): every
-  /// human of the room, host only.
-  void _stallDay(int day) {
+  /// human of the room, host only. The ones in other rooms get theirs
+  /// from `WorldEngine` ([SessionEngine.stallDay]).
+  void stallDay(int day) {
     for (final h in humans) {
       final (next, sales) =
           StallRules.visitDay(h.profile, day, _fa.bgRand.nextDouble);
@@ -231,9 +238,10 @@ extension _FarmingOp on _Op {
   /// su área (cosecha al cofre, planta de sus semillas, riega) y cada
   /// pescador saca `fisherCatch` peces del lago al cofre.
   void _helperRound() {
-    final owner = humans.firstOrNull;
+    // Everyone in the world counts, not only the town room (v0.49.61).
+    final owner = worldHumans.firstOrNull;
     if (owner == null) return;
-    final net = humans.fold(
+    final net = worldHumans.fold(
         0.0, (a, h) => math.max(a, LifeTreeRules.fish(h.profile, LifeFx.auto)));
     for (final b0 in s.town.builds) {
       if (b0.helper <= 0) continue;
@@ -479,13 +487,18 @@ extension _FarmingOp on _Op {
       y < m.height &&
       m.tileAt(x, y) == Tile.soil;
 
-  void _grantHarvest(SessionPlayer p, FarmPlot pl, int tx, int ty) {
+  /// What a harvest yields goes straight in (loot.md § 4c, farming.md
+  /// § 3): no ground loot, log line only.
+  void _grantHarvest(SessionPlayer p, FarmPlot pl, int tx, int ty) =>
+      _asFarming(() => _grantHarvestNow(p, pl, tx, ty));
+
+  void _grantHarvestNow(SessionPlayer p, FarmPlot pl, int tx, int ty) {
     // Scarecrow nearby: a small quality bias (cozy_life.md § 2).
     final h = FarmingRules.harvest(_rand, p.profile, pl,
         bias: CozyRules.scarecrowBias(s.town, tx, ty))!;
     final lvl0 = FarmingRules.level(p.profile);
-    // XP and pity now; the crop and its seeds pop out of the plot as
-    // ground loot with a short magnet (farming.md § 3, loot.md § 4c).
+    // XP and pity now; the crop and its seeds go straight into the bags
+    // (farming.md § 3, loot.md § 4c).
     final bags = p.profile.life.farm;
     var prof = FarmingRules.addHarvest(p.profile, h);
     prof = prof.copyWith(
@@ -549,7 +562,10 @@ extension _FarmingOp on _Op {
 
   /// A ripe living weapon (profession_gear.md § 3.4): the weapon to the
   /// harvester (inventory, floor or stash), Cultivo XP and an event.
-  void _grantLiving(SessionPlayer p, ItemInstance item, int tx, int ty) {
+  void _grantLiving(SessionPlayer p, ItemInstance item, int tx, int ty) =>
+      _asFarming(() => _grantLivingNow(p, item, tx, ty));
+
+  void _grantLivingNow(SessionPlayer p, ItemInstance item, int tx, int ty) {
     final lvl0 = FarmingRules.level(p.profile);
     final f = p.profile.life.farm;
     _profileChange(
@@ -917,6 +933,16 @@ extension _FarmingOp on _Op {
           }
         }
         return true;
+      case TownOp.accept:
+        if (!home) return false;
+        final next = TownMoodRules.accept(s.town.resident(npc), day,
+            order: a.n == 1);
+        if (next == null) return false;
+        s.town = s.town.withResident(next);
+        say(a.n == 1
+            ? '${p.name} aceptó la orden de ${n.name}.'
+            : '${p.name} aceptó el pedido de ${n.name}.');
+        return true;
       case TownOp.fulfil:
         if (!home || ResidentRules.requestUnmet(s.town, npc) != null) {
           return false;
@@ -1253,7 +1279,8 @@ extension _FarmingOp on _Op {
             TownOp.invest ||
             TownOp.order ||
             TownOp.commission ||
-            TownOp.claimMilestone:
+            TownOp.claimMilestone ||
+            TownOp.accept:
         return _residentAction(p, a);
       case TownOp.fisherReq:
         // Pescador nativo (fishing.md § 12): solo en su bioma.

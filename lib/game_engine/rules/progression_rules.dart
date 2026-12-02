@@ -22,6 +22,7 @@ import 'item_rules.dart';
 import 'js_math.dart';
 import 'loot_rules.dart';
 import 'passive_tree_rules.dart';
+import 'quest_track_rules.dart';
 import 'stats_calculator.dart';
 import 'trial_rules.dart';
 import 'ult_rules.dart';
@@ -156,14 +157,30 @@ class ProgressionRules {
   ItemInstance? equippedItem(PlayerProfile p) {
     final eq = p.equippedItem;
     if (eq != null && canEquip(p, eq.uid)) return eq;
-    return p.item(catalog.classes[p.classId]!.startWeaponId);
+    return p.item(startUid(p));
+  }
+
+  /// The starting base this character carries (weapon_start.md § 2): the
+  /// first starter of its class it owns, else the class default.
+  String startId(PlayerProfile p) {
+    final ids = catalog.starterIds(p.classId);
+    for (final id in ids) {
+      if (p.items.any((i) => i.baseId == id)) return id;
+    }
+    return catalog.classes[p.classId]!.startWeaponId;
+  }
+
+  /// The `uid` of that starting weapon (the base id when it is missing).
+  String startUid(PlayerProfile p) {
+    final id = startId(p);
+    return p.items.where((i) => i.baseId == id).firstOrNull?.uid ?? id;
   }
 
   /// La base que realmente usa.
   WeaponDef equippedWeapon(PlayerProfile p) {
     final it = equippedItem(p);
     return catalog.weapons[it?.baseId] ??
-        catalog.weapons[catalog.classes[p.classId]!.startWeaponId]!;
+        catalog.weapons[startId(p)]!;
   }
 
   PlayerBuild buildOf(PlayerProfile p, {PlayerAttributes? attributes}) {
@@ -367,6 +384,9 @@ class ProgressionRules {
       ],
       // Pesca v0.22.0 (fishing.md § 3): el constructor ya limpia ids.
       life: raw.life,
+      // Followed quests and NPC marks (roles.md § 8).
+      tracked: {...raw.tracked}.take(QuestTrackRules.maxTracked).toList(),
+      npcSeen: raw.npcSeen,
       // The house interior (player_house.md § 8).
       home: raw.home,
       // Coliseum receipts (tournament.md § 8): without them a prize would
@@ -408,7 +428,7 @@ class ProgressionRules {
     }
     final eq = p.equippedItem;
     if (eq == null || !canEquip(p, eq.uid)) {
-      p = p.copyWith(equipped: catalog.classes[cls]!.startWeaponId);
+      p = p.copyWith(equipped: startUid(p));
     }
     // ULT libres del arma (ultimates_v2.md § 2.1): la ULT base de la clase
     // y las que enseñan las armas que ya tiene entran al repertorio, sin
@@ -421,7 +441,8 @@ class ProgressionRules {
 
   PlayerProfile _withStartWeapon(PlayerProfile p) {
     final start = catalog.classes[p.classId]!.startWeaponId;
-    if (p.items.any((i) => i.baseId == start)) return p;
+    final starters = catalog.starterIds(p.classId);
+    if (p.items.any((i) => starters.contains(i.baseId))) return p;
     final free = p.itemByUid(start) == null;
     if (free) {
       return p.copyWith(items: [...p.items, ItemInstance.common(start, start)]);
@@ -443,7 +464,7 @@ class ProgressionRules {
     ));
     final eq = next.equippedItem;
     if (eq == null || !canEquip(next, eq.uid)) {
-      next = next.copyWith(equipped: c.startWeaponId);
+      next = next.copyWith(equipped: startUid(next));
     }
     return InventoryRules.relayout(next);
   }
@@ -518,7 +539,7 @@ class ProgressionRules {
         milestone10: () => null,
         milestone20: () => null,
         ascension: ascensions.reset(p, full: true).ascension));
-    return resetBuild(next.copyWith(equipped: c.startWeaponId));
+    return resetBuild(next.copyWith(equipped: startUid(next)));
   }
 
   /// `equip`: [weaponId] es un `uid` propio o una base que tenga.
@@ -533,7 +554,7 @@ class ProgressionRules {
   PlayerProfile? buyWeapon(PlayerProfile p, String weaponId) {
     final w = catalog.weapons[weaponId];
     if (w == null ||
-        w.price <= 0 ||
+        (w.price <= 0 && w.tier != 0) ||
         p.items.any((i) => i.baseId == weaponId) ||
         p.credits < w.price ||
         InventoryRules.freeCells(p) <= 0) {

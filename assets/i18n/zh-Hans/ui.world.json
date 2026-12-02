@@ -716,5 +716,6 @@
   "ui.world.home.slept_morning": "你睡得很沉。天亮了。",
   "ui.world.home.slept_night": "好好睡了一觉。夜幕已降临。",
   "ui.world.offering.offer_eco": "回响供奉",
-  "ui.world.offering.eco_asks": "回响：需要 {n}（首领更强，掉落更多）"
+  "ui.world.offering.eco_asks": "回响：需要 {n}（首领更强，掉落更多）",
+  "ui.world.prompt.attack": "[E / 点击] 攻击"
 }

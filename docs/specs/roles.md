@@ -152,7 +152,11 @@ orden). Si hay pedido u orden nuevos, el diálogo los menciona.
 
 Todo encargo, pedido u orden activo tiene SEGUIR / DEJAR DE SEGUIR
 (`TownAction(track, target: '<tipo>:<npc>')`, validado por el anfitrión;
-como mucho 5; JSON `trk` del perfil). El DIARIO (J en el pueblo o en el
+como mucho 5; JSON `trk` del perfil). Los seguidos y `npcSeen` se
+conservan al cargar el personaje y al entrar a una sala
+(`ProgressionRules.normalize`). Con los 5 lugares ocupados, al seguir
+otro se quitan los que no están activos en ese mundo
+(`QuestTrackRules.isFull`). El DIARIO (J en el pueblo o en el
 campo, fuera de batalla y nunca mientras se escribe en el chat; botón
 `DIARIO [J]` de la barra de arriba, clic en el recuadro del HUD o la
 FUENTE) tiene la subpestaña SEGUIDOS y una por habitante conocido,

@@ -306,7 +306,15 @@ import '../../game_engine/serialization/session_json.dart';
 /// 119: the open zones belong to the world (worldgen.md § 6.4).
 /// 120: shop counters for the whole world (player_shop.md § 6), town
 /// pieces as decorations and cleared loose trees.
-const kProtocolVersion = 120;
+/// 121: the town mood: the group accepts requests and orders
+/// (town_mood.md).
+/// 122: quiet loot (loot.md § 4c / 4d): `LootDropEvent` and
+/// `LootPickedEvent` carry `q` (host flag: log line only, no loot-filter
+/// toast) for everything obtained in the town and everything farming
+/// yields; harvests go straight into the bags instead of the floor.
+/// 123: the Coliseum (tournament.md): duel keys (`dk`), duels, the
+/// bracket in the town and its actions.
+const kProtocolVersion = 123;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en
 /// el snapshot, acciones `runStart` / `runVote` / `runReward` /

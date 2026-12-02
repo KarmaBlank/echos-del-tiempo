@@ -461,11 +461,15 @@ La herramienta CAMINOS (§ 1.7) pinta caminos a mano, de a un tile.
   no mueve la cámara en CAMINOS (queda WASD / flechas).
 - Nada va encima de otra cosa. Un camino va dentro del pueblo (sin la
   fila de árboles), sobre pasto o camino, nunca sobre un lugar, una
-  construcción (huerta = parcelas, lago = agua), su cartel o cofre, un
-  faro ni una decoración (`PathRules.tileError`). Ahí el pincel sale rojo
-  y una ficha al lado del mouse dice el motivo ("Ahí ya hay algo").
-  Al revés tampoco: faros y decoraciones no van sobre un camino dibujado
-  ("Ahí hay un camino dibujado").
+  construcción (huerta = parcelas, lago = agua), su cartel o cofre ni una
+  decoración (`PathRules.tileError`). Ahí el pincel sale rojo y una ficha
+  al lado del mouse dice el motivo ("Ahí ya hay algo"). Las decoraciones
+  tampoco van sobre un camino dibujado ("Ahí hay un camino dibujado").
+- **Luces sobre caminos (v0.49.62, pedido del dueño):** faros y
+  decoraciones de luz (farolito y demás con `light`) sí van sobre un
+  camino dibujado, y se puede pintar camino debajo de ellas; no lo
+  tapan ni lo devuelven. Así un pueblo todo pavimentado se puede
+  iluminar.
 - Construcción sobre caminos dibujados: se permite y esos tiles se
   BORRAN y se DEVUELVEN (oro y material, al costo de hoy) a quien pone o
   mueve (`PathRules.dropCovered` + `refund`, en el anfitrión después de

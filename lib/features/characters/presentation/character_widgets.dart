@@ -298,11 +298,16 @@ class ClassDetail extends StatelessWidget {
     super.key,
     required this.def,
     required this.weaponName,
+    this.weaponPicker,
     this.skills,
   });
 
   final ClassDef def;
   final String weaponName;
+
+  /// Tabs to pick the starting weapon (weapon_start.md § 2); `null` when
+  /// the class has only one.
+  final Widget? weaponPicker;
 
   /// Las habilidades del arma inicial (chips con su ficha).
   final Widget? skills;
@@ -352,6 +357,7 @@ class ClassDetail extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 10),
+        if (weaponPicker != null) ...[weaponPicker!, const SizedBox(height: 4)],
         ProtoText(s.t('ui.characters.create.starting_weapon',
             {'weapon': protoEsc(weaponName)})),
         if (skills != null) ...[const SizedBox(height: 4), skills!],

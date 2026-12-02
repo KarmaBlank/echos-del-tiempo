@@ -3861,8 +3861,8 @@ class SessionController extends StateNotifier<SessionView?> {
       _apply(FarmShopAction(FarmShopOp.buySeed, id: id, n: n));
 
   // Habitantes (overworld_biomes.md § 10): todo lo valida el anfitrión.
-  bool residentOp(TownOp op, String npc, {String? target}) =>
-      _apply(TownAction(op, id: npc, target: target));
+  bool residentOp(TownOp op, String npc, {String? target, int n = 1}) =>
+      _apply(TownAction(op, id: npc, target: target, n: n));
 
   /// Claims milestone [i] of resident [npc] (roles.md § 9). Host-validated.
   bool claimMilestone(String npc, int i) =>
@@ -6043,8 +6043,46 @@ class SessionController extends StateNotifier<SessionView?> {
         }
       } else if (nearStairs case final k?) {
         useStairs(down: k == StairsKind.down);
+      } else {
+        slash();
       }
     }
+  }
+
+  // ---------------- field slash (slash.md) ----------------
+
+  /// When the last slash was swung (`mineClock` ms) and where it faced.
+  int lastSlashMs = -100000;
+  (double, double) slashFacing = (1, 0);
+
+  /// How long the slash is drawn, and the minimum time between two.
+  static const slashDrawMs = 200;
+  static const slashCooldownMs = 320;
+
+  /// The action button may slash here: walking a dungeon or a wild biome,
+  /// no battle, no result screen, no panel.
+  bool get canSlash {
+    final s = _s;
+    return s != null &&
+        _panel == null &&
+        s.mode == SessionMode.field &&
+        s.mission != null &&
+        s.battle == null &&
+        s.result == null;
+  }
+
+  /// Swings the slash in front of the player (slash.md § 3): drawn at
+  /// once, the host decides if it hit. A miss costs nothing.
+  bool slash() {
+    if (!canSlash) return false;
+    final now = mineClock.elapsedMilliseconds;
+    if (now - lastSlashMs < slashCooldownMs) return false;
+    lastSlashMs = now;
+    var (fx, fy) = (local.fx.toDouble(), local.fy.toDouble());
+    if (fx == 0 && fy == 0) fx = 1;
+    slashFacing = (fx, fy);
+    _apply(SlashAction(fx, fy));
+    return true;
   }
 
   /// The editor tool [key] picks (digit row or numpad 1-4), or `null`.
@@ -7853,6 +7891,7 @@ class SessionController extends StateNotifier<SessionView?> {
       return (WorldPrompt.stairs, stairsPromptText(k, _s!.mission!.floor));
     }
     if (nearMerchant) return (WorldPrompt.merchant, null);
+    if (canSlash) return (WorldPrompt.attack, null);
     return (null, null);
   }
 }

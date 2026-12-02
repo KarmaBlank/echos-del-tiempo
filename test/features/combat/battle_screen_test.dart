@@ -180,7 +180,7 @@ void main() {
     expect(menu.category, BattleCategory.pass);
     expect(find.byKey(const ValueKey('battle-desc-pass')), findsOneWidget);
     expect(
-        find.textContaining('Terminás el turno sin actuar', findRichText: true),
+        find.textContaining('tu próximo turno llega antes', findRichText: true),
         findsOneWidget);
     await tester.tap(act('pass'));
     await tester.pump();

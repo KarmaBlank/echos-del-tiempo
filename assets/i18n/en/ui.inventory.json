@@ -478,7 +478,7 @@
   "ui.inventory.smith.why.noIngots": "Not enough ingots",
   "ui.inventory.smith.why.noRare": "Missing the rare material",
   "ui.inventory.smith.why.noRecipe": "Needs an Ancient schematic or a Guardian core",
-  "ui.inventory.smith.why.level": "Your Smithing is too low for that rarity",
+  "ui.inventory.smith.why.level": "Your Forge branch can't reach that rarity",
   "ui.inventory.smith.why.brannAbsent": "Brann must live in a town house",
   "ui.inventory.smith.why.brannRarity": "Brann does not forge that rarity for you yet",
   "ui.inventory.smith.why.badBase": "Pick a base",
@@ -569,5 +569,7 @@
   "ui.inventory.smith.parts.preview_pending": "Pick type, base, head and grip to see the quality.",
   "ui.inventory.smith.parts.effect.base": "Tier {tier} material: raises the item level. Affinity: {v}.",
   "ui.inventory.smith.parts.effect.setting": "Changes the affinity to {v} and adds quality.",
-  "ui.inventory.smith.parts.effect.colour": "Tier {tier} material: gives the part its colour and adds quality."
+  "ui.inventory.smith.parts.effect.colour": "Tier {tier} material: gives the part its colour and adds quality.",
+  "ui.inventory.smith.why.noForja": "Take a Forge branch node to forge (Brann still forges)",
+  "ui.inventory.smith.parts.why.noForja": "Take a Forge branch node to forge (Brann still forges)"
 }

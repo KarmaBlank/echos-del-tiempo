@@ -10,7 +10,7 @@ import '../../../game_engine/data/smithing_catalog.dart';
 import '../../../game_engine/models/elements.dart';
 import '../../../game_engine/models/session_action.dart';
 import '../../../game_engine/rules/gear_v2_rules.dart';
-import '../../../game_engine/rules/life_tree_rules.dart' show SmithRules;
+import '../../../game_engine/models/item.dart' show Rarity;
 import '../../../game_engine/rules/profession_gear_rules.dart' show gearTypeKey;
 import '../../../game_engine/rules/mining_rules.dart';
 import '../../world/presentation/panels/life_icon.dart';
@@ -74,7 +74,6 @@ class _SmithBenchState extends State<SmithBench> {
     Widget Function(Widget) tipOf(String text) =>
         (c) => c.tip(text);
     final inWorld = session.run == null;
-    final smithLv = SmithRules.level(p);
 
     // ---------------- SMELT ----------------
     DsCraftItem smelt(String ore) {
@@ -202,7 +201,7 @@ class _SmithBenchState extends State<SmithBench> {
       if (plan != null) ...[
         s.t('ui.inventory.smith.parts.line.rarity', {
           'r': plan.rarity.text,
-          'cap': SmithCraftRules.maxRarity(smithLv).text,
+          'cap': (SmithCraftRules.forgeCap(p) ?? Rarity.comun).text,
         }),
         s.t('ui.inventory.smith.forge_desc', {
           'type': typeName(type!),

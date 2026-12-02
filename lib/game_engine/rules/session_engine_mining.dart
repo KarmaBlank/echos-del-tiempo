@@ -579,7 +579,7 @@ extension _MiningOp on _Op {
                 fishLv: FishingRules.level(p.profile),
                 farmLv: FarmingRules.level(p.profile),
                 smithLv: SmithRules.level(p.profile))]
-            : SmithCraftRules.maxRarity(SmithRules.level(p.profile));
+            : SmithCraftRules.forgeCap(p.profile) ?? Rarity.comun;
         final base = a.base == null ? null : catalog.weapons[a.base];
         if (SmithCraftRules.cannotForge(p.profile, base, a.material, r,
                 maxRarity: cap,

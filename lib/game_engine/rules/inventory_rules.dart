@@ -379,9 +379,10 @@ class InventoryRules {
     if (uid == p.equippedUid) return true;
     final it = p.itemByUid(uid);
     if (it == null) return false;
-    final start = catalog.classes[p.classId]?.startWeaponId;
-    return it.baseId == start &&
-        p.items.where((i) => i.baseId == start).length <= 1;
+    // Any starter of the class (weapon_start.md § 2): the last one left.
+    final starters = catalog.starterIds(p.classId);
+    return starters.contains(it.baseId) &&
+        p.items.where((i) => starters.contains(i.baseId)).length <= 1;
   }
 
   /// Lo que se saca del inventario para dar o soltar: un arma por `uid`

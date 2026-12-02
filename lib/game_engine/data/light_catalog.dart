@@ -64,6 +64,10 @@ abstract final class LightId {
   /// the player sees where to tunnel.
   static const veta = 'veta';
 
+  /// Soft glow of a deep mine mouth in a biome (mining_smithing.md § 1.2),
+  /// so it is found from a distance, also inside a dark cavern.
+  static const bocaMina = 'boca_mina';
+
   /// Waystone inside a mine, activated or not (mining_smithing.md § 1.1.1).
   static const piedraMina = 'piedraMina';
 
@@ -143,6 +147,8 @@ const Map<String, LightDef> kLightDefs = {
   LightId.antorchaMina:
       LightDef(radius: 6.5, intensity: 1, tint: 'brasa', flicker: 0.12),
   LightId.veta: LightDef(radius: 1.7, intensity: 0.55, tint: 'botin'),
+  LightId.bocaMina: LightDef(
+      radius: 2.6, intensity: 0.45, tint: 'botin', flicker: 0.05, nightOnly: false),
   LightId.piedraMina: LightDef(radius: 2.6, intensity: 0.6, tint: 'runa'),
   LightId.campfire:
       LightDef(radius: 5, intensity: 0.9, tint: 'brasa', flicker: 0.12),
@@ -195,6 +201,7 @@ const Map<String, String> kTileLights = {
   Tile.forage: LightId.flora,
   Tile.glowPlant: LightId.flora,
   Tile.ore: LightId.flora,
+  Tile.mineEntrance: LightId.bocaMina,
   // Mines v2 (mining_smithing.md § 1.6): placed torches, crystals,
   // mushroom patches and the magitech relic.
   MineTile.torch: LightId.antorchaMina,

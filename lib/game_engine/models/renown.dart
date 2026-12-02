@@ -296,7 +296,12 @@ class RenownState {
     this.lastBiome = '',
     this.scheduled = const {},
     this.held = const {},
+    this.tierReached,
   });
+
+  /// Town tier reached (town_mood.md § 4.1): the town only grows when
+  /// its residents are content. `null` = old save (starts at its points).
+  final int? tierReached;
 
   /// Zone indices whose zone mission (boss) was won.
   final Set<int> zones;
@@ -319,7 +324,8 @@ class RenownState {
       lastBoss.isEmpty &&
       lastBiome.isEmpty &&
       scheduled.isEmpty &&
-      held.isEmpty;
+      held.isEmpty &&
+      tierReached == null;
 
   RenownState copyWith({
     Set<int>? zones,
@@ -330,6 +336,7 @@ class RenownState {
     String? lastBiome,
     Map<String, int>? scheduled,
     Map<String, int>? held,
+    int? tierReached,
   }) =>
       RenownState(
         zones: zones ?? this.zones,
@@ -340,6 +347,7 @@ class RenownState {
         lastBiome: lastBiome ?? this.lastBiome,
         scheduled: scheduled ?? this.scheduled,
         held: held ?? this.held,
+        tierReached: tierReached ?? this.tierReached,
       );
 
   Map<String, Object?> toJson() => {
@@ -351,6 +359,7 @@ class RenownState {
         if (lastBiome.isNotEmpty) 'lp': lastBiome,
         if (scheduled.isNotEmpty) 'sc': scheduled,
         if (held.isNotEmpty) 'hd': held,
+        if (tierReached != null) 'tr': tierReached,
       };
 
   static RenownState fromJson(Object? raw) {
@@ -376,6 +385,7 @@ class RenownState {
       lastBiome: s(raw['lp']),
       scheduled: m(raw['sc']),
       held: m(raw['hd']),
+      tierReached: raw['tr'] is num ? (raw['tr'] as num).round() : null,
     );
   }
 
@@ -392,6 +402,7 @@ class RenownState {
         other.lastBoss == lastBoss &&
         other.lastBiome == lastBiome &&
         sameMap(other.scheduled, scheduled) &&
+        other.tierReached == tierReached &&
         sameMap(other.held, held);
   }
 

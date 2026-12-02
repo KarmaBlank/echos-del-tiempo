@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:echos_del_tiempo/game_engine/data/biomes_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/mine_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/smithing_catalog.dart';
@@ -36,12 +38,17 @@ void main() {
     return xp;
   }
 
-  PlayerProfile smith(int lv, {int level = 40, Map<String, int> ores = const {}}) {
+  /// [forja]: nodes of the FORJA branch taken (smithing_forge_branch.md).
+  PlayerProfile smith(int lv,
+      {int level = 40, Map<String, int> ores = const {}, int forja = 9}) {
     final p = newProfile('Ana', 'guerrero');
     return p.copyWith(
         level: level,
         credits: 100000,
-        life: p.life.copyWith(smithXp: xpFor(lv), ores: ores));
+        life: p.life.copyWith(
+            smithXp: xpFor(lv),
+            ores: ores,
+            smithTree: [for (var i = 1; i <= forja; i++) 'smith_a$i']));
   }
 
   MineLevel level0([String biome = kBosque, int i = 0, int lv = 0]) =>
@@ -495,6 +502,18 @@ void main() {
       }
       expect(miner, lessThan(player));
       expect(miner, greaterThan(0));
+      // Single drops (gems, rares) too: about half the time, never more.
+      final rnd = math.Random(5);
+      var gems = 0, rolls = 0;
+      for (var k = 0; k < 2000; k++) {
+        final g = MineWorkRules.minerYield(rnd.nextDouble, kBosque, MineTile.gem);
+        for (final e in g.entries) {
+          expect(e.value, 1); // a gem vein gives 1: never more
+          gems += e.value;
+        }
+        rolls++;
+      }
+      expect(gems / rolls, inInclusiveRange(0.35, 0.65));
     });
 
     test('la vagoneta llega al pueblo, se descarga y vuelve', () {
@@ -713,25 +732,40 @@ void main() {
           SmithBlock.noGold);
     });
 
-    test('forjar: nivel de Herrería y rareza', () {
+    test('forjar: nodos de la rama Forja y rareza', () {
       final e = sessionEngine();
       final base = e.catalog.weapons.values.firstWhere((w) => w.level <= 5);
-      final ores = {'ingot_frost': 50, 'rare_rime': 10};
-      for (final (lv, r, ok) in [
+      final ores = {'ingot_frost': 50, 'rare_rime': 10, kSchematic: 1};
+      for (final (n, r, ok) in [
         (1, Rarity.comun, true),
         (1, Rarity.magico, false),
-        (t().i('lvMagico'), Rarity.magico, true),
-        (t().i('lvRaro') - 1, Rarity.raro, false),
-        (t().i('lvRaro'), Rarity.raro, true),
-        (t().i('lvEpico'), Rarity.epico, true),
-        (t().i('lvEpico'), Rarity.legendario, false),
+        (2, Rarity.magico, true),
+        (3, Rarity.raro, false),
+        (4, Rarity.raro, true),
+        (6, Rarity.epico, true),
+        (8, Rarity.legendario, false),
       ]) {
-        final p = smith(lv, ores: ores);
-        expect(SmithRules.level(p), lv);
+        final p = smith(30, ores: ores, forja: n);
+        expect(SmithCraftRules.forjaNodes(p), n);
         final why = SmithCraftRules.cannotForge(p, base, 'ingot_frost', r,
-            maxRarity: SmithCraftRules.maxRarity(lv));
-        expect(why == null, ok, reason: '$lv $r $why');
+            maxRarity: SmithCraftRules.forgeCap(p)!);
+        expect(why == null, ok, reason: '$n $r $why');
       }
+      // No FORJA node: the own bench is closed; Brann still forges.
+      final none = smith(30, ores: ores, forja: 0);
+      expect(SmithCraftRules.forgeCap(none), isNull);
+      expect(
+          SmithCraftRules.cannotForge(none, base, 'ingot_frost', Rarity.comun,
+              maxRarity: Rarity.comun),
+          SmithBlock.noForja);
+      expect(
+          SmithCraftRules.cannotForge(none, base, 'ingot_frost', Rarity.comun,
+              maxRarity: Rarity.comun, brann: true),
+          isNot(SmithBlock.noForja));
+      // Other branches don't count.
+      final other = none.copyWith(
+          life: none.life.copyWith(smithTree: ['smith_b1', 'smith_b2']));
+      expect(SmithCraftRules.forjaNodes(other), 0);
       // Crafted weapons stay below the character (loot keeps the top).
       final c = SmithCraftRules.cost(40, 'ingot_frost', Rarity.epico)!;
       expect(c.itemLevel, lessThan(40));
@@ -780,7 +814,7 @@ void main() {
         () {
       final e = sessionEngine();
       final base = e.catalog.weapons.values.firstWhere((w) => w.level <= 5);
-      final prof = smith(1, ores: {'ingot_copper': 10});
+      final prof = smith(1, ores: {'ingot_copper': 10}, forja: 1);
       var s = e.addPlayer(e.create(), 'p0', prof)!.state;
       const a = SmithAction(SmithOp.brann, 'ingot_copper',
           base: null, rarity: 1);
@@ -789,7 +823,7 @@ void main() {
       expect(e.apply(s, 'p0', withBase), isNull, reason: 'Brann no vive acá');
       s.town = s.town.withResident(const ResidentState('brann',
           invited: true, house: 1));
-      // Smith level 1 cannot forge Mágico alone, Brann can.
+      // One FORJA node cannot forge Mágico alone, Brann can.
       expect(
           e.apply(s, 'p0',
               SmithAction(SmithOp.forge, 'ingot_copper',

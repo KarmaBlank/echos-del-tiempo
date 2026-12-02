@@ -75,9 +75,16 @@ abstract final class RenownRules {
         score(t, c) * c.townWeight(TownWeight.renown);
   }
 
+  /// The town tier: the one its points give, but never above the tier
+  /// reached (town_mood.md § 4.1: it only grows with content residents).
   static TierProgress townTier(TownState t, [RenownConfig? cfg]) {
     final c = cfg ?? kRenown;
-    return ladder(c.townTiers, townPoints(t, c));
+    final p = ladder(c.townTiers, townPoints(t, c));
+    final cap = t.renown.tierReached;
+    if (cap == null || p.index <= cap || cap >= c.townTiers.length) return p;
+    final cur = cap < 0 ? null : c.townTiers[cap];
+    final next = cap + 1 < c.townTiers.length ? c.townTiers[cap + 1] : null;
+    return (index: cap, tier: cur, next: next, fraction: 1.0);
   }
 
   // ---------------- milestones (§ 1) ----------------

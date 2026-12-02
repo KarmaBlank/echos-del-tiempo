@@ -462,8 +462,10 @@ ver roles.md § 9.
   `mt`): borrarla y volver a construirla no da más relación. Si no le
   falta nada, no pide. Un pedido ya abierto en una partida vieja se
   puede cobrar una última vez.
-- Ignorado `resUnhappyDays` (4) días: "descontento", el beneficio baja un
-  nivel (nunca debajo de la base). Nunca se va.
+- **Ánimo (v0.49.63, town_mood.md):** reemplaza al "descontento". Un pedido
+  que nadie aceptó nunca baja nada; si el grupo lo acepta (ACEPTAR) y vence,
+  baja el ánimo. Triste varios días: el beneficio baja un nivel. Para que
+  el pueblo suba de nivel, el ánimo promedio tiene que estar en contento.
 - Subir la casa, en dos lugares con la misma acción y las mismas
   reglas: la ficha del habitante (CASA → SUBIR NIVEL) y EDITAR PUEBLO
   (clic en cualquier casa habitada: costo y SUBIR NIVEL). El botón

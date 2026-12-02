@@ -84,6 +84,7 @@ abstract final class ActionJson {
         LeaveReadyAction() => {'t': 'leave', 'ok': a.ready},
         TakeLostLootAction() => {'t': 'lost', 'id': a.lostId},
         UseStairsAction() => {'t': 'stairs', 'down': a.down},
+        SlashAction() => {'t': 'slash', 'x': a.fx, 'y': a.fy},
         InteractPoiAction() => {
             't': 'poi',
             'id': a.poiId,
@@ -419,6 +420,8 @@ abstract final class ActionJson {
         return TakeLostLootAction(j.integer('id'));
       case 'stairs':
         return UseStairsAction(down: j.boolean('down'));
+      case 'slash':
+        return SlashAction(j.dbl('x'), j.dbl('y'));
       case 'poi':
         return InteractPoiAction(j.integer('id'), toPoi: j.intOrNull('to'));
       case 'craft':
