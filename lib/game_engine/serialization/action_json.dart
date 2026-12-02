@@ -151,8 +151,6 @@ abstract final class ActionJson {
         ProposeAbyssAction() => {'t': 'abyss', 'n': a.boss},
         ProposeRiftAction() => {'t': 'rift', 'u': a.uid},
         EventNpcActAction() => {'t': 'wevAct', 'u': a.uid, 'i': a.index},
-        ScheduleTownEventAction() => {'t': 'tev', 'u': a.id},
-        ProposeTourneyAction() => {'t': 'tourney', 'u': a.id},
         // TUTORIAL v0.9 (combat_tutorial.md § 6).
         StartTutorialAction() => {
             't': 'tut',
@@ -324,6 +322,16 @@ abstract final class ActionJson {
             if (a.parts.isNotEmpty) 'p': a.parts,
           },
         // Protocolo 57 (v0.33.0): salir solo de la mazmorra.
+        ArenaEnterAction() => {'t': 'arIn', 'f': a.fight},
+        ArenaLeaveAction() => {'t': 'arOut'},
+        DuelSurrenderAction() => {'t': 'duGiveUp', 'f': a.fight},
+        TourneySignupAction() => {'t': 'toIn', 'i': a.id},
+        TourneyLeaveAction() => {'t': 'toOut', 'i': a.id},
+        TourneyStartAction() => {'t': 'toGo', 'i': a.id},
+        TourneyCancelAction() => {'t': 'toNo', 'i': a.id},
+        TourneyReadyAction() => {'t': 'toRdy', 'i': a.id, 'r': a.ready},
+        TourneyPrizeAckAction() => {'t': 'toAck', 'i': a.id},
+        TourneyTestAction() => {'t': 'toTest'},
         LeaveDungeonAction() => {
             't': 'leaveD',
             if (a.poiId != null) 'i': a.poiId,
@@ -495,10 +503,6 @@ abstract final class ActionJson {
       case 'wevAct':
         return EventNpcActAction(j.str('u'), j.integer('i'));
 
-      case 'tev':
-        return ScheduleTownEventAction(j.str('u'));
-      case 'tourney':
-        return ProposeTourneyAction(j.str('u'));
       case 'tut':
         return StartTutorialAction(
             companions: j['cmp'] != false, invite: j.intOrNull('inv'));
@@ -507,6 +511,26 @@ abstract final class ActionJson {
       case 'tutAns':
         return AnswerTutorialInviteAction(j.integer('inv'),
             join: j.boolean('yes'));
+      case 'arIn':
+        return ArenaEnterAction(j.str('f'));
+      case 'arOut':
+        return const ArenaLeaveAction();
+      case 'duGiveUp':
+        return DuelSurrenderAction(j.str('f'));
+      case 'toIn':
+        return TourneySignupAction(j.str('i'));
+      case 'toOut':
+        return TourneyLeaveAction(j.str('i'));
+      case 'toGo':
+        return TourneyStartAction(j.str('i'));
+      case 'toNo':
+        return TourneyCancelAction(j.str('i'));
+      case 'toRdy':
+        return TourneyReadyAction(j.str('i'), j.boolean('r'));
+      case 'toAck':
+        return TourneyPrizeAckAction(j.str('i'));
+      case 'toTest':
+        return const TourneyTestAction();
       case 'tutNo':
         return CancelTutorialInviteAction(j.integer('inv'));
       case 'tutOk':

@@ -405,7 +405,8 @@ abstract class ProtocolNetSession
           link.send(codec.encode(WelcomeMessage(pid, _roomCode ?? '',
               version: game.protocol, max: maxPlayers)));
           _emit(PeerJoinedEvent(pid, msg.profile,
-              tutorialVersion: msg.tutorialVersion));
+              tutorialVersion: msg.tutorialVersion,
+              duelKey: game == WireGame.mundo ? msg.duelKey : null));
           // Indicador de ping prendido: medir al nuevo enseguida.
           if (_latencyOut.hasListener) {
             link.send(codec.encode(PingMessage(_clock().inMicroseconds)));
@@ -506,7 +507,8 @@ abstract class ProtocolNetSession
             version: game.protocol,
             game: game.id,
             balance: balanceHash,
-            tutorialVersion: config.tutorialVersion)));
+            tutorialVersion: config.tutorialVersion,
+            duelKey: game == WireGame.mundo ? config.duelKey : null)));
     try {
       await welcome.future.timeout(welcomeTimeout,
           onTimeout: () => throw const NetException(

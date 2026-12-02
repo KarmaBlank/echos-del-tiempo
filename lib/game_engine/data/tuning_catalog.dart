@@ -39,6 +39,10 @@ abstract final class TuningId {
   static const lifeTree = 'lifeTree';
   static const dungeon = 'dungeon';
   static const bosses = 'bosses';
+
+  /// Duels: even power, limits and end (tournament.md § 5).
+  static const duel = 'duel';
+  static const tourney = 'tourney';
   static const smithing = 'smithing';
   static const regions = 'regions';
   static const ascension = 'ascension';
@@ -732,6 +736,69 @@ const Map<String, TuningDef> kTuningDefaults = {
     'ecoLegendBonus': 0.15,
     'bossMat': 1,
     'ecoMat': 3,
+  }),
+  // tournament.md § 4 and § 8: seconds to get ready when it is your
+  // fight and between fights, and the prizes in gold.
+  TuningId.tourney: TuningDef('Torneo', {
+    'callSec': 120,
+    'revealSec': 2,
+    'goldEntry': 100,
+    'goldWin': 100,
+    'goldChampion': 300,
+  }),
+  // tournament.md § 5: 1v1 duels.
+  TuningId.duel: TuningDef('Duelos', {
+    'duelLevel': 30,
+    // To sign up, with an ascension chosen (§ 3).
+    'minLevel': 30,
+    'statMin': 1.0,
+    'statMax': 1.0,
+    'dmgMult': 0.45,
+    'healMult': 0.3,
+    'breakMult': 0.5,
+    'maxControl': 1,
+    'maxTurns': 20,
+    'maxTimeouts': 3,
+    // Seconds: each turn (normal / room without limit), to come back in
+    // a whole fight, the introduction and the final pause (§ 4.1 and § 6).
+    'turnSec': 60,
+    'turnSecLong': 120,
+    'reconnectSec': 60,
+    'introSec': 4,
+    'endSec': 4,
+    // Damage that rises each round from `riseFrom` on (0 = off).
+    'riseFrom': 12,
+    'risePer': 0.3,
+    // The first hit of a duel (nobody has dealt damage yet) is weaker, so
+    // starting first is less of an edge (tournament.md § 5.2).
+    'firstHitMult': 0.75,
+    // NPC builds follow the players' average power (tournament.md
+    // § 5.3.1): each NPC sits this many steps below or above it.
+    'npcSpread': 0.15,
+    // Evens out the classes (tournament.md § 5.2.1), only in duels. How
+    // much of each class reference speed becomes `speedBase` (0 to 1).
+    'speedMix': 0.0,
+    'speedBase': 10.0,
+    'hp.guerrero': 1.05,
+    'hp.maga': 1.5,
+    'hp.tirador': 0.85,
+    'hp.paladin': 0.8,
+    'power.guerrero': 1.05,
+    'power.maga': 1.25,
+    'power.tirador': 1.0,
+    'power.paladin': 1.0,
+    // Passive and ascension nodes that count, in the order they were
+    // taken (0 = all).
+    'maxPassives': 15,
+    'maxAscension': 0,
+    // Stats whose class reference is 0.
+    'cap.ult': 0.15,
+    'cap.heal': 0.15,
+    'cap.status': 1,
+    'cap.lifeSteal': 0.05,
+    'cap.regen': 0.02,
+    'cap.statusResist': 1,
+    'cap.healReceived': 0.1,
   }),
   // mining_smithing.md (v0.44.0): minas, vetas, fundir y forjar armas.
   TuningId.smithing: TuningDef('Minería y herrería', {

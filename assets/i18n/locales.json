@@ -10,6 +10,7 @@
     "ui.settings",
     "ui.world",
     "ui.town",
+    "ui.coliseum",
     "ui.combat",
     "ui.build",
     "ui.run",

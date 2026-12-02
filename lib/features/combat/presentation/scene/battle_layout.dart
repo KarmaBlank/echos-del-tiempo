@@ -312,9 +312,12 @@ class BattleLayout {
     for (final c in state.summons) {
       final owner = pos[c.summonOwner];
       if (owner == null) continue;
+      // In a duel, the rival's go the other way.
+      final dir =
+          state.enemies.any((e) => e.id == c.summonOwner) ? -side : side;
       final j = byOwner[c.summonOwner!] = (byOwner[c.summonOwner!] ?? -1) + 1;
       final p = Offset(
-          (owner.dx - side * (20 + (j ~/ 2) * 16 + (j.isOdd ? 8 : 0)))
+          (owner.dx - dir * (20 + (j ~/ 2) * 16 + (j.isOdd ? 8 : 0)))
               .roundToDouble(),
           (owner.dy + (j.isOdd ? 10 : -6)).roundToDouble());
       pos[c.id] = p;
@@ -380,7 +383,9 @@ class BattleLayout {
         foes.sublist(i, math.min(foes.length, i + stageColMax)),
       for (final b in bosses) [b],
     ];
-    Size sizeOf(Combatant e) => enemySize?.call(e) ?? _defaultSize(e);
+    Size sizeOf(Combatant e) => e.isPlayer
+        ? const Size(20, 18)
+        : enemySize?.call(e) ?? _defaultSize(e);
     var inner = cx - gap;
     for (final col in cols) {
       final sizes = [for (final e in col) sizeOf(e)];

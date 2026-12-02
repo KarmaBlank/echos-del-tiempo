@@ -1,3 +1,5 @@
+import '../../../game_engine/models/duel.dart';
+import '../../combat/domain/duel_view.dart';
 import '../../../game_engine/models/battle_state.dart';
 import '../../../game_engine/models/atlas.dart';
 import '../../../game_engine/models/bestiary.dart';
@@ -365,7 +367,12 @@ class SessionView {
   /// with 2+ human players (never timeline or solo, where companions don't count).
   bool canQueue(String? id) {
     final b = session.battle;
-    if (id == null || b == null || session.tutorial != null) return false;
+    if (id == null ||
+        b == null ||
+        b.duel != null ||
+        session.tutorial != null) {
+      return false;
+    }
     final st = b.state;
     if (b.endTimer != null || st.ended || b.queued(id)) return false;
     if (!st.grouped) return false;
@@ -429,6 +436,7 @@ class SessionView {
   /// [groupActor] como el de turno (solo vista; el host no cambia).
   BattleState? get shownBattle {
     final st = session.battle?.state;
+    if (st != null && duel != null) return duelSideView(st, duel!, localId);
     final g = groupActor;
     if (st == null || g == null) return st;
     final cur = st.current;
@@ -436,8 +444,20 @@ class SessionView {
     return st.copy()..currentId = g;
   }
 
+  /// The duel being played here (docs/specs/tournament.md § 6).
+  DuelMatch? get duel => session.battle?.duel;
+
+  /// The fighter the local player controls; `null` when watching.
+  String? get duelFighter => duel?.fighterOf(localId);
+
   bool get myTurn {
     final b = session.battle;
+    if (b != null && duel != null) {
+      return b.waitingForPlayer &&
+          !duel!.paused &&
+          duelFighter != null &&
+          b.state.currentId == duelFighter;
+    }
     final cur = turnActor;
     return b != null &&
         (b.waitingForPlayer && !b.queued(cur ?? '') || canQueue(cur)) &&

@@ -3,6 +3,7 @@ import '../../../game_engine/models/achievement.dart';
 import '../../../game_engine/models/atlas.dart';
 import '../../../game_engine/models/bestiary.dart';
 import '../../../game_engine/models/build_plan.dart';
+import '../../../game_engine/models/duel_key.dart';
 import '../../../game_engine/models/item.dart';
 import '../../../game_engine/models/player_profile.dart';
 import '../../../game_engine/rules/achievement_rules.dart';
@@ -20,6 +21,7 @@ class CharacterSlot {
     this.created,
     this.lastPlayed,
     this.plan,
+    this.duelKey,
   });
 
   final String id;
@@ -29,6 +31,10 @@ class CharacterSlot {
   /// Plan de build (docs/specs/build_planner.md § 1; JSON `plan`,
   /// opcional). Local: no viaja por la red.
   final BuildPlan? plan;
+
+  /// Coliseum identity (JSON `dk`, docs/specs/tournament.md § 3); `null`
+  /// until it is needed.
+  final String? duelKey;
 
   /// `null` = nunca jugó.
   final DateTime? lastPlayed;
@@ -40,13 +46,15 @@ class CharacterSlot {
   CharacterSlot copyWith(
           {PlayerProfile? profile,
           DateTime? lastPlayed,
-          BuildPlan? Function()? plan}) =>
+          BuildPlan? Function()? plan,
+          String? Function()? duelKey}) =>
       CharacterSlot(
         id: id,
         profile: profile ?? this.profile,
         created: created,
         lastPlayed: lastPlayed ?? this.lastPlayed,
         plan: plan != null ? plan() : this.plan,
+        duelKey: duelKey != null ? duelKey() : this.duelKey,
       );
 
   Map<String, Object?> toJson() => {
@@ -55,6 +63,7 @@ class CharacterSlot {
         if (lastPlayed != null) 'last': lastPlayed!.toIso8601String(),
         'p': profile.toJson(),
         if (plan case final pl? when !pl.isEmpty) 'plan': pl.toJson(),
+        if (duelKey != null) 'dk': duelKey,
       };
 
   static CharacterSlot? fromJson(Object? raw) {
@@ -67,6 +76,7 @@ class CharacterSlot {
       created: _date(raw['new']),
       lastPlayed: _date(raw['last']),
       plan: BuildPlan.fromJson(raw['plan']),
+      duelKey: DuelKey.parse(raw['dk']),
     );
   }
 
@@ -321,6 +331,15 @@ class Account {
           c.id == id ? c.copyWith(plan: () => plan) : c,
       ]);
 
+  /// Gives [id] its Coliseum [key], only if it has none.
+  Account withDuelKey(String id, String key) =>
+      byId(id) == null || byId(id)!.duelKey != null
+          ? this
+          : _copy(characters: [
+              for (final c in characters)
+                c.id == id ? c.copyWith(duelKey: () => key) : c,
+            ]);
+
   Account withStash(Stash stash) => _copy(stash: stash);
 
   Account withAtlas(AtlasProgress atlas) => _copy(atlas: atlas);
@@ -359,14 +378,19 @@ class Account {
   /// lee debe validar que [json] sea un objeto.
   factory Account.fromJson(Map<String, Object?> json) {
     final chars = <CharacterSlot>[];
-    final ids = <String>{};
+    final ids = <String>{}, keys = <String>{};
     final raw = json['chars'];
     if (raw is List) {
       // Sin recortar a [maxCharacters]: un archivo editado a mano con más
       // no pierde personajes (solo no deja crear otro).
       for (final r in raw) {
         final c = CharacterSlot.fromJson(r);
-        if (c != null && ids.add(c.id)) chars.add(c);
+        if (c == null || !ids.add(c.id)) continue;
+        // A copied character gets its own key.
+        final key = c.duelKey;
+        chars.add(key == null || keys.add(key)
+            ? c
+            : c.copyWith(duelKey: () => null));
       }
     }
     final seq = json['seq'];

@@ -5,6 +5,7 @@ import '../../../game_engine/models/atlas.dart';
 import '../../../game_engine/models/atlas_store.dart';
 import '../../../game_engine/models/bestiary.dart';
 import '../../../game_engine/models/build_wants.dart';
+import '../../../game_engine/models/duel_key.dart';
 import '../../../game_engine/models/party_store.dart';
 import '../../../game_engine/models/player_profile.dart';
 import '../../../game_engine/models/profile_store.dart';
@@ -72,6 +73,9 @@ class AccountRepository {
 
   /// Hay cambios en memoria que todavía no llegaron a disco.
   bool get dirty => !readOnly && !identical(_written, _account);
+
+  /// The Coliseum key of [id] that is already on disk.
+  String? savedDuelKey(String id) => _written?.byId(id)?.duelKey;
 
   /// La cuenta ya cargada, o `null` antes de [load].
   Account? get current => _account;
@@ -324,6 +328,30 @@ class AccountTutorialStore implements TutorialStore {
   @override
   Future<void> save(int version) async {
     await repository.update((a) => a.withTutorial(version));
+  }
+}
+
+/// `DuelKeyStore` of the selected character (docs/specs/tournament.md
+/// § 3): the key is on disk before anyone uses it.
+class AccountDuelKeyStore implements DuelKeyStore {
+  AccountDuelKeyStore(this.repository);
+
+  final AccountRepository repository;
+
+  @override
+  Future<String?> load() async {
+    final id = (await repository.load()).selectedId;
+    if (id == null || repository.readOnly) return null;
+    final saved = repository.savedDuelKey(id);
+    if (saved != null) return saved;
+    final fresh = DuelKey.create();
+    try {
+      await repository.update((a) => a.withDuelKey(id, fresh));
+      await repository.flush();
+    } on Object {
+      return null;
+    }
+    return repository.savedDuelKey(id);
   }
 }
 

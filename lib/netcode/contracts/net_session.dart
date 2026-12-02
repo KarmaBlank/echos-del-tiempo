@@ -13,7 +13,8 @@ class SessionConfig {
   const SessionConfig(
       {required this.profile,
       this.roomCode,
-      this.tutorialVersion = kTutorialVersion});
+      this.tutorialVersion = kTutorialVersion,
+      this.duelKey});
 
   /// El perfil del jugador local: viaja en el `hello` (cliente). El host
   /// lo usa él mismo para entrar a su sala.
@@ -26,6 +27,10 @@ class SessionConfig {
   /// `hello` para que el sello del host sepa quién falta. Por defecto,
   /// vigente (quien no la sabe no bloquea el sello).
   final int tutorialVersion;
+
+  /// Coliseum key of the character (docs/specs/tournament.md § 3): only
+  /// the host gets it.
+  final String? duelKey;
 }
 
 /// Error de conexión con un mensaje listo para mostrarle al jugador

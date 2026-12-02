@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../game_engine/data/game_catalog.dart';
 import '../../game_engine/models/game_session.dart';
+import '../../game_engine/models/duel_key.dart';
 import '../../game_engine/models/player_profile.dart';
 import '../../game_engine/models/session_action.dart';
 import '../../game_engine/models/session_event.dart';
@@ -172,7 +173,8 @@ import '../../game_engine/serialization/session_json.dart';
 /// 72: weather and seasons (weather_seasons.md): sky seed `sd`, baits,
 /// crop log `cl`, bait actions.
 /// 73: renown and town tier (renown_town_growth.md): `rn` in the town,
-/// `tourney` session state, `tev`/`tourney` actions.
+/// `tourney` session state, `tev`/`tourney` actions (replaced by the
+/// Coliseum, tournament.md § 10).
 /// 74: cooking and meals (farming.md § 17): `ml`/`mlg`/`mb` in the farm
 /// profile, `meal` in the battle build, FarmShopOp.cook/eat.
 /// 75: event NPCs (world_events.md § 3.6): `dn` in `wev` and the
@@ -310,7 +312,9 @@ import '../../game_engine/serialization/session_json.dart';
 /// `LootPickedEvent` carry `q` (host flag: log line only, no loot-filter
 /// toast) for everything obtained in the town and everything farming
 /// yields; harvests go straight into the bags instead of the floor.
-const kProtocolVersion = 122;
+/// 123: the Coliseum (tournament.md): duel keys (`dk`), duels, the
+/// bracket in the town and its actions.
+const kProtocolVersion = 123;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en
 /// el snapshot, acciones `runStart` / `runVote` / `runReward` /
@@ -361,7 +365,8 @@ class HelloMessage extends WireMessage {
       {this.version = kProtocolVersion,
       this.balance,
       this.tutorialVersion = kTutorialVersion,
-      this.game = 'mundo'});
+      this.game = 'mundo',
+      this.duelKey});
   final PlayerProfile profile;
   final int version;
 
@@ -377,6 +382,9 @@ class HelloMessage extends WireMessage {
 
   /// `tv`: la `tutV` de la cuenta (docs/specs/combat_tutorial.md § 2).
   final int tutorialVersion;
+
+  /// `dk`: Coliseum key (docs/specs/tournament.md § 3).
+  final String? duelKey;
 }
 
 /// host → cliente: `{"t":"welcome","v":1,"id":"p1","code":"ABCDE"}`.
@@ -487,6 +495,7 @@ class WireCodec {
             if (m.balance != null) 'b': m.balance,
             'tv': m.tutorialVersion,
             if (m.game != null) 'g': m.game,
+            if (m.duelKey != null) 'dk': m.duelKey,
           },
         WelcomeMessage() => {
             't': 'welcome',
@@ -566,7 +575,8 @@ class WireCodec {
               version: j.integer('v'),
               balance: j.strOrNull('b'),
               tutorialVersion: j.intOrNull('tv') ?? 0,
-              game: j.strOrNull('g'));
+              game: j.strOrNull('g'),
+              duelKey: DuelKey.parse(j['dk']));
         case 'welcome':
           return WelcomeMessage(j.str('id'), j.str('code'),
               version: j.integer('v'), max: j.intOrNull('mx'));

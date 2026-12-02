@@ -295,9 +295,16 @@ class BattleScenePainter extends CustomPainter {
     }
     for (final e in b.enemies) {
       final alpha = e.alive ? 1.0 : scene.deathAlpha(e.id);
-      if (alpha == null) continue;
+      if (alpha == null && !e.isPlayer) continue;
       final pos = f.layout.of(e.id);
-      ents.add((pos.dy, ents.length, () => _enemy(c, f, e, pos, alpha)));
+      // A duel rival (docs/specs/tournament.md § 6.1).
+      ents.add((
+        pos.dy,
+        ents.length,
+        e.isPlayer
+            ? () => _hero(c, f, e, pos, rival: true)
+            : () => _enemy(c, f, e, pos, alpha!)
+      ));
     }
     ents.sort((a, b) {
       final r = a.$1.compareTo(b.$1);
@@ -329,9 +336,10 @@ class BattleScenePainter extends CustomPainter {
 
   // ---------------- héroes (`drawHero` en batalla) ----------------
 
-  void _hero(Canvas c, SceneFrame f, Combatant p, Offset pos) {
+  void _hero(Canvas c, SceneFrame f, Combatant p, Offset pos,
+      {bool rival = false}) {
     final x = pos.dx.roundToDouble(), y = pos.dy.roundToDouble();
-    final dir = -f.layout.side;
+    final dir = rival ? f.layout.side : -f.layout.side;
     final dead = !p.alive;
     final img = f.sprites?.heroFor(p.classId, p.ascensionId);
 
@@ -892,8 +900,9 @@ class BattleScenePainter extends CustomPainter {
   /// Vida de la etiqueta de un enemigo; con la letra de repetidos
   /// delante ("B 30/40"; battle_presentation.md § "Identificador de
   /// repetidos").
-  static String hpLine(Combatant e) =>
-      e.tag == null ? '${e.hp}/${e.maxHp}' : '${e.tag} ${e.hp}/${e.maxHp}';
+  static String hpLine(Combatant e) => e.isPlayer
+      ? '${e.name} ${e.hp}/${e.maxHp}'
+      : e.tag == null ? '${e.hp}/${e.maxHp}' : '${e.tag} ${e.hp}/${e.maxHp}';
 
   /// Texto del chip de un enemigo quebrado.
   String get vulnerableText => scene.text.t('ui.combat.scene.vulnerable');
@@ -1975,14 +1984,19 @@ class BattleScenePainter extends CustomPainter {
     final block = b.porRonda && b.groupPhase
         ? {for (final p in b.pendingGroup) p.id}
         : const <String>{};
+    final rivals = {
+      if (b.isDuel)
+        for (final e in b.enemies) e.id
+    };
     for (var i = 0; i < slots.length; i++) {
       final a = b.byId(slots[i].id)!;
+      final ours = a.isPlayer && !rivals.contains(a.id);
       final big = i == 0 || block.contains(a.id);
       final r = slots[i].rect;
       final sz = r.width, x = r.left, y = r.top;
       _pen.rect(
           c,
-          a.isPlayer ? const Color(0xFF1D2A5A) : const Color(0xFF4A1820),
+          ours ? const Color(0xFF1D2A5A) : const Color(0xFF4A1820),
           x,
           y,
           sz,
@@ -1991,7 +2005,7 @@ class BattleScenePainter extends CustomPainter {
         ..strokeWidth = big ? 2 : 1
         ..color = big || a.elite || a.boss
             ? const Color(0xFFFFD166)
-            : a.isPlayer
+            : ours
                 ? (a.id == f.localId
                     ? const Color(0xAAFFD166)
                     : const Color(0xFF5B74C9))

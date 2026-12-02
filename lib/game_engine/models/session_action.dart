@@ -47,6 +47,65 @@ class TravelAction extends SessionAction {
   const TravelAction(this.place, {this.ecoZone, this.stone});
 }
 
+class ArenaEnterAction extends SessionAction {
+  /// Go to the arena where [fight] is being played
+  /// (docs/specs/tournament.md § 6.1): to watch, or back to one's fighter.
+  final String fight;
+  const ArenaEnterAction(this.fight);
+}
+
+/// A spectator goes back to town.
+class ArenaLeaveAction extends SessionAction {
+  const ArenaLeaveAction();
+}
+
+/// Give up [fight].
+class DuelSurrenderAction extends SessionAction {
+  final String fight;
+  const DuelSurrenderAction(this.fight);
+}
+
+/// Something about the tournament [id] (docs/specs/tournament.md § 10).
+/// Late messages of another one do nothing.
+sealed class TourneyAction extends SessionAction {
+  final String id;
+  const TourneyAction(this.id);
+}
+
+class TourneySignupAction extends TourneyAction {
+  const TourneySignupAction(super.id);
+}
+
+/// Before it starts, out of the list; later, gives it up.
+class TourneyLeaveAction extends TourneyAction {
+  const TourneyLeaveAction(super.id);
+}
+
+class TourneyStartAction extends TourneyAction {
+  const TourneyStartAction(super.id);
+}
+
+/// Only the owner of the world.
+class TourneyCancelAction extends TourneyAction {
+  const TourneyCancelAction(super.id);
+}
+
+/// Ready for the next fight, or not anymore.
+class TourneyReadyAction extends TourneyAction {
+  final bool ready;
+  const TourneyReadyAction(super.id, this.ready);
+}
+
+/// The prize of [id] is already saved.
+class TourneyPrizeAckAction extends TourneyAction {
+  const TourneyPrizeAckAction(super.id);
+}
+
+/// Opens a test tournament (only the owner of the world, § 4.2).
+class TourneyTestAction extends TourneyAction {
+  const TourneyTestAction() : super('');
+}
+
 /// `leaveD` (protocolo 57, free_movement.md § 2.4): salir solo de la
 /// mazmorra, caminando a la entrada del piso 1 o desde una piedra de paso
 /// activada ([poiId]). Los demás siguen adentro.
@@ -654,20 +713,6 @@ class EventNpcActAction extends SessionAction {
   final String uid;
   final int index;
   const EventNpcActAction(this.uid, this.index);
-}
-
-/// `tev` (protocol 71, renown_town_growth.md § 6.1): accept the town
-/// event [id] a resident proposed (it is scheduled a few days ahead).
-class ScheduleTownEventAction extends SessionAction {
-  final String id;
-  const ScheduleTownEventAction(this.id);
-}
-
-/// `tourney` (protocol 71, renown_town_growth.md § 6.2): sign up for the
-/// town tournament [id] on its day.
-class ProposeTourneyAction extends SessionAction {
-  final String id;
-  const ProposeTourneyAction(this.id);
 }
 
 /// Solo desarrollo (`FeatureFlags.devTools`): [kind] `frag` da 5 de cada

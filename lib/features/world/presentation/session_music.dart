@@ -303,8 +303,13 @@ class SessionMusic {
     final outcome = b != null && b.outcomeShown ? b.state.outcome : null;
     if (b != null && outcome != null && b.id != _jingledBattle) {
       _jingledBattle = b.id;
-      _lastOutcome = outcome.victory;
-      music.playJingle(outcome.victory ? Music.victory : Music.defeat);
+      // In a duel, a spectator always hears the victory.
+      final won = b.duel == null
+          ? outcome.victory
+          : view.duelFighter == null ||
+              b.state.duel?.winner == view.duelFighter;
+      _lastOutcome = won;
+      music.playJingle(won ? Music.victory : Music.defeat);
     }
     final r = s.result;
     if (r != null && r.id != _resultId) {

@@ -5,6 +5,7 @@ import 'battle_command.dart';
 import 'battle_state.dart';
 import 'build_wants.dart';
 import 'combat_mode.dart';
+import 'duel.dart';
 import 'eco.dart';
 import 'exploration.dart';
 import 'fish_line.dart';
@@ -565,6 +566,7 @@ class SessionBattle {
     this.endTimer,
     this.endHold = 0,
     this.level = 0,
+    this.duel,
     List<QueuedBattleCommand>? queue,
     Set<String>? queueReady,
   })  : queue = queue ?? [],
@@ -581,6 +583,9 @@ class SessionBattle {
 
   /// [playerId] has a command waiting in [queue].
   bool queued(String playerId) => queue.any((q) => q.playerId == playerId);
+
+  /// Only in the arena (docs/specs/tournament.md § 6).
+  final DuelMatch? duel;
 
   /// Nivel de los enemigos (worldgen.md § 6.3); 0 = sin escalar.
   final int level;
@@ -629,6 +634,7 @@ class SessionBattle {
         endTimer: endTimer,
         endHold: endHold,
         level: level,
+        duel: duel?.copy(),
         queue: [...queue],
         queueReady: {...queueReady},
       );
@@ -760,7 +766,6 @@ class GameSession {
     this.abyss,
     this.abyssOwner,
     this.rift,
-    this.tourney,
     this.tutorial,
     this.tutorialRuns = 0,
     this.run,
@@ -864,10 +869,6 @@ class GameSession {
   /// (world_events.md § 3.3).
   String? rift;
 
-  /// The town tournament (town event id) being voted, prepared or
-  /// fought (renown_town_growth.md § 6.2).
-  String? tourney;
-
   /// El guion del TUTORIAL en curso (docs/specs/combat_tutorial.md § 4.1):
   /// viaja en el snapshot. `null` = no se está jugando.
   TutorialState? tutorial;
@@ -937,7 +938,7 @@ class GameSession {
           coop: players.values.where((p) => !p.isCompanion).length > 1);
 
   /// Segundos del turno de un jugador; `null` = sin límite.
-  double? get turnLimit => turnTimer.seconds;
+  double? get turnLimit => battle?.duel?.turnSec ?? turnTimer.seconds;
 
   /// Se vota, prepara o juega un Eco.
   bool get inEco => eco != null;
@@ -1016,7 +1017,6 @@ class GameSession {
         abyss: abyss,
         abyssOwner: abyssOwner,
         rift: rift,
-        tourney: tourney,
         tutorial: tutorial?.copy(),
         tutorialRuns: tutorialRuns,
         run: run?.copy(),

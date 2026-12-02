@@ -69,6 +69,7 @@ class PlayerProfile {
     List<String> tracked = const [],
     Map<String, String> npcSeen = const {},
     HomeLayout home = kDefaultHomeLayout,
+    Map<String, bool> tourneyPrizes = const {},
   }) {
     final list = items ?? _legacyItems(inventory, upgrades, fused);
     return PlayerProfile._(
@@ -114,6 +115,7 @@ class PlayerProfile {
       life: life ?? LifeSkills.initial,
       tracked: List.unmodifiable(tracked),
       npcSeen: Map.unmodifiable(npcSeen),
+      tourneyPrizes: Map.unmodifiable(tourneyPrizes),
       home: home,
     );
   }
@@ -122,6 +124,7 @@ class PlayerProfile {
     required this.life,
     this.tracked = const [],
     this.npcSeen = const {},
+    this.tourneyPrizes = const {},
     this.home = kDefaultHomeLayout,
     this.ultNew = const {},
     this.ultOrder = const [],
@@ -175,6 +178,13 @@ class PlayerProfile {
 
   /// The inside of this player's house (player_house.md § 8, JSON `hl`).
   final HomeLayout home;
+
+  /// Prizes already received (docs/specs/tournament.md § 8): tournament
+  /// id → champion. Never removed, so a prize is paid only once.
+  final Map<String, bool> tourneyPrizes;
+
+  /// Won a tournament: has the title and the trophy.
+  bool get champion => tourneyPrizes.values.any((c) => c);
 
   /// `uid` de armas y Ecos recién levantados, todavía sin mirar (marca
   /// NUEVO del inventario; JSON `nw`, perfil v4; loot.md § 17.4). Se
@@ -450,6 +460,7 @@ class PlayerProfile {
     LifeSkills? life,
     List<String>? tracked,
     Map<String, String>? npcSeen,
+    Map<String, bool>? tourneyPrizes,
     HomeLayout? home,
   }) {
     var list = items ?? this.items;
@@ -512,6 +523,9 @@ class PlayerProfile {
       tracked: tracked == null ? this.tracked : List.unmodifiable(tracked),
       npcSeen: npcSeen == null ? this.npcSeen : Map.unmodifiable(npcSeen),
       home: home ?? this.home,
+      tourneyPrizes: tourneyPrizes == null
+          ? this.tourneyPrizes
+          : Map.unmodifiable(tourneyPrizes),
     );
   }
 
@@ -668,6 +682,7 @@ class PlayerProfile {
         if (npcSeen.isNotEmpty) 'seen': npcSeen,
         // Protocol 105: the house interior (player_house.md § 8).
         if (home != kDefaultHomeLayout) 'hl': home.toJson(),
+        if (tourneyPrizes.isNotEmpty) 'tpz': tourneyPrizes,
       };
 
   /// Lectura tolerante: lo que falta o tiene otro tipo toma su valor por
@@ -807,6 +822,12 @@ class PlayerProfile {
       life: LifeSkills.fromJson(json['life']),
       tracked: _strings(json['trk']),
       home: HomeLayout.fromJson(json['hl']) ?? kDefaultHomeLayout,
+      tourneyPrizes: {
+        if (json['tpz'] case final Map m)
+          for (final e in m.entries)
+            if (e.key is String && e.value is bool)
+              e.key as String: e.value as bool,
+      },
       npcSeen: {
         if (json['seen'] case final Map m)
           for (final e in m.entries)

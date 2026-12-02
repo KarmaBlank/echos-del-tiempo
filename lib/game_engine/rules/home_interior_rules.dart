@@ -262,10 +262,15 @@ abstract final class HomeInteriorRules {
   static int level(TownState s) => RenownRules.townTier(s).index + 1;
 
   /// Town level [id] (furniture or surface) asks for.
-  static int levelOf(String id) => math.max(1, t.i('home_${id}_lvl'));
+  static int levelOf(String id) => furniture(id)?.champion ?? false
+      ? 1
+      : math.max(1, t.i('home_${id}_lvl'));
 
   /// What [id] costs: gold and, for a wall or floor, craft material.
   static HelperCost costOf(String id) {
+    if (furniture(id)?.champion ?? false) {
+      return (gold: 0, mats: const {}, level: 1);
+    }
     final s = homeSurface(id);
     final n = s == null || s.mat.isEmpty ? 0 : t.i('home_${id}_mat');
     return (
@@ -280,6 +285,11 @@ abstract final class HomeInteriorRules {
 
   /// Why [p] cannot buy [id] in town [s] now (`null` = can).
   static String? cannotBuy(PlayerProfile p, TownState s, String id) {
+    if (furniture(id)?.champion ?? false) {
+      if (!p.champion) return 'Es para campeones del Coliseo';
+      if (p.home.pieces.any((x) => x.id == id)) return 'Ya está puesto';
+      return null;
+    }
     final lv = levelOf(id);
     if (level(s) < lv) {
       return 'Necesita el pueblo en nivel $lv (ahora: ${level(s)})';

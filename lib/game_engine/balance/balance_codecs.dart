@@ -116,6 +116,10 @@ enum BalanceKind {
   /// § v0.50).
   bosses('bosses', 'Jefes de zona', 'Ajustes de los jefes de zona'),
 
+  /// Duels: even power, limits and end (tournament.md § 5).
+  duel('duel', 'Duelos', 'Ajustes de los duelos'),
+  tourney('tourney', 'Torneo', 'Ajustes del torneo'),
+
   /// Points, branch stats and Trades conditions of the ascension tree
   /// (ascension.md § 3).
   ascension('ascension', 'Ascensión: árbol', 'Ajustes del árbol de ascensión');
@@ -1906,6 +1910,61 @@ const _fishLabels = {
 final bossesCodec =
     _tuningCodec(BalanceKind.bosses, _autoFields('bosses', _bossesLabels));
 
+final duelCodec =
+    _tuningCodec(BalanceKind.duel, _autoFields('duel', _duelLabels));
+
+final tourneyCodec =
+    _tuningCodec(BalanceKind.tourney, _autoFields('tourney', _tourneyLabels));
+
+const _tourneyLabels = {
+  'callSec': 'Segundos para ir a la pelea',
+  'revealSec': 'Segundos entre peleas de la llave',
+  'goldEntry': 'Oro por pelear al menos una vez',
+  'goldWin': 'Oro por cada victoria jugada',
+  'goldChampion': 'Oro extra del campeón',
+};
+
+const _duelLabels = {
+  'duelLevel': 'Nivel de los dos luchadores',
+  'minLevel': 'Nivel mínimo para inscribirse (y con ascensión)',
+  'statMin': 'Atributos: mínimo (× la referencia)',
+  'statMax': 'Atributos: máximo (× la referencia)',
+  'dmgMult': '× daño',
+  'healMult': '× curación',
+  'breakMult': '× quiebre',
+  'maxControl': 'Turnos seguidos sin poder jugar',
+  'maxTurns': 'Límite de turnos de cada uno',
+  'maxTimeouts': 'Turnos seguidos sin jugar para perder',
+  'turnSec': 'Segundos por turno',
+  'turnSecLong': 'Segundos por turno (sala sin límite)',
+  'reconnectSec': 'Segundos para volver, en toda la pelea',
+  'introSec': 'Segundos de SIGUIENTE PELEA',
+  'endSec': 'Segundos de pausa final',
+  'riseFrom': 'Daño creciente: desde qué ronda (0 = apagado)',
+  'risePer': 'Daño creciente: cuánto suma cada ronda',
+  'firstHitMult': 'Primer golpe del duelo: multiplicador',
+  'npcSpread': 'NPC del Coliseo: paso de poder sobre/bajo el promedio',
+  'speedMix': 'Velocidad: cuánto se igualan las clases (0 a 1)',
+  'speedBase': 'Velocidad común',
+  'hp.guerrero': '× vida: Guerrero',
+  'hp.maga': '× vida: Maga',
+  'hp.tirador': '× vida: Tirador',
+  'hp.paladin': '× vida: Paladín',
+  'power.guerrero': '× ATQ y MAG: Guerrero',
+  'power.maga': '× ATQ y MAG: Maga',
+  'power.tirador': '× ATQ y MAG: Tirador',
+  'power.paladin': '× ATQ y MAG: Paladín',
+  'maxPassives': 'Pasivas que cuentan (0 = todas)',
+  'maxAscension': 'Nodos de ascensión que cuentan (0 = todos)',
+  'cap.ult': 'Tope: carga de definitiva',
+  'cap.heal': 'Tope: curación',
+  'cap.status': 'Tope: acumulaciones extra de estados',
+  'cap.lifeSteal': 'Tope: robo de vida',
+  'cap.regen': 'Tope: regeneración por turno',
+  'cap.statusResist': 'Tope: resistencia a estados',
+  'cap.healReceived': 'Tope: curación recibida',
+};
+
 const _bossesLabels = {
   'p2Gate': 'Fase 2: umbral de vida',
   'p3Gate': 'Fase 3: umbral de vida',
@@ -2285,6 +2344,8 @@ EntityCodec codecOf(BalanceKind k) => switch (k) {
       BalanceKind.smithing => smithingCodec,
       BalanceKind.regions => regionsCodec,
       BalanceKind.bosses => bossesCodec,
+      BalanceKind.duel => duelCodec,
+      BalanceKind.tourney => tourneyCodec,
       BalanceKind.ascension => ascensionCodec,
     };
 
@@ -2309,5 +2370,7 @@ const kTuningKinds = [
   BalanceKind.smithing,
   BalanceKind.regions,
   BalanceKind.bosses,
+  BalanceKind.duel,
+  BalanceKind.tourney,
   BalanceKind.ascension,
 ];

@@ -6,7 +6,6 @@ import 'package:echos_del_tiempo/features/world/presentation/panels/biome_npc_pa
 import 'package:echos_del_tiempo/features/world/domain/quest_text.dart';
 import 'package:echos_del_tiempo/game_engine/data/biomes_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/cooking_catalog.dart';
-import 'package:echos_del_tiempo/game_engine/data/enemies_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/farming_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/fishing_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/npc_talk_catalog.dart';
@@ -200,13 +199,6 @@ void main() {
     for (final e in kRenown.events) {
       if (biomeNpc(e.proposer) == null) bad.add('${e.id}: bad proposer');
       if (e.delay < 1) bad.add('${e.id}: delay < 1');
-      if (e.prize <= 0) bad.add('${e.id}: no prize');
-      for (final r in e.rounds) {
-        if (r.isEmpty) bad.add('${e.id}: empty round');
-        for (final en in r) {
-          if (!kEnemies.containsKey(en)) bad.add('${e.id}: enemy $en');
-        }
-      }
       for (final (k, t) in e.texts) {
         if (t.missing(_locales).isNotEmpty) {
           bad.add('${e.id}.$k: missing ${t.missing(_locales)}');
