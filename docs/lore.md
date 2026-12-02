@@ -40,3 +40,34 @@ allá de esto se propone y espera el OK del dueño.
 
 - Los nombres de mecánicas, enemigos y textos van con este tema: tiempo,
   ecos, magia tecnológica antigua.
+
+## Qué es un eco (aprobado 02/12/2026)
+
+- Un **eco** es un momento de otro tiempo que resuena en el presente.
+  Algunos se ven como visiones o pistas. **Pueden engañar:** dan pistas,
+  no muestran exactamente lo que va a pasar.
+- Las piedras del endgame son **ecos atrapados**: un momento encerrado en
+  una piedra. El portal te lleva a vivir ese momento; por eso adentro hay
+  zonas y jefes de otra época, con modificadores raros.
+- "Eco" se usa para las dos cosas.
+
+## El punto de quiebre (aprobado 01–02/12/2026)
+
+- En el futuro hay un **punto de quiebre** que siempre llega, y desde ahí
+  vienen los ecos. Es el único eco que no engaña.
+- Las decisiones solo cambian **el camino**: con quién se llega, cómo
+  queda el pueblo y cómo se llegó.
+- El punto de quiebre es cuando sale el **Rey Demonio**. El **Eco
+  Primordial**, el jefe secreto del Abismo, lo mantiene contenido;
+  vencerlo lo libera. Hay ecos, en lugares visibles, que dan pistas de
+  eso.
+- Mientras el Rey Demonio siga libre, el mundo entra en **penumbra**: más
+  oscuro y difícil, más élites, menos comercio y cosechas, gente triste.
+  Algún vecino puede avisar que se va.
+- Perder contra él es como cualquier derrota: se vuelve al pueblo y se
+  reintenta. Al vencerlo se quita la penumbra y se sigue en el mismo
+  mundo, con su trofeo.
+- Cambia de debilidades durante la pelea, pero lo **sagrado** siempre lo
+  daña más y no lo puede anular. Durante todo el juego cualquier clase
+  puede conseguir daño sagrado (por ejemplo, una comida hecha con una flor
+  sagrada que se cultiva).
