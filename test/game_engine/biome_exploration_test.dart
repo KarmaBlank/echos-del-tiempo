@@ -120,6 +120,28 @@ void main() {
     }
   });
 
+  test('a dry cavern is never empty (§ 2)', () {
+    var dry = 0;
+    for (var seed = 0; seed < 12; seed++) {
+      BiomeRegions.bind(seed);
+      for (final lay in kBiomeLayouts.values) {
+        for (final c in lay.caverns) {
+          if (lay.lakes.any((l) => l.cave == c)) continue;
+          dry++;
+          final (cx, cy, rx, ry) = c;
+          bool inside((int, int) p) =>
+              (p.$1 - cx).abs() <= rx + 1 && (p.$2 - cy).abs() <= ry + 1;
+          expect(
+              lay.chestSpots.any(inside) ||
+                  lay.forage.any((f) => inside((f.x, f.y))),
+              isTrue,
+              reason: 'seed $seed ${lay.base} cavern $c');
+        }
+      }
+    }
+    expect(dry, greaterThan(0));
+  });
+
   test('a giant lake shows up in some worlds and is much bigger', () {
     var giants = 0;
     for (var seed = 0; seed < 30; seed++) {

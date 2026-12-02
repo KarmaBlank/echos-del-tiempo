@@ -169,6 +169,7 @@ class _Wilds extends _Gen {
     final sections = <WildSection>[];
     final anchors = <(int, int)>[];
     final caverns = <(double, double, double, double)>[];
+    final dryCaves = <(double, double, double, double)>[];
     final shrines = <(int, int)>[];
     final chests = <(int, int)>[];
     final beams = <(int, int)>[];
@@ -297,6 +298,8 @@ class _Wilds extends _Gen {
               chests.add(ch);
             }
           }
+          // Filled at the end, so nothing else moves (§ 2).
+          if (!wet) dryCaves.add(c);
           continue;
         }
         if (lakes.length > before) lakes.removeLast();
@@ -693,6 +696,33 @@ class _Wilds extends _Gen {
       }
     }
 
+    // A dry cavern is never empty (biome_exploration.md § 2): cave plants
+    // to gather, or a traveller's remains with loot. Last, with its own
+    // dice, so every other spot of an existing world stays where it was.
+    final dice = _Rng(BiomeRegionGen.hashSeed(seed ^ 0x6d2b79f5, b.id));
+    for (final c in dryCaves) {
+      var placed = 0;
+      if (dice.d() < 0.5) {
+        for (final p in _caveFloor(c, 2 + dice.i(2))) {
+          reserved.add(p);
+          forage.add((
+            x: p.$1,
+            y: p.$2,
+            kind: b.forageKinds[dice.i(b.forageKinds.length)]
+          ));
+          placed++;
+        }
+      }
+      if (placed == 0) {
+        final p = _caveSpot(c) ?? _caveFloor(c, 1).firstOrNull;
+        if (p != null) {
+          put(p.$1, p.$2, MineTile.chest);
+          reserved.add(p);
+          chests.add(p);
+        }
+      }
+    }
+
     // Forage spots are solid: stamp them so the last checks see them.
     for (final f in forage) {
       g[f.y][f.x] = Tile.forage;
@@ -843,6 +873,27 @@ class _Wilds extends _Gen {
       }
     }
     return null;
+  }
+
+  /// Up to [n] open floor tiles of cavern [c] that block nothing (all four
+  /// neighbours walkable), spread out, nearest the middle first.
+  List<(int, int)> _caveFloor((double, double, double, double) c, int n) {
+    final (cx, cy, rx, ry) = c;
+    final out = <(int, int)>[];
+    bool far((int, int) p) =>
+        out.every((q) => (q.$1 - p.$1).abs() + (q.$2 - p.$2).abs() >= 3);
+    for (var rad = 0; rad <= math.max(rx, ry).ceil() && out.length < n; rad++) {
+      for (var dy = -rad; dy <= rad && out.length < n; dy++) {
+        for (var dx = -rad; dx <= rad && out.length < n; dx++) {
+          if (dx.abs() != rad && dy.abs() != rad) continue;
+          final p = (cx.round() + dx, cy.round() + dy);
+          if (at(p.$1, p.$2) != Tile.floor || reserved.contains(p)) continue;
+          if (_walkable4(p.$1, p.$2) < 4 || !far(p)) continue;
+          out.add(p);
+        }
+      }
+    }
+    return out;
   }
 
   /// A floor tile in the north wall of cavern [c] for a mine mouth.
