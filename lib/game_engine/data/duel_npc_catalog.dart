@@ -20,7 +20,7 @@ const kDuelNpcs = [
   DuelNpcDef('duel_dario', 'Darío', 'tirador', 'tir_precision'),
   DuelNpcDef('duel_nayra', 'Nayra', 'tirador', 'tir_toxina'),
   DuelNpcDef('duel_ulises', 'Ulises', 'paladin', 'pal_guardian'),
-  DuelNpcDef('duel_greta', 'Greta', 'paladin', 'pal_templario'),
+  DuelNpcDef('duel_greta', 'Greta', 'paladin', 'pal_pararrayos'),
 ];
 
 DuelNpcDef? duelNpc(String id) {

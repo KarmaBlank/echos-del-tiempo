@@ -1283,7 +1283,9 @@ class _Turn {
   int _duelTaken(Combatant t, int dmg,
       {Combatant? from, bool direct = false, bool scaled = false}) {
     if (dmg <= 0) return 0;
-    if (!scaled) dmg = DuelRules.damage(dmg, state.round);
+    if (!scaled) {
+      dmg = DuelRules.damage(dmg, state.round, first: _duelOpening);
+    }
     if (!direct) {
       final guard = math.min(
           BattleEngine.maxGuard,
@@ -1308,6 +1310,10 @@ class _Turn {
   }
 
   /// [t] really lost [lost] HP: its rival's, whatever the source.
+  /// No fighter has dealt damage yet: the next hit is the duel's first.
+  bool get _duelOpening =>
+      state.duel?.fighters.values.every((f) => f.dealt <= 0) ?? false;
+
   void _countDuelDamage(Combatant t, int lost) {
     if (!_duelist(t)) return;
     state.duel!.fighters[state.foesOf(t).first.id]!.dealt += lost;
@@ -1903,7 +1909,7 @@ class _Turn {
     if (total > 0) {
       total = _limitEnemyHit(a, total);
       if (_duelist(a)) {
-        total = DuelRules.damage(total, state.round);
+        total = DuelRules.damage(total, state.round, first: _duelOpening);
         _countDuelDamage(a, math.min(total, a.hp));
       }
       _chargeUlt(a, math.min(total, a.hp));
@@ -3672,7 +3678,7 @@ class _Turn {
     if (!t.alive || amount <= 0) return 0;
     if (t.isPlayer) {
       if (_duelist(t) && !scaled) {
-        amount = DuelRules.damage(amount, state.round);
+        amount = DuelRules.damage(amount, state.round, first: _duelOpening);
       }
       final absorbed = _absorb(t, amount);
       var taken = amount - absorbed;

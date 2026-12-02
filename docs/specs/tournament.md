@@ -222,6 +222,9 @@ días de inscripción) siguen en `TownEventDef`.
 - Los efectos que solo tienen sentido contra enemigos (tipo, familia,
   jefe, botín, experiencia) no hacen nada en un duelo. Cada uno tiene que
   quedar en la lista de § 7.2.
+- **Primer golpe (v0.49.63, P1 del dueño):** mientras ningún luchador hizo
+  daño, cada golpe pega ×`firstHitMult` (0,75). Así empezar da menos
+  ventaja. Greta usa `pal_pararrayos` (con `pal_templario` no ganaba).
 
 ### 5.3 Luchadores NPC
 

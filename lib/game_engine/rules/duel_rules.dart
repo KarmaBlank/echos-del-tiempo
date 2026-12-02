@@ -50,8 +50,14 @@ abstract final class DuelRules {
   static double damageMult(int round) => _t.d('dmgMult') * rise(round);
   static double get healMult => _t.d('healMult');
 
-  static int damage(int amount, int round) =>
-      amount <= 0 ? 0 : math.max(1, jsRound(amount * damageMult(round)));
+  /// [first]: nobody has dealt damage in this duel yet (`firstHitMult`).
+  static int damage(int amount, int round, {bool first = false}) => amount <= 0
+      ? 0
+      : math.max(
+          1,
+          jsRound(amount *
+              damageMult(round) *
+              (first ? _t.d('firstHitMult') : 1)));
 
   static int heal(int amount) =>
       amount <= 0 ? 0 : math.max(1, jsRound(amount * _t.d('healMult')));

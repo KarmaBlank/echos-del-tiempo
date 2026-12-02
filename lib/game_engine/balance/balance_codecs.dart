@@ -1929,6 +1929,7 @@ const _duelLabels = {
   'endSec': 'Segundos de pausa final',
   'riseFrom': 'Daño creciente: desde qué ronda (0 = apagado)',
   'risePer': 'Daño creciente: cuánto suma cada ronda',
+  'firstHitMult': 'Primer golpe del duelo: multiplicador',
   'speedMix': 'Velocidad: cuánto se igualan las clases (0 a 1)',
   'speedBase': 'Velocidad común',
   'hp.guerrero': '× vida: Guerrero',

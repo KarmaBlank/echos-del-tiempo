@@ -669,6 +669,31 @@ void main() {
       }
     });
 
+    test('the first hit of the duel is weaker (firstHitMult)', () {
+      use({'dmgMult': 1.0});
+      expect(DuelRules.damage(100, 1, first: true), 75);
+      expect(DuelRules.damage(100, 1), 100);
+      use({});
+      final engine = BattleEngine(stats: statsCalc, random: () => 0.5);
+      final s = engine
+          .startDuel(
+              a: _fighter('f0', 'guerrero'),
+              b: _fighter('f1', 'guerrero'),
+              seed: 2)
+          .state
+        ..currentId = 'f0';
+      final hp0 = s.byId('f1')!.hp;
+      final one = engine.command(s, 'f0', const AttackCommand(targetId: 'f1'))!;
+      final first = hp0 - one.state.byId('f1')!.hp;
+      final again = one.state..currentId = 'f0';
+      final hp1 = again.byId('f1')!.hp;
+      final two =
+          engine.command(again, 'f0', const AttackCommand(targetId: 'f1'))!;
+      final second = hp1 - two.state.byId('f1')!.hp;
+      expect(first, greaterThan(0));
+      expect(first, lessThan(second));
+    });
+
     test('is the same from both sides and after loading', () {
       use({'riseFrom': 2, 'risePer': 0.3});
       for (final c in classes) {
