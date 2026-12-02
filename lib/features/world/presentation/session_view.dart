@@ -190,6 +190,10 @@ enum WorldPrompt {
   /// real va en [SessionView.promptText].
   poi('[E] Usar'),
 
+  /// Nothing to use in front, in a dungeon or a wild biome: the action
+  /// button slashes (slash.md § 3).
+  attack('[E / clic] Atacar'),
+
   /// Something already used (a wilds chest or shrine today): grey, no
   /// key; the text goes in [SessionView.promptText].
   spent('Ya lo usaste');

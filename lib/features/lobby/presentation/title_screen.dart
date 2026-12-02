@@ -93,6 +93,10 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
   bool _creating = false;
   String _newClass = SessionController.defaultClass;
 
+  /// Starting weapon picked in the creator (weapon_start.md § 2);
+  /// `null` = the class default.
+  String? _newWeapon;
+
   /// Aviso de la cuenta (archivo dañado) en rojo.
   String? _notice;
 
@@ -266,7 +270,9 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
     }
     final now = ref.read(accountRepositoryProvider).now();
     await _update((a) =>
-        CharacterRules(_rules).create(a, _name.text, _newClass, now: now) ?? a);
+        CharacterRules(_rules).create(a, _name.text, _newClass,
+            now: now, weaponId: _newWeapon) ??
+        a);
     if (!mounted) return;
     setState(() {
       _creating = false;
@@ -686,8 +692,11 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
     final classes = _classes;
     final sel = classes.where((c) => c.id == _newClass).firstOrNull ??
         classes.firstOrNull;
-    final weapon =
-        sel == null ? null : _rules.catalog.weapons[sel.startWeaponId];
+    final starters =
+        sel == null ? const <String>[] : _rules.catalog.starterIds(sel.id);
+    final weaponId =
+        starters.contains(_newWeapon) ? _newWeapon! : starters.firstOrNull;
+    final weapon = weaponId == null ? null : _rules.catalog.weapons[weaponId];
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -745,6 +754,21 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
                         ClassDetail(
                           def: sel,
                           weaponName: weapon?.name ?? '',
+                          weaponPicker: starters.length < 2
+                              ? null
+                              : DsTabBar(
+                                  key: const ValueKey('creator-weapon'),
+                                  tabs: [
+                                    for (final id in starters)
+                                      DsTab(
+                                          _rules.catalog.weapons[id]?.type ??
+                                              id,
+                                          key: ValueKey('creator-weapon-$id')),
+                                  ],
+                                  index: starters.indexOf(weaponId!),
+                                  onChanged: (i) =>
+                                      setState(() => _newWeapon = starters[i]),
+                                ),
                           skills: weapon == null
                               ? null
                               : SkillChips(

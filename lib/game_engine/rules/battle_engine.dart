@@ -597,10 +597,16 @@ class BattleEngine {
       BattleState state, EncounterKind kind, String? triggeredBy) {
     final ambush = kind == EncounterKind.ambush;
     final opener = ambush
-        ? state.enemies.firstOrNull?.id
+        ? EncounterRules.strongest(state)
         : (state.party.any((p) => p.id == triggeredBy)
             ? triggeredBy
             : state.party.firstOrNull?.id);
+    // Ambush in the grouped modes: the enemies act in list order, so the
+    // strongest one moves to the front (slash.md § 2).
+    if (ambush && state.grouped && opener != null) {
+      final i = state.enemies.indexWhere((c) => c.id == opener);
+      if (i > 0) state.enemies.insert(0, state.enemies.removeAt(i));
+    }
     if (state.porFases) {
       // Default opens with the enemy phase; first strike skips the enemy
       // phase of round 1 (the party phase comes first).

@@ -307,8 +307,16 @@ class LifeSkills {
     if (raw is! Map) return l;
     final tv = raw['tv'];
     if (tv is num && tv >= kLifeTreeVersion) return l;
-    return migrateTrees(l);
+    final v2 = tv is num && tv >= 2 ? l : migrateTrees(l);
+    return refundSmith(v2);
   }
+
+  /// Tree v3 (smithing_forge_branch.md § 2): every Smithing point goes
+  /// back once, since the FORJA branch now gates the forge rarity. One-time
+  /// rewards already claimed stay claimed.
+  static LifeSkills refundSmith(LifeSkills l) => l.smithTree.isEmpty
+      ? l
+      : l.copyWith(smithTree: const [], refunded: true);
 
   /// Tree v2 (life_trees_v2.md § 6): drops the nodes of tier 4 and up
   /// (their sub-paths changed mechanics) and flags the refund when that

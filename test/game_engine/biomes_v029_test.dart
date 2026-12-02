@@ -61,12 +61,13 @@ void main() {
     expect(ResidentRules.stage(r), ResidentStage.asentado);
     r = ResidentRules.onDay(r, 10);
     expect(r.request, ResidentRequest.casa);
-    final sad = ResidentRules.onDay(r, 20);
-    expect(sad.unhappy, isTrue);
+    // Ignoring a request never makes it sad by itself (town_mood.md § 0);
+    // a long sad streak costs one benefit tier (§ 4.2).
+    expect(ResidentRules.onDay(r, 20).unhappy, isFalse);
+    final sad = r.copyWith(unhappy: true);
     expect(ResidentRules.tier(sad), ResidentRules.tier(r) - 1);
     final ok = ResidentRules.fulfill(sad, 21);
     expect(ok.request, isNull);
-    expect(ok.unhappy, isFalse);
     expect(ResidentState.fromJson(ok.toJson()), ok);
     expect(ResidentRules.benefit(NpcRole.herbolaria, 1), greaterThan(
         ResidentRules.benefit(NpcRole.herbolaria, 0)));

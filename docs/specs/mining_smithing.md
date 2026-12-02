@@ -458,6 +458,10 @@ y queda lejos, el pico pasa al objetivo que elija el cursor de acción
 de la roca lejana desaparece (el anfitrión ya rechazaba esos golpes; la
 predicción local no debe mostrarlos).
 
+**Pista de la boca (v0.49.63):** la boca de una mina profunda en un bioma
+tiene un brillo suave (luz `boca_mina`, también de día, así se ve dentro
+de una caverna oscura) y unos destellos de mineral adentro.
+
 ## 2. Materiales de herrería
 
 Guardados en el perfil, `LifeSkills.ores` (JSON `ore`, tope 999 por
@@ -567,6 +571,10 @@ Toda casilla tiene ícono (los peces desarmados muestran su pez; si falta
 un sprite, el de su categoría) y tooltip con el nombre.
 
 ## 4. Forjar un arma
+
+> **Desde v0.49.63** el tope de rareza de la forja propia lo dan los nodos
+> de la rama Forja, no el nivel (smithing_forge_branch.md). La columna de
+> nivel queda solo para los pedidos de forja de los vecinos.
 
 HERRERÍA → FORJAR: grilla de bases del catálogo de armas (las de nivel ≤
 el nivel de objeto posible), detalle a la derecha con lingote, rareza y

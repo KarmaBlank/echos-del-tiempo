@@ -5,12 +5,11 @@ import '../models/battle_state.dart';
 /// Who opens a battle started by field contact (docs/specs/combat.md
 /// § "Encounter initiative").
 enum EncounterKind {
-  /// The player walked into the enemy: the party opens, the touching
-  /// character first.
+  /// A player's slash hit the enemy on the field: the party opens, the
+  /// striker first.
   firstStrike,
 
-  /// The enemy reached a player who was standing still or walking away:
-  /// the enemies open, the touching enemy first.
+  /// Any other contact: the enemies open, the strongest enemy first.
   ambush,
 }
 
@@ -20,26 +19,50 @@ abstract final class EncounterRules {
   /// 0.5 px it is the 0.1 px rounding of the sent position, not movement.
   static const minStep2 = 0.25;
 
-  /// The encounter kind on contact. The player at ([px], [py]) last moved
-  /// by ([mdx], [mdy]) ([moving] = still walking). FIRST STRIKE when the
-  /// player is moving and that step points toward the enemy at
-  /// ([ex], [ey]) as seen from where the step started (`p − step`; dot
-  /// product > 0), so a step that lands right on the enemy still counts.
-  /// Otherwise (still or moving away) it is an AMBUSH.
-  static EncounterKind kind({
+  /// Reach of the slash (px from the player's center, slash.md § 1).
+  static const slashRange = 30.0;
+
+  /// Half-width of the slash arc: cos of 70°, in front of the player.
+  static const slashCos = 0.34;
+
+  /// The slash of a player at ([px], [py]) facing ([fx], [fy]) hits the
+  /// enemy at ([ex], [ey]) of contact radius [radius]: within
+  /// [slashRange] + [radius] and inside the front arc (a touching enemy
+  /// always counts, whatever the facing).
+  static bool slashHits({
     required double px,
     required double py,
+    required double fx,
+    required double fy,
     required double ex,
     required double ey,
-    required double mdx,
-    required double mdy,
-    required bool moving,
+    double radius = 0,
   }) {
-    if (!moving || mdx * mdx + mdy * mdy < minStep2) {
-      return EncounterKind.ambush;
+    final dx = ex - px, dy = ey - py;
+    final d2 = dx * dx + dy * dy;
+    final reach = slashRange + radius;
+    if (d2 > reach * reach) return false;
+    final d = math.sqrt(d2);
+    if (d <= radius) return true;
+    final fl = math.sqrt(fx * fx + fy * fy);
+    if (fl == 0) return false;
+    return (dx * fx + dy * fy) / (d * fl) >= slashCos;
+  }
+
+  /// The strongest enemy of [state] (combat.md § "Iniciativa"): the boss,
+  /// else an elite, else the most dangerous (`maxHp × max(attack, magic)`);
+  /// ties keep list order. `null` with no enemies.
+  static String? strongest(BattleState state) {
+    Combatant? best;
+    num score(Combatant c) =>
+        (c.boss ? 4e12 : 0) +
+        (c.elite ? 2e12 : 0) +
+        c.maxHp * math.max(c.attack, c.magic);
+    for (final c in state.enemies) {
+      if (!c.alive) continue;
+      if (best == null || score(c) > score(best)) best = c;
     }
-    final dot = mdx * (ex - (px - mdx)) + mdy * (ey - (py - mdy));
-    return dot > 0 ? EncounterKind.firstStrike : EncounterKind.ambush;
+    return best?.id;
   }
 
   /// Timeline mode: makes [openerId] the earliest `nextTurn` of [state]

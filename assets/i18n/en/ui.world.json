@@ -482,5 +482,6 @@
   "ui.world.home.slept_morning": "You slept like a log. The sun is up.",
   "ui.world.home.slept_night": "A good long nap. Night has fallen.",
   "ui.world.offering.offer_eco": "ECHO OFFERING",
-  "ui.world.offering.eco_asks": "Echo: needs {n} (stronger boss, more loot)"
+  "ui.world.offering.eco_asks": "Echo: needs {n} (stronger boss, more loot)",
+  "ui.world.prompt.attack": "[E / click] Attack"
 }

@@ -89,23 +89,21 @@ siguiente batalla.
 
 Regla del dueño: quien provoca el encuentro actúa primero.
 
-- `EncounterRules.kind`: el host mira el último paso del jugador que tocó
-  (`stepX/stepY`, la diferencia entre sus dos últimas posiciones mientras
-  camina; 0 si se detuvo). **PRIMER GOLPE** si se está moviendo
-  (paso² ≥ 0.25: los pasos menores a 0.5 px son el redondeo a 0.1 px de la posición enviada y no pisan el último paso real) y `paso · (enemigo − (jugador − paso)) > 0` (desde donde arrancó el paso: pisar justo al enemigo también cuenta). Si no (quieto o
-  alejándose) es **EMBOSCADA**.
-- Primer golpe: abre el grupo y el que tocó es el primero. Emboscada:
-  abren los enemigos y el que tocó (el líder del grupo, `e0`) es el
-  primero. Jefes y élites usan la misma regla (solo cambia el mensaje).
-  Entrar a un Jefe del Abismo desde la sala es siempre primer golpe.
+- Desde v0.49.63 (slash.md): **PRIMER GOLPE** solo si el tajo del
+  jugador pega al enemigo en el campo; **cualquier otro contacto es
+  EMBOSCADA**. El primer golpe abre el grupo con el que tajeó primero;
+  la emboscada abre con el **enemigo más fuerte**
+  (`EncounterRules.strongest`). Jefes y élites usan la misma regla (solo
+  cambia el mensaje). Entrar a un Jefe del Abismo desde la sala es
+  siempre primer golpe.
 - Por modo (`BattleEngine._applyInitiative`):
   - Línea de tiempo: el que abre queda con `nextTurn = mín(resto) × 0.5`
     (`applyTimelineOpener`; se reaplica después del escalado de zona/Eco).
   - Por fases: primer golpe saltea la fase enemiga de la ronda 1 (empieza
     la fase de jugadores, simultánea); emboscada = fase enemiga primero,
-    `e0` primero (orden de lista).
+    el más fuerte primero (pasa al frente de la lista).
   - Por bando: primer golpe = turno del grupo (por defecto); emboscada
-    abre la ronda 1 con los enemigos, `e0` primero.
+    abre la ronda 1 con los enemigos, el más fuerte primero.
   - Por rondas: el orden de la ronda 1 es por velocidad con el que abre
     adelante.
 - Travesía y vistas previas llaman `start` sin `encounter`: comportamiento

@@ -31,21 +31,21 @@ BattlePartyMember _member(String id, String classId) {
 
 /// Encounter initiative (docs/specs/combat.md § "Iniciativa del encuentro").
 void main() {
-  group('EncounterRules.kind', () {
-    EncounterKind k(double mdx, double mdy, {bool moving = true}) =>
-        EncounterRules.kind(
-            px: 0, py: 0, ex: 10, ey: 0, mdx: mdx, mdy: mdy, moving: moving);
-    test('moving toward the enemy is a first strike', () {
-      expect(k(2, 0), EncounterKind.firstStrike);
-      expect(k(1, 1), EncounterKind.firstStrike);
+  group('EncounterRules.slashHits (slash.md § 1)', () {
+    bool hit(double ex, double ey, {double fx = 1, double fy = 0}) =>
+        EncounterRules.slashHits(
+            px: 0, py: 0, fx: fx, fy: fy, ex: ex, ey: ey, radius: 14);
+    test('in front and in reach: hit', () {
+      expect(hit(30, 0), isTrue);
+      expect(hit(25, 20), isTrue);
     });
-    test('moving away is an ambush', () {
-      expect(k(-2, 0), EncounterKind.ambush);
+    test('behind or too far: miss', () {
+      expect(hit(-30, 0), isFalse);
+      expect(hit(0, 40), isFalse);
+      expect(hit(60, 0), isFalse);
     });
-    test('standing still is an ambush', () {
-      expect(k(0, 0), EncounterKind.ambush);
-      expect(k(0.05, 0), EncounterKind.ambush);
-      expect(k(2, 0, moving: false), EncounterKind.ambush);
+    test('touching counts whatever the facing', () {
+      expect(hit(-10, 0), isTrue);
     });
   });
 
@@ -82,12 +82,37 @@ void main() {
         expect(s.currentId, 'p1');
       }
     });
-    test('$rule ambush: enemies open, touching enemy first', () {
+    test('$rule ambush: enemies open, strongest enemy first', () {
       final s = opened(rule, EncounterKind.ambush);
       expect(s.currentId, 'e0');
       expect(s.awaitingGroup, isFalse);
     });
+    test('$rule ambush: a stronger enemy behind opens', () {
+      final s = engine
+          .start(
+            party: [_member('p0', 'guerrero')],
+            enemyTypes: ['slime', 'golem'],
+            triggeredBy: 'p0',
+            encounter: EncounterKind.ambush,
+            turnRule: rule,
+          )
+          .state;
+      final strong = EncounterRules.strongest(s);
+      expect(strong, isNotNull);
+      expect(engine.nextTurn(s).state.currentId, strong);
+    });
   }
+
+  test('strongest: boss, then elite, then hp × attack', () {
+    final s = engine
+        .start(
+            party: [_member('p0', 'guerrero')],
+            enemyTypes: ['slime', 'slime'],
+            triggeredBy: 'p0')
+        .state;
+    s.enemies[1].maxHp = s.enemies[0].maxHp * 3;
+    expect(EncounterRules.strongest(s), s.enemies[1].id);
+  });
 
   test('start line: first strike vs ambush', () {
     BattleState st(EncounterKind? k) => engine

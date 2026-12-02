@@ -107,6 +107,7 @@ import 'home_interior_rules.dart';
 import '../data/mine_catalog.dart';
 import '../data/smithing_catalog.dart';
 import 'sky_rules.dart';
+import 'town_mood_rules.dart';
 import 'town_plan.dart';
 import 'town_props_rules.dart';
 import 'tree_rules.dart';
@@ -1797,6 +1798,9 @@ class _Op {
       case InteractPoiAction():
         return _interactPoi(p, a.poiId, toPoi: a.toPoi);
 
+      case SlashAction(:final fx, :final fy):
+        return slash(p, fx, fy);
+
       case ProposeEcoAction():
         return _proposeEco(p, a.uid);
 
@@ -2800,7 +2804,7 @@ class _Op {
     if (next == null) return false;
     _profileChange(p, next);
     s.ground.remove(g);
-    events.add(LootPickedEvent(p.id, g.id, g.drop));
+    events.add(LootPickedEvent(p.id, g.id, g.drop, quiet: _quietLoot));
     return true;
   }
 
@@ -2892,6 +2896,29 @@ class _Op {
     }
   }
 
+  /// True while the host grants what farming yields (planting and
+  /// harvesting): it all goes straight in, with no ground loot and no
+  /// loot-filter toast (loot.md § 4c / 4d, farming.md § 3).
+  bool _farming = false;
+
+  /// Runs [grant] as farming output (see [_farming]).
+  void _asFarming(void Function() grant) {
+    final was = _farming;
+    _farming = true;
+    try {
+      grant();
+    } finally {
+      _farming = was;
+    }
+  }
+
+  /// Host flag for loot events: log line only (`GoodsRules.quiet`).
+  bool get _quietLoot => GoodsRules.quiet(
+      town: s.mode == SessionMode.lobby &&
+          s.run == null &&
+          (s.place == null || s.place == ShopInteriorRules.place),
+      farming: _farming);
+
   /// Goods left on the floor when the map closes (loot.md § 4c).
   void _giveGoods(SessionPlayer p, LootDrop d) {
     final next = GoodsRules.give(p.profile, d);
@@ -2911,13 +2938,14 @@ class _Op {
         rest.add(d);
         continue;
       }
-      if (!e.groundLoot || p.isCompanion) {
+      if (!e.groundLoot || p.isCompanion || _farming) {
         _giveGoods(p, d);
-        events.add(LootDropEvent(p.id, d, src));
+        events.add(LootDropEvent(p.id, d, src, quiet: _quietLoot));
         continue;
       }
       final g = _toGround(d, x, y, owner: p.id);
-      events.add(LootDropEvent(p.id, d, src, groundId: g.id));
+      events.add(
+          LootDropEvent(p.id, d, src, groundId: g.id, quiet: _quietLoot));
     }
     _deliver(p, rest, src, x, y);
   }
@@ -2964,12 +2992,15 @@ class _Op {
                   ? next.items.last.uid
                   : d.isEco
                       ? next.ecos.last.uid
-                      : null));
+                      : null,
+              quiet: _quietLoot));
           continue;
         }
         // Botín del agua en el pueblo (fishing.md § 8.4): el equipo que no
-        // entra va al alijo, no al piso.
+        // entra va al alijo, no al piso. Lo del cultivo nunca cae al piso
+        // (loot.md § 4c): al alijo y, si no entra, a Objetos sin recoger.
         if ((_keepsOffFloor(d, src) ||
+                _farming ||
                 (stashOverflow && st?.material == null)) &&
             s.run == null) {
           saved.add(d);
@@ -2978,7 +3009,8 @@ class _Op {
         full = true;
       }
       final g = _toGround(d, x, y, owner: p.id);
-      events.add(LootDropEvent(p.id, d, src, groundId: g.id));
+      events.add(
+          LootDropEvent(p.id, d, src, groundId: g.id, quiet: _quietLoot));
     }
     _recover(p, saved);
     if (shown.isEmpty) return;
@@ -4524,18 +4556,46 @@ class _Op {
 
   // ---------------- batalla ----------------
 
-  void startBattle(FieldEnemy en, SessionPlayer trigger,
-      {EncounterKind? kind}) {
-    final encounter = kind ??
-        EncounterRules.kind(
-          px: trigger.x,
-          py: trigger.y,
+  /// The field slash (slash.md): the action button with nothing to use in
+  /// front. Hits the nearest enemy in the front arc and opens the battle
+  /// with a FIRST STRIKE; a miss does nothing (no cost, no penalty).
+  bool slash(SessionPlayer p, double fx, double fy) {
+    final m = s.mission;
+    if (s.mode != SessionMode.field || m == null || s.battle != null) {
+      return false;
+    }
+    if (s.result != null || s.time <= s.graceUntil) return false;
+    FieldEnemy? hit;
+    var best = double.infinity;
+    for (final en in m.enemies) {
+      if (!en.alive || en.floor != m.floor) continue;
+      if (!EncounterRules.slashHits(
+          px: p.x,
+          py: p.y,
+          fx: fx,
+          fy: fy,
           ex: en.x,
           ey: en.y,
-          mdx: trigger.stepX,
-          mdy: trigger.stepY,
-          moving: trigger.moving,
-        );
+          radius: en.boss
+              ? SessionEngine.bossContactRange
+              : SessionEngine.contactRange)) {
+        continue;
+      }
+      final d = (en.x - p.x) * (en.x - p.x) + (en.y - p.y) * (en.y - p.y);
+      if (d < best) {
+        best = d;
+        hit = en;
+      }
+    }
+    if (hit == null) return false;
+    startBattle(hit, p, kind: EncounterKind.firstStrike);
+    return true;
+  }
+
+  void startBattle(FieldEnemy en, SessionPlayer trigger,
+      {EncounterKind? kind}) {
+    // Contact without a slash is always an ambush (slash.md § 2).
+    final encounter = kind ?? EncounterKind.ambush;
     s.seq++;
     e.battles
       ..townPotion = ResidentRules.frac(s.town, NpcRole.herbolaria)
@@ -4566,7 +4626,7 @@ class _Op {
     EncounterRules.applyTimelineOpener(
         step.state,
         encounter == EncounterKind.ambush
-            ? step.state.enemies.firstOrNull?.id
+            ? EncounterRules.strongest(step.state)
             : trigger.id);
     s.battle = SessionBattle(
       id: s.seq,

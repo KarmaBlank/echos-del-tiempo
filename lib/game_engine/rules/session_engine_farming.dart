@@ -143,6 +143,8 @@ extension _FarmingOp on _Op {
               1, (a, h) => math.max(a, FarmingRules.level(h.profile))),
           smithLv: worldHumans.fold(
               0, (a, h) => math.max(a, SmithRules.level(h.profile))));
+      // Town mood, then the town may grow (town_mood.md § 3, § 4.1).
+      s.town = TownMoodRules.grow(TownMoodRules.dayAll(s.town, sky.day));
       s.town = s.town.copyWith(daily: {
         for (final e in s.town.daily.entries)
           if (e.key.endsWith(':${sky.day}')) e.key: e.value,
@@ -485,13 +487,18 @@ extension _FarmingOp on _Op {
       y < m.height &&
       m.tileAt(x, y) == Tile.soil;
 
-  void _grantHarvest(SessionPlayer p, FarmPlot pl, int tx, int ty) {
+  /// What a harvest yields goes straight in (loot.md § 4c, farming.md
+  /// § 3): no ground loot, log line only.
+  void _grantHarvest(SessionPlayer p, FarmPlot pl, int tx, int ty) =>
+      _asFarming(() => _grantHarvestNow(p, pl, tx, ty));
+
+  void _grantHarvestNow(SessionPlayer p, FarmPlot pl, int tx, int ty) {
     // Scarecrow nearby: a small quality bias (cozy_life.md § 2).
     final h = FarmingRules.harvest(_rand, p.profile, pl,
         bias: CozyRules.scarecrowBias(s.town, tx, ty))!;
     final lvl0 = FarmingRules.level(p.profile);
-    // XP and pity now; the crop and its seeds pop out of the plot as
-    // ground loot with a short magnet (farming.md § 3, loot.md § 4c).
+    // XP and pity now; the crop and its seeds go straight into the bags
+    // (farming.md § 3, loot.md § 4c).
     final bags = p.profile.life.farm;
     var prof = FarmingRules.addHarvest(p.profile, h);
     prof = prof.copyWith(
@@ -555,7 +562,10 @@ extension _FarmingOp on _Op {
 
   /// A ripe living weapon (profession_gear.md § 3.4): the weapon to the
   /// harvester (inventory, floor or stash), Cultivo XP and an event.
-  void _grantLiving(SessionPlayer p, ItemInstance item, int tx, int ty) {
+  void _grantLiving(SessionPlayer p, ItemInstance item, int tx, int ty) =>
+      _asFarming(() => _grantLivingNow(p, item, tx, ty));
+
+  void _grantLivingNow(SessionPlayer p, ItemInstance item, int tx, int ty) {
     final lvl0 = FarmingRules.level(p.profile);
     final f = p.profile.life.farm;
     _profileChange(
@@ -923,6 +933,16 @@ extension _FarmingOp on _Op {
           }
         }
         return true;
+      case TownOp.accept:
+        if (!home) return false;
+        final next = TownMoodRules.accept(s.town.resident(npc), day,
+            order: a.n == 1);
+        if (next == null) return false;
+        s.town = s.town.withResident(next);
+        say(a.n == 1
+            ? '${p.name} aceptó la orden de ${n.name}.'
+            : '${p.name} aceptó el pedido de ${n.name}.');
+        return true;
       case TownOp.fulfil:
         if (!home || ResidentRules.requestUnmet(s.town, npc) != null) {
           return false;
@@ -1259,7 +1279,8 @@ extension _FarmingOp on _Op {
             TownOp.invest ||
             TownOp.order ||
             TownOp.commission ||
-            TownOp.claimMilestone:
+            TownOp.claimMilestone ||
+            TownOp.accept:
         return _residentAction(p, a);
       case TownOp.fisherReq:
         // Pescador nativo (fishing.md § 12): solo en su bioma.

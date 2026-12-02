@@ -22,6 +22,7 @@ import 'npc_camp_rules.dart';
 import '../models/game_map.dart' show WorldPoint;
 import 'life_tree_rules.dart';
 import 'resident_walk_rules.dart';
+import 'town_mood_rules.dart';
 import 'town_plan.dart';
 
 export '../models/resident.dart';
@@ -198,7 +199,8 @@ abstract final class ResidentRules {
           : ResidentStage.recienLlegado;
 
   /// Nivel del beneficio: etapa + nivel del edificio − 1, +1 con su
-  /// objeto único, −1 si está descontento (nunca debajo de la base, 0).
+  /// objeto único, −1 si está triste hace días (town_mood.md § 4.2;
+  /// nunca debajo de la base, 0).
   /// Sin casa no hay beneficio (−1).
   static int tier(ResidentState r) {
     if (r.house <= 0) return -1;
@@ -658,8 +660,8 @@ abstract final class ResidentRules {
   // ---------------- pedidos y ánimo ----------------
 
   /// Un día nuevo del mundo ([day]): si no tiene pedido, pide la próxima
-  /// mejora cada `requestEveryDays`; si lo ignoran `unhappyDays`, queda
-  /// descontento.
+  /// mejora cada `requestEveryDays`. El ánimo va aparte
+  /// (`TownMoodRules.onDay`, town_mood.md).
   static ResidentState onDay(ResidentState r, int day, {TownState? town}) {
     final req = r.request;
     if (req == null) {
@@ -667,9 +669,6 @@ abstract final class ResidentRules {
       final next = nextRequest(r, town: town);
       if (next == null) return r;
       return r.copyWith(request: next, requestDay: day);
-    }
-    if (day - r.requestDay >= t.i('resUnhappyDays') && !r.unhappy) {
-      return r.copyWith(unhappy: true);
     }
     return r;
   }
@@ -734,16 +733,17 @@ abstract final class ResidentRules {
     return hasRequested(s, npc, req) ? null : 'Todavía no está';
   }
 
-  /// Pedido cumplido: suma relación, se le pasa el descontento.
+  /// Pedido cumplido: suma relación y ánimo (town_mood.md § 3).
   static ResidentState fulfill(ResidentState r, int day) => r.request == null
       ? r
-      : r.copyWith(
+      : TownMoodRules.bump(r, TownMoodRules.t.i('moodRequest'),
+              TownMoodRules.whyRequest)
+          .copyWith(
           clearRequest: true,
           met: r.request == ResidentRequest.casa
               ? r.met
               : {...r.met, r.request!},
           requestDay: day,
-          unhappy: false,
           rep: r.rep + t.i('resRequestRep'));
 
   // ---------------- órdenes de entrega (§ 10.5) ----------------
@@ -1154,11 +1154,13 @@ abstract final class ResidentRules {
     final day = math.max(1, s.sky.day);
     return (
       prof,
-      s.withResident(r.copyWith(
-          clearOrder: true,
-          orderDay: day,
-          orders: r.orders + 1,
-          rep: r.rep + w.rep)),
+      s.withResident(TownMoodRules.bump(
+              r, TownMoodRules.t.i('moodOrder'), TownMoodRules.whyOrder)
+          .copyWith(
+              clearOrder: true,
+              orderDay: day,
+              orders: r.orders + 1,
+              rep: r.rep + w.rep)),
       math.min(w.xp, math.max(0, xpLeft)),
     );
   }

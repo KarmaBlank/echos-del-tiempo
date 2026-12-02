@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../app/design/design.dart';
 import '../../../../app/theme/panel_frame.dart';
 import '../../../../game_engine/models/world_save.dart';
+import '../../../../game_engine/rules/town_mood_rules.dart';
 import '../../../../game_engine/rules/renown_rules.dart';
 import '../session_controller.dart';
 import '../session_view.dart';
@@ -124,6 +125,19 @@ class _TownTier extends StatelessWidget {
             }),
             softWrap: true,
             style: DsText.body()),
+        // Town mood (town_mood.md § 5): it holds the next tier.
+        Text(
+            context.t('ui.town.mood.town', {
+              'level': context.t(TownMoodRules.levelKey(
+                  TownMoodRules.levelOf(TownMoodRules.townMood(town))))
+            }),
+            key: const ValueKey('fountain-town-mood'),
+            style: DsText.detail()),
+        if (TownMoodRules.held(town))
+          Text(context.t('ui.town.mood.held'),
+              key: const ValueKey('fountain-town-held'),
+              softWrap: true,
+              style: DsText.detail(DsColors.danger)),
         SizedBox(height: DsSpace.xs),
         Wrap(
           spacing: DsSpace.sm,

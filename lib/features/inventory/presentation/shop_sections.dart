@@ -81,7 +81,7 @@ class ShopContext {
   /// En la Travesía, solo los tipos de arma de su clase (roguelike.md § 5).
   List<WeaponDef> forSale([String? family]) => [
         for (final w in rules.catalog.weapons.values)
-          if (w.price > 0 &&
+          if ((w.price > 0 || w.tier == 0) &&
               (family == null || w.classId == family) &&
               (view.session.run == null ||
                   (rules.catalog.classes[profile.classId]?.allowedWeaponTypes

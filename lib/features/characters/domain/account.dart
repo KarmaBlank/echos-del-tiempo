@@ -3,6 +3,7 @@ import '../../../game_engine/models/achievement.dart';
 import '../../../game_engine/models/atlas.dart';
 import '../../../game_engine/models/bestiary.dart';
 import '../../../game_engine/models/build_plan.dart';
+import '../../../game_engine/models/item.dart';
 import '../../../game_engine/models/player_profile.dart';
 import '../../../game_engine/rules/achievement_rules.dart';
 import '../../../game_engine/rules/atlas_rules.dart';
@@ -423,14 +424,26 @@ class CharacterRules {
 
   /// Perfil nuevo de nivel 1 de la clase [classId], ya normalizado
   /// (atributos base, arma inicial equipada, pociones iniciales).
-  PlayerProfile starter(String name, String classId) => progression
-      .normalize(PlayerProfile(name: cleanName(name), classId: classId));
+  /// [weaponId]: the starting base chosen (weapon_start.md § 2); the
+  /// class default when it is missing or not a starter of the class.
+  PlayerProfile starter(String name, String classId, {String? weaponId}) {
+    final ok = weaponId != null &&
+        progression.catalog.starterIds(classId).contains(weaponId);
+    return progression.normalize(ok
+        ? PlayerProfile(
+            name: cleanName(name),
+            classId: classId,
+            items: [ItemInstance.common(weaponId, weaponId)],
+            equipped: weaponId)
+        : PlayerProfile(name: cleanName(name), classId: classId));
+  }
 
   /// Crea el personaje y lo elige; `null` si la cuenta está llena o la
   /// clase no existe.
-  Account? create(Account a, String name, String classId, {DateTime? now}) {
+  Account? create(Account a, String name, String classId,
+      {DateTime? now, String? weaponId}) {
     if (!progression.catalog.classes.containsKey(classId)) return null;
-    return a.add(starter(name, classId), now: now);
+    return a.add(starter(name, classId, weaponId: weaponId), now: now);
   }
 
   Account rename(Account a, String id, String name) {

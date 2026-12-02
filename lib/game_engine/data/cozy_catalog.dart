@@ -44,10 +44,9 @@ class FarmDecoDef {
 
   /// A piece the town gets as it grows (renown_town_growth.md § 5.2):
   /// solid, not sold.
-  const FarmDecoDef.town(this.id)
+  const FarmDecoDef.town(this.id, {this.light})
       : costKey = null,
         treeBiome = null,
-        light = null,
         found = false,
         town = true;
 
@@ -93,7 +92,8 @@ const kFarmDecos = <String, FarmDecoDef>{
       light: 'planta_pueblo', found: true),
   'relic_lamp': FarmDecoDef('relic_lamp', 'decorRelicLampCost',
       light: 'magitec_pueblo', found: true),
-  'town_lamp': FarmDecoDef.town('town_lamp'),
+  // The tier lamp posts light the night like the farm lamp.
+  'town_lamp': FarmDecoDef.town('town_lamp', light: 'farolito'),
   'town_banner': FarmDecoDef.town('town_banner'),
   'town_well': FarmDecoDef.town('town_well'),
   'town_board': FarmDecoDef.town('town_board'),

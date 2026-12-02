@@ -1037,8 +1037,12 @@ class BattleViewState extends State<BattleView>
     // Pasar turno (v0.8.3, combat.md § "Pasar turno"). AUTO nunca pasa.
     // Después de una Instante, la misma tecla termina el turno sin el
     // adelanto (combat.md § "Pulso e Instante").
+    // Only what is useful in this turn mode (turn_modes.md § 6.1): the
+    // timeline gets Pasar (or Terminar turno after an Instante); the
+    // grouped modes get TERMINAR TURNO, and ESPERAR in Por rondas.
+    final grouped = widget.battle.grouped;
     out.add(BattleCategoryEntry(BattleCategory.pass, [
-      if (cur.chained)
+      if (!grouped && cur.chained)
         BattleAction(
           id: 'pass',
           name: _s.t('ui.combat.pass.end_name'),
@@ -1046,7 +1050,7 @@ class BattleViewState extends State<BattleView>
           description: _s.t('ui.combat.pass.end_desc'),
           onSelect: () => _send(const PassCommand()),
         )
-      else
+      else if (!grouped)
         BattleAction(
           id: 'pass',
           name: _s.t('ui.combat.pass.name'),
@@ -1055,7 +1059,7 @@ class BattleViewState extends State<BattleView>
           onSelect: () => _send(const PassCommand()),
         ),
       // Modos de turno (turn_modes.md § 6).
-      if (widget.battle.grouped)
+      if (grouped)
         BattleAction(
           id: 'endTurn',
           name: _s.t('ui.combat.pass.end_turn_name'),

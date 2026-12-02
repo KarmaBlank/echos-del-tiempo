@@ -1054,7 +1054,9 @@ const kLifeForkFrom = 4, kLifeForkTo = 7;
 /// Version of the tree shape saved in `life.tv` (life_trees_v2.md § 6):
 /// v2 gave every sub-path of tiers 4–7 its own mechanic, so saves below
 /// it get the points of those tiers (and the ones above) back.
-const kLifeTreeVersion = 2;
+/// 3: the FORJA branch gates the forge rarity, so Smithing points went
+/// back once (smithing_forge_branch.md § 2).
+const kLifeTreeVersion = 3;
 
 /// Sub-path mechanics (life_trees_v2.md § 2.1): `<prefix>_<branch>` →
 /// (main sub-path "A", second sub-path "B"). Tiers 4–7 of the main path

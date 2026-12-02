@@ -47,7 +47,8 @@ class ShopGuards {
   String? buyWeapon(PlayerProfile p, String weaponId) {
     if (!canShop) return notShopping;
     final w = rules.catalog.weapons[weaponId];
-    if (w == null || w.price <= 0) return 'No está a la venta';
+    // Starting bases are free (weapon_start.md § 3).
+    if (w == null || (w.price <= 0 && w.tier != 0)) return 'No está a la venta';
     if (p.items.any((i) => i.baseId == weaponId)) return 'Ya la tienes';
     if (p.credits < w.price) return _missing(w.price, p.credits);
     if (InventoryRules.freeCells(p) <= 0) return 'Inventario lleno';

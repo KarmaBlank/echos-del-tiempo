@@ -7,6 +7,7 @@ import '../../../../app/design/design.dart';
 import '../../../../app/theme/panel_frame.dart';
 import '../../../../game_engine/data/renown_catalog.dart';
 import '../../../../game_engine/rules/renown_rules.dart';
+import '../../../../game_engine/rules/town_mood_rules.dart';
 import '../../../../game_engine/data/biomes_catalog.dart';
 import '../../../../game_engine/data/cooking_catalog.dart' show kMeals;
 import '../../../../game_engine/data/fishing_catalog.dart';
@@ -115,10 +116,12 @@ LifeItemCellData _forgeOrderCell(Strings s, SessionController c, BiomeNpcDef n,
             {'n': ResidentRules.forgeOrderXp(r.orderQ)}),
         if (w.point) s.t('ui.town.npc.order_point'),
         s.t('ui.town.npc.delivered', {'n': r.orders}),
+        if (acceptedLine(s, r, c.town.sky.day, order: true) case final l?) l,
       ],
       description: s.t('ui.town.npc.forge_desc'),
       actions: [
         trackButton(c, p, n.id, QuestTrackKind.orden),
+        ...acceptActions(c, n, r, order: true, home: home),
         if (matches.length <= 1)
           DsButton(s.t('ui.town.npc.deliver_order'),
               key: ValueKey('order-deliver-${n.id}'),
@@ -142,6 +145,39 @@ LifeItemCellData _forgeOrderCell(Strings s, SessionController c, BiomeNpcDef n,
       ],
     ),
   );
+}
+
+/// ACEPTAR a request ([order] false) or an order of [r] (town_mood.md
+/// § 2): only while it is not accepted yet.
+List<Widget> acceptActions(SessionController c, BiomeNpcDef n,
+    ResidentState r, {required bool order, required bool home}) {
+  if (!r.invited) return const [];
+  final at = order ? r.orderAccepted : r.reqAccepted;
+  if (at > 0) return const [];
+  return [
+    Builder(builder: (context) {
+      final s = worldStrings(context);
+      return DsButton(s.t('ui.town.npc.accept'),
+          key: ValueKey('accept-${order ? 'order' : 'request'}-${n.id}'),
+          size: DsButtonSize.compact,
+          tooltip: s.t('ui.town.npc.accept_tip', {
+            'n': TownMoodRules.t.i(order ? 'moodOrderDays' : 'moodRequestDays')
+          }),
+          onPressed: home
+              ? () => c.residentOp(TownOp.accept, n.id, n: order ? 1 : 0)
+              : null);
+    }),
+  ];
+}
+
+/// "Aceptado · quedan N días" (or overdue); `null` if not accepted.
+String? acceptedLine(Strings s, ResidentState r, int day,
+    {required bool order}) {
+  final left = TownMoodRules.daysLeft(r, day, order: order);
+  if (left == null) return null;
+  return left < 0
+      ? s.t('ui.town.npc.accepted_late')
+      : s.t('ui.town.npc.accepted_left', {'n': left});
 }
 
 /// Botón SEGUIR / DEJAR DE SEGUIR de un encargo activo (roles.md § 8).
@@ -306,6 +342,7 @@ LifeItemCellData? orderCell(Strings s, SessionController c, BiomeNpcDef n,
                     'q': meal ? mealTierText(q) : cropQualityText(q)
                   }),
         s.t('ui.town.npc.have_of', {'have': have, 'need': r.orderN}),
+        if (acceptedLine(s, r, c.town.sky.day, order: true) case final l?) l,
       ],
       // Rewards as chips; the long text in their tooltips
       // (quest_audit.md § 8).
@@ -344,6 +381,7 @@ LifeItemCellData? orderCell(Strings s, SessionController c, BiomeNpcDef n,
       ].join('\n'),
       actions: [
         trackButton(c, p, n.id, QuestTrackKind.orden),
+        ...acceptActions(c, n, r, order: true, home: home),
         DsButton(s.t('ui.town.npc.deliver_order'),
             key: ValueKey('order-deliver-${n.id}'),
             size: DsButtonSize.compact,
@@ -379,12 +417,14 @@ LifeItemCellData requestCell(Strings s, SessionController c, BiomeNpcDef n,
         s.t('ui.town.npc.request_reward',
             {'rep': ResidentRules.t.i('resRequestRep')}),
         if (why != null) why,
+        if (acceptedLine(s, r, town.sky.day, order: false) case final l?) l,
       ],
       description: r.unhappy
           ? s.t('ui.town.npc.unhappy_desc')
           : s.t('ui.town.npc.request_desc'),
       actions: [
         trackButton(c, p, n.id, QuestTrackKind.pedido),
+        ...acceptActions(c, n, r, order: false, home: home),
         if (req != ResidentRequest.casa)
           DsButton(s.t('ui.town.npc.fulfilled'),
               key: ValueKey('request-fulfil-${n.id}'),
@@ -842,6 +882,20 @@ class _BiomeNpcPanelState extends State<BiomeNpcPanel> {
                     text: '\n${_s.t('ui.town.npc.unhappy')}',
                     style: DsText.detail(DsColors.danger)),
             ]))),
+      // Town mood (town_mood.md § 5): level and today's reasons.
+      if (inTown && r.invited)
+        DsStatusCell(
+            _s.t('ui.town.mood.title'),
+            key: const ValueKey('npc-mood'),
+            Tooltip(
+              message: r.why.isEmpty
+                  ? _s.t('ui.town.mood.calm')
+                  : r.why.map(_s.t).join('\n'),
+              child: Text(_s.t(TownMoodRules.levelKey(TownMoodRules.level(r))),
+                  style: DsText.body(TownMoodRules.level(r) == MoodLevel.sad
+                      ? DsColors.danger
+                      : DsColors.textPrimary)),
+            )),
       DsStatusCell(
           _s.t('ui.town.npc.benefit_now'),
           key: const ValueKey('npc-benefit'),
@@ -1138,7 +1192,7 @@ class _BiomeNpcPanelState extends State<BiomeNpcPanel> {
         fishLv: FishingRules.level(p),
         farmLv: FarmingRules.level(p),
         smithLv: smithLv)];
-    final selfCap = SmithCraftRules.maxRarity(smithLv);
+    final selfCap = SmithCraftRules.forgeCap(p) ?? Rarity.comun;
     final rarity = _comRarity.index > cap.index ? cap : _comRarity;
     final bases =
         SmithCraftRules.bases(c.engine.catalog.weapons.values, p.level, ingot);

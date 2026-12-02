@@ -383,6 +383,13 @@ class InteractPoiAction extends SessionAction {
   const InteractPoiAction(this.poiId, {this.toPoi});
 }
 
+/// `slash` (protocol 121, slash.md): the action button with nothing to
+/// use in front, facing ([fx], [fy]). The host checks the hit.
+class SlashAction extends SessionAction {
+  final double fx, fy;
+  const SlashAction(this.fx, this.fy);
+}
+
 // ---------------- loot v2 (docs/specs/loot.md) ----------------
 
 /// `craft`: una operación de la forja / mesa de fusión sobre el arma
@@ -1019,6 +1026,11 @@ enum TownOp {
   /// Protocol 80 (roles.md § 9): claim milestone [TownAction.n] of the
   /// resident [TownAction.id] (chest, materials, meal, weapon, Eco...).
   claimMilestone,
+
+  /// Protocol 121 (town_mood.md § 2): the group accepts the improvement
+  /// request ([TownAction.n] 0) or the delivery order (1) of the
+  /// resident [TownAction.id].
+  accept,
 
   /// Protocol 99 (animals.md § 4): buy the species [TownAction.id] (goes
   /// to the first home with room); feed / pet / collect the animal

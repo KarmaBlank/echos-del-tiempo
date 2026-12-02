@@ -478,7 +478,7 @@
   "ui.inventory.smith.why.noIngots": "Faltan lingotes",
   "ui.inventory.smith.why.noRare": "Falta el material raro",
   "ui.inventory.smith.why.noRecipe": "Falta un Plano antiguo o un Núcleo de guardián",
-  "ui.inventory.smith.why.level": "Tu Herrería no alcanza para esa rareza",
+  "ui.inventory.smith.why.level": "Tu rama Forja no alcanza para esa rareza",
   "ui.inventory.smith.why.brannAbsent": "Brann tiene que vivir en una casa del pueblo",
   "ui.inventory.smith.why.brannRarity": "Brann todavía no forja esa rareza para vos",
   "ui.inventory.smith.why.badBase": "Elegí una base",
@@ -569,5 +569,7 @@
   "ui.inventory.smith.parts.preview_pending": "Elegí tipo, base, cabeza y mango para ver la calidad.",
   "ui.inventory.smith.parts.effect.base": "Material de nivel {tier}: sube el nivel de objeto. Afinidad: {v}.",
   "ui.inventory.smith.parts.effect.setting": "Cambia la afinidad a {v} y suma calidad.",
-  "ui.inventory.smith.parts.effect.colour": "Material de nivel {tier}: le da su color a la pieza y suma calidad."
+  "ui.inventory.smith.parts.effect.colour": "Material de nivel {tier}: le da su color a la pieza y suma calidad.",
+  "ui.inventory.smith.why.noForja": "Tomá un nodo de la rama Forja para forjar (Brann forja igual)",
+  "ui.inventory.smith.parts.why.noForja": "Tomá un nodo de la rama Forja para forjar (Brann forja igual)"
 }

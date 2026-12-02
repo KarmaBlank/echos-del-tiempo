@@ -570,6 +570,21 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
           // Carteles: el mouse sobre el cartel de un lago o una huerta
           // muestra qué hay (town_editor.md § 6); sobre parcelas o agua,
           // nada.
+          // Field slash (slash.md § 3): a left click with nothing to use
+          // slashes in front, like E.
+          if (view.mode == SessionMode.field && view.panel == null)
+            Positioned.fill(
+              key: const ValueKey('field-slash'),
+              child: Listener(
+                behavior: HitTestBehavior.translucent,
+                onPointerDown: (e) {
+                  if (e.buttons != kPrimaryMouseButton) return;
+                  if (view.prompt == null || view.prompt == WorldPrompt.attack) {
+                    controller.slash();
+                  }
+                },
+              ),
+            ),
           if (view.mode == SessionMode.lobby && view.panel == null)
             Positioned.fill(
               key: const ValueKey('farm-hover'),

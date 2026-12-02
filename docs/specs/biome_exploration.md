@@ -48,6 +48,11 @@ piedra de paso, § 5) y un tipo:
 | `shrine` | Fuente especial (tile `F`) o santuario (tile `H`): una vez por día da una bendición (§ 3.4). |
 | `meadow` | Pradera abierta con matas. |
 
+**Cavernas secas, nunca vacías (v0.49.63):** además del cofre de siempre
+(`wildChestChance`), toda caverna seca trae una cosa: 2–3 plantas del
+bioma para recolectar en el piso (50 %) o unos restos de viajero con botín
+(un cofre más). Si no entran las plantas, van los restos.
+
 - Los senderos unen los centros en un árbol (más alguna vuelta extra) y
   serpentean. Todo lo caminable es alcanzable desde la llegada.
 - **Zonas ocultas**: algunos recovecos y cuevas quedan **fuera del

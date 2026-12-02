@@ -47,9 +47,9 @@ void main() {
         }
       }
       // Distribución del catálogo v0.8.4 (loot.md § 1.1).
-      expect(count[WeightClass.ligera], 44); // + soporte v0.21
-      expect(count[WeightClass.media], 33);
-      expect(count[WeightClass.pesada], 22);
+      expect(count[WeightClass.ligera], 46); // + soporte v0.21, + 2 bases v0.49.62
+      expect(count[WeightClass.media], 38);
+      expect(count[WeightClass.pesada], 23);
       // Ejemplos por tipo.
       expect(weightClassOf(weapons['espada_bronce']!), WeightClass.ligera);
       expect(weightClassOf(weapons['tomo_plaga']!), WeightClass.media);

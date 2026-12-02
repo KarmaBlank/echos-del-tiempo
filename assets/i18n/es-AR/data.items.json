@@ -295,5 +295,13 @@
   "data.items.weapon.varita_rayo.name": "Varita del Rayo",
   "data.items.weapon.varita_sauce.name": "Varita de Sauce",
   "data.items.weapon.varita_vacio.name": "Varita del Vacío",
-  "data.items.weapon.varita_voltaica.name": "Varita Voltaica"
+  "data.items.weapon.varita_voltaica.name": "Varita Voltaica",
+  "data.items.weapon.hacha_bronce.name": "Hacha de Bronce",
+  "data.items.weapon.lanza_bronce.name": "Lanza de Bronce",
+  "data.items.weapon.tomo_aprendiz.name": "Tomo de Aprendiz",
+  "data.items.weapon.varita_aprendiz.name": "Varita de Aprendiz",
+  "data.items.weapon.rifle_aprendiz.name": "Rifle de Chispa",
+  "data.items.weapon.dagas_bronce.name": "Dagas de Bronce",
+  "data.items.weapon.maza_escudo_novato.name": "Maza y Escudo de Novicio",
+  "data.items.weapon.martillo_escudo_novato.name": "Martillo y Escudo de Novicio"
 }
