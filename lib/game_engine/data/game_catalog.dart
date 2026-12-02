@@ -22,6 +22,17 @@ import 'zones_catalog.dart';
 /// Todos los datos de juego juntos, para inyectarlos en el motor. Los
 /// tests pueden pasar un catálogo reducido; el juego usa [standard].
 class GameCatalog {
+  /// The starting bases of [classId] (weapon_start.md § 1): every tier 0
+  /// base of the class, the class default first.
+  List<String> starterIds(String classId) {
+    final def = classes[classId]?.startWeaponId;
+    return [
+      if (def != null) def,
+      for (final w in weapons.values)
+        if (w.classId == classId && w.tier == 0 && w.id != def) w.id,
+    ];
+  }
+
   final Map<String, ClassDef> classes;
   final Map<String, WeaponDef> weapons;
   final Map<String, SkillDef> skills;

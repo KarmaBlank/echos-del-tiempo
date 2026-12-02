@@ -295,5 +295,13 @@
   "data.items.weapon.varita_rayo.name": "Thunderbolt Wand",
   "data.items.weapon.varita_sauce.name": "Willow Wand",
   "data.items.weapon.varita_vacio.name": "Void Wand",
-  "data.items.weapon.varita_voltaica.name": "Voltaic Wand"
+  "data.items.weapon.varita_voltaica.name": "Voltaic Wand",
+  "data.items.weapon.hacha_bronce.name": "Bronze Axe",
+  "data.items.weapon.lanza_bronce.name": "Bronze Spear",
+  "data.items.weapon.tomo_aprendiz.name": "Apprentice Tome",
+  "data.items.weapon.varita_aprendiz.name": "Apprentice Wand",
+  "data.items.weapon.rifle_aprendiz.name": "Spark Rifle",
+  "data.items.weapon.dagas_bronce.name": "Bronze Daggers",
+  "data.items.weapon.maza_escudo_novato.name": "Novice Mace and Shield",
+  "data.items.weapon.martillo_escudo_novato.name": "Novice Hammer and Shield"
 }

@@ -295,5 +295,13 @@
   "data.items.weapon.varita_rayo.name": "",
   "data.items.weapon.varita_sauce.name": "",
   "data.items.weapon.varita_vacio.name": "",
-  "data.items.weapon.varita_voltaica.name": ""
+  "data.items.weapon.varita_voltaica.name": "",
+  "data.items.weapon.hacha_bronce.name": "青铜斧",
+  "data.items.weapon.lanza_bronce.name": "青铜长枪",
+  "data.items.weapon.tomo_aprendiz.name": "学徒法典",
+  "data.items.weapon.varita_aprendiz.name": "学徒魔杖",
+  "data.items.weapon.rifle_aprendiz.name": "火花步枪",
+  "data.items.weapon.dagas_bronce.name": "青铜双匕",
+  "data.items.weapon.maza_escudo_novato.name": "新手锤盾",
+  "data.items.weapon.martillo_escudo_novato.name": "新手战锤与盾"
 }
