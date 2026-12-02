@@ -333,7 +333,10 @@ void main() {
     g.run(60);
     expect(g.town.tournamentTest!.phase, TourneyPhase.cooldown);
     expect(g.t.id, real.id);
-    expect(g.town.renown.toJson(), renown.toJson());
+    // The new day's town tier (town_mood.md § 4.1) is not the
+    // tournament's doing: everything else stays.
+    Map<String, Object?> noTier(Map<String, Object?> j) => {...j}..remove('tr');
+    expect(noTier(g.town.renown.toJson()), noTier(renown.toJson()));
     expect(g.town.tourneyPrizes, isEmpty);
     expect(jsonEncode(g.w.town.players['h']!.profile.toJson()), profile);
     expect(g.send('h', const TourneyTestAction()), isNotNull);
