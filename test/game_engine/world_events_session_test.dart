@@ -107,6 +107,28 @@ void main() {
       expect(e.apply(s, 'p0', const ProposeRiftAction('echo_rift@5')), isNull);
     });
 
+    test('after the win: moves, and LISTO goes back (bug 02/12)', () {
+      final errors = <String>[];
+      SessionEngine.onRuleError = (r, err, _) => errors.add('$r: $err');
+      addTearDown(() => SessionEngine.onRuleError = null);
+      final e = _engine();
+      var s = _at(_with(lobby(e, [endgamer('Ana')]), [rift], place: kBosque),
+          rift);
+      s = _enterRift(e, s, rift.uid);
+      s = winBattle(e, s, until: (x) => x.result != null);
+      final p = s.players['p0']!;
+      final x0 = p.x;
+      s = act(e, s, 'p0',
+          MoveAction(x0 + 4, p.y, epoch: p.epoch, moving: true));
+      s = e.tick(s, 0.05).state;
+      s = act(e, s, 'p0', const LeaveReadyAction(true));
+      for (var i = 0; i < 5; i++) {
+        s = e.tick(s, 0.05).state;
+      }
+      expect(errors, isEmpty);
+      expect(s.mode, SessionMode.lobby);
+    });
+
     test('lejos del portal no se abre', () {
       final e = _engine();
       final s = _with(lobby(e, [endgamer('Ana')]), [rift], place: kBosque);

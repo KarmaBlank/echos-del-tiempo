@@ -117,7 +117,9 @@ abstract final class CozyRules {
     if (s.decor.any((d) => (d.$2, d.$3) != ignore && d.$2 == x && d.$3 == y)) {
       return 'Ya hay una decoración';
     }
-    final e = TownRules.lightError(s, x, y, ignore: ignore);
+    // Lamps and other lights go over paths; the rest does not.
+    final e = TownRules.lightError(s, x, y,
+        ignore: ignore, overPath: kFarmDecos[id]?.light != null);
     if (e != null) return e;
     if (TownAccess.solidDecor(id)) {
       final gate = TownAccess.closesGate(
