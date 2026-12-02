@@ -1789,6 +1789,9 @@ class _Op {
       case InteractPoiAction():
         return _interactPoi(p, a.poiId, toPoi: a.toPoi);
 
+      case SlashAction(:final fx, :final fy):
+        return slash(p, fx, fy);
+
       case ProposeEcoAction():
         return _proposeEco(p, a.uid);
 
@@ -4516,18 +4519,46 @@ class _Op {
 
   // ---------------- batalla ----------------
 
-  void startBattle(FieldEnemy en, SessionPlayer trigger,
-      {EncounterKind? kind}) {
-    final encounter = kind ??
-        EncounterRules.kind(
-          px: trigger.x,
-          py: trigger.y,
+  /// The field slash (slash.md): the action button with nothing to use in
+  /// front. Hits the nearest enemy in the front arc and opens the battle
+  /// with a FIRST STRIKE; a miss does nothing (no cost, no penalty).
+  bool slash(SessionPlayer p, double fx, double fy) {
+    final m = s.mission;
+    if (s.mode != SessionMode.field || m == null || s.battle != null) {
+      return false;
+    }
+    if (s.result != null || s.time <= s.graceUntil) return false;
+    FieldEnemy? hit;
+    var best = double.infinity;
+    for (final en in m.enemies) {
+      if (!en.alive || en.floor != m.floor) continue;
+      if (!EncounterRules.slashHits(
+          px: p.x,
+          py: p.y,
+          fx: fx,
+          fy: fy,
           ex: en.x,
           ey: en.y,
-          mdx: trigger.stepX,
-          mdy: trigger.stepY,
-          moving: trigger.moving,
-        );
+          radius: en.boss
+              ? SessionEngine.bossContactRange
+              : SessionEngine.contactRange)) {
+        continue;
+      }
+      final d = (en.x - p.x) * (en.x - p.x) + (en.y - p.y) * (en.y - p.y);
+      if (d < best) {
+        best = d;
+        hit = en;
+      }
+    }
+    if (hit == null) return false;
+    startBattle(hit, p, kind: EncounterKind.firstStrike);
+    return true;
+  }
+
+  void startBattle(FieldEnemy en, SessionPlayer trigger,
+      {EncounterKind? kind}) {
+    // Contact without a slash is always an ambush (slash.md § 2).
+    final encounter = kind ?? EncounterKind.ambush;
     s.seq++;
     e.battles
       ..townPotion = ResidentRules.frac(s.town, NpcRole.herbolaria)
@@ -4558,7 +4589,7 @@ class _Op {
     EncounterRules.applyTimelineOpener(
         step.state,
         encounter == EncounterKind.ambush
-            ? step.state.enemies.firstOrNull?.id
+            ? EncounterRules.strongest(step.state)
             : trigger.id);
     s.battle = SessionBattle(
       id: s.seq,

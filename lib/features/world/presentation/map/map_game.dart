@@ -1914,6 +1914,30 @@ class MapGame extends Game {
     if (night && (controller.isFishing || controller.onRaft)) {
       cozy.drawFireflies(c, controller.local.x, controller.local.y, t);
     }
+    // Field slash (slash.md § 3): a quick arc in front of the player.
+    final sms =
+        controller.mineClock.elapsedMilliseconds - controller.lastSlashMs;
+    if (sms >= 0 && sms < SessionController.slashDrawMs) {
+      final k = sms / SessionController.slashDrawMs;
+      final (fx, fy) = controller.slashFacing;
+      final a0 = math.atan2(fy, fx);
+      // Sweeps from one side of the facing to the other, fading out.
+      const sweep = 1.9;
+      final from = a0 - sweep / 2 + sweep * 0.35 * k;
+      final paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 3.5 * (1 - k) + 1
+        ..color = const Color(0xFFF4F1E6).withValues(alpha: 0.85 * (1 - k));
+      final r = 14.0 + 10 * k;
+      c.drawArc(
+          Rect.fromCircle(
+              center: Offset(controller.local.x, controller.local.y), radius: r),
+          from,
+          sweep * (0.5 + 0.5 * k),
+          false,
+          paint);
+    }
     // Mines and the town cart station (mining_smithing.md § 1.7–1.9).
     void mineText(String txt, double x, double y, Color col, double size) {
       final a = _placeAlpha(x, y);

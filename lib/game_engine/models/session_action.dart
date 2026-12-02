@@ -383,6 +383,13 @@ class InteractPoiAction extends SessionAction {
   const InteractPoiAction(this.poiId, {this.toPoi});
 }
 
+/// `slash` (protocol 121, slash.md): the action button with nothing to
+/// use in front, facing ([fx], [fy]). The host checks the hit.
+class SlashAction extends SessionAction {
+  final double fx, fy;
+  const SlashAction(this.fx, this.fy);
+}
+
 // ---------------- loot v2 (docs/specs/loot.md) ----------------
 
 /// `craft`: una operación de la forja / mesa de fusión sobre el arma

@@ -11,9 +11,13 @@ void startBattleWithFirstGroup(SessionController c) {
   if (graceLeft > 0) c.advance(graceLeft + 0.1);
   final en = c.session!.mission!.enemies
       .firstWhere((e) => e.alive && !e.boss && !e.elite);
-  // Walk into it (first strike, combat.md § "Iniciativa del encuentro").
+  // Slash it from the left (first strike, slash.md § 2).
   c.teleport(en.x - 20, en.y);
-  c.teleport(en.x, en.y, moving: true);
+  c.local
+    ..fx = 1
+    ..fy = 0;
+  c.lastSlashMs = -100000;
+  c.slash();
   c.advance(0.05);
 }
 
