@@ -1,4 +1,4 @@
-# Spec: elegir el arma inicial (v0.49.62)
+# Spec: elegir el arma inicial (v0.49.63)
 
 Decisiones del dueño (02/12/2026, preguntas 10–12).
 

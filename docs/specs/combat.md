@@ -89,7 +89,7 @@ siguiente batalla.
 
 Regla del dueño: quien provoca el encuentro actúa primero.
 
-- Desde v0.49.62 (slash.md): **PRIMER GOLPE** solo si el tajo del
+- Desde v0.49.63 (slash.md): **PRIMER GOLPE** solo si el tajo del
   jugador pega al enemigo en el campo; **cualquier otro contacto es
   EMBOSCADA**. El primer golpe abre el grupo con el que tajeó primero;
   la emboscada abre con el **enemigo más fuerte**

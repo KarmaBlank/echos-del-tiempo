@@ -1,4 +1,4 @@
-# Spec: ánimo del pueblo (v0.49.62, protocolo 121)
+# Spec: ánimo del pueblo (v0.49.63, protocolo 121)
 
 Decisiones del dueño (02/12/2026, preguntas 8, 9, 36–42). Reemplaza el
 "descontento" de overworld_biomes.md § 10.4.
@@ -92,7 +92,7 @@ Triste `moodLeaveDays` (10) días seguidos: avisa que se va en la
 próxima estación (unos 7 días). Si su ánimo sube de triste antes, se
 queda. Si se va, su casa queda vacía y él vuelve a su bioma, con misiones
 para convencerlo de volver (textos del lore del dueño, se muestran antes
-de programar). **Esta fase no está en v0.49.62.**
+de programar). **Esta fase no está en v0.49.63.**
 
 ## 5. Pantalla
 

@@ -1,4 +1,4 @@
-# Spec: tajo en el campo y emboscada (v0.49.62, protocolo 121)
+# Spec: tajo en el campo y emboscada (v0.49.63, protocolo 121)
 
 Decisiones del dueño (02/12/2026, preguntas 2–6). Reemplaza la
 iniciativa por dirección de paso de combat.md § "Iniciativa del
