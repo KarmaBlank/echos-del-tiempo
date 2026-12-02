@@ -1,10 +1,7 @@
 # Spec: Torneo entre jugadores
 
-Estado: **etapas A a E hechas en `feat/coliseum`, sin publicar.** En esa
-rama ya reemplaza el torneo cooperativo. En la versión publicada, el viejo
-sigue activo. La etapa F ya se simuló, pero **no
-cumple todas las metas** (§ 12.5). Faltan esas decisiones, una prueba con al menos 3 PC
-por internet y la aprobación del dueño.
+Estado: **publicado en v0.49.64** (protocolo 123), por orden del dueño
+(02/12/2026), sin la prueba con 3 PC. Reemplaza al torneo cooperativo.
 
 ## 1. Objetivo y decisiones del dueño
 
