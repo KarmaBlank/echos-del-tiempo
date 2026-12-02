@@ -271,14 +271,16 @@ abstract final class MineWorkRules {
   }
 
   /// What a miner gets from [code]: the vein's yield scaled down by
-  /// `minerYield` (always less than a player; no tool bonus, no oil).
+  /// `minerYield` (always less than a player on average; no tool bonus,
+  /// no oil). Rounded at random so a single drop (gems, rares) still
+  /// comes [k] of the time instead of never.
   static Map<String, int> minerYield(
       RandomSource rand, String biome, String code) {
     final got = MiningRules.veinYield(rand, biome, code: code);
     final k = t.d('minerYield');
     final out = <String, int>{};
     for (final e in got.entries) {
-      final n = (e.value * k + rand() * 0.5).floor();
+      final n = (e.value * k + rand()).floor().clamp(0, e.value);
       if (n > 0) out[e.key] = n;
     }
     return out;

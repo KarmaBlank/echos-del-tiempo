@@ -19,10 +19,8 @@ extension _AnimalOp on _Op {
   /// A new world day (animals.md § 4.2): products, floor drops (§ 9,
   /// § 10, with the best ANIMALES tree in the room) and affection decay.
   void animalsDay(int day) {
-    final bonus = AnimalRules.bestBonus([
-      for (final p in s.players.values)
-        if (!p.isCompanion) p.profile
-    ]);
+    final bonus =
+        AnimalRules.bestBonus([for (final p in worldHumans) p.profile]);
     for (final b in s.town.builds) {
       if (!b.kind.ranch || b.animals.isEmpty) continue;
       s.town = s.town.withBuild(

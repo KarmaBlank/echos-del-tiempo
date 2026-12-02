@@ -228,6 +228,11 @@ Complementa la de siempre (overworld_biomes.md § 3.2). Clases
   el estilo de la niebla del clima (celdas de 8 px ancladas al mundo,
   ruido suave, alfa cuantizada; `caveMistBands` capas, deriva
   `caveMistSpeed` px/s) y ondas de gotas (`caveDripSec`).
+- Luces dentro de la cueva (`drawCaveShade`, `lights`): abren un hueco en
+  la oscuridad y suman un brillo cálido. El brillo se recorta a los tiles
+  de cueva (`_caveClip`, caminos por bloque de 16 tiles, cacheados por
+  mapa): antes de v0.49.61 se dibujaba entero y cerca de una boca iluminaba
+  también el bosque de afuera.
 - La boca: alero irregular con estalactitas, encima de los personajes.
 - Toda la gruta de un lago de cueva (y las cuevas cortas) es una **zona
   techada**: la roca que la rodea (roca a ≤ 2 tiles de un tile techado,

@@ -198,6 +198,7 @@ class RegionLightLayer {
     if (strength <= 0) return;
     if (!identical(_shadeKey, lay)) {
       _disposeChunks(_shadeChunks);
+      _caveClips.clear();
       _shadeKey = lay;
       shadeBuilds++;
     }
@@ -249,6 +250,10 @@ class RegionLightLayer {
       }
       if (!_lightOverCave(lay, x, y, r)) continue;
       final rq = (r / 8).round().clamp(1, 40);
+      // Only on the cave's tiles: near a mouth it lit the forest outside
+      // (v0.49.61).
+      final clip = _caveClip(lay, x, y, rq * 8.0);
+      if (clip == null) continue;
       final glow = _warm[rq] ??= Paint()
         ..blendMode = BlendMode.plus
         ..shader = ui.Gradient.radial(Offset.zero, rq * 8.0, [
@@ -261,6 +266,7 @@ class RegionLightLayer {
           1
         ]);
       c.save();
+      c.clipPath(clip);
       c.translate(x, y);
       c.drawCircle(Offset.zero, rq * 8.0, glow);
       c.restore();
@@ -268,6 +274,40 @@ class RegionLightLayer {
   }
 
   final Map<int, Paint> _warm = {};
+
+  /// Indoor tiles of each block (rows merged into runs), cached per
+  /// layout like the shade; `null` = no indoor tile in the block.
+  final Map<int, Path?> _caveClips = {};
+
+  /// The indoor tiles around ([x], [y]) within [r] px, or `null`.
+  Path? _caveClip(BiomeLayout lay, double x, double y, double r) {
+    Path? out;
+    _eachChunk(Rect.fromLTRB(x - r, y - r, x + r, y + r), (cx, cy) {
+      final key = cy * 1000 + cx;
+      final p = _caveClips.containsKey(key)
+          ? _caveClips[key]
+          : (_caveClips[key] = _clipChunk(lay, cx, cy));
+      if (p != null) (out ??= Path()).addPath(p, Offset.zero);
+    });
+    return out;
+  }
+
+  Path? _clipChunk(BiomeLayout lay, int cx, int cy) {
+    Path? p;
+    for (var ty = cy * chunk; ty < (cy + 1) * chunk; ty++) {
+      var run = -1;
+      for (var tx = cx * chunk; tx <= (cx + 1) * chunk; tx++) {
+        final inside = tx < (cx + 1) * chunk && lay.isIndoor(tx, ty);
+        if (inside && run < 0) run = tx;
+        if (!inside && run >= 0) {
+          (p ??= Path()).addRect(
+              Rect.fromLTRB(run * ts, ty * ts, tx * ts, (ty + 1) * ts));
+          run = -1;
+        }
+      }
+    }
+    return p;
+  }
 
   /// Cached hole paints by radius step (8 px).
   final Map<int, Paint> _hole = {};

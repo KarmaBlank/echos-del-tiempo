@@ -113,7 +113,11 @@ extension _FarmingOp on _Op {
     if (s.town.builds.any((b) => b.helper > 0)) {
       // Vueltas alineadas al reloj de la sala: los clientes saben cuánto
       // falta (`TownRules.nextRoundIn`).
-      final k = (s.time / TownRules.helperPeriod(humans.map((h) => h.profile)))
+      // The people the town room's clients see count, or everyone in
+      // the world when the town is empty (v0.49.61).
+      final k = (s.time /
+              TownRules.helperPeriod(
+                  (humans.isNotEmpty ? humans : away).map((h) => h.profile)))
           .floor();
       // The round is marked done before it runs: a failing round must
       // never be retried on every tick (v0.49.32, farming.md § 8.2).
@@ -133,18 +137,18 @@ extension _FarmingOp on _Op {
     if (sky.day != _fa.residentDay) {
       _fa.residentDay = sky.day;
       s.town = ResidentRules.onDayAll(s.town, sky.day,
-          fishLv: humans.fold(
+          fishLv: worldHumans.fold(
               1, (a, h) => math.max(a, FishingRules.level(h.profile))),
-          farmLv: humans.fold(
+          farmLv: worldHumans.fold(
               1, (a, h) => math.max(a, FarmingRules.level(h.profile))),
-          smithLv: humans.fold(
+          smithLv: worldHumans.fold(
               0, (a, h) => math.max(a, SmithRules.level(h.profile))));
       s.town = s.town.copyWith(daily: {
         for (final e in s.town.daily.entries)
           if (e.key.endsWith(':${sky.day}')) e.key: e.value,
       });
       _worldEventsDay(sky.day);
-      _stallDay(sky.day);
+      stallDay(sky.day);
       animalsDay(sky.day);
     }
     if (SkyRules.now(sky) != Weather.tormenta) {
@@ -181,8 +185,9 @@ extension _FarmingOp on _Op {
   }
 
   /// Stall visitors of the new world [day] (player_shop.md § 3): every
-  /// human of the room, host only.
-  void _stallDay(int day) {
+  /// human of the room, host only. The ones in other rooms get theirs
+  /// from `WorldEngine` ([SessionEngine.stallDay]).
+  void stallDay(int day) {
     for (final h in humans) {
       final (next, sales) =
           StallRules.visitDay(h.profile, day, _fa.bgRand.nextDouble);
@@ -231,9 +236,10 @@ extension _FarmingOp on _Op {
   /// su área (cosecha al cofre, planta de sus semillas, riega) y cada
   /// pescador saca `fisherCatch` peces del lago al cofre.
   void _helperRound() {
-    final owner = humans.firstOrNull;
+    // Everyone in the world counts, not only the town room (v0.49.61).
+    final owner = worldHumans.firstOrNull;
     if (owner == null) return;
-    final net = humans.fold(
+    final net = worldHumans.fold(
         0.0, (a, h) => math.max(a, LifeTreeRules.fish(h.profile, LifeFx.auto)));
     for (final b0 in s.town.builds) {
       if (b0.helper <= 0) continue;

@@ -153,16 +153,48 @@ class WorldEngine {
   /// sola vez (en `pueblo`).
   WorldStep tick(SessionWorld w, double dt) {
     final op = _W(this, w);
+    final day0 = w.town.town.sky.day;
     for (final k in [...w.rooms.keys]) {
       final s = w.rooms[k];
       if (s == null) continue;
+      final town = k == kTownRoom || !split;
       // One room failing never stops the others (netcode.md § "Tick a
       // prueba de fallos"): before, the town's error froze every dungeon.
-      SessionEngine.guardRule('room',
-          () => op.put(k, engine.tick(s, dt, world: k == kTownRoom || !split)));
+      SessionEngine.guardRule(
+          'room',
+          () => op.put(
+              k,
+              engine.tick(s, dt,
+                  world: town, away: town && split ? _away(w) : const [])));
     }
-    if (split) SessionEngine.guardRule('sleep', () => _sleep(w, op));
+    if (split) {
+      SessionEngine.guardRule('sleep', () => _sleep(w, op));
+      SessionEngine.guardRule('stall', () => _stalls(w, op, day0));
+    }
     return op.finish();
+  }
+
+  /// The humans outside the town room (helpers count them, v0.49.61).
+  List<SessionPlayer> _away(SessionWorld w) => [
+        for (final e in w.rooms.entries)
+          if (e.key != kTownRoom)
+            for (final p in e.value.players.values)
+              if (!p.isCompanion) p
+      ];
+
+  /// New world days since [day0]: the stalls of the players outside the
+  /// town room sell too (player_shop.md § 3), once a day each.
+  void _stalls(SessionWorld w, _W op, int day0) {
+    final day1 = w.town.town.sky.day;
+    if (day1 <= day0) return;
+    for (final k in [...w.rooms.keys]) {
+      if (k == kTownRoom) continue;
+      for (var d = day0 + 1; d <= day1; d++) {
+        final r = w.rooms[k]!;
+        if (r.players.values.every((p) => p.isCompanion)) break;
+        op.put(k, engine.stallDay(r, d));
+      }
+    }
   }
 
   /// Beds across rooms (player_house.md § 4): the time skips only when
@@ -179,8 +211,10 @@ class WorldEngine {
     if (n > 0 && x == n) {
       final town = w.rooms[kTownRoom];
       if (town == null) return;
-      op.put(kTownRoom,
-          engine.fastForward(town, HomeInteriorRules.skipSeconds(town.town.sky)),
+      op.put(
+          kTownRoom,
+          engine.fastForward(town, HomeInteriorRules.skipSeconds(town.town.sky),
+              away: _away(w)),
           also: [for (final p in humans) p.id]);
       for (final k in [...w.rooms.keys]) {
         final r = w.rooms[k]!;

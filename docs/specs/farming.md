@@ -343,6 +343,16 @@ herramienta de área trabaja menos tiles.
   `breedRare` por especie criando (tope `breedRareCap`).
 
 ## 8. Ayudantes: granjeros y pescadores (v0.25.5)
+
+**Quiénes cuentan (v0.49.61):** los ayudantes trabajan aunque no haya
+nadie en la sala del pueblo (todos en biomas, mazmorras, interiores o
+durmiendo). El dueño de la vuelta, la red del pescador, el bonus de los
+animales y los niveles de oficio de los habitantes salen de todos los
+humanos del mundo (`_Op.worldHumans`: los de la sala primero y después
+`away`, que pasa `WorldEngine` en `tick` y `fastForward`). El ritmo
+(`helperPeriod`) usa los de la sala del pueblo, que son los que ven la
+cuenta regresiva; si está vacía, los demás. Sin nadie en el mundo no
+trabaja nadie. Los compañeros no cuentan.
 ### 8.1 Contratar
 - En EDITAR PUEBLO (solo el dueño): clic en una huerta o un lago →
   GRANJEROS / PESCADORES "1 / 3" → CONTRATAR AYUDANTE (`helperCost`, 800
