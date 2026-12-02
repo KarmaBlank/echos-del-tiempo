@@ -61,6 +61,9 @@ escritorio, tienda, jefes e invocaciones.
 El farolito estaba en la pestaña de la huerta y no alumbraba: su luz
 nunca llegaba al mapa de luz (lighting.md § 4). Ahora alumbra.
 
+Desde v0.49.63 los **postes de farol del pueblo** (`town_lamp`, los que
+aparecen al subir de nivel) también alumbran con la luz `farolito`.
+
 - `FarmDecoDef.light` es la clave de `kLightDefs`. Toda decoración con
   luz va en la pestaña **LUZ** de CONSTRUIR, junto al faro, y lleva
   "Alumbra de noche". Alumbra de noche y se refleja con su color.
