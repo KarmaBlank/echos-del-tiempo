@@ -568,6 +568,10 @@ un sprite, el de su categoría) y tooltip con el nombre.
 
 ## 4. Forjar un arma
 
+> **Desde v0.49.63** el tope de rareza de la forja propia lo dan los nodos
+> de la rama Forja, no el nivel (smithing_forge_branch.md). La columna de
+> nivel queda solo para los pedidos de forja de los vecinos.
+
 HERRERÍA → FORJAR: grilla de bases del catálogo de armas (las de nivel ≤
 el nivel de objeto posible), detalle a la derecha con lingote, rareza y
 costo. `SmithAction(forge, base, ingot, rareza)`.

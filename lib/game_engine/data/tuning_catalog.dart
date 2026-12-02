@@ -883,6 +883,12 @@ const Map<String, TuningDef> kTuningDefaults = {
     'lvRaro': 10,
     'lvEpico': 18,
     'lvLegend': 25,
+    // Forge cap by FORJA branch nodes (smithing_forge_branch.md § 1).
+    'forjaComun': 1,
+    'forjaMagico': 2,
+    'forjaRaro': 4,
+    'forjaEpico': 6,
+    'forjaLegend': 9,
     'ingotsComun': 3,
     'ingotsMagico': 4,
     'ingotsRaro': 6,

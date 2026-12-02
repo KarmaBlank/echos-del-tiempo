@@ -553,10 +553,7 @@
     "text": "需要古代图纸或守护者核心",
     "status": "draft"
   },
-  "ui.inventory.smith.why.level": {
-    "text": "锻造等级不足以制作该稀有度",
-    "status": "draft"
-  },
+  "ui.inventory.smith.why.level": "你的锻造分支还不够锻造该稀有度",
   "ui.inventory.smith.why.brannAbsent": {
     "text": "布兰必须住在镇上的房子里",
     "status": "draft"
@@ -770,5 +767,7 @@
   "ui.inventory.smith.parts.preview_pending": "选择类型、基底、头部和握柄以查看品质。",
   "ui.inventory.smith.parts.effect.base": "{tier}级材料：提升物品等级。亲和：{v}。",
   "ui.inventory.smith.parts.effect.setting": "将亲和改为{v}并提升品质。",
-  "ui.inventory.smith.parts.effect.colour": "{tier}级材料：赋予部件颜色并提升品质。"
+  "ui.inventory.smith.parts.effect.colour": "{tier}级材料：赋予部件颜色并提升品质。",
+  "ui.inventory.smith.why.noForja": "点亮一个锻造分支节点才能锻造（布兰照常锻造）",
+  "ui.inventory.smith.parts.why.noForja": "点亮一个锻造分支节点才能锻造（布兰照常锻造）"
 }

@@ -1192,7 +1192,7 @@ class _BiomeNpcPanelState extends State<BiomeNpcPanel> {
         fishLv: FishingRules.level(p),
         farmLv: FarmingRules.level(p),
         smithLv: smithLv)];
-    final selfCap = SmithCraftRules.maxRarity(smithLv);
+    final selfCap = SmithCraftRules.forgeCap(p) ?? Rarity.comun;
     final rarity = _comRarity.index > cap.index ? cap : _comRarity;
     final bases =
         SmithCraftRules.bases(c.engine.catalog.weapons.values, p.level, ingot);

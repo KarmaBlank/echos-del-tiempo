@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../data/biomes_catalog.dart';
+import '../data/life_tree_catalog.dart';
 import '../data/mine_catalog.dart';
 import '../data/smithing_catalog.dart';
 import '../data/tuning_catalog.dart';
@@ -567,6 +568,7 @@ enum SmithBlock {
   noRare,
   noRecipe,
   level,
+  noForja,
   brannAbsent,
   brannRarity,
   badBase,
@@ -649,7 +651,36 @@ abstract final class SmithCraftRules {
         Rarity.legendario => t.i('lvLegend'),
       };
 
-  /// Best rarity a smith of level [lv] can forge.
+  /// FORJA branch nodes needed to forge [r] yourself
+  /// (smithing_forge_branch.md § 1).
+  static int nodesFor(Rarity r) => t.i(switch (r) {
+        Rarity.comun => 'forjaComun',
+        Rarity.magico => 'forjaMagico',
+        Rarity.raro => 'forjaRaro',
+        Rarity.epico => 'forjaEpico',
+        Rarity.legendario => 'forjaLegend',
+      });
+
+  /// Nodes of the FORJA branch (`a`) of [p]'s Smithing tree; the other
+  /// branches don't count.
+  static int forjaNodes(PlayerProfile p) => p.life.smithTree
+      .where((id) =>
+          lifeTreeNode(LifeSkillKind.herreria, id)?.branch == 'a')
+      .length;
+
+  /// Best rarity [p] forges at the own bench, or `null` while the FORJA
+  /// branch has too few nodes to forge at all (Brann still forges).
+  static Rarity? forgeCap(PlayerProfile p) {
+    final n = forjaNodes(p);
+    Rarity? best;
+    for (final r in Rarity.values) {
+      if (n >= nodesFor(r)) best = r;
+    }
+    return best;
+  }
+
+  /// Best rarity a smith of level [lv] reaches: only for the NPC forge
+  /// orders now; the own bench uses [forgeCap].
   static Rarity maxRarity(int lv) {
     var best = Rarity.comun;
     for (final r in Rarity.values) {
@@ -720,6 +751,7 @@ abstract final class SmithCraftRules {
       String ingot, Rarity r,
       {required Rarity maxRarity, bool brann = false, bool brannHome = true}) {
     if (brann && !brannHome) return SmithBlock.brannAbsent;
+    if (!brann && forgeCap(p) == null) return SmithBlock.noForja;
     final c = cost(p.level, ingot, r, brann: brann);
     if (c == null) return SmithBlock.notIngot;
     if (base == null) return SmithBlock.badBase;

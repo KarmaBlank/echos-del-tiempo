@@ -25,7 +25,7 @@ import 'profession_gear_rules.dart';
 export '../data/gear_v2_catalog.dart';
 
 /// Why the forge by parts can't run (profession_gear_v2.md § 3).
-enum PartsBlock { badType, badPart, noMaterials, noGold }
+enum PartsBlock { badType, badPart, noForja, noMaterials, noGold }
 
 /// Why Brann can't take a fish apart (§ 4).
 enum FishSplitBlock { notMagic, noFish, level, gold }
@@ -264,7 +264,7 @@ abstract final class GearV2Rules {
             (setting ? t.d('settingQ') : 0))
         .clamp(0.0, 1.0)
         .toDouble();
-    final cap = SmithCraftRules.maxRarity(SmithRules.level(p));
+    final cap = SmithCraftRules.forgeCap(p) ?? Rarity.comun;
     var r = rarityForQ(q);
     if (r.index > cap.index) r = cap;
     final hasRecipe =
@@ -290,6 +290,7 @@ abstract final class GearV2Rules {
   static PartsBlock? cannotForge(
       PlayerProfile p, String type, List<String> parts) {
     if (!kForgeWeaponTypes.contains(type)) return PartsBlock.badType;
+    if (SmithCraftRules.forgeCap(p) == null) return PartsBlock.noForja;
     final pl = plan(p, type, parts);
     if (pl == null) return PartsBlock.badPart;
     for (final e in pl.need.entries) {
