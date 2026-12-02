@@ -180,10 +180,17 @@ abstract final class QuestTrackRules {
     if (p.tracked.contains(key)) {
       return p.copyWith(tracked: [...p.tracked]..remove(key));
     }
-    if (p.tracked.length >= maxTracked) return null;
+    if (isFull(p, t)) return null;
     if (!active(p, t).any((a) => a.key == key)) return null;
-    return p.copyWith(tracked: [...p.tracked, key]);
+    final base = p.tracked.length >= maxTracked ? prune(p, t) : p;
+    return base.copyWith(tracked: [...base.tracked, key]);
   }
+
+  /// Whether [p] follows [maxTracked] active quests. The ones that are
+  /// not active here give up their place when it is needed.
+  static bool isFull(PlayerProfile p, TownState t) =>
+      p.tracked.length >= maxTracked &&
+      prune(p, t).tracked.length >= maxTracked;
 
   /// `npcSeen` key for the rune fountain onboarding (town_editor.md
   /// § 1.5): set the first time the player opens its panel; until then the

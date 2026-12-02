@@ -22,6 +22,7 @@ import 'item_rules.dart';
 import 'js_math.dart';
 import 'loot_rules.dart';
 import 'passive_tree_rules.dart';
+import 'quest_track_rules.dart';
 import 'stats_calculator.dart';
 import 'trial_rules.dart';
 import 'ult_rules.dart';
@@ -367,6 +368,9 @@ class ProgressionRules {
       ],
       // Pesca v0.22.0 (fishing.md § 3): el constructor ya limpia ids.
       life: raw.life,
+      // Followed quests and NPC marks (roles.md § 8).
+      tracked: {...raw.tracked}.take(QuestTrackRules.maxTracked).toList(),
+      npcSeen: raw.npcSeen,
       // The house interior (player_house.md § 8).
       home: raw.home,
       // Jefes del Abismo vencidos (v0.8): solo 1..5.
