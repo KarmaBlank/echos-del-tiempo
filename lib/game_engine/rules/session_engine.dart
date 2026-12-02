@@ -242,7 +242,15 @@ class SessionEngine {
 
   /// La pelea de un Jefe del Abismo: el mapa de su zona base, 1 piso.
   /// The arena of a rift fight (world_events.md § 3.3).
+  /// The rift each mission seed was built from: the portal closes (and
+  /// can leave the active events) while the group still walks the boss
+  /// area collecting loot, and the map must not change (bug 02/12/2026:
+  /// every host tick threw and the room froze).
+  final _riftBySeed = <int, EchoRiftBoss>{};
+
   GameMap _riftMap(EchoRiftBoss r, int seed) {
+    if (_riftBySeed.length > 16) _riftBySeed.clear();
+    _riftBySeed[seed] = r;
     final key = 'rift:${r.bossId}:$seed';
     final hit = _maps[key];
     if (hit != null) return hit;
@@ -637,8 +645,9 @@ class SessionEngine {
       return _abyssMap(abyss, m.seed);
     }
     if (m.missionId == WorldEventRules.riftMissionId) {
-      final r = WorldEventRules.riftOf(s.town.events, s.rift);
-      if (r != null) return _riftMap(r.$2, m.seed);
+      final r = WorldEventRules.riftOf(s.town.events, s.rift)?.$2 ??
+          _riftBySeed[m.seed];
+      if (r != null) return _riftMap(r, m.seed);
     }
     if (m.missionId == RenownRules.tourneyMissionId) {
       if (kRenown.event(s.tourney ?? '') case final d?) {

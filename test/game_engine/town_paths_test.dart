@@ -14,6 +14,7 @@ import 'package:echos_del_tiempo/game_engine/rules/town_access.dart';
 import 'package:echos_del_tiempo/game_engine/rules/town_plan.dart';
 import 'package:echos_del_tiempo/game_engine/rules/town_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/world_rules.dart';
+import 'package:echos_del_tiempo/game_engine/rules/cozy_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'session_test_helpers.dart';
@@ -262,7 +263,7 @@ void main() {
   });
 
   group('nothing over anything', () {
-    test('painting is refused on buildings, plots, water, decor, lights', () {
+    test('painting is refused on buildings, plots, water, decor', () {
       final lake = const TownState().builds.firstWhere((b) => b.id == 'l0');
       final farm = const TownState().builds.firstWhere((b) => b.id == 'h0');
       final at = _grass(const TownState());
@@ -273,15 +274,21 @@ void main() {
       expect(PathRules.tileError(t, farm.anchor.$1, farm.anchor.$2),
           isNotNull);
       expect(PathRules.tileError(t, at.$1, at.$2), isNotNull);
-      expect(PathRules.tileError(t, at.$1 + 1, at.$2), isNotNull);
+      // Lights stand over paths (a paved town still lights up).
+      expect(PathRules.tileError(t, at.$1 + 1, at.$2), isNull);
       final sign = TownPlan.signOf(t, lake);
       expect(PathRules.tileError(t, sign.$1, sign.$2), isNotNull);
     });
 
-    test('decorations and lighthouses do not go over a drawn path', () {
+    test('decorations do not go over a drawn path; lights do', () {
       final at = _grass(const TownState());
       final t = const TownState().copyWith(paths: {at: 'dirt'});
-      expect(TownRules.lightError(t, at.$1, at.$2), isNotNull);
+      expect(TownRules.lightError(t, at.$1, at.$2), isNull);
+      expect(CozyRules.decorError(t, at.$1, at.$2, id: 'lamp'), isNull);
+      expect(CozyRules.decorError(t, at.$1, at.$2, id: 'pot'), isNotNull);
+      // A lamp on a path does not drop the path.
+      final lit = t.copyWith(decor: [('lamp', at.$1, at.$2)]);
+      expect(PathRules.dropCovered(lit).$2, isEmpty);
     });
 
     test('a building over drawn paths removes them and refunds them', () {

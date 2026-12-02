@@ -362,7 +362,11 @@ abstract final class TownRules {
   /// Por qué no entra un faro en el tile del pueblo base ([x], [y])
   /// (o `null`). Va en pasto o camino: no pisa lugares, construcciones,
   /// carteles, cofres ni otro faro; no es sólido, así que no corta nada.
-  static String? lightError(TownState s, int x, int y, {(int, int)? ignore}) {
+  /// [overPath]: lights go over hand-drawn paths too (town_editor.md
+  /// § 4.6), so a fully paved town can still be lit; other decorations
+  /// pass `false`.
+  static String? lightError(TownState s, int x, int y,
+      {(int, int)? ignore, bool overPath = true}) {
     final w = TownPlan.widthOf(s), h = TownPlan.heightOf(s);
     final (ox, oy) = s.origin;
     if (x + ox < 2 || y + oy < 2 || x + ox >= w - 2 || y + oy >= h - 2) {
@@ -383,7 +387,9 @@ abstract final class TownRules {
       return 'Ya hay un faro';
     }
     // Nothing goes over a hand-drawn path (town_editor.md § 4.6).
-    if (s.paths.containsKey((x, y))) return 'Ahí hay un camino dibujado';
+    if (!overPath && s.paths.containsKey((x, y))) {
+      return 'Ahí hay un camino dibujado';
+    }
     if (ignore == null && s.decor.any((d) => d.$2 == x && d.$3 == y)) {
       return 'Ya hay una decoración';
     }
