@@ -186,6 +186,18 @@ void main() {
       expect(g.lum(1, 2), greaterThan(0));
       expect(g.lum(7, 3), greaterThan(0));
     });
+
+    test('la boca de una mina brilla suave, también de día', () {
+      final m = _map([
+        '.....',
+        '..m..',
+        '.....',
+      ]);
+      final src = LightRules.tileEmitters(m, 0, 0, m.width, m.height);
+      expect(src, hasLength(1));
+      expect(src.first.def, kLightDefs[LightId.bocaMina]);
+      expect(src.first.def.nightOnly, isFalse);
+    });
   });
 
   group('fireflyFade (lighting.md § 3.4)', () {

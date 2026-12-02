@@ -458,6 +458,10 @@ y queda lejos, el pico pasa al objetivo que elija el cursor de acción
 de la roca lejana desaparece (el anfitrión ya rechazaba esos golpes; la
 predicción local no debe mostrarlos).
 
+**Pista de la boca (v0.49.63):** la boca de una mina profunda en un bioma
+tiene un brillo suave (luz `boca_mina`, también de día, así se ve dentro
+de una caverna oscura) y unos destellos de mineral adentro.
+
 ## 2. Materiales de herrería
 
 Guardados en el perfil, `LifeSkills.ores` (JSON `ore`, tope 999 por

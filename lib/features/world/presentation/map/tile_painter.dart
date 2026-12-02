@@ -961,6 +961,12 @@ class TilePainter {
     _rect(c, MinePalette.timber, px + 2, py + 4, 2, ts - 4);
     _rect(c, MinePalette.timber, px + ts - 4, py + 4, 2, ts - 4);
     _rect(c, MinePalette.timber, px + 2, py + 3, ts - 4, 2);
+    // Soft ore glints in the dark (the mouth's hint, mining_smithing.md
+    // § 1.2): a few warm flecks deep inside.
+    const glint = Color(0xFFE8C46A);
+    _rect(c, glint.withValues(alpha: 0.55), px + 6, py + 10, 1, 1);
+    _rect(c, glint.withValues(alpha: 0.4), px + 9, py + 8, 1, 1);
+    _rect(c, glint.withValues(alpha: 0.5), px + 8, py + 12, 1, 1);
   }
 
   /// Ore vein: a rock lump with ore flecks (the colour of the mine's
