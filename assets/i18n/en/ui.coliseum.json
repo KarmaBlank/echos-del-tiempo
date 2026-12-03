@@ -115,5 +115,8 @@
   "ui.coliseum.format.title": "FORMAT",
   "ui.coliseum.format.n": "{n} vs {n}",
   "ui.coliseum.act.join": "JOIN {name}",
-  "ui.coliseum.format.hint": "Solo sign-ups are shared out into even teams; NPCs fill the gaps."
+  "ui.coliseum.format.hint": "Solo sign-ups are shared out into even teams; NPCs fill the gaps.",
+  "ui.coliseum.side.a": "SIDE A ({n}/{max})",
+  "ui.coliseum.side.b": "SIDE B ({n}/{max})",
+  "ui.coliseum.format.free": "FREE {a} vs {b}"
 }

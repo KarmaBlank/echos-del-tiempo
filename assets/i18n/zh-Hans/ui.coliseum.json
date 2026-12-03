@@ -115,5 +115,8 @@
   "ui.coliseum.format.title": "赛制",
   "ui.coliseum.format.n": "{n} 对 {n}",
   "ui.coliseum.act.join": "加入 {name}",
-  "ui.coliseum.format.hint": "单独报名者会被分成实力相当的队伍；空位由 NPC 补上。"
+  "ui.coliseum.format.hint": "单独报名者会被分成实力相当的队伍；空位由 NPC 补上。",
+  "ui.coliseum.side.a": "A 方 ({n}/{max})",
+  "ui.coliseum.side.b": "B 方 ({n}/{max})",
+  "ui.coliseum.format.free": "自由 {a} 对 {b}"
 }

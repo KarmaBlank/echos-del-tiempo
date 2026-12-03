@@ -21,8 +21,9 @@ class TourneyEntrant {
   });
 
   /// The captain it fights with (§ 14): its entrant id. Empty for a
-  /// captain or in 1 vs 1.
+  /// captain or in 1 vs 1. In a free fight, [sideB] or empty (side A).
   final String team;
+  static const sideB = 'b';
 
   /// Number in this tournament: `h1`, `h2`...
   final String id;
@@ -93,7 +94,7 @@ class TourneyEntrant {
         wins is! int ||
         wins < 0 ||
         team is! String ||
-        (team.isNotEmpty && (!isId(team) || team == id)) ||
+        (team.isNotEmpty && team != sideB && (!isId(team) || team == id)) ||
         (key != null && DuelKey.parse(key) == null)) {
       return null;
     }
@@ -127,7 +128,13 @@ class TournamentState {
     this.callOn = false,
     this.live = false,
     this.size = 1,
+    this.sizeB = 0,
   });
+
+  /// Free sides (§ 14): fighters of side B; [size] is side A. `0` = a
+  /// bracket. One single fight, test tournament only, no prizes.
+  final int sizeB;
+  bool get free => sizeB > 0;
 
   /// Fighters per side (§ 14): 1, 2 or 3.
   final int size;
@@ -170,6 +177,7 @@ class TournamentState {
 
   /// The fight being played, as the arena knows it.
   String? get fight {
+    if (free) return phase == TourneyPhase.running ? '$id:free' : null;
     final f = bracket?.current;
     return phase != TourneyPhase.running || f == null ? null : '$id:$f';
   }
@@ -208,6 +216,7 @@ class TournamentState {
     bool? callOn,
     bool? live,
     int? size,
+    int? sizeB,
   }) =>
       TournamentState(
         id: id,
@@ -223,6 +232,7 @@ class TournamentState {
         callOn: callOn ?? this.callOn,
         live: live ?? this.live,
         size: size ?? this.size,
+        sizeB: sizeB ?? this.sizeB,
       );
 
   /// [entrant] changed, by its id.
@@ -245,6 +255,7 @@ class TournamentState {
         if (public && callOn) 'co': 1,
         if (public && live) 'lv': 1,
         if (size != 1) 'sz': size,
+        if (sizeB != 0) 'zb': sizeB,
       };
 
   /// `null` if anything doesn't fit: the world loads without it.
@@ -257,6 +268,7 @@ class TournamentState {
     final (open, end) = (raw['d'] ?? 0, raw['e'] ?? 0);
     final (next, seed, left) = (raw['n'] ?? 1, raw['s'] ?? 0, raw['cl']);
     final size = raw['sz'] ?? 1;
+    final sizeB = raw['zb'] ?? 0;
     if (id == null ||
         phase == null ||
         list is! List ||
@@ -266,7 +278,10 @@ class TournamentState {
         seed is! int ||
         size is! int ||
         size < 1 ||
-        size > maxSize) {
+        size > maxSize ||
+        sizeB is! int ||
+        sizeB < 0 ||
+        sizeB > maxSize) {
       return null;
     }
     final entrants = <TourneyEntrant>[];
@@ -290,9 +305,11 @@ class TournamentState {
         return null;
       }
     }
-    if ((phase == TourneyPhase.running && bracket?.current == null) ||
-        (phase == TourneyPhase.running) !=
-            (bracket != null && phase != TourneyPhase.cooldown) ||
+    if ((sizeB == 0 &&
+            ((phase == TourneyPhase.running && bracket?.current == null) ||
+                (phase == TourneyPhase.running) !=
+                    (bracket != null && phase != TourneyPhase.cooldown))) ||
+        (sizeB > 0 && bracket != null) ||
         (phase == TourneyPhase.ready && entrants.isEmpty && open > 0)) {
       return null;
     }
@@ -309,6 +326,7 @@ class TournamentState {
       callOn: raw['co'] == 1,
       live: raw['lv'] == 1,
       size: size,
+      sizeB: sizeB,
     );
   }
 }

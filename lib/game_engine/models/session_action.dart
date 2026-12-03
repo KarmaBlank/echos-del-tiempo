@@ -79,9 +79,10 @@ class TourneySignupAction extends TourneyAction {
 }
 
 /// The owner picks the fighters per side while sign-up is open (§ 14).
+/// [sizeB] > 0: free sides, [size] against [sizeB] (test only).
 class TourneyFormatAction extends TourneyAction {
-  const TourneyFormatAction(super.id, this.size);
-  final int size;
+  const TourneyFormatAction(super.id, this.size, {this.sizeB = 0});
+  final int size, sizeB;
 }
 
 /// Before it starts, out of the list; later, gives it up.

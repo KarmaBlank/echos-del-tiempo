@@ -109,12 +109,16 @@ abstract final class TournamentRules {
     if (!isOpen(s) ||
         size < 1 ||
         size > TournamentState.maxSize ||
-        size == s.size) {
+        (size == s.size && !s.free)) {
       return null;
     }
     final seen = <String, int>{};
-    return s.copyWith(size: size, entrants: [
+    final base = [
       for (final e in s.entrants)
+        if (e.team == TourneyEntrant.sideB) e.copyWith(team: '') else e
+    ];
+    return s.copyWith(size: size, sizeB: 0, entrants: [
+      for (final e in base)
         if (e.team.isEmpty)
           e
         else if ((seen[e.team] = (seen[e.team] ?? 1) + 1) <= size)
@@ -136,7 +140,11 @@ abstract final class TournamentRules {
         s.entrants.length >= maxEntrants) {
       return null;
     }
-    if (team != null) {
+    if (s.free) {
+      final b = team == TourneyEntrant.sideB;
+      if (team != null && !b) return null;
+      if (freeSide(s, b).length >= (b ? s.sizeB : s.size)) return null;
+    } else if (team != null) {
       final cap = s.entrant(team);
       if (s.size < 2 ||
           cap == null ||
@@ -155,6 +163,33 @@ abstract final class TournamentRules {
           team: team ?? ''),
     ]);
   }
+
+  /// Free sides (§ 14): [a] against [b], one fight. Everyone signed up
+  /// goes back to side A.
+  static TournamentState? setFree(TournamentState s, int a, int b) {
+    const max = TournamentState.maxSize;
+    if (!isOpen(s) || a < 1 || b < 1 || a > max || b > max) return null;
+    if (s.free && s.size == a && s.sizeB == b) return null;
+    final keep = s.entrants.take(a).toList();
+    return s.copyWith(size: a, sizeB: b, entrants: [
+      for (final e in keep) e.copyWith(team: '')
+    ]);
+  }
+
+  /// The humans on side A, or on side B with [b].
+  static List<TourneyEntrant> freeSide(TournamentState s, bool b) => [
+        for (final e in s.entrants)
+          if ((e.team == TourneyEntrant.sideB) == b) e
+      ];
+
+  /// The free fight starts (it has no bracket).
+  static TournamentState? startFree(TournamentState s, int seed) =>
+      s.phase != TourneyPhase.ready || !s.free
+          ? null
+          : s.copyWith(
+              phase: TourneyPhase.running,
+              seed: seed,
+              entrants: [for (final e in s.entrants) e.copyWith(ready: false)]);
 
   /// The teams that play, captain first, from the sign-up list (§ 14):
   /// teams in sign-up order; those who came alone fill the incomplete

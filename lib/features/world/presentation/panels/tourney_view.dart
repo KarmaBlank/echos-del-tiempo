@@ -340,11 +340,30 @@ class _TourneyViewState extends State<TourneyView> {
                 ? context
                     .t('ui.coliseum.why.level', {'n': DuelRules.minLevel})
                 : null;
-        out.add(btn('signup', 'ui.coliseum.act.signup',
-            why == null ? () => _do(TourneySignupAction(s.id)) : null,
-            kind: DsButtonKind.primary, why: why));
+        if (s.free) {
+          // Free sides (§ 14): pick a side.
+          for (final b in const [false, true]) {
+            final n = TournamentRules.freeSide(s, b).length;
+            final max = b ? s.sizeB : s.size;
+            out.add(DsButton(
+                context.t(b ? 'ui.coliseum.side.b' : 'ui.coliseum.side.a',
+                    {'n': n, 'max': max}),
+                key: ValueKey('tourney-side-${b ? 'b' : 'a'}'),
+                size: DsButtonSize.compact,
+                kind: DsButtonKind.primary,
+                tooltip: why,
+                onPressed: why == null && n < max
+                    ? () => _do(TourneySignupAction(s.id,
+                        team: b ? TourneyEntrant.sideB : null))
+                    : null));
+          }
+        } else {
+          out.add(btn('signup', 'ui.coliseum.act.signup',
+              why == null ? () => _do(TourneySignupAction(s.id)) : null,
+              kind: DsButtonKind.primary, why: why));
+        }
         // Teams (tournament.md § 14): join a captain with room.
-        if (s.size > 1) {
+        if (s.size > 1 && !s.free) {
           for (final cap in s.entrants) {
             if (cap.team.isNotEmpty || s.team(cap.id).length >= s.size) {
               continue;
@@ -366,19 +385,34 @@ class _TourneyViewState extends State<TourneyView> {
           out.add(DsButton(context.t('ui.coliseum.format.n', {'n': n}),
               key: ValueKey('tourney-format-$n'),
               size: DsButtonSize.compact,
-              kind: n == s.size
+              kind: n == s.size && !s.free
                   ? DsButtonKind.primary
                   : DsButtonKind.secondary,
-              onPressed: n == s.size
+              onPressed: n == s.size && !s.free
                   ? null
                   : () => _do(TourneyFormatAction(s.id, n))));
+        }
+        // Free sides: one fight, test only (§ 14).
+        if (test) {
+          for (final (a, b) in const [(1, 2), (1, 3), (2, 3)]) {
+            final on = s.free && s.size == a && s.sizeB == b;
+            out.add(DsButton(
+                context.t('ui.coliseum.format.free', {'a': a, 'b': b}),
+                key: ValueKey('tourney-free-$a-$b'),
+                size: DsButtonSize.compact,
+                kind: on ? DsButtonKind.primary : DsButtonKind.secondary,
+                onPressed: on
+                    ? null
+                    : () => _do(TourneyFormatAction(s.id, a, sizeB: b))));
+          }
         }
       }
       if (s.phase == TourneyPhase.ready &&
           me != null &&
-          TournamentRules.teams(s)
-              .take(Bracket.size)
-              .any((g) => g.any((e) => e.id == me.id))) {
+          (s.free ||
+              TournamentRules.teams(s)
+                  .take(Bracket.size)
+                  .any((g) => g.any((e) => e.id == me.id)))) {
         final other = c.runningTourney != null;
         out.add(btn('start', 'ui.coliseum.act.start',
             other ? null : () => setState(() => _ask = _Ask.start),

@@ -906,3 +906,5 @@ Decisiones del dueño:
 | 3v3 | 20 | 8 | 40 KO |
 
   Sin el factor, en 3v3 el primero caía en la ronda 5 de 16. Con 0.6, el 3v3 llegaba siempre al límite de turnos.
+
+- **Bandos libres:** solo en el torneo de prueba. El dueño elige LIBRE 1 vs 2, 1 vs 3 o 2 vs 3 (`sizeB`), cada jugador se anota en BANDO A o BANDO B, e INICIAR arma una sola pelea con NPC en los huecos. Sin llave ni premios; al cerrar la arena la prueba queda en espera. Usa el mismo protocolo 124 (campos nuevos `zb` y `b`, que un cliente viejo ignora).
