@@ -59,9 +59,14 @@ extension _MiningOp on _Op {
     return (place, lvl, s.town.mine(place));
   }
 
+  /// Never shorter than what the client can aim at (any tile within
+  /// `actionReachTiles`, diagonals included, from anywhere in its own
+  /// tile) plus a little lag: before, a diagonal rock showed cracks on
+  /// screen and the host refused every swing (bug 03/12/2026).
   bool _reaches(SessionPlayer p, int x, int y) =>
       WorldRules.distance(p.x, p.y, (x + 0.5) * 16, (y + 0.5) * 16) <=
-      MiningRules.t.d('mineReach') + 10;
+      math.max(MiningRules.t.d('mineReach') + 10,
+          (CozyRules.actionReach + 1) * 16 * math.sqrt2 + 6);
 
   bool _mine(SessionPlayer p, MineAction a) {
     if (s.mode != SessionMode.lobby || s.run != null || p.isCompanion) {
@@ -176,16 +181,31 @@ extension _MiningOp on _Op {
 
   bool _dig(SessionPlayer p, String place, MineLevel lvl, MineLevelState st,
       int x, int y) {
-    if (!_reaches(p, x, y)) return false;
+    void refuse(String why) => SessionEngine.note('dig|${p.id}|$why', s.time,
+        'Mina: golpe rechazado ($why) en $place ($x,$y) '
+        'jugador=(${(p.x / 16).toStringAsFixed(1)},${(p.y / 16).toStringAsFixed(1)}) '
+        'mineros=${st.miners.length} t=${s.time.toStringAsFixed(1)}');
+    if (!_reaches(p, x, y)) {
+      refuse('lejos');
+      return false;
+    }
     final tool = MiningRules.tool(p.profile);
-    final last = _mh.lastSwing[p.id] ?? -99;
+    // Swing clock per room: a clock from another room (or one that went
+    // back) never blocks the pick.
+    final swingKey = '${p.id}|$place';
+    final last = _mh.lastSwing[swingKey] ?? -99;
+    final since = s.time - last;
     // Pico sub-path A (life_trees_v2.md § 2.1): faster swings.
-    if (s.time - last < tool.swing * 0.6 * GearRules.swingMult(p.profile)) {
+    if (since >= 0 &&
+        since < tool.swing * 0.6 * GearRules.swingMult(p.profile)) {
       return false;
     }
     final code = MiningRules.tileAt(lvl, st, x, y);
-    if (MiningRules.cannotBreak(code, lvl.level, tool) != null) return false;
-    _mh.lastSwing[p.id] = s.time;
+    if (MiningRules.cannotBreak(code, lvl.level, tool) case final why?) {
+      refuse('$why:$code');
+      return false;
+    }
+    _mh.lastSwing[swingKey] = s.time;
     final key = '$place|${lvl.idx(x, y)}';
     final dealt = (_mh.cracks[key] ?? 0) + tool.power;
     if (dealt < MiningRules.hits(code, lvl.level)) {
