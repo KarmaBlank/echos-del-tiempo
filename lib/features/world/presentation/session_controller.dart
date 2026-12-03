@@ -1197,12 +1197,25 @@ class SessionController extends StateNotifier<SessionView?> {
     SessionEngine.onRuleError ??= (rule, e, st) =>
         EcosLog.error('Regla del tick "$rule" falló (se saltea)', '$e\n$st');
     try {
+      final dm = SessionEngine.debugRuleTime;
+      final sw = Stopwatch()..start();
+      void lap(String k) {
+        if (dm == null) return;
+        dm['c.$k'] = (dm['c.$k'] ?? 0) + sw.elapsedMicroseconds;
+        sw.reset();
+      }
       _sendPosition();
+      lap('pos');
       _sinceSave += dt;
-      _world(_we.tick(_w!, dt));
+      final step = _we.tick(_w!, dt);
+      lap('weTick');
+      _world(step);
+      lap('world');
       _autoTurn();
       _save();
+      lap('save');
       _ackPrizes();
+      lap('prizes');
     } catch (e, st) {
       // Never silent and never every tick: once per distinct error.
       if (_tickErrors.add('${e.runtimeType}|$e') && _tickErrors.length <= 16) {
@@ -7371,6 +7384,13 @@ class SessionController extends StateNotifier<SessionView?> {
   void debugMissionLoot(LootDrop drop) => _missionLoot.add(drop);
 
   void _step(SessionStep step) {
+    final dm = SessionEngine.debugRuleTime;
+    final sw = Stopwatch()..start();
+    void lap(String k) {
+      if (dm == null) return;
+      dm['s.$k'] = (dm['s.$k'] ?? 0) + sw.elapsedMicroseconds;
+      sw.reset();
+    }
     // Deed tokens for every shown text (renown_town_growth.md § 3).
     LocalizedText.tokens = RenownRules.tokens(step.state.town,
         worldName: step.state.worldName);
@@ -7382,6 +7402,7 @@ class SessionController extends StateNotifier<SessionView?> {
     if (_s?.mission == null && step.state.mission != null) {
       _missionLoot.clear();
     }
+    lap('tokens');
     _s = step.state;
     _saveRun();
     _settleRun();
@@ -7499,15 +7520,19 @@ class SessionController extends StateNotifier<SessionView?> {
       _battleEvents = List.unmodifiable(stepBattleEvents);
       _battleSeq++;
     }
+    lap('events');
     final me = _s!.players[localId];
     if (me != null) local.sync(me);
     // Antes de cualquier guardado: alijo + perfil van juntos.
     _settleStash();
     _settleRecovered();
+    lap('settle');
     if (forceSave) _save(force: true);
     if (worldSave) _saveWorld();
     _watchTown();
+    lap('watch');
     _emit();
+    lap('emit');
   }
 
   /// Espera tras un cambio del pueblo antes de escribirlo (junta varias

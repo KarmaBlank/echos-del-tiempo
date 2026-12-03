@@ -12,6 +12,7 @@ import 'package:echos_del_tiempo/features/world/presentation/world_screen.dart';
 import 'package:echos_del_tiempo/game_engine/models/player_profile.dart';
 import 'package:echos_del_tiempo/game_engine/models/profile_store.dart';
 import 'package:echos_del_tiempo/game_engine/models/world_save.dart';
+import 'package:echos_del_tiempo/game_engine/rules/session_engine.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -176,6 +177,7 @@ void main() {
         };
         if (i == 180) {
           MapGame.debugSections = {};
+          SessionEngine.debugRuleTime = {};
           render.clear();
           tick.clear();
           pump.clear();
@@ -189,6 +191,14 @@ void main() {
         await tester.pump(const Duration(microseconds: 16667));
         pump.add(sw.elapsedMicroseconds);
       }
+      final rules = SessionEngine.debugRuleTime!;
+      SessionEngine.debugRuleTime = null;
+      final rs = (rules.entries.toList()..sort((a, b) => b.value.compareTo(a.value)))
+          .take(8)
+          .map((e) => '${e.key} ${(e.value / tick.length / 1000).toStringAsFixed(2)}')
+          .join(' · ');
+      // ignore: avoid_print
+      print('REGLAS ${v.key}: $rs');
       final sec = MapGame.debugSections!;
       MapGame.debugSections = null;
       final frames = render.length;
