@@ -148,7 +148,7 @@ void main() {
     expect(g.w.town.players.keys, unorderedEquals(['h', 'p1', 'p2']));
     final r = g.w.takeDuel()!;
     expect((r.fight, r.winner, r.end), ('x1', 'f0', DuelEnd.surrender));
-    expect(r.played, {fighter});
+    expect(r.played, {_key(fighter == 'f0' ? 'a' : 'b')});
     expect(g.w.takeDuel(), isNull);
     expect(g.w.arenaKeys, isEmpty);
     expect(people(), before);
@@ -273,7 +273,7 @@ void main() {
     g.run(DuelRules.endSec + 4);
     final r = g.w.takeDuel()!;
     expect(r.winner, 'f1');
-    expect(r.played, {'f0'});
+    expect(r.played, {_key('a')});
   });
 
   test('a duel only starts with free and different people', () {

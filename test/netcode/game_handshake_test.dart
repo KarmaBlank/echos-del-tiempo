@@ -10,8 +10,8 @@ import '../game_engine/session_test_helpers.dart';
 /// Un protocolo por juego (docs/specs/netcode.md § "Un protocolo por
 /// juego"): Mundo y Travesía no comparten salas.
 void main() {
-  test('Mundo en 123 (93 equipo de oficios v2, 94 plano de bioma v4, 95 mapa de mazmorra, 96 botín en el suelo, 97 sin convocatoria, 98 interior de la tienda, 99 aviso de la fuente, 100 animales de granja, 101 reforma del Granjero, 105 casa propia, 107 mineros con reservas e interpolación, 108 cocina del pueblo, 109 auto-pesca por sala, 110 entradas sin arbustos, 111 hacha y marcas de rumores, 112 todo árbol interior se tala, 113 recoger de la vagoneta, pararrayos y venta de comidas, corrales que buscan entrada y azada que limpia, caminos solo de los jugadores, 121 ánimo del pueblo y tajo, 122 botín silencioso, 123 Coliseo) y Travesía arranca su secuencia en 1', () {
-    expect(WireGame.mundo.protocol, 123);
+  test('Mundo en 123 (93 equipo de oficios v2, 94 plano de bioma v4, 95 mapa de mazmorra, 96 botín en el suelo, 97 sin convocatoria, 98 interior de la tienda, 99 aviso de la fuente, 100 animales de granja, 101 reforma del Granjero, 105 casa propia, 107 mineros con reservas e interpolación, 108 cocina del pueblo, 109 auto-pesca por sala, 110 entradas sin arbustos, 111 hacha y marcas de rumores, 112 todo árbol interior se tala, 113 recoger de la vagoneta, pararrayos y venta de comidas, corrales que buscan entrada y azada que limpia, caminos solo de los jugadores, 121 ánimo del pueblo y tajo, 122 botín silencioso, 123 Coliseo, 124 equipos del Coliseo) y Travesía arranca su secuencia en 1', () {
+    expect(WireGame.mundo.protocol, 124);
     expect(kProtocolVersion, 124);
     expect(WireGame.travesia.protocol, 6);
     expect(WireGame.mundo.id, isNot(WireGame.travesia.id));
