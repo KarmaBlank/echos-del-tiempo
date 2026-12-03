@@ -1,8 +1,6 @@
 // Solo player with hired miners can still break blocks (bug 03/12/2026).
 import 'package:echos_del_tiempo/features/world/presentation/session_controller.dart';
 import 'package:echos_del_tiempo/game_engine/data/biomes_catalog.dart';
-import 'package:echos_del_tiempo/game_engine/models/mine_state.dart';
-import 'package:echos_del_tiempo/game_engine/data/mine_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/models/profile_store.dart';
 import 'package:echos_del_tiempo/game_engine/rules/mining_rules.dart';
 import 'package:echos_del_tiempo/netcode/contracts/net_session.dart';
