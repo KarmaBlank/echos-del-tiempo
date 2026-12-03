@@ -258,6 +258,15 @@ class TownPlan {
   /// El cartel de [b]: el primer lugar de `signSpots` fuera de
   /// [signKeepOut] y de las construcciones (si ninguno, el primero).
   static (int, int) signOf(TownState s, TownBuild b) {
+    // Asked for every build many times per step (chests look at every
+    // sign): once per town state and build (v0.49.69, big farm towns).
+    final m = _signMemo[s] ??= Map<TownBuild, (int, int)>.identity();
+    return m[b] ??= _signOf(s, b);
+  }
+
+  static final _signMemo = Expando<Map<TownBuild, (int, int)>>();
+
+  static (int, int) _signOf(TownState s, TownBuild b) {
     final res = signKeepOut(s);
     for (final (x, y) in b.signSpots) {
       final r = TownRect(x, y, 1, 1);

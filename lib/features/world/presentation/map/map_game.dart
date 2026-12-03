@@ -946,8 +946,10 @@ class MapGame extends Game {
       picture.dispose();
       picture = r2.endRecording();
     }
+    _mark('grabar');
     final image = picture.toImageSync(iw, ih);
     picture.dispose();
+    _mark('rasterizar');
 
     // Entero (PIXEL PERFECT) o fraccional (AJUSTAR), siempre con vecino
     // más cercano y centrado (docs/specs/settings.md § 3.1).
@@ -961,6 +963,7 @@ class MapGame extends Game {
         SpriteCatalog.pixelPaint());
     canvas.restore();
     image.dispose();
+    _mark('pegar_imagen');
     // Nombres, carteles y loot: en px de pantalla, nítidos y finos (el
     // estilo de los nombres de la batalla; ui_style.md § "Etiquetas en
     // el mundo").
@@ -973,6 +976,7 @@ class MapGame extends Game {
         frame.imageScale == 1 ? dst.height / vh : dst.width / vw);
     fishing.drawOverlay(canvas);
     canvas.restore();
+    _mark('etiquetas');
   }
 
   /// `false`: las etiquetas se dibujan como antes de v0.5.1, en el lienzo
@@ -1105,6 +1109,22 @@ class MapGame extends Game {
   }
 
   /// Todas las capas del mapa en el lienzo virtual (orden del spec).
+  /// Perf harness (tests): µs per section of [drawWorld], summed.
+  @visibleForTesting
+  static Map<String, int>? debugSections;
+  final _secClock = Stopwatch();
+
+  void _mark(String name) {
+    final m = debugSections;
+    if (m == null) return;
+    if (_secClock.isRunning) {
+      m[name] = (m[name] ?? 0) + _secClock.elapsedMicroseconds;
+    }
+    _secClock
+      ..reset()
+      ..start();
+  }
+
   void drawWorld(Canvas c, SessionView view) {
     labels.clear();
     _refl.clear();
@@ -1133,6 +1153,7 @@ class MapGame extends Game {
         : {for (final z in controller.zones) z.zone.index: z};
     bool open(int zone) => zones[zone]?.open ?? false;
 
+    _mark('inicio');
     // Tiles visibles.
     final x0 = math.max(0, (camX / ts).floor());
     final y0 = math.max(0, (camY / ts).floor());
@@ -1177,6 +1198,7 @@ class MapGame extends Game {
                 who != null && CozyRules.searched(s.town, who, lay.id, x, y));
       }
     }
+    _mark('tiles');
     // Season marks on the ground, puddles on top (weather_seasons.md § 5).
     if (map.lobby &&
         !underRoof &&
@@ -1192,6 +1214,7 @@ class MapGame extends Game {
               place: map.place,
               weather: SkyRules.nowIn(s.town.sky, map.place)));
     }
+    _mark('marcas');
     // Region waystones the local player activated (biome_regions.md § 4).
     if (map.lobby && !controller.editingTown) {
       if (biomeLayout(map.place) case final lay?) {
@@ -1214,6 +1237,7 @@ class MapGame extends Game {
         }
       }
     }
+    _mark('piedras');
     _prefetchMap = map;
     _prefetchView = worldView;
     // Arcos de las entradas de zona (sobresalen de su tile).
@@ -1226,7 +1250,9 @@ class MapGame extends Game {
     }
     // The selected object painted into its tiles: its outline, under the
     // actors (controls.md § Cursor de acción).
+    _mark('arcos');
     _drawObjectOutline(c, map, t);
+    _mark('suelo');
     // The mine cart track: rail tiles on the floor, under the actors.
     if (controller.mineLevel case final lvl? when map.lobby) {
       mine.drawTrack(c, MiningRules.track(lvl, controller.mineState));
@@ -1301,6 +1327,7 @@ class MapGame extends Game {
               _placeText(c, txt, x, y, col, size, rank++));
     }
 
+    _mark('rieles');
     // Loot en el piso (debajo de los actores; docs/specs/loot.md § 4).
     final onMap = s.mode == SessionMode.field ||
         s.mode == SessionMode.levelUp ||
@@ -1308,6 +1335,7 @@ class MapGame extends Game {
     final floor = onMap && s.players[view.localId] != null
         ? _visible(s)
         : const <LootOnFloor>[];
+    _mark('pre_botin');
     _verdicts.removeWhere((id, _) => !s.ground.any((g) => g.id == id));
     for (final l in floor) {
       _seen.putIfAbsent(l.ground.id, () => t);
@@ -1352,8 +1380,11 @@ class MapGame extends Game {
       }
       // La huerta y los ayudantes son del pueblo, no de los exteriores.
       if (map.place == null) {
+        _mark('pre_granja');
         farm.drawPlots(c, s.town, worldView, t);
+        _mark('parcelas');
         farm.drawSigns(c, s.town);
+        _mark('carteles');
         farm.drawHelpers(
             c,
             s.town,
@@ -1367,6 +1398,7 @@ class MapGame extends Game {
             markOf: _npcMark,
             overhead: (name, mark, x, y) => _overhead(c, name, mark, x, y),
             period: controller.helperPeriod);
+        _mark('ayudantes');
         animals.draw(c, s.town, s.time, reduceMotion ? 0.0 : t,
             (id) => sprites.lifeIcon(id, 'herramienta'),
             asleep: controller.animalsAsleep,
@@ -1380,6 +1412,7 @@ class MapGame extends Game {
                 (build: b, uid: int.parse(u)),
               _ => null,
             });
+        _mark('animales');
         _drawLandmarkSprite(c, map, TownSpot.workshop, 'taller_oficios');
         _drawLandmarkSprite(c, map, TownSpot.armory, 'armeria');
         _drawLandmarkSprite(c, map, TownSpot.shop, 'tienda');
@@ -1523,6 +1556,7 @@ class MapGame extends Game {
       }
     }
 
+    _mark('botin');
     // Entidades ordenadas por y (desempate: orden de llegada).
     final ents = <(double, int, void Function())>[];
     void add(double y, void Function() draw) =>
@@ -1544,6 +1578,7 @@ class MapGame extends Game {
         (map.lobby && MiningRules.isMine(map.place));
     final inMine = map.lobby && MiningRules.isMine(map.place);
     final movingLights = <LightSource>[];
+    _mark('orden');
     // Decorations that give light (cozy_life.md § 2.0).
     final (lox, loy) = map.townOrigin;
     final decorLights = <LightSource>[
@@ -1854,6 +1889,7 @@ class MapGame extends Game {
         });
       }
     }
+    _mark('entidades');
     // Water reflections, under everything standing (water_reflections.md
     // § 4).
     final reflOn =
@@ -1898,6 +1934,7 @@ class MapGame extends Game {
       e.$3();
     }
     if (_dressing case final d?) dressing.drawOverhead(c, d, night: night);
+    _mark('reflejos');
     // Hold-to-gather bar (cozy_life.md § 3), like the mine dig bar.
     if (controller.gatherProgress case (final tile, final k)?) {
       drawTileTarget(c, [tile], true, progress: k);
@@ -1937,6 +1974,38 @@ class MapGame extends Game {
           sweep * (0.5 + 0.5 * k),
           false,
           paint);
+    }
+    // Cooldown bar over the player while the next slash recharges.
+    if (controller.canSlash &&
+        sms >= 0 &&
+        sms < SessionController.slashCooldownMs) {
+      final k = sms / SessionController.slashCooldownMs;
+      final x = controller.local.x - 7, y = controller.local.y - 22;
+      c.drawRect(Rect.fromLTWH(x - 1, y - 1, 16, 4),
+          Paint()..color = const Color(0xCC14121C));
+      c.drawRect(Rect.fromLTWH(x, y, 14 * k, 2),
+          Paint()..color = const Color(0xFFF4F1E6));
+    }
+    // Hit feedback (slash.md § 4): a white flash and sparks on the enemy.
+    final hms = controller.mineClock.elapsedMilliseconds - controller.hitMs;
+    if (hms >= 0 && hms < 260) {
+      final k = hms / 260;
+      final (hx, hy) = controller.hitAt;
+      c.drawCircle(
+          Offset(hx, hy),
+          9 + 8 * k,
+          Paint()
+            ..color = const Color(0xFFFFFFFF).withValues(alpha: 0.75 * (1 - k)));
+      final spark = Paint()
+        ..color = const Color(0xFFFFE08A).withValues(alpha: 1 - k)
+        ..strokeWidth = 1.5
+        ..strokeCap = StrokeCap.round;
+      for (var i = 0; i < 6; i++) {
+        final a = i * math.pi / 3 + 0.4;
+        final r0 = 6 + 10 * k, r1 = r0 + 5 * (1 - k);
+        c.drawLine(Offset(hx + math.cos(a) * r0, hy + math.sin(a) * r0),
+            Offset(hx + math.cos(a) * r1, hy + math.sin(a) * r1), spark);
+      }
     }
     // Mines and the town cart station (mining_smithing.md § 1.7–1.9).
     void mineText(String txt, double x, double y, Color col, double size) {
@@ -2012,6 +2081,7 @@ class MapGame extends Game {
     lifeLevels.draw(c, t, controller.localId, (id) => _lastDrawn[id],
         (s, x, y, col, size) => actors.text(c, s, x, y, col, size));
 
+    _mark('minas');
     // Regions (biome_regions.md § 6–7): critters, cloud shadows and the
     // shade under cave roofs. Only the view; see RegionLightLayer.
     final region = map.lobby ? biomeLayout(map.place) : null;
@@ -2052,6 +2122,7 @@ class MapGame extends Game {
       if (region != null) regionLight.drawRoofEdges(c, region, map.tileAt);
     }
 
+    _mark('regiones');
     // El cielo encima de todo el mapa (no en la edición del pueblo).
     if ((outdoor || darkMap) && !controller.editingTown) {
       // Luz por tile multiplicada sobre el mapa (lighting.md § 4).
@@ -2149,6 +2220,7 @@ class MapGame extends Game {
       }
     }
 
+    _mark('cielo_luz');
     // Night light streaks and star glints on the water, after the light
     // layer so the night does not swallow them (water_reflections.md § 1.4).
     if (reflOn) {
@@ -2220,6 +2292,7 @@ class MapGame extends Game {
           view: worldView);
     }
 
+    _mark('brillos');
     // Carteles de las entradas de zona (mapa del mundo).
     for (final e in map.entrances) {
       final z = zones[e.zone];
@@ -2285,6 +2358,7 @@ class MapGame extends Game {
           const Color(0xFFFFFFFF).withValues(alpha: a), 6);
     }
     _drawFade(c, view);
+    _mark('final');
   }
 
   /// Cartel chico arriba (day_night_weather.md § 3.4): de noche, el

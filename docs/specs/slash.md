@@ -16,7 +16,7 @@ encuentro".
   cliente manda hacia dónde mira; el anfitrión valida el golpe con las
   posiciones que tiene y elige el enemigo más cercano dentro del arco.
 - **Errar no cuesta nada**: sin penalidad, sin pausa. Entre dos tajos
-  hay `slashCooldownMs` (320 ms) para que no sea spam.
+  hay `slashCooldownMs` (450 ms desde v0.49.68) para que no sea spam.
 
 ## 2. Quién empieza
 
@@ -42,6 +42,19 @@ encuentro".
   Atacar").
 - El corte se dibuja al instante en el cliente (arco claro que barre y
   se desvanece en `slashDrawMs`, 200 ms); el personaje no se frena.
+
+## 3.1 Feedback (v0.49.68)
+
+- **Barrita de recarga:** fina, arriba del personaje, se llena mientras
+  dura `slashCooldownMs` y desaparece cuando el tajo está listo.
+- **Golpe que conecta:** el cliente mira si el tajo alcanza a un enemigo
+  visible (`EncounterRules.slashHits`, la misma regla del anfitrión) y
+  dibuja un destello blanco con chispas sobre él durante 260 ms. El
+  anfitrión confirma empezando la pelea.
+- **Cartel al empezar la pelea:** ¡PRIMER GOLPE! en dorado o
+  ¡EMBOSCADA! en rojo, grande sobre la arena; aparece, se queda y se
+  desvanece en 1,8 s. No sale en duelos ni cuando la pelea abre con el
+  texto de jefe o élite.
 
 ## 4. Tests
 

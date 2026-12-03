@@ -520,14 +520,33 @@ class SessionEngine {
   static void Function(String rule, Object error, StackTrace stack)?
       onRuleError;
 
+  /// Host diagnostics worth a line in the log (e.g. why a pick swing was
+  /// refused). `null` = silent.
+  static void Function(String note)? onNote;
+  static final _noted = <String, double>{};
+
+  /// [note] at most once every 10 s per [key].
+  static void note(String key, double now, String note) {
+    final last = _noted[key];
+    if (last != null && now - last >= 0 && now - last < 10) return;
+    _noted[key] = now;
+    onNote?.call(note);
+  }
+
   /// Failures already reported (`rule|error type|message`).
   static final _reported = <String>{};
 
   /// Runs one tick rule; an exception is reported once and swallowed so
   /// the clock and every other rule keep advancing.
+  /// Perf harness (tests): microseconds spent per rule name.
+  static Map<String, int>? debugRuleTime;
+
   static void guardRule(String rule, void Function() f) {
+    final timing = debugRuleTime;
+    final sw = timing == null ? null : (Stopwatch()..start());
     try {
       f();
+      if (sw != null) timing![rule] = (timing[rule] ?? 0) + sw.elapsedMicroseconds;
     } catch (e, st) {
       final key = '$rule|${e.runtimeType}|$e';
       if (_reported.length < 64 && _reported.add(key)) {
@@ -1399,17 +1418,26 @@ class _Op {
         final ox = p.x, oy = p.y;
         // Fences block (town_editor.md § 5.1): the host refuses a step
         // into one (a player already inside may walk out).
+        var nx = a.x.isFinite && a.x != 0 ? a.x : p.x;
+        var ny = a.y.isFinite && a.y != 0 ? a.y : p.y;
         {
-          final nx = a.x.isFinite && a.x != 0 ? a.x : p.x;
-          final ny = a.y.isFinite && a.y != 0 ? a.y : p.y;
           final fm = e.mapFor(s);
           if (WorldRules.hitsFence(fm, nx, ny) &&
               !WorldRules.hitsFence(fm, ox, oy)) {
-            return false;
+            // Slide along the fence instead of freezing in place: keep the
+            // axis that stays clear (a refused move left the host behind
+            // and the player slid like on jelly).
+            if (!WorldRules.hitsFence(fm, nx, oy)) {
+              ny = oy;
+            } else if (!WorldRules.hitsFence(fm, ox, ny)) {
+              nx = ox;
+            } else {
+              return false;
+            }
           }
         }
-        if (a.x.isFinite && a.x != 0) p.x = a.x;
-        if (a.y.isFinite && a.y != 0) p.y = a.y;
+        p.x = nx;
+        p.y = ny;
         // Encounter initiative: remember the last real step.
         if (!a.moving) {
           p

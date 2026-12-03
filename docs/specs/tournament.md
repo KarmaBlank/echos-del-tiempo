@@ -336,6 +336,13 @@ emparejados, así que **esto no mide el poder del equipo**.
   resto del mundo sigue con lo suyo. La arena se abre con cada pelea
   (`WorldEngine.startDuel`) y se cierra al terminar: todos vuelven al
   pueblo. Solo hay una a la vez.
+- **Desde la llave (v0.49.70):** DIARIO > TORNEO muestra la llave en
+  cualquier momento. La pelea en la arena dice **EN VIVO · clic para
+  mirar** y se entra a mirar con un clic en su casillero. Vale para toda
+  pelea con al menos un jugador, también contra un NPC. Las de NPC
+  contra NPC se resuelven al instante y solo muestran quién ganó.
+- Si no se puede ir (misión o pelea en curso), IR A MIRAR queda gris con
+  el motivo y el casillero no responde al clic.
 - Para ir a mirar hay que estar fuera de misiones y peleas. Un espectador
   puede salir cuando quiera; un luchador no sale: se rinde.
 - Un duelo no toca la vida, el maná, la definitiva, los consumibles, la
@@ -856,3 +863,48 @@ prueba con al menos 3 PC.
 Duelos por parejas, apuestas, clasificación, temporadas, emparejamiento
 entre mundos, repeticiones, duelos amistosos fuera del torneo, cambio de
 anfitrión y protección contra clientes modificados.
+
+## 14. Modalidades por equipos (aprobado 03/12/2026)
+
+Decisiones del dueño:
+
+- **Modalidades:** 1v1 (la actual), 2v2, 3v3 y bandos libres (1v2, 2v3, …).
+- **Llave:** en 1v1, 2v2 y 3v3 se arma una llave de 8 equipos. Los jugadores eligen su equipo y los NPC rellenan los huecos.
+- **Bandos libres:** una sola pelea, sin llave, solo en el modo de prueba y sin oro ni fama.
+- **Torneo real:** te puedes inscribir solo o en equipo.
+  - A los inscritos solos el juego los agrupa equilibrando el poder.
+  - Un equipo incompleto se rellena con NPC de poder parecido al promedio del equipo.
+- **Cada pelea es un combate de grupo normal:** cada humano maneja solo a su personaje y los NPC aliados usan la IA de compañero.
+  - Un bando gana cuando caen todos los rivales.
+  - Cada personaje actúa una vez por ronda. El bando más chico no recibe ventaja.
+- **Si alguien se rinde, se desconecta o agota sus turnos sin actuar:** cae solo ese personaje y su equipo sigue peleando.
+- **Desempate por límite de turnos o doble KO:** gana el bando que hizo más daño. Si empatan, el que conserva más vida en proporción. Si siguen empatados, decide la semilla.
+- **Oro:** lo cobra cada humano del equipo ganador que actuó al menos una vez. Si en el equipo hay un NPC, el trofeo de campeón igual lo reciben los humanos.
+- **Daño en grupo:** antes de publicar se simula si atacar todos al mismo rival en 2v2 y 3v3 necesita topes nuevos (ver § 12).
+- **Partes:**
+  1. Motor N contra M.
+  2. Llave por equipos.
+  3. Pantalla de modalidad e inscripción.
+  4. Bandos libres.
+- **Red:** las partes 1 a 3 salen juntas con el protocolo 124. Una partida guardada sin modalidad se lee como 1v1.
+
+### 14.1 Cómo quedó programado (03/12/2026, decisiones tomadas con el dueño ausente)
+
+- **Llave:** sigue siendo de 8 lugares; cada lugar es el **capitán** del equipo (su entrante) o un NPC. Los compañeros guardan `team` = id del capitán.
+- **Modalidad:** la elige el dueño del mundo con 1v1 / 2v2 / 3v3 mientras la inscripción está abierta. Si se achica, los miembros que no entran quedan inscritos solos.
+- **Inscripción:** INSCRIBIRSE (solo) o UNIRSE A <capitán> mientras su equipo tenga lugar.
+- **Al empezar:** los equipos van en orden de inscripción. Los que van solos se ordenan por poder y se reparten en serpiente (1, 2, … n, n, … 1) entre los equipos con hueco y los nuevos. Los que no entran en los 8 primeros equipos esperan.
+- **Huecos:** los rellenan NPC del catálogo de luchadores, nunca repetidos en una misma pelea (hay 9).
+- **El llamado:** en 1v1 sigue igual. En equipos, quien no está listo a tiempo queda fuera y un NPC ocupa su sitio. Si un equipo se queda sin humanos, pierde su lugar como en 1v1.
+- **Peleas solo entre NPC:** se simulan con el duelo 1 contra 1 de sus primeros luchadores (aproximación barata).
+- **Daño en equipos:** se multiplica por `tamaño ^ -teamDmgExp`, donde el tamaño es el del bando más grande y vale lo mismo para los dos bandos. Con `teamDmgExp` = 0.45, simulación con 40 peleas por formato, todos atacando al mismo rival:
+
+| Formato | Rondas (mediana) | Primera caída (mediana) | Fin |
+|---|---|---|---|
+| 1v1 | 11 | 11 | 40 KO |
+| 2v2 | 16 | 10 | 40 KO |
+| 3v3 | 20 | 8 | 40 KO |
+
+  Sin el factor, en 3v3 el primero caía en la ronda 5 de 16. Con 0.6, el 3v3 llegaba siempre al límite de turnos.
+
+- **Bandos libres:** solo en el torneo de prueba. El dueño elige LIBRE 1 vs 2, 1 vs 3 o 2 vs 3 (`sizeB`), cada jugador se anota en BANDO A o BANDO B, e INICIAR arma una sola pelea con NPC en los huecos. Sin llave ni premios; al cerrar la arena la prueba queda en espera. Usa el mismo protocolo 124 (campos nuevos `zb` y `b`, que un cliente viejo ignora).

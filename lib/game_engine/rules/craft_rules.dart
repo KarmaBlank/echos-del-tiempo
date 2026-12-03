@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../data/gear_v2_catalog.dart' show kPartsGearPrefix;
 import '../data/tuning_catalog.dart';
 import '../data/game_catalog.dart';
 import '../data/weapon_passives.dart';
@@ -272,10 +273,16 @@ class CraftRules {
   /// § 4): it sells above loot of the same rarity.
   static const forgedPrefix = kForgedUidPrefix;
 
+  /// [i] came out of the HERRERÍA anvil: the old forge (`smith-`) or the
+  /// forge by parts (`gear-parts_…`, gear_v2.md).
+  static bool isForged(ItemInstance i) =>
+      i.uid.startsWith(forgedPrefix) ||
+      i.uid.startsWith('gear-$kPartsGearPrefix');
+
   /// Sell multiplier of [i]: `forgedSellMult + forgedSellPerRarity ×
   /// rarity` for forged weapons, 1 for the rest.
   static double forgedSellMult(ItemInstance i) {
-    if (!i.uid.startsWith(forgedPrefix)) return 1;
+    if (!isForged(i)) return 1;
     final t = tuning(TuningId.smithing);
     return t.d('forgedSellMult') + t.d('forgedSellPerRarity') * i.rarity.index;
   }

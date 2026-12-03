@@ -107,6 +107,7 @@ import '../../../game_engine/rules/atlas_rules.dart';
 import '../../../game_engine/rules/companion_ai.dart';
 import '../../../game_engine/rules/consumable_rules.dart';
 import '../../../game_engine/rules/exploration_rules.dart';
+import '../../../game_engine/rules/encounter_rules.dart' show EncounterRules;
 import '../../../game_engine/rules/session_engine.dart';
 import '../../../game_engine/rules/tutorial_rules.dart';
 import '../../../game_engine/rules/world_engine.dart';
@@ -1193,6 +1194,7 @@ class SessionController extends StateNotifier<SessionView?> {
     if (s == null || !mounted) return;
     // A failing tick rule is skipped and logged once with its stack
     // (netcode.md § "Tick a prueba de fallos").
+    SessionEngine.onNote ??= EcosLog.info;
     SessionEngine.onRuleError ??= (rule, e, st) =>
         EcosLog.error('Regla del tick "$rule" falló (se saltea)', '$e\n$st');
     try {
@@ -1336,11 +1338,22 @@ class SessionController extends StateNotifier<SessionView?> {
     if (me == null) return;
     local.sync(me);
     if (!_canMove(s, me)) {
+      // Opening a panel mid-step: tell the host once that we stopped, or
+      // the others (and our own smoothing) keep the walk going forever.
+      if (!local.moving) return;
       local.moving = false;
-      return;
     }
-    final move = MoveAction((local.x * 10).roundToDouble() / 10,
-        (local.y * 10).roundToDouble() / 10,
+    var rx = (local.x * 10).roundToDouble() / 10,
+        ry = (local.y * 10).roundToDouble() / 10;
+    // The 0.1 px rounding must not push the box into a fence the step
+    // itself stopped short of: the host would refuse every move after.
+    final fm = engine.mapFor(s);
+    if (WorldRules.hitsFence(fm, rx, ry) &&
+        !WorldRules.hitsFence(fm, local.x, local.y)) {
+      rx = local.x;
+      ry = local.y;
+    }
+    final move = MoveAction(rx, ry,
         epoch: local.epoch, dir: local.dir, moving: local.moving);
     if (isClient) {
       net!.sendAction(move);
@@ -1948,6 +1961,17 @@ class SessionController extends StateNotifier<SessionView?> {
   }
 
   bool leaveArena() => _apply(const ArenaLeaveAction());
+
+  /// Why the live duel can't be watched from here now (tournament.md
+  /// § 6.1: outside missions and fights), or `null`.
+  String? get watchBlock {
+    final s = _s;
+    if (s == null) return null;
+    if (s.battle?.duel != null) return null;
+    return s.mode == SessionMode.lobby && s.mission == null
+        ? null
+        : strings.t('ui.coliseum.why.busy');
+  }
 
   bool surrenderDuel(String fight) => _apply(DuelSurrenderAction(fight));
 
@@ -6057,7 +6081,12 @@ class SessionController extends StateNotifier<SessionView?> {
 
   /// How long the slash is drawn, and the minimum time between two.
   static const slashDrawMs = 200;
-  static const slashCooldownMs = 320;
+  static const slashCooldownMs = 450;
+
+  /// The slash the local player saw connect (slash.md § 4): where and
+  /// when, for the flash and sparks over the enemy.
+  int hitMs = -100000;
+  (double, double) hitAt = (0, 0);
 
   /// The action button may slash here: walking a dungeon or a wild biome,
   /// no battle, no result screen, no panel.
@@ -6081,6 +6110,28 @@ class SessionController extends StateNotifier<SessionView?> {
     var (fx, fy) = (local.fx.toDouble(), local.fy.toDouble());
     if (fx == 0 && fy == 0) fx = 1;
     slashFacing = (fx, fy);
+    // Seen from here: the enemy in reach, if any, gets the hit feedback
+    // at once (the host confirms by starting the battle).
+    final m = _s?.mission;
+    if (m != null) {
+      for (final en in m.enemies) {
+        if (!en.alive || en.floor != m.floor) continue;
+        if (EncounterRules.slashHits(
+            px: local.x,
+            py: local.y,
+            fx: fx,
+            fy: fy,
+            ex: en.x,
+            ey: en.y,
+            radius: en.boss
+                ? SessionEngine.bossContactRange
+                : SessionEngine.contactRange)) {
+          hitMs = now;
+          hitAt = (en.x, en.y);
+          break;
+        }
+      }
+    }
     _apply(SlashAction(fx, fy));
     return true;
   }

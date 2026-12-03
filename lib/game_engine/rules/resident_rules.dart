@@ -984,7 +984,7 @@ abstract final class ResidentRules {
     if (o == null) return const [];
     return [
       for (final i in p.items)
-        if (i.uid.startsWith(CraftRules.forgedPrefix) &&
+        if (CraftRules.isForged(i) &&
             i.uid != p.equippedUid &&
             kWeapons[i.baseId]?.type == o.$1 &&
             i.rarity.index >= q &&

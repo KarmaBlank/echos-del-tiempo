@@ -368,4 +368,26 @@ void main() {
     expect(b.tooltip, isNotNull);
     expect(tourneyBadge(c, c.view!), isFalse);
   });
+
+  testWidgets('equipos: modalidad del dueño y unirse a un capitán',
+      (tester) async {
+    final c = await _pump(tester, LocaleId.source, const Size(1280, 720),
+        (v, c) => TourneyView(view: v, controller: c));
+    c.hasDuelKey = true;
+    final s = TournamentRules.setSize(
+        _state(TourneyPhase.ready, signed: false), 2)!;
+    _town(c, TownState(tournament: s));
+    await tester.pump();
+    if (c.isWorldOwner) {
+      for (var n = 1; n <= TournamentState.maxSize; n++) {
+        final b = tester
+            .widget<DsButton>(find.byKey(ValueKey('tourney-format-$n')));
+        expect(b.onPressed == null, n == 2, reason: '$n');
+      }
+    }
+    final cap = s.entrants.single;
+    final join = tester
+        .widget<DsButton>(find.byKey(ValueKey('tourney-join-${cap.id}')));
+    expect(join.onPressed, isNotNull);
+  });
 }

@@ -109,5 +109,14 @@
   "ui.coliseum.npc.duel_ulises": "Primero vas a tener que pasar mi escudo.",
   "ui.coliseum.npc.duel_greta": "Di mi palabra de pelear hasta el final.",
   "ui.coliseum.duel.vs": "VS",
-  "ui.coliseum.says": "{name}: “{line}”"
+  "ui.coliseum.says": "{name}: “{line}”",
+  "ui.coliseum.live": "EN VIVO · clic para mirar",
+  "ui.coliseum.why.busy": "Terminá tu misión o pelea para ir a mirar",
+  "ui.coliseum.format.title": "MODALIDAD",
+  "ui.coliseum.format.n": "{n} vs {n}",
+  "ui.coliseum.act.join": "UNIRSE A {name}",
+  "ui.coliseum.format.hint": "Los que se anotan solos se reparten en equipos parejos; los huecos los llena un NPC.",
+  "ui.coliseum.side.a": "BANDO A ({n}/{max})",
+  "ui.coliseum.side.b": "BANDO B ({n}/{max})",
+  "ui.coliseum.format.free": "LIBRE {a} vs {b}"
 }

@@ -72,8 +72,17 @@ sealed class TourneyAction extends SessionAction {
   const TourneyAction(this.id);
 }
 
+/// [team]: the captain to fight with (tournament.md § 14); `null` alone.
 class TourneySignupAction extends TourneyAction {
-  const TourneySignupAction(super.id);
+  const TourneySignupAction(super.id, {this.team});
+  final String? team;
+}
+
+/// The owner picks the fighters per side while sign-up is open (§ 14).
+/// [sizeB] > 0: free sides, [size] against [sizeB] (test only).
+class TourneyFormatAction extends TourneyAction {
+  const TourneyFormatAction(super.id, this.size, {this.sizeB = 0});
+  final int size, sizeB;
 }
 
 /// Before it starts, out of the list; later, gives it up.

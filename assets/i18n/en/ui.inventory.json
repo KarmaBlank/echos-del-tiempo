@@ -571,5 +571,7 @@
   "ui.inventory.smith.parts.effect.setting": "Changes the affinity to {v} and adds quality.",
   "ui.inventory.smith.parts.effect.colour": "Tier {tier} material: gives the part its colour and adds quality.",
   "ui.inventory.smith.why.noForja": "Take a Forge branch node to forge (Brann still forges)",
-  "ui.inventory.smith.parts.why.noForja": "Take a Forge branch node to forge (Brann still forges)"
+  "ui.inventory.smith.parts.why.noForja": "Take a Forge branch node to forge (Brann still forges)",
+  "ui.inventory.smith.forged": "You forged {name}! {r} · item level {il}. It is in your inventory.",
+  "ui.inventory.smith.forging": "Forging…"
 }

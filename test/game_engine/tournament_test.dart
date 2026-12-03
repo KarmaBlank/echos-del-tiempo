@@ -455,4 +455,166 @@ void main() {
       expect((back as TourneyAction).id, a.id);
     }
   });
+
+  group('equipos (tournament.md § 14)', () {
+    test('2 contra 2: torneo entero, oro para cada miembro que jugó', () {
+      final g = _Game(3);
+      final gold = {for (final p in g.w.allPlayers) p.id: p.profile.credits};
+      expect(g.send('p1', TourneyFormatAction(_tid, 2)), isNull);
+      expect(g.send('h', TourneyFormatAction(_tid, 2)), isNotNull);
+      expect(g.send('h', TourneySignupAction(_tid)), isNotNull);
+      final cap = g.t.byKey(_key('a'))!.id;
+      expect(g.send('p1', TourneySignupAction(_tid, team: cap)), isNotNull);
+      // Full team: nobody else joins it.
+      expect(g.send('p2', TourneySignupAction(_tid, team: cap)), isNull);
+      expect(g.send('p2', TourneySignupAction(_tid)), isNotNull);
+      g.run(0.25);
+      expect(g.t.phase, TourneyPhase.ready);
+      expect(g.send('h', TourneyStartAction(_tid)), isNotNull);
+      // Two human teams in the bracket: h + p1, and p2 with an NPC.
+      final places = g.t.bracket!.places;
+      expect(places.where(TourneyEntrant.isId), hasLength(2));
+      var sawTeam = false;
+      for (var i = 0; i < 4000 && g.t.phase == TourneyPhase.running; i++) {
+        final b = g.w.rooms[kArenaRoom]?.battle;
+        if (b?.state.duel case final d?) {
+          if (d.fighters.length == 4) sawTeam = true;
+        }
+        if (b?.duel == null) {
+          for (final e in g.t.entrants) {
+            if (e.playerId != null && !e.ready) {
+              g.send(e.playerId!, TourneyReadyAction(_tid, true));
+            }
+          }
+        } else if (b!.wait <= 0 && b.endTimer == null) {
+          final cur = b.duel!.seats[b.state.currentId]?.playerId;
+          if (cur != null) g.send(cur, const BattleAction(AttackCommand()));
+        }
+        g.run(0.5);
+      }
+      expect(g.t.phase, TourneyPhase.cooldown);
+      expect(sawTeam, isTrue);
+      expect(g.t.bracket!.winners, hasLength(Bracket.fights));
+      g.run(1);
+      final champion = g.t.bracket!.champion;
+      for (final e in g.t.entrants) {
+        final p = g.w.town.players[e.playerId]!;
+        expect(p.profile.credits - gold[p.id]!,
+            TournamentRules.gold(e, champion: g.t.placeOf(e) == champion),
+            reason: e.id);
+      }
+    });
+
+    test('la modalidad solo cambia con la inscripción abierta', () {
+      var s = const TournamentState(id: 'x', phase: TourneyPhase.signup);
+      expect(TournamentRules.setSize(s, 4), isNull);
+      expect(TournamentRules.setSize(s, 1), isNull);
+      s = TournamentRules.setSize(s, 3)!;
+      for (final (i, k) in [(0, 'a'), (1, 'b'), (2, 'c')]) {
+        s = TournamentRules.signUp(s,
+            key: _key(k),
+            name: 'P$i',
+            classId: 'guerrero',
+            team: i == 0 ? null : 'h1')!;
+      }
+      expect(s.team('h1'), hasLength(3));
+      // Down to 2: the third member signs up alone.
+      s = TournamentRules.setSize(s, 2)!;
+      expect(s.team('h1'), hasLength(2));
+      expect(s.entrant('h3')!.team, isEmpty);
+      expect(
+          TournamentRules.setSize(
+              s.copyWith(phase: TourneyPhase.running), 3),
+          isNull);
+    });
+
+    test('los que van solos se reparten en serpiente por poder', () {
+      var s = TournamentRules.setSize(
+          const TournamentState(id: 'x', phase: TourneyPhase.signup), 2)!;
+      for (var i = 0; i < 4; i++) {
+        s = TournamentRules.signUp(s,
+            key: _key('abcd'[i]), name: 'P$i', classId: 'guerrero')!;
+      }
+      final teams = TournamentRules.teams(
+          s, {'h1': 40, 'h2': 30, 'h3': 20, 'h4': 10});
+      expect([for (final g in teams) [for (final e in g) e.id]], [
+        ['h1', 'h4'],
+        ['h2', 'h3'],
+      ]);
+      final started = TournamentRules.start(s.copyWith(phase: TourneyPhase.ready),
+          7, {'h1': 40, 'h2': 30, 'h3': 20, 'h4': 10})!;
+      expect(started.entrant('h4')!.team, 'h1');
+      expect(started.entrant('h3')!.team, 'h2');
+      expect(started.bracket!.places.where(TourneyEntrant.isId).toSet(),
+          {'h1', 'h2'});
+    });
+
+    test('se guarda: modalidad y equipo; lo viejo se lee como 1 contra 1', () {
+      final s = TournamentRules.signUp(
+          TournamentRules.signUp(
+              TournamentRules.setSize(
+                  TournamentState(id: _tid, phase: TourneyPhase.signup), 2)!,
+              key: _key('a'),
+              name: 'A',
+              classId: 'guerrero')!,
+          key: _key('b'),
+          name: 'B',
+          classId: 'mago',
+          team: 'h1')!;
+      for (final public in [true, false]) {
+        final back = TournamentState.fromJson(
+            jsonDecode(jsonEncode(s.toJson(public: public))))!;
+        expect(back.size, 2);
+        expect(back.entrant('h2')!.team, 'h1');
+      }
+      final old = s.toJson(public: false)..remove('sz');
+      expect(TournamentState.fromJson(old)!.size, 1);
+      for (final a in [
+        TourneySignupAction(_tid, team: 'h1'),
+        TourneyFormatAction(_tid, 3),
+      ]) {
+        final back = ActionJson.fromJson(ActionJson.toJson(a));
+        expect(back.runtimeType, a.runtimeType);
+      }
+    });
+  });
+
+  test('bandos libres: una sola pelea 1 contra 2, sin llave ni premios', () {
+    final g = _Game(2);
+    expect(g.send('h', const TourneyTestAction()), isNotNull);
+    final id = g.town.tournamentTest!.id;
+    TournamentState t() => g.town.tournamentTest!;
+    // Free sides are only for the test tournament.
+    expect(g.send('h', TourneyFormatAction(_tid, 1, sizeB: 2)), isNull);
+    expect(g.send('p1', TourneyFormatAction(id, 1, sizeB: 2)), isNull);
+    expect(g.send('h', TourneyFormatAction(id, 1, sizeB: 2)), isNotNull);
+    expect(g.send('h', TourneySignupAction(id)), isNotNull);
+    // Side A is full: p1 goes to side B.
+    expect(g.send('p1', TourneySignupAction(id)), isNull);
+    expect(g.send('p1', TourneySignupAction(id, team: TourneyEntrant.sideB)),
+        isNotNull);
+    final gold = {for (final p in g.w.allPlayers) p.id: p.profile.credits};
+    expect(g.send('h', TourneyStartAction(id)), isNotNull);
+    expect(t().phase, TourneyPhase.running);
+    expect(t().bracket, isNull);
+    final duel = g.w.rooms[kArenaRoom]!.battle!.state.duel!;
+    expect(duel.fighters.length, 3);
+    for (var i = 0; i < 4000 && t().phase == TourneyPhase.running; i++) {
+      final b = g.w.rooms[kArenaRoom]?.battle;
+      if (b?.duel != null && b!.wait <= 0 && b.endTimer == null) {
+        final cur = b.duel!.seats[b.state.currentId]?.playerId;
+        if (cur != null) g.send(cur, const BattleAction(AttackCommand()));
+      }
+      g.run(0.5);
+    }
+    expect(t().phase, TourneyPhase.cooldown);
+    g.run(1);
+    for (final p in g.w.allPlayers) {
+      expect(p.profile.credits, gold[p.id]);
+    }
+    expect(g.town.tourneyPrizes, isEmpty);
+    final back = TournamentState.fromJson(
+        jsonDecode(jsonEncode(t().toJson(public: false))))!;
+    expect((back.size, back.sizeB), (1, 2));
+  });
 }

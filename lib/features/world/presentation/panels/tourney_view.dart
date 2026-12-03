@@ -250,7 +250,12 @@ class _TourneyViewState extends State<TourneyView> {
 
   String _entrantState(
       BuildContext context, TournamentState s, TourneyEntrant e, int i) {
-    if (i >= Bracket.size) return context.t('ui.coliseum.state.waiting');
+    if (s.phase != TourneyPhase.running &&
+        !TournamentRules.teams(s)
+            .take(Bracket.size)
+            .any((g) => g.any((x) => x.id == e.id))) {
+      return context.t('ui.coliseum.state.waiting');
+    }
     if (s.phase == TourneyPhase.running) {
       if (!TournamentRules.inPlay(s, e.id)) {
         return context.t('ui.coliseum.state.lost');
@@ -280,8 +285,9 @@ class _TourneyViewState extends State<TourneyView> {
             onPressed: on);
     if (_ask case final ask? when s != null) {
       final absent = [
-        for (final e in s.entrants.take(Bracket.size))
-          if (e.playerId == null) e.name
+        for (final g in TournamentRules.teams(s).take(Bracket.size))
+          for (final e in g)
+            if (e.playerId == null) e.name
       ];
       return Column(
         key: const ValueKey('tourney-ask'),
@@ -334,13 +340,79 @@ class _TourneyViewState extends State<TourneyView> {
                 ? context
                     .t('ui.coliseum.why.level', {'n': DuelRules.minLevel})
                 : null;
-        out.add(btn('signup', 'ui.coliseum.act.signup',
-            why == null ? () => _do(TourneySignupAction(s.id)) : null,
-            kind: DsButtonKind.primary, why: why));
+        if (s.free) {
+          // Free sides (§ 14): pick a side.
+          for (final b in const [false, true]) {
+            final n = TournamentRules.freeSide(s, b).length;
+            final max = b ? s.sizeB : s.size;
+            out.add(DsButton(
+                context.t(b ? 'ui.coliseum.side.b' : 'ui.coliseum.side.a',
+                    {'n': n, 'max': max}),
+                key: ValueKey('tourney-side-${b ? 'b' : 'a'}'),
+                size: DsButtonSize.compact,
+                kind: DsButtonKind.primary,
+                tooltip: why,
+                onPressed: why == null && n < max
+                    ? () => _do(TourneySignupAction(s.id,
+                        team: b ? TourneyEntrant.sideB : null))
+                    : null));
+          }
+        } else {
+          out.add(btn('signup', 'ui.coliseum.act.signup',
+              why == null ? () => _do(TourneySignupAction(s.id)) : null,
+              kind: DsButtonKind.primary, why: why));
+        }
+        // Teams (tournament.md § 14): join a captain with room.
+        if (s.size > 1 && !s.free) {
+          for (final cap in s.entrants) {
+            if (cap.team.isNotEmpty || s.team(cap.id).length >= s.size) {
+              continue;
+            }
+            out.add(DsButton(
+                context.t('ui.coliseum.act.join', {'name': cap.name}),
+                key: ValueKey('tourney-join-${cap.id}'),
+                size: DsButtonSize.compact,
+                tooltip: why,
+                onPressed: why == null
+                    ? () => _do(TourneySignupAction(s.id, team: cap.id))
+                    : null));
+          }
+        }
+      }
+      // The owner picks 1v1 / 2v2 / 3v3 while sign-up is open.
+      if (owner && open) {
+        for (var n = 1; n <= TournamentState.maxSize; n++) {
+          out.add(DsButton(context.t('ui.coliseum.format.n', {'n': n}),
+              key: ValueKey('tourney-format-$n'),
+              size: DsButtonSize.compact,
+              kind: n == s.size && !s.free
+                  ? DsButtonKind.primary
+                  : DsButtonKind.secondary,
+              onPressed: n == s.size && !s.free
+                  ? null
+                  : () => _do(TourneyFormatAction(s.id, n))));
+        }
+        // Free sides: one fight, test only (§ 14).
+        if (test) {
+          for (final (a, b) in const [(1, 2), (1, 3), (2, 3)]) {
+            final on = s.free && s.size == a && s.sizeB == b;
+            out.add(DsButton(
+                context.t('ui.coliseum.format.free', {'a': a, 'b': b}),
+                key: ValueKey('tourney-free-$a-$b'),
+                size: DsButtonSize.compact,
+                kind: on ? DsButtonKind.primary : DsButtonKind.secondary,
+                onPressed: on
+                    ? null
+                    : () => _do(TourneyFormatAction(s.id, a, sizeB: b))));
+          }
+        }
       }
       if (s.phase == TourneyPhase.ready &&
           me != null &&
-          s.entrants.take(Bracket.size).any((e) => e.id == me.id)) {
+          (s.free ||
+              TournamentRules.teams(s)
+                  .take(Bracket.size)
+                  .any((g) => g.any((e) => e.id == me.id)))) {
         final other = c.runningTourney != null;
         out.add(btn('start', 'ui.coliseum.act.start',
             other ? null : () => setState(() => _ask = _Ask.start),
@@ -349,9 +421,10 @@ class _TourneyViewState extends State<TourneyView> {
       }
       if (s.phase == TourneyPhase.running) {
         if (s.live) {
+          final why = c.watchBlock;
           out.add(btn('go', 'ui.coliseum.act.watch',
-              () => c.enterArena(s.fight!),
-              kind: DsButtonKind.primary));
+              why == null ? () => c.enterArena(s.fight!) : null,
+              kind: DsButtonKind.primary, why: why));
         } else if (me != null &&
             !me.out &&
             TournamentRules.inPlay(s, me.id)) {
@@ -397,7 +470,8 @@ class _TourneyViewState extends State<TourneyView> {
           child: Text(retroText(context.t('ui.coliseum.no_bracket')),
               textAlign: TextAlign.center, style: DsText.body()));
     }
-    final me = s.byPlayer(widget.view.localId)?.id;
+    final mine = s.byPlayer(widget.view.localId);
+    final me = mine == null ? null : s.placeOf(mine);
     final size = RetroType.width(context, 30);
     DsBracketSlot slot(int fight, int side) {
       final key = ValueKey('tourney-slot-$fight-$side');
@@ -411,7 +485,8 @@ class _TourneyViewState extends State<TourneyView> {
         subtitle: [
           classNameOf(tourneyClass(s, id)),
           if (npc) context.t('ui.coliseum.npc_tag'),
-          if (fight == b.current) context.t('ui.coliseum.now'),
+          if (fight == b.current)
+            context.t(s.live ? 'ui.coliseum.live' : 'ui.coliseum.now'),
         ].join(' · '),
         portrait: ClassPortrait(tourneyClass(s, id), size: size),
         tag: id == me ? context.t('ui.coliseum.you') : null,
@@ -420,6 +495,10 @@ class _TourneyViewState extends State<TourneyView> {
             : fight == b.current
                 ? DsBracketMark.current
                 : DsBracketMark.normal,
+        // The live fight: click to go and watch (tournament.md § 6.1).
+        onTap: fight == b.current && s.live && c.watchBlock == null
+            ? () => c.enterArena(s.fight!)
+            : null,
       );
     }
 

@@ -108,6 +108,6 @@ class DuelResult {
   final String winner;
   final DuelEnd end;
 
-  /// Human fighters that chose at least one action.
+  /// Keys of the human fighters that chose at least one action.
   final Set<String> played;
 }

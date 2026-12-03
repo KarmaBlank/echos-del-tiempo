@@ -86,7 +86,18 @@ extension _TourneyOp on _W {
           return false;
         }
         final next = TournamentRules.signUp(s,
-            key: own, name: p.name, classId: p.profile.classId);
+            key: own,
+            name: p.name,
+            classId: p.profile.classId,
+            team: a.team);
+        if (next == null) return false;
+        _setTourney(test, next);
+        return true;
+      case TourneyFormatAction(:final size, :final sizeB):
+        if (!owner || (sizeB > 0 && !test)) return false;
+        final next = sizeB > 0
+            ? TournamentRules.setFree(s, size, sizeB)
+            : TournamentRules.setSize(s, size);
         if (next == null) return false;
         _setTourney(test, next);
         return true;
@@ -106,14 +117,19 @@ extension _TourneyOp on _W {
         }
         _setTourney(test, next);
         return true;
+      case TourneyStartAction() when s.free:
+        return me != null && test && _startFree(s);
       case TourneyStartAction():
         if (me == null ||
-            !s.entrants.take(Bracket.size).any((e) => e.id == me.id) ||
+            !TournamentRules.teams(s)
+                .take(Bracket.size)
+                .any((g) => g.any((e) => e.id == me.id)) ||
             _running() != null ||
             w.rooms.containsKey(kArenaRoom)) {
           return false;
         }
-        final next = TournamentRules.start(s, engine.tourneySeed());
+        final next =
+            TournamentRules.start(s, engine.tourneySeed(), _powers(s));
         if (next == null) return false;
         w
           ..tourneyWait = TournamentRules.revealSec
@@ -150,12 +166,20 @@ extension _TourneyOp on _W {
   void tourneySync() {
     final run = _running();
     final done = w.duelResult;
-    if (run != null && done != null && done.fight == run.$2.fight) {
+    if (run != null && run.$2.free) {
+      // One fight, no prizes (§ 14): over when its arena closes.
+      if (done != null && done.fight == run.$2.fight) w.takeDuel();
+      if (!w.rooms.containsKey(kArenaRoom)) {
+        _setTourney(run.$1, run.$2.copyWith(phase: TourneyPhase.cooldown));
+      }
+    } else if (run != null && done != null && done.fight == run.$2.fight) {
       w.takeDuel();
       final (test, s) = run;
       final (a, b) = s.bracket!.pair(s.bracket!.current!)!;
-      String side(String f) => f == DuelMatch.a ? a : b;
-      _result(test, s, side(done.winner), {for (final f in done.played) side(f)});
+      _result(test, s, done.winner == DuelMatch.a ? a : b, {
+        for (final k in done.played)
+          if (s.byKey(k) case final e?) e.id
+      });
     }
     for (final test in const [false, true]) {
       final s = _tourney(test);
@@ -228,7 +252,7 @@ extension _TourneyOp on _W {
     if (w.town.pausedBy != null) return;
     _setTown(TournamentRules.step(w.town.town, DuelKey.create));
     final run = _running();
-    if (run == null || w.rooms.containsKey(kArenaRoom)) return;
+    if (run == null || run.$2.free || w.rooms.containsKey(kArenaRoom)) return;
     if (w.tourneyWait > 0) {
       w.tourneyWait -= dt;
       return;
@@ -238,7 +262,7 @@ extension _TourneyOp on _W {
     final sides = [a, b];
     final left = [
       for (final id in sides)
-        if (s.entrant(id)?.out ?? false) id
+        if (TournamentRules.placeOut(s, id)) id
     ];
     if (left.length == 1) {
       _result(test, s, left.first == a ? b : a, const {});
@@ -248,9 +272,10 @@ extension _TourneyOp on _W {
       _replace(test, s, left);
       return;
     }
+    final (ra, rb) = _rosters(s, a, b);
     final humans = [
-      for (final id in sides)
-        if (s.entrant(id) case final e?) e
+      for (final (e, _) in [...ra, ...rb])
+        if (e != null) e
     ];
     if (humans.isEmpty) {
       final wins = engine.duelNpcs.firstWins(_npc(a), _npc(b), _fightSeed(s));
@@ -258,10 +283,8 @@ extension _TourneyOp on _W {
       return;
     }
     if (humans.every((e) => e.ready)) {
-      DuelSide side(String id) => s.entrant(id) == null
-          ? DuelSide.npc(_npc(id))
-          : DuelSide.human(s.entrant(id)!.key);
-      if (startDuel(s.fight!, side(a), side(b), _fightSeed(s),
+      if (startDuel(s.fight!, [for (final (_, d) in ra) d],
+          [for (final (_, d) in rb) d], _fightSeed(s),
           {for (final e in s.entrants) if (e.key.isNotEmpty) e.key})) {
         _setTourney(
             test,
@@ -281,7 +304,18 @@ extension _TourneyOp on _W {
         (w.tourneyCall ?? TournamentRules.callSec) - (on ? dt : 0);
     w.tourneyCall = call;
     if (call <= 0) {
-      _replace(test, s, missing);
+      if (s.size == 1) {
+        _replace(test, s, missing);
+      } else {
+        // Teams (§ 14): whoever is missing is out and an NPC fills in;
+        // a team with nobody left loses its place next step.
+        var n = s.copyWith(callLeft: () => null, callOn: false);
+        for (final id in missing) {
+          n = n.withEntrant(n.entrant(id)!.copyWith(out: true, ready: false));
+        }
+        w.tourneyCall = TournamentRules.callSec;
+        _setTourney(test, n);
+      }
     } else if (on != s.callOn || s.callLeft == null) {
       _setTourney(test,
           s.copyWith(callOn: on, callLeft: call.ceil));
@@ -316,6 +350,74 @@ extension _TourneyOp on _W {
     final avg = powers.reduce((a, b) => a + b) / powers.length;
     return engine.duelNpcs
         .member(def, power: DuelNpcRules.npcPower(def.id, avg, s.seed));
+  }
+
+  /// Free sides (§ 14): both sides with NPCs in the gaps, straight to
+  /// the arena. Everyone signed up must be here and free.
+  bool _startFree(TournamentState s) {
+    if (_running() != null || w.rooms.containsKey(kArenaRoom)) return false;
+    final next = TournamentRules.startFree(s, engine.tourneySeed());
+    if (next == null) return false;
+    final spare = [for (final n in kDuelNpcs) n.id];
+    var k = next.seed.abs();
+    List<DuelSide> side(bool b) => [
+          for (final e in TournamentRules.freeSide(s, b)) DuelSide.human(e.key),
+          for (var i = TournamentRules.freeSide(s, b).length;
+              i < (b ? s.sizeB : s.size);
+              i++)
+            DuelSide.npc(_npc(spare[k++ % spare.length])),
+        ];
+    if (!startDuel(next.fight!, side(false), side(true),
+        next.seed & 0x7FFFFFFF, {for (final e in s.entrants) e.key})) {
+      return false;
+    }
+    _setTourney(true, next);
+    return true;
+  }
+
+  /// Power of each entrant here now, to share out the teams (§ 14).
+  Map<String, double> _powers(TournamentState s) => {
+        for (final e in s.entrants)
+          if (e.key.isNotEmpty)
+            if (w.playerOfKey(e.key) case final pid?)
+              if (w.rooms[w.roomOf(pid)]?.players[pid] case final p?)
+                e.id: engine.duelNpcs.power(engine.partyMember(p).build),
+      };
+
+  /// Both sides of the current fight (§ 14), fighter order: the humans
+  /// of the team still in, then NPCs up to the size. NPC places bring
+  /// their own NPC first. No NPC appears twice in one fight.
+  (List<(TourneyEntrant?, DuelSide)>, List<(TourneyEntrant?, DuelSide)>)
+      _rosters(TournamentState s, String a, String b) {
+    final used = <String>{
+      for (final id in [a, b])
+        if (s.entrant(id) == null) id
+    };
+    final spare = [
+      for (final n in kDuelNpcs)
+        if (!used.contains(n.id)) n.id
+    ];
+    final start = spare.isEmpty ? 0 : s.seed.abs() % spare.length;
+    var k = 0;
+    List<(TourneyEntrant?, DuelSide)> side(String place) {
+      final out = <(TourneyEntrant?, DuelSide)>[];
+      if (s.entrant(place) == null) {
+        out.add((null, DuelSide.npc(_npc(place))));
+      } else {
+        for (final e in s.team(place)) {
+          if (!e.out && out.length < s.size) {
+            out.add((e, DuelSide.human(e.key)));
+          }
+        }
+      }
+      while (out.length < s.size && spare.isNotEmpty) {
+        final id = spare[(start + k++) % spare.length];
+        out.add((null, DuelSide.npc(_npc(id))));
+      }
+      return out;
+    }
+
+    return (side(a), side(b));
   }
 
   int _fightSeed(TournamentState s) =>

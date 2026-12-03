@@ -103,18 +103,144 @@ abstract final class TournamentRules {
   static bool isOpen(TournamentState s) =>
       s.phase == TourneyPhase.signup || s.phase == TourneyPhase.ready;
 
+  /// Fighters per side (§ 14), only while sign-up is open. Teams that
+  /// no longer fit split up: their members sign up alone.
+  static TournamentState? setSize(TournamentState s, int size) {
+    if (!isOpen(s) ||
+        size < 1 ||
+        size > TournamentState.maxSize ||
+        (size == s.size && !s.free)) {
+      return null;
+    }
+    final seen = <String, int>{};
+    final base = [
+      for (final e in s.entrants)
+        if (e.team == TourneyEntrant.sideB) e.copyWith(team: '') else e
+    ];
+    return s.copyWith(size: size, sizeB: 0, entrants: [
+      for (final e in base)
+        if (e.team.isEmpty)
+          e
+        else if ((seen[e.team] = (seen[e.team] ?? 1) + 1) <= size)
+          e
+        else
+          e.copyWith(team: '')
+    ]);
+  }
+
+  /// [team]: the captain to fight with (§ 14); `null` signs up alone.
   static TournamentState? signUp(TournamentState s,
-      {required String key, required String name, required String classId}) {
+      {required String key,
+      required String name,
+      required String classId,
+      String? team}) {
     if (!isOpen(s) ||
         key.isEmpty ||
         s.byKey(key) != null ||
         s.entrants.length >= maxEntrants) {
       return null;
     }
+    if (s.free) {
+      final b = team == TourneyEntrant.sideB;
+      if (team != null && !b) return null;
+      if (freeSide(s, b).length >= (b ? s.sizeB : s.size)) return null;
+    } else if (team != null) {
+      final cap = s.entrant(team);
+      if (s.size < 2 ||
+          cap == null ||
+          cap.team.isNotEmpty ||
+          s.team(team).length >= s.size) {
+        return null;
+      }
+    }
     return s.copyWith(next: s.next + 1, entrants: [
       ...s.entrants,
-      TourneyEntrant(id: 'h${s.next}', name: name, classId: classId, key: key),
+      TourneyEntrant(
+          id: 'h${s.next}',
+          name: name,
+          classId: classId,
+          key: key,
+          team: team ?? ''),
     ]);
+  }
+
+  /// Free sides (§ 14): [a] against [b], one fight. Everyone signed up
+  /// goes back to side A.
+  static TournamentState? setFree(TournamentState s, int a, int b) {
+    const max = TournamentState.maxSize;
+    if (!isOpen(s) || a < 1 || b < 1 || a > max || b > max) return null;
+    if (s.free && s.size == a && s.sizeB == b) return null;
+    final keep = s.entrants.take(a).toList();
+    return s.copyWith(size: a, sizeB: b, entrants: [
+      for (final e in keep) e.copyWith(team: '')
+    ]);
+  }
+
+  /// The humans on side A, or on side B with [b].
+  static List<TourneyEntrant> freeSide(TournamentState s, bool b) => [
+        for (final e in s.entrants)
+          if ((e.team == TourneyEntrant.sideB) == b) e
+      ];
+
+  /// The free fight starts (it has no bracket).
+  static TournamentState? startFree(TournamentState s, int seed) =>
+      s.phase != TourneyPhase.ready || !s.free
+          ? null
+          : s.copyWith(
+              phase: TourneyPhase.running,
+              seed: seed,
+              entrants: [for (final e in s.entrants) e.copyWith(ready: false)]);
+
+  /// The teams that play, captain first, from the sign-up list (§ 14):
+  /// teams in sign-up order; those who came alone fill the incomplete
+  /// ones and then make new ones, strongest first in snake order so the
+  /// power is shared out. [power]: entrant id → power (missing = 0).
+  static List<List<TourneyEntrant>> teams(TournamentState s,
+      [Map<String, double> power = const {}]) {
+    final groups = <List<TourneyEntrant>>[];
+    final solo = <TourneyEntrant>[];
+    for (final e in s.entrants) {
+      if (e.team.isNotEmpty) continue;
+      final mates = s.team(e.id);
+      if (s.size > 1 && mates.length == 1) {
+        solo.add(e);
+      } else {
+        groups.add(mates.take(s.size).toList());
+      }
+    }
+    solo.sort((a, b) => (power[b.id] ?? 0).compareTo(power[a.id] ?? 0));
+    final open = [
+      for (final g in groups)
+        if (g.length < s.size) g
+    ];
+    final newTeams = (solo.length -
+            open.fold(0, (n, g) => n + s.size - g.length) +
+            s.size -
+            1) ~/
+        s.size;
+    for (var i = 0; i < newTeams; i++) {
+      final g = <TourneyEntrant>[];
+      groups.add(g);
+      open.add(g);
+    }
+    // Snake order over the teams with room: 0, 1, … n-1, n-1, … 0, …
+    var k = 0;
+    for (final e in solo) {
+      if (open.every((g) => g.length >= s.size)) break;
+      while (true) {
+        final n = open.length, pos = k % n;
+        final idx = (k ~/ n).isEven ? pos : n - 1 - pos;
+        k++;
+        if (open[idx].length < s.size) {
+          open[idx].add(e);
+          break;
+        }
+      }
+    }
+    return [
+      for (final g in groups)
+        if (g.isNotEmpty) g
+    ];
   }
 
   /// Before it starts, out of the list; later, it loses its next fight.
@@ -133,18 +259,31 @@ abstract final class TournamentRules {
   }
 
   /// The bracket is set and the waiting list ends.
-  static TournamentState? start(TournamentState s, int seed) {
+  static TournamentState? start(TournamentState s, int seed,
+      [Map<String, double> power = const {}]) {
     if (s.phase != TourneyPhase.ready) return null;
-    final playing = s.entrants.take(Bracket.size).toList();
-    final bracket = Bracket.draw([for (final e in playing) e.id],
+    final groups = teams(s, power).take(Bracket.size).toList();
+    final bracket = Bracket.draw([for (final g in groups) g.first.id],
         [for (final n in kDuelNpcs) n.id], seed);
     return bracket == null
         ? null
         : s.copyWith(
             phase: TourneyPhase.running,
-            entrants: [for (final e in playing) e.copyWith(ready: false)],
+            entrants: [
+              for (final g in groups)
+                for (final e in g)
+                  e.copyWith(
+                      ready: false,
+                      team: e.id == g.first.id ? '' : g.first.id)
+            ],
             seed: seed,
             bracket: bracket);
+  }
+
+  /// A place gives up when every human of its team did (§ 14).
+  static bool placeOut(TournamentState s, String place) {
+    final t = s.team(place);
+    return t.isNotEmpty && t.every((e) => e.out);
   }
 
   /// Whether [id] can still win.
@@ -152,6 +291,8 @@ abstract final class TournamentRules {
     final b = s.bracket;
     final now = b?.current;
     if (b == null || now == null) return false;
+    final team = s.entrant(id)?.team ?? '';
+    if (team.isNotEmpty) id = team;
     if (b.seats.values.contains(id)) {
       return !_lost(b, id);
     }
@@ -193,7 +334,8 @@ abstract final class TournamentRules {
             e.copyWith(
                 ready: false,
                 fought: e.fought || played.contains(e.id),
-                wins: e.wins + (e.id == winner && played.contains(e.id) ? 1 : 0))
+                wins: e.wins +
+                    (s.placeOf(e) == winner && played.contains(e.id) ? 1 : 0))
         ]);
   }
 
@@ -232,12 +374,15 @@ abstract final class TournamentRules {
       tourneyPrizes: [
         ...t.tourneyPrizes,
         for (final e in s.entrants)
-          if (gold(e, champion: e.id == champion) case final g
+          if (gold(e, champion: s.placeOf(e) == champion) case final g
               when g > 0 &&
                   e.key.isNotEmpty &&
                   !t.tourneyPrizes.any((p) => p.id == s.id && p.key == e.key))
             TourneyPrize(
-                id: s.id, key: e.key, gold: g, champion: e.id == champion),
+                id: s.id,
+                key: e.key,
+                gold: g,
+                champion: s.placeOf(e) == champion),
       ],
     );
   }

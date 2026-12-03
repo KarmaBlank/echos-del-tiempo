@@ -605,6 +605,7 @@ class SessionJson {
                   if (e.value.npc) 'npc': true,
                   if (e.value.playerId != null) 'p': e.value.playerId,
                   'a': e.value.away,
+                  if (e.value.out) 'o': true,
                 },
             },
           },
@@ -655,6 +656,7 @@ class SessionJson {
                 npc: asJson(e.value)['npc'] == true,
                 playerId: asJson(e.value).strOrNull('p'),
                 away: asJson(e.value).dbl('a'),
+                out: asJson(e.value)['o'] == true,
               ),
           },
         );

@@ -87,6 +87,15 @@ void main() {
             .map((i) => i.uid),
         [a.uid, b.uid]);
     expect(ResidentRules.orderHave(p, id, Rarity.epico.index), 1);
+    // Forged by parts (gear_v2.md) counts too.
+    final parts = ItemInstance(
+        uid: 'gear-parts_espada-77', baseId: baseOf('espada'),
+        rarity: Rarity.legendario, itemLevel: 36);
+    expect(
+        ResidentRules.forgeOrderMatches(
+                p.copyWith(items: [...p.items, parts]), id, Rarity.epico.index)
+            .map((i) => i.uid),
+        contains(parts.uid));
 
     var town = const TownState().withResident(ResidentState('ilda',
         order: id, orderN: 1, orderQ: Rarity.raro.index, orderDay: 1));
