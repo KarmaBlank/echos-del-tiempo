@@ -349,9 +349,10 @@ class _TourneyViewState extends State<TourneyView> {
       }
       if (s.phase == TourneyPhase.running) {
         if (s.live) {
+          final why = c.watchBlock;
           out.add(btn('go', 'ui.coliseum.act.watch',
-              () => c.enterArena(s.fight!),
-              kind: DsButtonKind.primary));
+              why == null ? () => c.enterArena(s.fight!) : null,
+              kind: DsButtonKind.primary, why: why));
         } else if (me != null &&
             !me.out &&
             TournamentRules.inPlay(s, me.id)) {
@@ -411,7 +412,8 @@ class _TourneyViewState extends State<TourneyView> {
         subtitle: [
           classNameOf(tourneyClass(s, id)),
           if (npc) context.t('ui.coliseum.npc_tag'),
-          if (fight == b.current) context.t('ui.coliseum.now'),
+          if (fight == b.current)
+            context.t(s.live ? 'ui.coliseum.live' : 'ui.coliseum.now'),
         ].join(' · '),
         portrait: ClassPortrait(tourneyClass(s, id), size: size),
         tag: id == me ? context.t('ui.coliseum.you') : null,
@@ -420,6 +422,10 @@ class _TourneyViewState extends State<TourneyView> {
             : fight == b.current
                 ? DsBracketMark.current
                 : DsBracketMark.normal,
+        // The live fight: click to go and watch (tournament.md § 6.1).
+        onTap: fight == b.current && s.live && c.watchBlock == null
+            ? () => c.enterArena(s.fight!)
+            : null,
       );
     }
 
