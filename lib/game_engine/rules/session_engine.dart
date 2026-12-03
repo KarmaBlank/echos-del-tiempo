@@ -520,6 +520,19 @@ class SessionEngine {
   static void Function(String rule, Object error, StackTrace stack)?
       onRuleError;
 
+  /// Host diagnostics worth a line in the log (e.g. why a pick swing was
+  /// refused). `null` = silent.
+  static void Function(String note)? onNote;
+  static final _noted = <String, double>{};
+
+  /// [note] at most once every 10 s per [key].
+  static void note(String key, double now, String note) {
+    final last = _noted[key];
+    if (last != null && now - last >= 0 && now - last < 10) return;
+    _noted[key] = now;
+    onNote?.call(note);
+  }
+
   /// Failures already reported (`rule|error type|message`).
   static final _reported = <String>{};
 
