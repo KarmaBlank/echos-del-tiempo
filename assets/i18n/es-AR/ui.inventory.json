@@ -571,5 +571,7 @@
   "ui.inventory.smith.parts.effect.setting": "Cambia la afinidad a {v} y suma calidad.",
   "ui.inventory.smith.parts.effect.colour": "Material de nivel {tier}: le da su color a la pieza y suma calidad.",
   "ui.inventory.smith.why.noForja": "Tomá un nodo de la rama Forja para forjar (Brann forja igual)",
-  "ui.inventory.smith.parts.why.noForja": "Tomá un nodo de la rama Forja para forjar (Brann forja igual)"
+  "ui.inventory.smith.parts.why.noForja": "Tomá un nodo de la rama Forja para forjar (Brann forja igual)",
+  "ui.inventory.smith.forged": "¡Forjaste {name}! {r} · nivel de objeto {il}. Ya está en tu inventario.",
+  "ui.inventory.smith.forging": "Forjando…"
 }

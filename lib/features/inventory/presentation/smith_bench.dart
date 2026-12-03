@@ -10,7 +10,7 @@ import '../../../game_engine/data/smithing_catalog.dart';
 import '../../../game_engine/models/elements.dart';
 import '../../../game_engine/models/session_action.dart';
 import '../../../game_engine/rules/gear_v2_rules.dart';
-import '../../../game_engine/models/item.dart' show Rarity;
+import '../../../game_engine/models/item.dart' show ItemInstance, Rarity;
 import '../../../game_engine/rules/profession_gear_rules.dart' show gearTypeKey;
 import '../../../game_engine/rules/mining_rules.dart';
 import '../../world/presentation/panels/life_icon.dart';
@@ -59,11 +59,25 @@ class _SmithBenchState extends State<SmithBench> {
   String? _type;
   final _parts = <PartSlot, String>{};
 
+  /// Feedback of FORJAR: the uids before the press (waiting for the new
+  /// weapon) and the weapon that came out, shown until closed.
+  Set<String>? _before;
+  ItemInstance? _forged;
+
   ShopContext get shop => widget.shop;
 
   @override
   Widget build(BuildContext context) {
     final s = invStrings(context);
+    if (_before case final before?) {
+      for (final i in shop.profile.items) {
+        if (!before.contains(i.uid)) {
+          _forged = i;
+          _before = null;
+          break;
+        }
+      }
+    }
     final p = shop.profile;
     final session = shop.view.session;
     String name(String id) =>
@@ -224,14 +238,22 @@ class _SmithBenchState extends State<SmithBench> {
       kind: DsButtonKind.primary,
       tooltip: partsBlock,
       onPressed: partsBlock == null
-          ? () => shop.controller.smith(
-              SmithAction(
-                SmithOp.forgeParts,
-                parts.first,
-                base: type,
-                parts: parts.sublist(1),
-              ),
-            )
+          ? () {
+              final before = {for (final i in p.items) i.uid};
+              if (shop.controller.smith(
+                SmithAction(
+                  SmithOp.forgeParts,
+                  parts.first,
+                  base: type,
+                  parts: parts.sublist(1),
+                ),
+              )) {
+                setState(() {
+                  _before = before;
+                  _forged = null;
+                });
+              }
+            }
           : null,
     );
     void next() {
@@ -464,6 +486,26 @@ class _SmithBenchState extends State<SmithBench> {
           onChanged: (i) => setState(() => _tab = SmithTab.values[i]),
         ),
         SizedBox(height: DsSpace.xs),
+        if (_tab == SmithTab.forge && (_forged != null || _before != null))
+          Padding(
+            padding: EdgeInsets.only(bottom: DsSpace.xs),
+            child: DsToast(
+              key: const ValueKey('smith-forged'),
+              _forged != null
+                  ? s.t('ui.inventory.smith.forged', {
+                      'name': _forged!.name ?? '',
+                      'r': _forged!.rarity.text,
+                      'il': _forged!.itemLevel,
+                    })
+                  : s.t('ui.inventory.smith.forging'),
+              kind: DsToastKind.reward,
+              color: _forged == null ? null : RarityColors.of(_forged!.rarity),
+              onClose: () => setState(() {
+                _forged = null;
+                _before = null;
+              }),
+            ),
+          ),
         if (_tab == SmithTab.forge) ...[
           DsStepper(
             keyPrefix: 'smith',

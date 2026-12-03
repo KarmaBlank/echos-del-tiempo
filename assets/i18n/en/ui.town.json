@@ -674,7 +674,7 @@
   "ui.town.npc.com.special": "Brann brings the craft: the rarity cap comes from his commission (your best trade and your bond with him), not your Smithing level. Same materials; he charges more gold.",
   "ui.town.npc.com.empty": "No weapon base with that ingot for your level.",
   "ui.town.npc.forge_tag": "FORGED WEAPON",
-  "ui.town.npc.forge_line": "1 × forged {type} ({q} or better, level {il}+)",
+  "ui.town.npc.forge_line": "1 × forged {type} ({q} or better, item level {il}+)",
   "ui.town.npc.forge_xp": "Smithing XP: +{n}",
   "ui.town.npc.forge_desc": "Asks for a weapon forged at the SMITHY. The equipped one doesn't count.",
   "ui.town.npc.forge_pick": "Deliver {q} lv {il}",

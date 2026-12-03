@@ -674,7 +674,7 @@
   "ui.town.npc.com.special": "Brann pone el oficio: la rareza tope sale de su encargo (tu mejor oficio y tu relación con él), no de tu nivel de Herrería. Los materiales son los mismos; cobra más oro.",
   "ui.town.npc.com.empty": "Ninguna base de arma con ese lingote para tu nivel.",
   "ui.town.npc.forge_tag": "ARMA FORJADA",
-  "ui.town.npc.forge_line": "1 × {type} forjada ({q} o mejor, nivel {il}+)",
+  "ui.town.npc.forge_line": "1 × {type} forjada ({q} o mejor, nivel de objeto {il}+)",
   "ui.town.npc.forge_xp": "XP de Herrería: +{n}",
   "ui.town.npc.forge_desc": "Pide un arma forjada en la HERRERÍA. La equipada no cuenta.",
   "ui.town.npc.forge_pick": "Entregar {q} nv {il}",
