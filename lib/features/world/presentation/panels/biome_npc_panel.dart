@@ -624,7 +624,9 @@ class _BiomeNpcPanelState extends State<BiomeNpcPanel> {
         key: ValueKey('npc-choice-${m.name}'),
         reason: why,
         onSelected: why == null ? () => open(m) : null);
-    final stock = ResidentRules.stock(n, tier, home: !home);
+    final stock = home
+        ? ResidentRules.townStock(town, n, tier)
+        : ResidentRules.stock(n, tier, home: true);
     final talk = _talk ??= NpcTalk(n.id);
     void refresh() => setState(() {});
     // The tournament (docs/specs/tournament.md § 2).
@@ -1005,7 +1007,10 @@ class _BiomeNpcPanelState extends State<BiomeNpcPanel> {
     final f = p?.life.farm;
     final gold = p?.credits ?? 0;
     final goods = <_Good>[];
-    for (final e in ResidentRules.stock(n, tier, home: inBiome).entries) {
+    final wares = inBiome
+        ? ResidentRules.stock(n, tier, home: true)
+        : ResidentRules.townStock(c.town, n, tier);
+    for (final e in wares.entries) {
       if (kCrops[e.key] case final s?) {
         goods.add(_Good(
           id: s.id,

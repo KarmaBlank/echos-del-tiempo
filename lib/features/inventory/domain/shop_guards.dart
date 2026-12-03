@@ -19,7 +19,8 @@ import 'item_text.dart';
 /// Ver docs/specs/panels.md § "Botones con motivo". Solo explica: la
 /// validación real la sigue haciendo el host.
 class ShopGuards {
-  const ShopGuards(this.rules, this.mode, {this.forgeDiscount = 0});
+  const ShopGuards(this.rules, this.mode,
+      {this.forgeDiscount = 0, this.freeFusion = false});
 
   final ProgressionRules rules;
   final SessionMode mode;
@@ -27,6 +28,16 @@ class ShopGuards {
   /// Descuento de la forja que cobra el anfitrión (Brann y Herrería,
   /// `ResidentRules.forgeDiscount`).
   final double forgeDiscount;
+
+  /// The next fusion is free (Brann's apprentice, apprentices.md § 8.1):
+  /// the host does not charge its gold.
+  final bool freeFusion;
+
+  static const _fusionOps = {
+    CraftOp.transferAffix,
+    CraftOp.transferPassive,
+    CraftOp.transferSkill,
+  };
 
   static const notShopping = 'Solo en el lobby o la preparación';
 
@@ -111,6 +122,9 @@ class ShopGuards {
   String? craft(PlayerProfile p, CraftAction a) {
     if (a.op.destroys ? !canDiscard : !canShop) {
       return a.op.destroys ? notDiscarding : notShopping;
+    }
+    if (freeFusion && _fusionOps.contains(a.op)) {
+      return craftPreview(p.copyWith(credits: p.credits + 1000000000), a).error;
     }
     return craftPreview(p, a).error;
   }

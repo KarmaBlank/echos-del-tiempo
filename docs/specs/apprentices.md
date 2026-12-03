@@ -89,4 +89,37 @@ Cada ayuda vale solo mientras el aprendiz de ese vecino vive en el pueblo (`arri
 
 ### 7.4 Pendiente
 
-- Fase 2b: Kael (muñeco y reparto semanal) y Brann. Sala secreta marcada por el aprendiz de Velda. Semillas raras del aprendiz de Ilda.
+- Fase 2b: hecha en § 8 (salvo lo que queda en § 8.5).
+
+## 8. Fase 2b — Brann, Ilda, Velda y Kael (03/12/2026)
+
+Igual que en § 7: cada ayuda vale solo mientras el aprendiz de ese vecino vive en el pueblo, y todo lo decide el anfitrión. Código: `ApprenticeHelpRules` (sección «Phase 2b»).
+
+**Esperas de más de un día:** `town.daily` se borra al cambiar el día, así que no sirve para «cada 3 días». Se guarda en el aprendiz: `ApprenticeState.uses` (JSON `u`), clave `<ayuda>:<jugador>` → día del mundo en que la usó. Viaja en el pueblo: protocolo **127**. Un guardado viejo sin `u` carga sin usos (todo listo).
+
+### 8.1 Brann: fusión gratis cada 3 días
+
+- «Mejora de fusión» = las operaciones de la mesa de fusión que pasan algo de un arma a otra: **trasladar afijo, pasiva o habilidad** (`CraftOp.transferAffix` / `transferPassive` / `transferSkill`). No las mejoras de forja por estadística (esas ya tienen el descuento de Brann).
+- Es automática: la próxima fusión en el pueblo (lobby, sin Travesía) **no cobra oro** si pasaron 3 días desde la última gratis de ese jugador (`fusionEveryDays`). Los materiales y el arma sacrificada se gastan igual. Funciona aunque no te alcance el oro (`withoutGold`), y la mesa no la muestra en gris por oro (`ShopGuards.freeFusion`). El precio que muestra la mesa no cambia (límite conocido); el aprendiz avisa en el diálogo si la próxima es gratis o cuántos días faltan.
+- Una sola por vez y por jugador; el anfitrión anota el día en `uses` (`fuse:<jugador>`).
+
+### 8.2 Minerales raros (Brann) y semillas raras (Ilda)
+
+- Se suman a la tienda del vecino **en el pueblo** (`ResidentRules.townStock`, que usa también `townSeedPrice` al comprar). No se agregó tienda nueva.
+- Brann: `ore_echo`, `rare_magma`, `rare_sand` (los niveles más altos del catálogo de minería) al precio de mercancía de los vecinos (`warePrice`: precio de venta × `resWareMarkup`).
+- Ilda: las semillas rara y legendaria del bosque (`arandano_sombra` a 110, `seta_reloj` a 330 = 3 × la rara, el mismo precio que la vende Ilda a su nivel más alto), sin pedir amistad.
+
+### 8.3 Velda: la sala secreta marcada
+
+- Las mazmorras sí tienen salas secretas (PdI `secret`). Con el aprendiz, al entrar a cada piso todas sus salas secretas quedan **vistas** (`poiSeen`) y salen en el mapa y el minimapa. Hay que abrirlas igual. No cambia la red: `poiSeen` ya viajaba.
+
+### 8.4 Kael: el muñeco de práctica
+
+- Está en el tile a la derecha de la esquina de abajo de la casa de Kael (`dummyAt`). Sin casa, no hay muñeco. No choca con nada.
+- Con E al lado (alcance del tajo), el jugador tira el tajo, ve el destello y un **número de daño** que sale de su ataque (el mayor entre ataque y magia, ± 10 %, crítico con su chance; `dummyHit`). Es solo visual y local: no manda nada, no da botín ni experiencia.
+- Se dibuja con formas simples (poste, travesaño, cabeza de paja), provisorio hasta tener sprite.
+
+### 8.5 Lo que no se hizo
+
+- **Reparto de pasivas gratis una vez por semana (Kael):** el reparto ya es **gratis siempre** en el pueblo (`ResetTreeAction` y quitar nodo no cobran nada; `canRespec` en lobby y preparación). Agregar una espera de 7 días a algo que ya es gratis no ayuda a nadie: queda para que el dueño decida qué debería dar (por ejemplo, repartir en medio de una mazmorra una vez por semana).
+- **Elección legendaria de Brann (Fase 2c):** cambiar el elemento o la pasiva especial de un legendario, o una ranura de fusión sobre el límite, una vez por arma. Pide una marca nueva por arma en `ItemInstance` (ya usada), una operación nueva para cambiar elemento/pasiva fija y que los topes de ranuras acepten una extra por arma: cambios grandes de modelo. Queda como **Fase 2c**.

@@ -13,9 +13,11 @@ import '../../../app/theme/proto_colors.dart';
 
 import '../../../app/theme/proto_markup.dart';
 import '../../../app/theme/retro_text.dart';
+import '../../../game_engine/rules/apprentice_help_rules.dart';
 import '../../../game_engine/rules/build_guide_rules.dart';
 import '../../../game_engine/data/items_catalog.dart';
 import '../../../game_engine/models/attributes.dart';
+import '../../../game_engine/models/game_session.dart' show SessionMode;
 import '../../../game_engine/models/item.dart';
 import '../../../game_engine/models/player_profile.dart';
 import '../../../game_engine/models/player_state.dart';
@@ -64,7 +66,13 @@ class ShopContext {
             forgeDiscount: view.actor == null
                 ? 0
                 : ResidentRules.forgeDiscount(
-                    view.actor!.profile, view.session.town)),
+                    view.actor!.profile, view.session.town),
+            freeFusion: view.actor != null &&
+                view.mode == SessionMode.lobby &&
+                view.session.place == null &&
+                view.session.run == null &&
+                ApprenticeHelpRules.freeFusionReady(
+                    view.session.town, view.actor!.profile.name)),
         preview = ShopPreview(controller.engine.progression);
 
   final SessionView view;

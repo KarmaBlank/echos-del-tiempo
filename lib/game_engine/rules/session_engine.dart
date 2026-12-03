@@ -2494,7 +2494,33 @@ class _Op {
         replaceSkillId: a.replaceSkillId,
         uids: a.uids,
         random: _rand);
-    if (!_profileChange(p, r.profile)) return false;
+    var next = r.profile;
+    // Brann's apprentice (apprentices.md § 8.1): one fusion every 3 world
+    // days costs no gold (materials and the sacrificed weapon still go).
+    final free = _fusionOps.contains(a.op) &&
+        s.run == null &&
+        s.place == null &&
+        _inTown(p) &&
+        ApprenticeHelpRules.freeFusionReady(s.town, p.profile.name);
+    if (free) {
+      final got = ApprenticeHelpRules.withoutGold(
+          before,
+          (q) => rules.crafting
+              .apply(q, a.op, a.targetUid,
+                  sourceUid: a.sourceUid,
+                  index: a.index,
+                  skillId: a.skillId,
+                  replaceSkillId: a.replaceSkillId,
+                  uids: a.uids,
+                  random: _rand)
+              .profile);
+      if (got != null) {
+        next = got;
+        s.town = ApprenticeHelpRules.useFreeFusion(s.town, p.profile.name);
+        say('El aprendiz de Brann hizo gratis la fusión de ${p.name}.');
+      }
+    }
+    if (!_profileChange(p, next)) return false;
     if (a.op == CraftOp.condense && s.run == null) {
       smithXp(p, SmithRules.t.i('smithXpCondense'));
     }
@@ -2506,6 +2532,13 @@ class _Op {
     }
     return true;
   }
+
+  /// Craft ops that fuse one weapon into another (loot.md § 16).
+  static const _fusionOps = {
+    CraftOp.transferAffix,
+    CraftOp.transferPassive,
+    CraftOp.transferSkill,
+  };
 
   static String _craftVerb(CraftOp op) => switch (op) {
         CraftOp.transferAffix => 'afijo trasladado',
@@ -4094,6 +4127,13 @@ class _Op {
     final reveal = ResidentRules.bonus(s.town, NpcRole.archivista).round();
     for (final poi in f.pois.take(reveal)) {
       m.poiSeen.add(poi.id);
+    }
+    // Velda's apprentice (apprentices.md § 8.3): the secret rooms of the
+    // floor are marked on the map from the start.
+    if (ApprenticeHelpRules.marksSecrets(s.town, s.town.sky.day)) {
+      for (final poi in f.pois) {
+        if (poi.kind == PoiKind.secret) m.poiSeen.add(poi.id);
+      }
     }
     for (final poi in f.pois) {
       final c = poi.center;

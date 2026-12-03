@@ -26,7 +26,8 @@ class ApprenticeState {
       required this.arrivalDay,
       this.neighbour = NeighbourStatus.home,
       this.forecast,
-      this.forecastDay = 0});
+      this.forecastDay = 0,
+      this.uses = const {}});
 
   /// Id of the neighbour (`kBiomeNpcs`).
   final String npc;
@@ -50,18 +51,26 @@ class ApprenticeState {
   /// The world day [forecast] was made on (it speaks of the next one).
   final int forecastDay;
 
+  /// Helps with a cooldown longer than a day (apprentices.md § 8): help
+  /// key `<help>:<player>` -> world day it was last used. JSON `u`.
+  final Map<String, int> uses;
+
   /// Already living in town on world day [day].
   bool arrivedBy(int day) => day >= arrivalDay;
 
   ApprenticeState copyWith(
-          {NeighbourStatus? neighbour, String? forecast, int? forecastDay}) =>
+          {NeighbourStatus? neighbour,
+          String? forecast,
+          int? forecastDay,
+          Map<String, int>? uses}) =>
       ApprenticeState(npc,
           name: name,
           announceDay: announceDay,
           arrivalDay: arrivalDay,
           neighbour: neighbour ?? this.neighbour,
           forecast: forecast ?? this.forecast,
-          forecastDay: forecastDay ?? this.forecastDay);
+          forecastDay: forecastDay ?? this.forecastDay,
+          uses: uses ?? this.uses);
 
   Map<String, Object?> toJson() => {
         'n': npc,
@@ -71,6 +80,7 @@ class ApprenticeState {
         if (neighbour != NeighbourStatus.home) 'st': neighbour.code,
         if (forecast != null) 'fc': forecast,
         if (forecast != null) 'fd': forecastDay,
+        if (uses.isNotEmpty) 'u': uses,
       };
 
   static ApprenticeState? fromJson(Object? raw) {
@@ -86,7 +96,13 @@ class ApprenticeState {
         arrivalDay: day(raw['d']),
         neighbour: NeighbourStatus.fromCode(raw['st']),
         forecast: raw['fc'] is String ? raw['fc'] as String : null,
-        forecastDay: day(raw['fd']));
+        forecastDay: day(raw['fd']),
+        uses: {
+          if (raw['u'] case final Map u)
+            for (final e in u.entries)
+              if (e.key is String && e.value is num && e.value.isFinite)
+                e.key as String: (e.value as num).round(),
+        });
   }
 
   @override
@@ -98,10 +114,11 @@ class ApprenticeState {
       other.arrivalDay == arrivalDay &&
       other.neighbour == neighbour &&
       other.forecast == forecast &&
-      other.forecastDay == forecastDay;
+      other.forecastDay == forecastDay &&
+      other.uses.length == uses.length &&
+      uses.entries.every((e) => other.uses[e.key] == e.value);
 
   @override
-  int get hashCode =>
-      Object.hash(npc, name, announceDay, arrivalDay, neighbour, forecast,
-          forecastDay);
+  int get hashCode => Object.hash(npc, name, announceDay, arrivalDay,
+      neighbour, forecast, forecastDay, uses.length);
 }

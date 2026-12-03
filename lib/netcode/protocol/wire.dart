@@ -319,7 +319,10 @@ import '../../game_engine/serialization/session_json.dart';
 /// 125: the neighbours' apprentices in the town (`apr`, apprentices.md).
 /// 126: apprentice helps (apprentices.md § 7): Oren's forecast
 /// (`apr` `fc` / `fd`) and Ilda's potion (cozy op `aprGift`).
-const kProtocolVersion = 126;
+/// 127: apprentice helps, Phase 2b (apprentices.md § 8): cooldown uses
+/// per player (`apr` `u`, Brann's free fusion every 3 days) and the
+/// apprentices' rare wares in the town shops.
+const kProtocolVersion = 127;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en
 /// el snapshot, acciones `runStart` / `runVote` / `runReward` /

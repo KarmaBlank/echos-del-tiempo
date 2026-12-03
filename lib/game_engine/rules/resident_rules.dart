@@ -16,6 +16,7 @@ import '../data/tuning_catalog.dart';
 import '../models/player_profile.dart';
 import '../models/world_save.dart';
 import '../data/town_layout.dart';
+import 'apprentice_help_rules.dart';
 import 'helper_rules.dart';
 import 'biome_route_rules.dart';
 import 'npc_camp_rules.dart';
@@ -1226,10 +1227,17 @@ abstract final class ResidentRules {
     for (final n in living(s)) {
       final tr = tier(s.resident(n.id));
       if (tr < 0) continue;
-      if (stock(n, tr)[crop] case final p?) return p;
+      if (townStock(s, n, tr)[crop] case final p?) return p;
     }
     return null;
   }
+
+  /// What [n] sells in the town [s] at [tier]: its [stock] plus what its
+  /// apprentice adds while in town (apprentices.md § 8.2).
+  static Map<String, int> townStock(TownState s, BiomeNpcDef n, int tier) => {
+        ...ApprenticeHelpRules.wares(s, n.id, s.sky.day),
+        ...stock(n, tier),
+      };
 
   // ---------------- en el pueblo ----------------
 

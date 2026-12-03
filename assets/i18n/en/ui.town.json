@@ -1197,5 +1197,10 @@
   "ui.town.apprentice.forecast.elite": "I read tomorrow's echoes: {name} will be roaming. Sometimes the echoes deceive.",
   "ui.town.apprentice.forecast.event": "I read tomorrow's echoes: {name} is coming. Sometimes the echoes deceive.",
   "ui.town.apprentice.gift.take": "Take the potion from the chest",
-  "ui.town.apprentice.gift.ready": "I left an Aether in the chest for you. Ilda taught me how to brew it: it brings a fallen ally back."
+  "ui.town.apprentice.gift.ready": "I left an Aether in the chest for you. Ilda taught me how to brew it: it brings a fallen ally back.",
+  "ui.town.apprentice.dummy.prompt": "Hit the dummy",
+  "ui.town.apprentice.dummy.line": "I set up a practice dummy next to {neighbour}'s house. Hit it as much as you like: you see your damage and it never complains.",
+  "ui.town.apprentice.fusion.ready": "Your next fusion at the forge is free: I'll cover the gold.",
+  "ui.town.apprentice.fusion.wait": "I can do your next free fusion in {n} days. Meanwhile, look at the rare minerals I brought to {neighbour}'s shop.",
+  "ui.town.apprentice.seeds": "I brought rare seeds from the forest. You'll find them in {neighbour}'s shop."
 }
