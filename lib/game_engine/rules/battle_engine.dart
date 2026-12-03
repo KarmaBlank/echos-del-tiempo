@@ -1300,7 +1300,8 @@ class _Turn {
       {Combatant? from, bool direct = false, bool scaled = false}) {
     if (dmg <= 0) return 0;
     if (!scaled) {
-      dmg = DuelRules.damage(dmg, state.round, first: _duelOpening);
+      dmg = DuelRules.damage(dmg, state.round,
+          first: _duelOpening, size: _duelSize);
     }
     if (!direct) {
       final guard = math.min(
@@ -1341,6 +1342,10 @@ class _Turn {
         : _duelRep(!_onA(t));
     fighters[id]!.dealt += lost;
   }
+
+  /// Fighters of the largest side (§ 14).
+  int get _duelSize =>
+      math.max(_duelSide(true).length, _duelSide(false).length);
 
   /// [c] (or its summoner) fights on side A.
   bool _onA(Combatant c) => state.sideOf(c) == BattleSide.a;
@@ -1961,7 +1966,8 @@ class _Turn {
     if (total > 0) {
       total = _limitEnemyHit(a, total);
       if (_duelist(a)) {
-        total = DuelRules.damage(total, state.round, first: _duelOpening);
+        total = DuelRules.damage(total, state.round,
+            first: _duelOpening, size: _duelSize);
         _countDuelDamage(a, math.min(total, a.hp));
       }
       _chargeUlt(a, math.min(total, a.hp));
@@ -3730,7 +3736,8 @@ class _Turn {
     if (!t.alive || amount <= 0) return 0;
     if (t.isPlayer) {
       if (_duelist(t) && !scaled) {
-        amount = DuelRules.damage(amount, state.round, first: _duelOpening);
+        amount = DuelRules.damage(amount, state.round,
+            first: _duelOpening, size: _duelSize);
       }
       final absorbed = _absorb(t, amount);
       var taken = amount - absorbed;

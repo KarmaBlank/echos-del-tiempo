@@ -46,8 +46,9 @@ BattleState _start(BattleEngine e, int na, int nb, int seed) => e
     .state;
 
 /// Plays to the end: every fighter attacks a living foe.
-BattleState _play(BattleEngine e, BattleState s, {Set<String> idle = const {}}) {
-  for (var i = 0; i < 3000 && !s.ended; i++) {
+BattleState _play(BattleEngine e, BattleState s,
+    {Set<String> idle = const {}, int steps = 3000}) {
+  for (var i = 0; i < steps && !s.ended; i++) {
     BattleStep? next;
     final cur = s.current;
     if (cur != null && cur.alive && cur.isPlayer && !cur.isSummon) {
@@ -68,6 +69,22 @@ BattleState _play(BattleEngine e, BattleState s, {Set<String> idle = const {}}) 
     s = next.state;
   }
   return s;
+}
+
+/// For the damage simulation (tournament.md § 14): rounds played, the
+/// round the first fighter fell (0 = none) and how it ended.
+(int, int, DuelEnd?) simulate(int na, int nb, int seed) {
+  final e = _engine(seed);
+  var s = _start(e, na, nb, seed);
+  var first = 0;
+  for (var i = 0; i < 3000 && !s.ended; i++) {
+    s = _play(e, s, steps: 1);
+    if (first == 0 &&
+        [...s.party, ...s.enemies].any((c) => !c.isSummon && !c.alive)) {
+      first = s.round;
+    }
+  }
+  return (s.round, first, s.duel!.end);
 }
 
 bool _sideUp(BattleState s, bool a) =>

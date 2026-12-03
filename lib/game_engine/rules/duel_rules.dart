@@ -54,14 +54,23 @@ abstract final class DuelRules {
   static double damageMult(int round) => _t.d('dmgMult') * rise(round);
   static double get healMult => _t.d('healMult');
 
+  /// Teams (tournament.md § 14): less damage the bigger the largest side,
+  /// the same for both sides, so focus fire doesn't end a fighter early.
+  static double teamMult(int size) =>
+      size <= 1 ? 1 : math.pow(size, -_t.d('teamDmgExp')).toDouble();
+
   /// [first]: nobody has dealt damage in this duel yet (`firstHitMult`).
-  static int damage(int amount, int round, {bool first = false}) => amount <= 0
-      ? 0
-      : math.max(
-          1,
-          jsRound(amount *
-              damageMult(round) *
-              (first ? _t.d('firstHitMult') : 1)));
+  /// [size]: fighters of the largest side.
+  static int damage(int amount, int round,
+          {bool first = false, int size = 1}) =>
+      amount <= 0
+          ? 0
+          : math.max(
+              1,
+              jsRound(amount *
+                  damageMult(round) *
+                  teamMult(size) *
+                  (first ? _t.d('firstHitMult') : 1)));
 
   static int heal(int amount) =>
       amount <= 0 ? 0 : math.max(1, jsRound(amount * _t.d('healMult')));

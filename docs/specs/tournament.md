@@ -887,3 +887,22 @@ Decisiones del dueño:
   3. Pantalla de modalidad e inscripción.
   4. Bandos libres.
 - **Red:** las partes 1 a 3 salen juntas con el protocolo 124. Una partida guardada sin modalidad se lee como 1v1.
+
+### 14.1 Cómo quedó programado (03/12/2026, decisiones tomadas con el dueño ausente)
+
+- **Llave:** sigue siendo de 8 lugares; cada lugar es el **capitán** del equipo (su entrante) o un NPC. Los compañeros guardan `team` = id del capitán.
+- **Modalidad:** la elige el dueño del mundo con 1v1 / 2v2 / 3v3 mientras la inscripción está abierta. Si se achica, los miembros que no entran quedan inscritos solos.
+- **Inscripción:** INSCRIBIRSE (solo) o UNIRSE A <capitán> mientras su equipo tenga lugar.
+- **Al empezar:** los equipos van en orden de inscripción. Los que van solos se ordenan por poder y se reparten en serpiente (1, 2, … n, n, … 1) entre los equipos con hueco y los nuevos. Los que no entran en los 8 primeros equipos esperan.
+- **Huecos:** los rellenan NPC del catálogo de luchadores, nunca repetidos en una misma pelea (hay 9).
+- **El llamado:** en 1v1 sigue igual. En equipos, quien no está listo a tiempo queda fuera y un NPC ocupa su sitio. Si un equipo se queda sin humanos, pierde su lugar como en 1v1.
+- **Peleas solo entre NPC:** se simulan con el duelo 1 contra 1 de sus primeros luchadores (aproximación barata).
+- **Daño en equipos:** se multiplica por `tamaño ^ -teamDmgExp`, donde el tamaño es el del bando más grande y vale lo mismo para los dos bandos. Con `teamDmgExp` = 0.45, simulación con 40 peleas por formato, todos atacando al mismo rival:
+
+| Formato | Rondas (mediana) | Primera caída (mediana) | Fin |
+|---|---|---|---|
+| 1v1 | 11 | 11 | 40 KO |
+| 2v2 | 16 | 10 | 40 KO |
+| 3v3 | 20 | 8 | 40 KO |
+
+  Sin el factor, en 3v3 el primero caía en la ronda 5 de 16. Con 0.6, el 3v3 llegaba siempre al límite de turnos.
