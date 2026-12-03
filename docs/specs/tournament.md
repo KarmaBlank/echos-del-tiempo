@@ -863,3 +863,27 @@ prueba con al menos 3 PC.
 Duelos por parejas, apuestas, clasificación, temporadas, emparejamiento
 entre mundos, repeticiones, duelos amistosos fuera del torneo, cambio de
 anfitrión y protección contra clientes modificados.
+
+## 14. Modalidades por equipos (aprobado 03/12/2026)
+
+Decisiones del dueño:
+
+- **Modalidades:** 1v1 (la actual), 2v2, 3v3 y bandos libres (1v2, 2v3, …).
+- **Llave:** en 1v1, 2v2 y 3v3 se arma una llave de 8 equipos. Los jugadores eligen su equipo y los NPC rellenan los huecos.
+- **Bandos libres:** una sola pelea, sin llave, solo en el modo de prueba y sin oro ni fama.
+- **Torneo real:** te puedes inscribir solo o en equipo.
+  - A los inscritos solos el juego los agrupa equilibrando el poder.
+  - Un equipo incompleto se rellena con NPC de poder parecido al promedio del equipo.
+- **Cada pelea es un combate de grupo normal:** cada humano maneja solo a su personaje y los NPC aliados usan la IA de compañero.
+  - Un bando gana cuando caen todos los rivales.
+  - Cada personaje actúa una vez por ronda. El bando más chico no recibe ventaja.
+- **Si alguien se rinde, se desconecta o agota sus turnos sin actuar:** cae solo ese personaje y su equipo sigue peleando.
+- **Desempate por límite de turnos o doble KO:** gana el bando que hizo más daño. Si empatan, el que conserva más vida en proporción. Si siguen empatados, decide la semilla.
+- **Oro:** lo cobra cada humano del equipo ganador que actuó al menos una vez. Si en el equipo hay un NPC, el trofeo de campeón igual lo reciben los humanos.
+- **Daño en grupo:** antes de publicar se simula si atacar todos al mismo rival en 2v2 y 3v3 necesita topes nuevos (ver § 12).
+- **Partes:**
+  1. Motor N contra M.
+  2. Llave por equipos.
+  3. Pantalla de modalidad e inscripción.
+  4. Bandos libres.
+- **Red:** las partes 1 a 3 salen juntas con el protocolo 124. Una partida guardada sin modalidad se lee como 1v1.
