@@ -578,4 +578,43 @@ void main() {
       }
     });
   });
+
+  test('bandos libres: una sola pelea 1 contra 2, sin llave ni premios', () {
+    final g = _Game(2);
+    expect(g.send('h', const TourneyTestAction()), isNotNull);
+    final id = g.town.tournamentTest!.id;
+    TournamentState t() => g.town.tournamentTest!;
+    // Free sides are only for the test tournament.
+    expect(g.send('h', TourneyFormatAction(_tid, 1, sizeB: 2)), isNull);
+    expect(g.send('p1', TourneyFormatAction(id, 1, sizeB: 2)), isNull);
+    expect(g.send('h', TourneyFormatAction(id, 1, sizeB: 2)), isNotNull);
+    expect(g.send('h', TourneySignupAction(id)), isNotNull);
+    // Side A is full: p1 goes to side B.
+    expect(g.send('p1', TourneySignupAction(id)), isNull);
+    expect(g.send('p1', TourneySignupAction(id, team: TourneyEntrant.sideB)),
+        isNotNull);
+    final gold = {for (final p in g.w.allPlayers) p.id: p.profile.credits};
+    expect(g.send('h', TourneyStartAction(id)), isNotNull);
+    expect(t().phase, TourneyPhase.running);
+    expect(t().bracket, isNull);
+    final duel = g.w.rooms[kArenaRoom]!.battle!.state.duel!;
+    expect(duel.fighters.length, 3);
+    for (var i = 0; i < 4000 && t().phase == TourneyPhase.running; i++) {
+      final b = g.w.rooms[kArenaRoom]?.battle;
+      if (b?.duel != null && b!.wait <= 0 && b.endTimer == null) {
+        final cur = b.duel!.seats[b.state.currentId]?.playerId;
+        if (cur != null) g.send(cur, const BattleAction(AttackCommand()));
+      }
+      g.run(0.5);
+    }
+    expect(t().phase, TourneyPhase.cooldown);
+    g.run(1);
+    for (final p in g.w.allPlayers) {
+      expect(p.profile.credits, gold[p.id]);
+    }
+    expect(g.town.tourneyPrizes, isEmpty);
+    final back = TournamentState.fromJson(
+        jsonDecode(jsonEncode(t().toJson(public: false))))!;
+    expect((back.size, back.sizeB), (1, 2));
+  });
 }

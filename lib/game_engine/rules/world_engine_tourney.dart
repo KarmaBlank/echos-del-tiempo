@@ -93,9 +93,11 @@ extension _TourneyOp on _W {
         if (next == null) return false;
         _setTourney(test, next);
         return true;
-      case TourneyFormatAction(:final size):
-        if (!owner) return false;
-        final next = TournamentRules.setSize(s, size);
+      case TourneyFormatAction(:final size, :final sizeB):
+        if (!owner || (sizeB > 0 && !test)) return false;
+        final next = sizeB > 0
+            ? TournamentRules.setFree(s, size, sizeB)
+            : TournamentRules.setSize(s, size);
         if (next == null) return false;
         _setTourney(test, next);
         return true;
@@ -115,6 +117,8 @@ extension _TourneyOp on _W {
         }
         _setTourney(test, next);
         return true;
+      case TourneyStartAction() when s.free:
+        return me != null && test && _startFree(s);
       case TourneyStartAction():
         if (me == null ||
             !TournamentRules.teams(s)
@@ -162,7 +166,13 @@ extension _TourneyOp on _W {
   void tourneySync() {
     final run = _running();
     final done = w.duelResult;
-    if (run != null && done != null && done.fight == run.$2.fight) {
+    if (run != null && run.$2.free) {
+      // One fight, no prizes (§ 14): over when its arena closes.
+      if (done != null && done.fight == run.$2.fight) w.takeDuel();
+      if (!w.rooms.containsKey(kArenaRoom)) {
+        _setTourney(run.$1, run.$2.copyWith(phase: TourneyPhase.cooldown));
+      }
+    } else if (run != null && done != null && done.fight == run.$2.fight) {
       w.takeDuel();
       final (test, s) = run;
       final (a, b) = s.bracket!.pair(s.bracket!.current!)!;
@@ -242,7 +252,7 @@ extension _TourneyOp on _W {
     if (w.town.pausedBy != null) return;
     _setTown(TournamentRules.step(w.town.town, DuelKey.create));
     final run = _running();
-    if (run == null || w.rooms.containsKey(kArenaRoom)) return;
+    if (run == null || run.$2.free || w.rooms.containsKey(kArenaRoom)) return;
     if (w.tourneyWait > 0) {
       w.tourneyWait -= dt;
       return;
@@ -340,6 +350,29 @@ extension _TourneyOp on _W {
     final avg = powers.reduce((a, b) => a + b) / powers.length;
     return engine.duelNpcs
         .member(def, power: DuelNpcRules.npcPower(def.id, avg, s.seed));
+  }
+
+  /// Free sides (§ 14): both sides with NPCs in the gaps, straight to
+  /// the arena. Everyone signed up must be here and free.
+  bool _startFree(TournamentState s) {
+    if (_running() != null || w.rooms.containsKey(kArenaRoom)) return false;
+    final next = TournamentRules.startFree(s, engine.tourneySeed());
+    if (next == null) return false;
+    final spare = [for (final n in kDuelNpcs) n.id];
+    var k = next.seed.abs();
+    List<DuelSide> side(bool b) => [
+          for (final e in TournamentRules.freeSide(s, b)) DuelSide.human(e.key),
+          for (var i = TournamentRules.freeSide(s, b).length;
+              i < (b ? s.sizeB : s.size);
+              i++)
+            DuelSide.npc(_npc(spare[k++ % spare.length])),
+        ];
+    if (!startDuel(next.fight!, side(false), side(true),
+        next.seed & 0x7FFFFFFF, {for (final e in s.entrants) e.key})) {
+      return false;
+    }
+    _setTourney(true, next);
+    return true;
   }
 
   /// Power of each entrant here now, to share out the teams (§ 14).

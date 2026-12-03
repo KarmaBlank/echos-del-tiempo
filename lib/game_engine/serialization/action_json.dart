@@ -331,7 +331,12 @@ abstract final class ActionJson {
             'i': a.id,
             if (a.team != null) 'tm': a.team,
           },
-        TourneyFormatAction() => {'t': 'toFmt', 'i': a.id, 'n': a.size},
+        TourneyFormatAction() => {
+            't': 'toFmt',
+            'i': a.id,
+            'n': a.size,
+            if (a.sizeB != 0) 'b': a.sizeB,
+          },
         TourneyLeaveAction() => {'t': 'toOut', 'i': a.id},
         TourneyStartAction() => {'t': 'toGo', 'i': a.id},
         TourneyCancelAction() => {'t': 'toNo', 'i': a.id},
@@ -526,7 +531,8 @@ abstract final class ActionJson {
       case 'toIn':
         return TourneySignupAction(j.str('i'), team: j.strOrNull('tm'));
       case 'toFmt':
-        return TourneyFormatAction(j.str('i'), j.integer('n'));
+        return TourneyFormatAction(j.str('i'), j.integer('n'),
+            sizeB: j['b'] is int ? j['b'] as int : 0);
       case 'toOut':
         return TourneyLeaveAction(j.str('i'));
       case 'toGo':
