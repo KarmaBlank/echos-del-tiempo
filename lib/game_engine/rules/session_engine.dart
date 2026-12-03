@@ -525,9 +525,15 @@ class SessionEngine {
 
   /// Runs one tick rule; an exception is reported once and swallowed so
   /// the clock and every other rule keep advancing.
+  /// Perf harness (tests): microseconds spent per rule name.
+  static Map<String, int>? debugRuleTime;
+
   static void guardRule(String rule, void Function() f) {
+    final timing = debugRuleTime;
+    final sw = timing == null ? null : (Stopwatch()..start());
     try {
       f();
+      if (sw != null) timing![rule] = (timing[rule] ?? 0) + sw.elapsedMicroseconds;
     } catch (e, st) {
       final key = '$rule|${e.runtimeType}|$e';
       if (_reported.length < 64 && _reported.add(key)) {

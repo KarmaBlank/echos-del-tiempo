@@ -1000,6 +1000,13 @@ abstract final class TownRules {
   /// otro. Si los dos están tomados, el primero libre de construcciones y
   /// carteles y, en último caso, el de afuera.
   static (int, int) chestOf(TownState s, TownBuild b) {
+    final m = _chestMemo[s] ??= Map<TownBuild, (int, int)>.identity();
+    return m[b] ??= _chestOf(s, b);
+  }
+
+  static final _chestMemo = Expando<Map<TownBuild, (int, int)>>();
+
+  static (int, int) _chestOf(TownState s, TownBuild b) {
     final (sx, sy) = TownPlan.signOf(s, b);
     final bb = b.bounds;
     // Lado de afuera: lejos del centro de la construcción.
