@@ -194,7 +194,7 @@ void main() {
       final rules = SessionEngine.debugRuleTime!;
       SessionEngine.debugRuleTime = null;
       final rs = (rules.entries.toList()..sort((a, b) => b.value.compareTo(a.value)))
-          .take(8)
+          .take(20)
           .map((e) => '${e.key} ${(e.value / tick.length / 1000).toStringAsFixed(2)}')
           .join(' · ');
       // ignore: avoid_print
