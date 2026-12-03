@@ -1399,17 +1399,26 @@ class _Op {
         final ox = p.x, oy = p.y;
         // Fences block (town_editor.md § 5.1): the host refuses a step
         // into one (a player already inside may walk out).
+        var nx = a.x.isFinite && a.x != 0 ? a.x : p.x;
+        var ny = a.y.isFinite && a.y != 0 ? a.y : p.y;
         {
-          final nx = a.x.isFinite && a.x != 0 ? a.x : p.x;
-          final ny = a.y.isFinite && a.y != 0 ? a.y : p.y;
           final fm = e.mapFor(s);
           if (WorldRules.hitsFence(fm, nx, ny) &&
               !WorldRules.hitsFence(fm, ox, oy)) {
-            return false;
+            // Slide along the fence instead of freezing in place: keep the
+            // axis that stays clear (a refused move left the host behind
+            // and the player slid like on jelly).
+            if (!WorldRules.hitsFence(fm, nx, oy)) {
+              ny = oy;
+            } else if (!WorldRules.hitsFence(fm, ox, ny)) {
+              nx = ox;
+            } else {
+              return false;
+            }
           }
         }
-        if (a.x.isFinite && a.x != 0) p.x = a.x;
-        if (a.y.isFinite && a.y != 0) p.y = a.y;
+        p.x = nx;
+        p.y = ny;
         // Encounter initiative: remember the last real step.
         if (!a.moving) {
           p

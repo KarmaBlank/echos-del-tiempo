@@ -1336,11 +1336,22 @@ class SessionController extends StateNotifier<SessionView?> {
     if (me == null) return;
     local.sync(me);
     if (!_canMove(s, me)) {
+      // Opening a panel mid-step: tell the host once that we stopped, or
+      // the others (and our own smoothing) keep the walk going forever.
+      if (!local.moving) return;
       local.moving = false;
-      return;
     }
-    final move = MoveAction((local.x * 10).roundToDouble() / 10,
-        (local.y * 10).roundToDouble() / 10,
+    var rx = (local.x * 10).roundToDouble() / 10,
+        ry = (local.y * 10).roundToDouble() / 10;
+    // The 0.1 px rounding must not push the box into a fence the step
+    // itself stopped short of: the host would refuse every move after.
+    final fm = engine.mapFor(s);
+    if (WorldRules.hitsFence(fm, rx, ry) &&
+        !WorldRules.hitsFence(fm, local.x, local.y)) {
+      rx = local.x;
+      ry = local.y;
+    }
+    final move = MoveAction(rx, ry,
         epoch: local.epoch, dir: local.dir, moving: local.moving);
     if (isClient) {
       net!.sendAction(move);

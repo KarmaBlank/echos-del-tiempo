@@ -31,6 +31,10 @@ abstract final class TownNpcRules {
   /// Blocked tiles (base-town coordinates).
   static Set<(int, int)> solids(TownState s) => _of(s).$2;
 
+  /// A key of the town layout behind [solids] (plan, decor, lights,
+  /// dressing): equal keys, equal solids.
+  static String layoutKey(TownState s) => _of(s).$1;
+
   /// Tiles under the standing pieces of [d], exactly where they are drawn
   /// (base-town coordinates).
   static Set<(int, int)> dressing(TownState s, TownDressing d) {
