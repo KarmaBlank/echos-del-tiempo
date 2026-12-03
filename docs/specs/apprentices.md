@@ -1,4 +1,4 @@
-# Spec: aprendices de los vecinos (DISEÑO para mostrar, sin programar)
+# Spec: aprendices de los vecinos (aprobado)
 
 Pedido del dueño (P18 "B", P19 "A", P20 "por ahí va", 02/12/2026). Nada de
 esto está aprobado para programar: se muestra primero.
@@ -37,17 +37,18 @@ esto está aprobado para programar: se muestra primero.
 | **Kael** | Pone un **muñeco de práctica** en el pueblo. Una vez por semana, **reparto de pasivas gratis**. |
 | **Oren** | **Predice el élite o evento de mañana**. A veces se equivoca (los ecos pueden engañar). |
 
-## 4. Preguntas abiertas para el dueño
+## 4. Respuestas del dueño (02/12/2026) — APROBADO para programar
 
-1. ¿Los aprendices tienen nombre propio fijo, o un nombre de una lista?
-   (Propuesta: nombre fijo cada uno, que lo escriba el dueño en el
-   editor de NPC.)
-2. ¿Qué dispara la llegada: la amistad máxima, la casa al máximo o un
-   evento de historia?
-3. ¿Cuánto tiempo pasa entre que llega el aprendiz y el vecino se va a
-   investigar? (Propuesta: una estación, unos 7 días jugados.)
-4. Si se acompaña al vecino y vuelve con vida, ¿se quedan los dos para
-   siempre? (Propuesta: sí, con las dos ayudas.)
-5. ¿Con qué frecuencia sale la fusión gratis de Brann y cuántas veces se
-   equivoca Oren? (Propuesta: fusión gratis 1 vez por semana; Oren
-   acierta el 75 %.)
+1. **Nombre:** generado (no fijo en el editor). Se arma con una lista de nombres del pueblo y la semilla del mundo; no repite el de un vecino ni el de otro aprendiz.
+2. **Llegada:** es un evento de historia que puede ocurrir cuando la amistad con el vecino **supera el 70 %** de su máximo.
+3. **Partida del vecino:** como mínimo **una estación** después de que llegó el aprendiz; desde ahí, un día al azar (probabilidad diaria, decidida con la semilla del mundo).
+4. **Si se lo acompaña y vuelve con vida:** quedan **los dos**, con sus dos ayudas, para siempre.
+5. **Brann:** una fusión gratis **cada 3 días**. **Oren:** acierta el **75 %**.
+
+## 5. Fases de programación (decidido con el dueño ausente, 03/12/2026)
+
+Cada fase es una versión propia.
+
+1. **Fase 1 — llegada:** estado del aprendiz en el pueblo (vecino, nombre, día de llegada, estado del vecino: en casa / investigando / volvió / perdido). Evento de llegada con amistad > 70 %, aviso en el pueblo, cama en la casa del vecino, el aprendiz se ve y se puede hablar con él. Guardado y red.
+2. **Fase 2 — ayudas:** las 5 ayudas de § 3, una por una, empezando por las más simples (rumor diario de Velda, poción diaria de Ilda, predicción de Oren con 75 %), después Kael (muñeco y reparto semanal) y Brann (minerales raros, fusión gratis cada 3 días, elección de arma legendaria).
+3. **Fase 3 — partida y rescate:** el vecino se va tras una estación más un día al azar; evento en su bioma para acompañarlo; si muere afuera, el aprendiz sigue con el servicio; si vuelve, quedan los dos.
