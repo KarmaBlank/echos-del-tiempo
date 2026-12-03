@@ -1975,6 +1975,38 @@ class MapGame extends Game {
           false,
           paint);
     }
+    // Cooldown bar over the player while the next slash recharges.
+    if (controller.canSlash &&
+        sms >= 0 &&
+        sms < SessionController.slashCooldownMs) {
+      final k = sms / SessionController.slashCooldownMs;
+      final x = controller.local.x - 7, y = controller.local.y - 22;
+      c.drawRect(Rect.fromLTWH(x - 1, y - 1, 16, 4),
+          Paint()..color = const Color(0xCC14121C));
+      c.drawRect(Rect.fromLTWH(x, y, 14 * k, 2),
+          Paint()..color = const Color(0xFFF4F1E6));
+    }
+    // Hit feedback (slash.md § 4): a white flash and sparks on the enemy.
+    final hms = controller.mineClock.elapsedMilliseconds - controller.hitMs;
+    if (hms >= 0 && hms < 260) {
+      final k = hms / 260;
+      final (hx, hy) = controller.hitAt;
+      c.drawCircle(
+          Offset(hx, hy),
+          9 + 8 * k,
+          Paint()
+            ..color = const Color(0xFFFFFFFF).withValues(alpha: 0.75 * (1 - k)));
+      final spark = Paint()
+        ..color = const Color(0xFFFFE08A).withValues(alpha: 1 - k)
+        ..strokeWidth = 1.5
+        ..strokeCap = StrokeCap.round;
+      for (var i = 0; i < 6; i++) {
+        final a = i * math.pi / 3 + 0.4;
+        final r0 = 6 + 10 * k, r1 = r0 + 5 * (1 - k);
+        c.drawLine(Offset(hx + math.cos(a) * r0, hy + math.sin(a) * r0),
+            Offset(hx + math.cos(a) * r1, hy + math.sin(a) * r1), spark);
+      }
+    }
     // Mines and the town cart station (mining_smithing.md § 1.7–1.9).
     void mineText(String txt, double x, double y, Color col, double size) {
       final a = _placeAlpha(x, y);
