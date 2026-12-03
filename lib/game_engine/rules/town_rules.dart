@@ -754,6 +754,19 @@ abstract final class TownRules {
   /// Todos los lugares de pesca válidos de [b] (ver [fisherSpot]),
   /// ordenados del más cercano al cartel al más lejano.
   static List<(int, int)> fisherSpots(TownState s, TownBuild b) {
+    // Asked several times per fisher and frame: it only changes with the
+    // town layout (v0.49.67; a town full of builds dropped to 25 fps).
+    final key = '${TownNpcRules.layoutKey(s)}|${b.id}|${b.bounds}|'
+        '${TownPlan.signOf(s, b)}|${chestOf(s, b)}';
+    final hit = _spotMemo[key];
+    if (hit != null) return hit;
+    if (_spotMemo.length > 64) _spotMemo.clear();
+    return _spotMemo[key] = List.unmodifiable(_fisherSpots(s, b));
+  }
+
+  static final _spotMemo = <String, List<(int, int)>>{};
+
+  static List<(int, int)> _fisherSpots(TownState s, TownBuild b) {
     final sign = TownPlan.signOf(s, b), chest = chestOf(s, b);
     bool wet(int x, int y) => b.contains(x, y);
     final shore = shoreTiles(b);

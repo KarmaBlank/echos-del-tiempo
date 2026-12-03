@@ -67,7 +67,7 @@ void main() {
     expect(MapGenerator.townOf(t).blocked, isEmpty);
   });
 
-  test('the host refuses a step into a fence', () {
+  test('the host never lets a step into a fence, but slides along it', () {
     final e = sessionEngine();
     var s =
         e.addPlayer(e.create(), 'p0', newProfile('Ana', 'guerrero'))!.state;
@@ -78,8 +78,19 @@ void main() {
     final cx = (x + ox) * 16 + 8.0, cy = (y + oy) * 16 + 8.0;
     s = moveTo(e, s, 'p0', cx, cy - 20);
     final ep = s.players['p0']!.epoch;
-    expect(e.apply(s, 'p0', MoveAction(cx, cy, epoch: ep, moving: true)),
-        isNull);
+    // Straight into it: the box never enters the fence.
+    final into = e.apply(s, 'p0', MoveAction(cx, cy, epoch: ep, moving: true));
+    if (into != null) {
+      final p = into.state.players['p0']!;
+      expect(WorldRules.hitsFence(m, p.x, p.y), isFalse);
+    }
+    // Diagonal against it: slides along the fence instead of freezing
+    // (the "jelly feet" near farms).
+    final slide = e.apply(
+        s, 'p0', MoveAction(cx + 3, cy - 8, epoch: ep, moving: true))!;
+    final q = slide.state.players['p0']!;
+    expect(q.x, cx + 3);
+    expect(WorldRules.hitsFence(m, q.x, q.y), isFalse);
     final ok =
         e.apply(s, 'p0', MoveAction(cx, cy - 22, epoch: ep, moving: true));
     expect(ok, isNotNull);
