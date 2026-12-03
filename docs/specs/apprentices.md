@@ -1,7 +1,6 @@
 # Spec: aprendices de los vecinos (aprobado)
 
-Pedido del dueño (P18 "B", P19 "A", P20 "por ahí va", 02/12/2026). Nada de
-esto está aprobado para programar: se muestra primero.
+Pedido del dueño (P18 "B", P19 "A", P20 "por ahí va", 02/12/2026). Aprobado el 02/12/2026 (§ 4).
 
 ## 1. Qué hace hoy cada vecino
 
