@@ -1183,5 +1183,19 @@
   "ui.town.apprentice.title": "{name}, {neighbour}'s apprentice",
   "ui.town.apprentice.line.0": "{neighbour} says I have a good hand. I don't believe it yet.",
   "ui.town.apprentice.line.1": "I get up before {neighbour} to practice. Someday I'll master the trade.",
-  "ui.town.apprentice.line.2": "Thanks for looking after {neighbour}. That's why I'm here."
+  "ui.town.apprentice.line.2": "Thanks for looking after {neighbour}. That's why I'm here.",
+  "ui.town.apprentice.rumor.0": "They say there is a room in the ruins nobody has opened in centuries. Velda swears it still beats.",
+  "ui.town.apprentice.rumor.1": "A traveller said they saw their own echo walking backwards across the river bridge.",
+  "ui.town.apprentice.rumor.2": "In the caverns you can hear a gear turning by itself. Nobody knows what machine it moves.",
+  "ui.town.apprentice.rumor.3": "The elders say that if a bell rings twice, the future already heard it.",
+  "ui.town.apprentice.rumor.4": "Someone left fresh flowers at the mouth of the rift. Nobody saw them arrive.",
+  "ui.town.apprentice.rumor.5": "Velda found a map of the town... with houses that don't exist yet.",
+  "ui.town.apprentice.rumor.6": "They say a magitech lantern lights up in the abyss when someone thinks of coming back.",
+  "ui.town.apprentice.rumor.7": "They say elites roam more when the season changes. Better go prepared.",
+  "ui.town.apprentice.forecast.none": "I read tomorrow's echoes: a quiet day, nothing out of the ordinary.",
+  "ui.town.apprentice.forecast.unknown": "Tomorrow's echoes are restless... something will happen, but I can't see it clearly.",
+  "ui.town.apprentice.forecast.elite": "I read tomorrow's echoes: {name} will be roaming. Sometimes the echoes deceive.",
+  "ui.town.apprentice.forecast.event": "I read tomorrow's echoes: {name} is coming. Sometimes the echoes deceive.",
+  "ui.town.apprentice.gift.take": "Take the potion from the chest",
+  "ui.town.apprentice.gift.ready": "I left an Aether in the chest for you. Ilda taught me how to brew it: it brings a fallen ally back."
 }

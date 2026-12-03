@@ -206,6 +206,15 @@ extension _FarmingOp on _Op {
 
   /// World events (world_events.md § 2): expiry and the deterministic
   /// roll on a new world day. Host only; the state travels in the town.
+  /// The world events roll context of [day] (world_events.md § 2).
+  WorldEventContext _worldEventCtx(int day) => WorldEventContext(
+      residents: {
+        for (final r in s.town.residents.values)
+          if (r.invited) r.npc
+      },
+      extraCondition: WorldEventRules.climateCondition(s.town.sky.seed, day),
+      renown: RenownRules.score(s.town));
+
   void _worldEventsDay(int day) {
     var ev = s.town.events;
     if (ev.seed == 0) {
@@ -215,16 +224,11 @@ extension _FarmingOp on _Op {
     // The notice line is added by every peer in its own language when
     // the event shows up in the town (SessionController).
     final (next, _) = WorldEventRules.onDay(ev, day, kWorldEvents,
-        fought: s.rift,
-        ctx: WorldEventContext(
-            residents: {
-              for (final r in s.town.residents.values)
-                if (r.invited) r.npc
-            },
-            extraCondition:
-                WorldEventRules.climateCondition(s.town.sky.seed, day),
-            renown: RenownRules.score(s.town)));
+        fought: s.rift, ctx: _worldEventCtx(day));
     if (next != s.town.events) s.town = s.town.copyWith(events: next);
+    // Oren's apprentice foretells tomorrow (apprentices.md § 7.3).
+    s.town = ApprenticeHelpRules.onDay(
+        s.town, day, kWorldEvents, _worldEventCtx(day + 1));
     // Town events whose day passed unplayed (renown_town_growth.md § 6.1).
     final rn = RenownRules.expire(s.town.renown, day);
     if (!identical(rn, s.town.renown)) s.town = s.town.copyWith(renown: rn);

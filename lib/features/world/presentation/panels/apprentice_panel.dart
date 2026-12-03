@@ -34,10 +34,16 @@ class ApprenticePanel extends StatelessWidget {
                 size: DsDialogueBox.portraitSize),
             name: context.t(
                 'ui.town.apprentice.title', {'name': a.name, 'neighbour': neighbour}),
-            text: context.t(c.apprenticeLineKey(npc), {'neighbour': neighbour}),
+            text: _text(context, npc, neighbour),
             skipLabel: context.t('ui.town.npc.skip'),
             onCancel: c.closePanel,
             choices: [
+              if (c.apprenticeGiftReady(npc))
+                DsChoice(context.t('ui.town.apprentice.gift.take'),
+                    key: const ValueKey('apprentice-gift'), onSelected: () {
+                  c.takeApprenticeGift(npc);
+                  c.closePanel();
+                }),
               DsChoice(context.t('ui.endgame.hint.close'),
                   key: const ValueKey('apprentice-close'),
                   onSelected: c.closePanel),
@@ -46,5 +52,18 @@ class ApprenticePanel extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// The line of the day: Velda's apprentice tells a rumour, Oren's
+  /// foretells tomorrow, Ilda's tells about the potion
+  /// (apprentices.md § 7); otherwise the usual line.
+  String _text(BuildContext context, String npc, String neighbour) {
+    final c = controller;
+    if (c.apprenticeRumorKey(npc) case final k?) return context.t(k);
+    if (c.apprenticeForecast(npc) case final f?) return f;
+    if (c.apprenticeGiftReady(npc)) {
+      return context.t('ui.town.apprentice.gift.ready');
+    }
+    return context.t(c.apprenticeLineKey(npc), {'neighbour': neighbour});
   }
 }
