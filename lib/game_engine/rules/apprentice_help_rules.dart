@@ -1,7 +1,9 @@
+import '../data/biomes_catalog.dart';
 import '../models/player_profile.dart';
 import '../models/world_event.dart';
 import '../models/world_save.dart';
 import 'progression_rules.dart';
+import 'resident_rules.dart';
 import 'resident_walk_rules.dart';
 import 'world_event_rules.dart';
 
@@ -13,6 +15,7 @@ const kApprenticeRumors = 8;
 /// host runs [onDay] and [takeGift], every peer only shows.
 abstract final class ApprenticeHelpRules {
   static const velda = 'velda', ilda = 'ilda', oren = 'oren';
+  static const kael = 'kael', brann = 'brann';
 
   /// Oren's apprentice is right this % of the days (§ 4.5).
   static const forecastRightPct = 75;
@@ -122,5 +125,130 @@ abstract final class ApprenticeHelpRules {
     final a = s.apprentices[oren];
     if (a == null || !a.arrivedBy(day) || a.forecastDay != day) return null;
     return a.forecast;
+  }
+  // ---------------- Phase 2b (apprentices.md § 8) ----------------
+
+  /// Brann's apprentice: one free fusion every this many world days.
+  static const fusionEveryDays = 3;
+
+  /// `ApprenticeState.uses` key of [help] used by [player].
+  static String useKey(String help, String player) => '$help:$player';
+
+  /// World days until [player] can use [help] of the apprentice of [npc]
+  /// again (every [every] days): 0 = ready; `null` without the
+  /// apprentice in town on [day].
+  static int? daysLeft(
+      TownState s, String npc, String help, String player, int day, int every) {
+    if (!present(s, npc, day)) return null;
+    final last = s.apprentices[npc]!.uses[useKey(help, player)];
+    if (last == null) return 0;
+    final left = last + every - day;
+    return left < 0 ? 0 : left;
+  }
+
+  /// [s] after [player] used [help] of the apprentice of [npc] on [day].
+  static TownState markUse(
+      TownState s, String npc, String help, String player, int day) {
+    final a = s.apprentices[npc];
+    if (a == null) return s;
+    return s.copyWith(apprentices: {
+      ...s.apprentices,
+      npc: a.copyWith(uses: {...a.uses, useKey(help, player): day}),
+    });
+  }
+
+  // ---------------- Brann: free fusion ----------------
+
+  static const fusionHelp = 'fuse';
+
+  /// Days until [player]'s next free fusion (0 = the next one is free;
+  /// `null` without Brann's apprentice).
+  static int? freeFusionIn(TownState s, String player) => daysLeft(
+      s, brann, fusionHelp, player, s.sky.day, fusionEveryDays);
+
+  /// The next fusion of [player] at the town forge costs no gold.
+  static bool freeFusionReady(TownState s, String player) =>
+      freeFusionIn(s, player) == 0;
+
+  /// [before] after a paid step [run] done for free: [run] gets a purse
+  /// big enough for any price and the gold comes back untouched (what
+  /// else it spends, materials or a sacrificed weapon, still goes).
+  /// `null` if [run] fails or charges no gold (nothing to make free).
+  static PlayerProfile? withoutGold(
+      PlayerProfile before, PlayerProfile? Function(PlayerProfile) run) {
+    const purse = 1 << 40;
+    final got = run(before.copyWith(credits: before.credits + purse));
+    if (got == null || got.credits >= before.credits + purse) return null;
+    return got.copyWith(credits: before.credits);
+  }
+
+  /// [s] after [player] spent the free fusion today.
+  static TownState useFreeFusion(TownState s, String player) =>
+      markUse(s, brann, fusionHelp, player, s.sky.day);
+
+  // ---------------- Brann and Ilda: rare wares ----------------
+
+  /// Rare minerals Brann's apprentice sells: the top tiers of the mining
+  /// catalogue (`kSmithMaterials`).
+  static const brannRare = ['ore_echo', 'rare_magma', 'rare_sand'];
+
+  /// What the apprentice of [npc] adds to its neighbour's shop on [day]
+  /// (id -> price in gold): Brann's, the rare minerals at the resident
+  /// ware price; Ilda's, the rare and legendary seeds of her biome at the
+  /// neighbour's own prices (the legendary at three times the rare, as
+  /// the neighbour sells it at its top level). Empty without it.
+  static Map<String, int> wares(TownState s, String npc, int day) {
+    if (!present(s, npc, day)) return const {};
+    switch (npc) {
+      case brann:
+        return {
+          for (final id in brannRare)
+            if (ResidentRules.warePrice(id) case final p when p > 0) id: p,
+        };
+      case ilda:
+        final lay = kBiomeBases.values.where((b) => b.npc.id == ilda).firstOrNull;
+        if (lay == null) return const {};
+        final n = lay.npc;
+        final top = n.seeds.values.fold<int>(0, (a, b) => a > b ? a : b);
+        return {
+          for (final id in n.seeds.keys.skip(1)) id: n.seeds[id]!,
+          for (final id in lay.seeds.keys)
+            if (!n.seeds.containsKey(id)) id: top * 3,
+        };
+    }
+    return const {};
+  }
+
+  // ---------------- Velda: the secret room ----------------
+
+  /// Velda's apprentice marks the secret rooms of every dungeon floor.
+  static bool marksSecrets(TownState s, int day) => present(s, velda, day);
+
+  // ---------------- Kael: the practice dummy ----------------
+
+  /// Where Kael's practice dummy stands (px): the tile right of the
+  /// bottom-right corner of Kael's house. `null` without the apprentice
+  /// or the house.
+  static (double, double)? dummyAt(TownState s, int day) {
+    if (!present(s, kael, day)) return null;
+    final h = s.houseOf(kael);
+    if (h == null) return null;
+    final b = h.bounds;
+    final (ox, oy) = s.origin;
+    return ((b.right + ox + 0.5) * 16, (b.bottom - 1 + oy + 0.5) * 16);
+  }
+
+  /// The number hit [n] on the dummy shows: [attack] ± 10 %, and a
+  /// critical ([critChance], × [critMultiplier]) on some hits. Seeded by
+  /// [n]; nothing is given or taken.
+  static (int, bool) dummyHit(
+      int attack, double critChance, double critMultiplier, int n) {
+    final base = attack < 1 ? 1 : attack;
+    final v = ResidentWalkRules.hash('apr:dummy:$n', 7) % 21 - 10;
+    final crit =
+        ResidentWalkRules.hash('apr:dummy:crit:$n', 11) % 1000 < critChance * 1000;
+    var dmg = (base * (100 + v) / 100).round();
+    if (crit) dmg = (dmg * critMultiplier).round();
+    return (dmg < 1 ? 1 : dmg, crit);
   }
 }

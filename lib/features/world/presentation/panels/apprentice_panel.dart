@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/design/design.dart';
 import '../../../../game_engine/data/biomes_catalog.dart';
+import '../../../../game_engine/rules/apprentice_help_rules.dart';
 import '../../../../game_engine/rules/apprentice_rules.dart';
 import '../session_controller.dart';
 import '../world_strings.dart';
@@ -63,6 +64,19 @@ class ApprenticePanel extends StatelessWidget {
     if (c.apprenticeForecast(npc) case final f?) return f;
     if (c.apprenticeGiftReady(npc)) {
       return context.t('ui.town.apprentice.gift.ready');
+    }
+    // Phase 2b (apprentices.md § 8).
+    if (c.apprenticeFusionIn(npc) case final n?) {
+      return n == 0
+          ? context.t('ui.town.apprentice.fusion.ready')
+          : context.t('ui.town.apprentice.fusion.wait',
+              {'n': '$n', 'neighbour': neighbour});
+    }
+    if (npc == ApprenticeHelpRules.kael && c.dummyAt != null) {
+      return context.t('ui.town.apprentice.dummy.line', {'neighbour': neighbour});
+    }
+    if (npc == ApprenticeHelpRules.ilda) {
+      return context.t('ui.town.apprentice.seeds', {'neighbour': neighbour});
     }
     return context.t(c.apprenticeLineKey(npc), {'neighbour': neighbour});
   }

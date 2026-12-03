@@ -1986,6 +1986,28 @@ class MapGame extends Game {
       c.drawRect(Rect.fromLTWH(x, y, 14 * k, 2),
           Paint()..color = const Color(0xFFF4F1E6));
     }
+    // Kael's practice dummy (apprentices.md § 8.4): a post with a straw
+    // head, and the numbers of the local player's hits floating up.
+    if (controller.dummyAt case final d?) {
+      final (dx, dy) = d;
+      final wood = Paint()..color = const Color(0xFF8A5A2B);
+      c.drawRect(Rect.fromLTWH(dx - 1.5, dy - 6, 3, 12), wood);
+      c.drawRect(Rect.fromLTWH(dx - 7, dy - 3, 14, 2.5), wood);
+      c.drawCircle(Offset(dx, dy - 9), 4, Paint()..color = const Color(0xFFD9C27A));
+      final now = controller.mineClock.elapsedMilliseconds;
+      for (final (ms, dmg, crit) in controller.dummyHits) {
+        final k = (now - ms) / SessionController.dummyNumberMs;
+        if (k < 0 || k >= 1) continue;
+        actors.text(
+            c,
+            crit ? '$dmg!' : '$dmg',
+            dx,
+            dy - 16 - 14 * k,
+            (crit ? const Color(0xFFFFD54A) : const Color(0xFFF4F1E6))
+                .withValues(alpha: 1 - k),
+            crit ? 9 : 7);
+      }
+    }
     // Hit feedback (slash.md § 4): a white flash and sparks on the enemy.
     final hms = controller.mineClock.elapsedMilliseconds - controller.hitMs;
     if (hms >= 0 && hms < 260) {

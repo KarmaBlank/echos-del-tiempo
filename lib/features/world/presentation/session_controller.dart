@@ -2364,6 +2364,56 @@ class SessionController extends StateNotifier<SessionView?> {
   bool takeApprenticeGift(String npc) =>
       _apply(CozyAction(CozyOp.aprGift, id: npc));
 
+  /// Brann's apprentice: days until my next free fusion (0 = the next
+  /// one is free), or `null` for another apprentice (apprentices.md
+  /// § 8.1).
+  int? apprenticeFusionIn(String npc) => npc == ApprenticeHelpRules.brann
+      ? ApprenticeHelpRules.freeFusionIn(town, _me)
+      : null;
+
+  /// Where Kael's practice dummy stands in the town (px), or `null`
+  /// (apprentices.md § 8.4).
+  (double, double)? get dummyAt {
+    final s = _s;
+    if (s == null || s.place != null || s.mode != SessionMode.lobby) {
+      return null;
+    }
+    if (editingTown || isRun) return null;
+    return ApprenticeHelpRules.dummyAt(s.town, s.town.sky.day);
+  }
+
+  /// Hits on the dummy still showing their number: (ms, damage, crit).
+  final dummyHits = <(int, int, bool)>[];
+  int _dummyN = 0;
+
+  /// How long a dummy number floats.
+  static const dummyNumberMs = 900;
+
+  /// The local player hits the practice dummy: the slash, the hit flash
+  /// and a damage number from its attack. Only here; nothing is sent,
+  /// given or taken.
+  void hitDummy() {
+    final d = dummyAt;
+    final me = _homeMe;
+    if (d == null || me == null) return;
+    final now = mineClock.elapsedMilliseconds;
+    if (now - lastSlashMs < slashCooldownMs) return;
+    lastSlashMs = now;
+    final dx = d.$1 - local.x, dy = d.$2 - local.y;
+    slashFacing = dx == 0 && dy == 0 ? (1, 0) : (dx, dy);
+    hitMs = now;
+    hitAt = d;
+    final st = engine.progression.derivedStats(me);
+    final (dmg, crit) = ApprenticeHelpRules.dummyHit(
+        st.attack > st.magic ? st.attack : st.magic,
+        st.critChance,
+        st.critMultiplier,
+        _dummyN++);
+    dummyHits
+      ..removeWhere((h) => now - h.$1 > dummyNumberMs)
+      ..add((now, dmg, crit));
+  }
+
   /// Talk to the apprentice of [npc]: opens its dialogue box.
   void talkApprentice(String npc) {
     talkApprenticeNpc = npc;
@@ -5638,6 +5688,15 @@ class SessionController extends StateNotifier<SessionView?> {
                 key: 'npc:${ApprenticeRules.walkId(a.npc)}'),
             () => talkApprentice(a.npc),
             () => (WorldPrompt.poi, talk(a.name)));
+      }
+      // Kael's practice dummy (apprentices.md § 8.4).
+      if (dummyAt case final d?
+          when WorldRules.distance(local.x, local.y, d.$1, d.$2) <
+              EncounterRules.slashRange) {
+        final (tx, ty) = tileOf(d.$1, d.$2);
+        add(ActionTarget(tx, ty, ActionTargetKind.sign, key: 'apr:dummy'),
+            hitDummy,
+            () => (WorldPrompt.poi, strings.t('ui.town.apprentice.dummy.prompt')));
       }
     }
     if (lay != null) {
