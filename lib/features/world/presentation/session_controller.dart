@@ -107,6 +107,7 @@ import '../../../game_engine/rules/atlas_rules.dart';
 import '../../../game_engine/rules/companion_ai.dart';
 import '../../../game_engine/rules/consumable_rules.dart';
 import '../../../game_engine/rules/exploration_rules.dart';
+import '../../../game_engine/rules/encounter_rules.dart' show EncounterRules;
 import '../../../game_engine/rules/session_engine.dart';
 import '../../../game_engine/rules/tutorial_rules.dart';
 import '../../../game_engine/rules/world_engine.dart';
@@ -6068,7 +6069,12 @@ class SessionController extends StateNotifier<SessionView?> {
 
   /// How long the slash is drawn, and the minimum time between two.
   static const slashDrawMs = 200;
-  static const slashCooldownMs = 320;
+  static const slashCooldownMs = 450;
+
+  /// The slash the local player saw connect (slash.md § 4): where and
+  /// when, for the flash and sparks over the enemy.
+  int hitMs = -100000;
+  (double, double) hitAt = (0, 0);
 
   /// The action button may slash here: walking a dungeon or a wild biome,
   /// no battle, no result screen, no panel.
@@ -6092,6 +6098,28 @@ class SessionController extends StateNotifier<SessionView?> {
     var (fx, fy) = (local.fx.toDouble(), local.fy.toDouble());
     if (fx == 0 && fy == 0) fx = 1;
     slashFacing = (fx, fy);
+    // Seen from here: the enemy in reach, if any, gets the hit feedback
+    // at once (the host confirms by starting the battle).
+    final m = _s?.mission;
+    if (m != null) {
+      for (final en in m.enemies) {
+        if (!en.alive || en.floor != m.floor) continue;
+        if (EncounterRules.slashHits(
+            px: local.x,
+            py: local.y,
+            fx: fx,
+            fy: fy,
+            ex: en.x,
+            ey: en.y,
+            radius: en.boss
+                ? SessionEngine.bossContactRange
+                : SessionEngine.contactRange)) {
+          hitMs = now;
+          hitAt = (en.x, en.y);
+          break;
+        }
+      }
+    }
     _apply(SlashAction(fx, fy));
     return true;
   }

@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/design/design.dart';
+import '../../../core/i18n/battle_log_text.dart';
+
 import '../../../game_engine/models/battle_command.dart';
 import '../../../game_engine/models/bestiary.dart';
 import '../../../game_engine/models/duel.dart';
@@ -72,6 +75,11 @@ class _SessionBattleScreenState extends State<SessionBattleScreen> {
   int? _arenaBattle;
   BattleArena? _arena;
 
+  /// Opening banner of this battle (slash.md § 4): first strike (gold)
+  /// or ambush (red), shown a moment over the arena.
+  String? _openingKey;
+  String? _openingText;
+
   @override
   void dispose() {
     _arenas.dispose();
@@ -86,8 +94,15 @@ class _SessionBattleScreenState extends State<SessionBattleScreen> {
     if (_arenaBattle != b.id) {
       _arenaBattle = b.id;
       _arena = BattleArena.stage(kind: kindOf(b), paintWorld: _paintArena);
+      final k = b.state.logLine.key;
+      _openingKey = b.duel == null &&
+              (k.endsWith('start_first_strike') || k.endsWith('start_ambush'))
+          ? k
+          : null;
+      _openingText = battleLogText(b.state.logLine);
     }
-    return BattleView(
+    final banner = _openingKey;
+    final scene = BattleView(
       key: widget.battleKey,
       battle: view.shownBattle ?? b.state,
       events: view.battleEvents,
@@ -138,6 +153,24 @@ class _SessionBattleScreenState extends State<SessionBattleScreen> {
           : null,
       queueAgreed: view.queueAgreement,
       bossEco: view.session.mission?.bossEco ?? false,
+    );
+    if (banner == null) return scene;
+    final first = banner.endsWith('start_first_strike');
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        scene,
+        IgnorePointer(
+          child: Align(
+            alignment: const Alignment(0, -0.45),
+            child: _OpeningBanner(
+              key: ValueKey('opening-${b.id}'),
+              text: _openingText ?? '',
+              color: first ? DsColors.reward : DsColors.danger,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -190,4 +223,38 @@ class _SessionBattleScreenState extends State<SessionBattleScreen> {
     _arenas.paint(c, visible, t, specOf(widget.view),
         density: widget.sceneOptions.particles);
   }
+}
+
+/// Big opening word that pops in and fades out (slash.md § 4).
+class _OpeningBanner extends StatelessWidget {
+  const _OpeningBanner({super.key, required this.text, required this.color});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 1800),
+        builder: (context, k, _) {
+          // Pop in (0–0.12), hold, fade out (0.7–1).
+          final pop = k < 0.12 ? 0.6 + 0.4 * (k / 0.12) : 1.0;
+          final alpha = k < 0.7 ? 1.0 : (1 - (k - 0.7) / 0.3).clamp(0.0, 1.0);
+          return Opacity(
+            opacity: alpha,
+            child: Transform.scale(
+              scale: pop,
+              child: Container(
+                padding: EdgeInsets.symmetric(
+                    horizontal: DsSpace.lg, vertical: DsSpace.sm),
+                decoration: BoxDecoration(
+                  color: DsColors.surface.withValues(alpha: 0.85),
+                  border: Border.all(color: color, width: 2),
+                ),
+                child: Text(text, style: DsText.display(color)),
+              ),
+            ),
+          );
+        },
+      );
 }
