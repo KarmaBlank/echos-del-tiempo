@@ -1360,5 +1360,11 @@
   "ui.town.npc.event_open": "查看比武大会",
   "ui.town.home.why.champion": "只有赢得过竞技场比武大会的人才能使用。",
   "ui.town.home.f.champion_trophy.name": "冠军奖杯",
-  "ui.town.home.f.champion_trophy.info": "竞技场的奖杯。免费，每个家只能放一座。取下后可以重新摆放。"
+  "ui.town.home.f.champion_trophy.info": "竞技场的奖杯。免费，每个家只能放一座。取下后可以重新摆放。",
+  "ui.town.apprentice.announce": "{neighbour}说，明天学徒{name}会来学习手艺，住在{neighbour}家里。",
+  "ui.town.apprentice.arrived": "{name}来到了镇上：跟着{neighbour}学习手艺。",
+  "ui.town.apprentice.title": "{name}，{neighbour}的学徒",
+  "ui.town.apprentice.line.0": "{neighbour}说我手很巧。我还不太相信。",
+  "ui.town.apprentice.line.1": "我比{neighbour}起得早，好多练习。总有一天我会学好这门手艺。",
+  "ui.town.apprentice.line.2": "谢谢你照顾{neighbour}。所以我才会在这里。"
 }

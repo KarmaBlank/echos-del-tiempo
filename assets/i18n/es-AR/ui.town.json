@@ -1177,5 +1177,11 @@
   "ui.town.npc.event_open": "Ver torneo",
   "ui.town.home.why.champion": "Solo para quien ganó un torneo del Coliseo.",
   "ui.town.home.f.champion_trophy.name": "Trofeo de campeón",
-  "ui.town.home.f.champion_trophy.info": "La copa del Coliseo. Es gratis y entra una por casa. Si la sacás, podés volver a ponerla."
+  "ui.town.home.f.champion_trophy.info": "La copa del Coliseo. Es gratis y entra una por casa. Si la sacás, podés volver a ponerla.",
+  "ui.town.apprentice.announce": "{neighbour} avisa que mañana llega {name}, su aprendiz, a aprender el oficio. Va a dormir en su casa.",
+  "ui.town.apprentice.arrived": "{name} llegó al pueblo: aprende el oficio con {neighbour}.",
+  "ui.town.apprentice.title": "{name}, aprendiz de {neighbour}",
+  "ui.town.apprentice.line.0": "{neighbour} dice que tengo buena mano. Yo todavía no le creo.",
+  "ui.town.apprentice.line.1": "Me levanto antes que {neighbour} para practicar. Algún día voy a dominar el oficio.",
+  "ui.town.apprentice.line.2": "Gracias por cuidar a {neighbour}. Por eso estoy acá."
 }

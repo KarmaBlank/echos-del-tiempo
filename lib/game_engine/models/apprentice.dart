@@ -1,0 +1,87 @@
+/// Where the neighbour an apprentice learns from is (apprentices.md § 2).
+/// Phase 1 only uses [home]; the rest come with the departure (Phase 3).
+enum NeighbourStatus {
+  home('h'),
+  researching('r'),
+  back('b'),
+  lost('l');
+
+  const NeighbourStatus(this.code);
+
+  /// JSON code.
+  final String code;
+
+  static NeighbourStatus fromCode(Object? c) =>
+      values.where((v) => v.code == c).firstOrNull ?? home;
+}
+
+/// The apprentice of one town neighbour (apprentices.md § 2): a generated
+/// name, the world day it was announced and the day it arrives (it
+/// sleeps in the neighbour's house). Pure and immutable; travels in
+/// `TownState.apprentices` (JSON `apr`).
+class ApprenticeState {
+  const ApprenticeState(this.npc,
+      {required this.name,
+      required this.announceDay,
+      required this.arrivalDay,
+      this.neighbour = NeighbourStatus.home});
+
+  /// Id of the neighbour (`kBiomeNpcs`).
+  final String npc;
+
+  /// Generated name (`ApprenticeRules.nameFor`).
+  final String name;
+
+  /// World day the neighbour said someone is coming.
+  final int announceDay;
+
+  /// World day the apprentice is in town (the next one).
+  final int arrivalDay;
+
+  final NeighbourStatus neighbour;
+
+  /// Already living in town on world day [day].
+  bool arrivedBy(int day) => day >= arrivalDay;
+
+  ApprenticeState copyWith({NeighbourStatus? neighbour}) =>
+      ApprenticeState(npc,
+          name: name,
+          announceDay: announceDay,
+          arrivalDay: arrivalDay,
+          neighbour: neighbour ?? this.neighbour);
+
+  Map<String, Object?> toJson() => {
+        'n': npc,
+        'nm': name,
+        'ad': announceDay,
+        'd': arrivalDay,
+        if (neighbour != NeighbourStatus.home) 'st': neighbour.code,
+      };
+
+  static ApprenticeState? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final npc = raw['n'], name = raw['nm'];
+    if (npc is! String || npc.isEmpty || name is! String || name.isEmpty) {
+      return null;
+    }
+    int day(Object? v) => v is num && v.isFinite ? v.round() : 0;
+    return ApprenticeState(npc,
+        name: name,
+        announceDay: day(raw['ad']),
+        arrivalDay: day(raw['d']),
+        neighbour: NeighbourStatus.fromCode(raw['st']));
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ApprenticeState &&
+      other.npc == npc &&
+      other.name == name &&
+      other.announceDay == announceDay &&
+      other.arrivalDay == arrivalDay &&
+      other.neighbour == neighbour;
+
+  @override
+  int get hashCode =>
+      Object.hash(npc, name, announceDay, arrivalDay, neighbour);
+}

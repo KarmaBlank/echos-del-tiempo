@@ -63,6 +63,7 @@ import 'panels/residents_panel.dart';
 import 'panels/biome_npc_panel.dart';
 import 'panels/biome_fisher_panel.dart';
 import 'panels/mine_npc_panel.dart';
+import 'panels/apprentice_panel.dart';
 import 'panels/custom_npc_panel.dart';
 import 'panels/world_event_panel.dart';
 import 'panels/quest_log_panel.dart';
@@ -1303,6 +1304,8 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
         return BiomeNpcPanel(view: view, controller: controller);
       case WorldPanel.mineNpc:
         return MineNpcPanel(controller: controller);
+      case WorldPanel.apprentice:
+        return ApprenticePanel(controller: controller);
       case WorldPanel.biomeFisher:
         return BiomeFisherPanel(view: view, controller: controller);
       case WorldPanel.customNpc:

@@ -52,3 +52,14 @@ Cada fase es una versión propia.
 1. **Fase 1 — llegada:** estado del aprendiz en el pueblo (vecino, nombre, día de llegada, estado del vecino: en casa / investigando / volvió / perdido). Evento de llegada con amistad > 70 %, aviso en el pueblo, cama en la casa del vecino, el aprendiz se ve y se puede hablar con él. Guardado y red.
 2. **Fase 2 — ayudas:** las 5 ayudas de § 3, una por una, empezando por las más simples (rumor diario de Velda, poción diaria de Ilda, predicción de Oren con 75 %), después Kael (muñeco y reparto semanal) y Brann (minerales raros, fusión gratis cada 3 días, elección de arma legendaria).
 3. **Fase 3 — partida y rescate:** el vecino se va tras una estación más un día al azar; evento en su bioma para acompañarlo; si muere afuera, el aprendiz sigue con el servicio; si vuelve, quedan los dos.
+
+## 6. Fase 1 — lo que se decidió al programar (03/12/2026)
+
+- **Máximo de amistad:** la relación del último hito del vecino (`msRepUnique`, hoy 30). La llegada pide **estrictamente más** del 70 % (`ApprenticeRules.arrivePct`): con 30, relación 22 o más.
+- **Cuándo se mira:** al cambiar el día del mundo (`ApprenticeRules.onDay`, lo corre el anfitrión junto a los pedidos de los habitantes). Ese día se avisa y el aprendiz llega el día siguiente (`arrivalDay = announceDay + 1`).
+- **Cama en la casa del vecino:** solo vecinos que viven en el pueblo **con casa** traen aprendiz; sin casa no hay dónde dormir.
+- **Nombre:** de `kApprenticeNames` (24 nombres) con la semilla del mundo (`sky.seed`) y el id del vecino; se descartan los nombres de los vecinos y de los otros aprendices. Mismo mundo, mismos nombres.
+- **Estado guardado:** `TownState.apprentices` (JSON `apr`): vecino `n`, nombre `nm`, día del aviso `ad`, día de llegada `d`, estado del vecino `st` (`h` en casa — se omite —, `r` investigando, `b` volvió, `l` perdido). Viaja en el pueblo: protocolo **125**. Un guardado viejo sin `apr` carga sin aprendices.
+- **Avisos:** cada cliente agrega en su idioma el aviso del vecino y, al día siguiente, el de la llegada (registro, chat y aviso en pantalla).
+- **En el pueblo:** de día camina desde la puerta de la casa del vecino con su propio recorrido (`ResidentWalkRules` con id `apr:<vecino>`); de noche duerme adentro. Con E se abre un cuadro de diálogo con una frase del día (3 frases, `ui.town.apprentice.line.*`). Sprite provisorio por manifest (`vida_npc_apr_<vecino>`), cambiable sin tocar código.
+- **Pendiente para la Fase 2/3:** clic con el mouse sobre el aprendiz (hoy solo E), las ayudas y la partida del vecino.

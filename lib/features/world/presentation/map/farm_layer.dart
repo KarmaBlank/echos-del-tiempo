@@ -9,6 +9,7 @@ import '../../../../game_engine/data/biomes_catalog.dart';
 import '../../../../game_engine/data/npc_camp_catalog.dart';
 import '../../../../game_engine/data/town_layout.dart' show TownLandmark;
 import '../../../../game_engine/rules/animal_rules.dart' show AnimalRules;
+import '../../../../game_engine/rules/apprentice_rules.dart';
 import '../../../../game_engine/rules/farming_rules.dart';
 import '../../../../game_engine/rules/helper_rules.dart';
 import '../../../../game_engine/rules/profession_gear_rules.dart';
@@ -599,6 +600,30 @@ class MapFarmLayer {
       } else {
         text(n.name, pos.$1, pos.$2 - 14, TownPalette.label, 6);
         drawNpcMark(text, mark, pos.$1, pos.$2 - 22, t);
+      }
+    }
+    // Apprentices (apprentices.md § 2): walk from the neighbour's door by
+    // day and sleep in its house at night.
+    for (final a in ApprenticeRules.living(town, town.sky.day)) {
+      final pos = ApprenticeRules.position(town, a.npc, time);
+      if (pos == null) continue;
+      final bob = (math.sin(t / 150) * 1).roundToDouble();
+      final id = ApprenticeRules.sprite(a.npc);
+      if (ApprenticeRules.walkId(a.npc) == selectedNpc) {
+        if (sprite(id) case final im?) {
+          final w = im.width.toDouble(), hh = im.height.toDouble();
+          drawSpriteOutline(
+              c,
+              im,
+              Rect.fromLTWH((pos.$1 - w / 2).roundToDouble(),
+                  pos.$2 + 6 + bob - hh, w, hh));
+        }
+      }
+      img(id, pos.$1, pos.$2 + 6 + bob);
+      if (overhead != null) {
+        overhead(a.name, NpcMark.none, pos.$1, pos.$2 - 14);
+      } else {
+        text(a.name, pos.$1, pos.$2 - 14, TownPalette.label, 6);
       }
     }
     final h = hover;
