@@ -1,5 +1,6 @@
 /// Where the neighbour an apprentice learns from is (apprentices.md § 2).
-/// Phase 1 only uses [home]; the rest come with the departure (Phase 3).
+/// [researching]: away in its biome (apprentices.md § 9); [back]:
+/// rescued, home for good; [lost]: never came back.
 enum NeighbourStatus {
   home('h'),
   researching('r'),
@@ -13,6 +14,9 @@ enum NeighbourStatus {
 
   static NeighbourStatus fromCode(Object? c) =>
       values.where((v) => v.code == c).firstOrNull ?? home;
+
+  /// Not in town: researching or lost (apprentices.md § 9).
+  bool get away => this == researching || this == lost;
 }
 
 /// The apprentice of one town neighbour (apprentices.md § 2): a generated
@@ -27,6 +31,7 @@ class ApprenticeState {
       this.neighbour = NeighbourStatus.home,
       this.forecast,
       this.forecastDay = 0,
+      this.leftDay = 0,
       this.uses = const {}});
 
   /// Id of the neighbour (`kBiomeNpcs`).
@@ -51,6 +56,10 @@ class ApprenticeState {
   /// The world day [forecast] was made on (it speaks of the next one).
   final int forecastDay;
 
+  /// World day the neighbour left to research (apprentices.md § 9);
+  /// 0 = never left. JSON `ld`.
+  final int leftDay;
+
   /// Helps with a cooldown longer than a day (apprentices.md § 8): help
   /// key `<help>:<player>` -> world day it was last used. JSON `u`.
   final Map<String, int> uses;
@@ -62,6 +71,7 @@ class ApprenticeState {
           {NeighbourStatus? neighbour,
           String? forecast,
           int? forecastDay,
+          int? leftDay,
           Map<String, int>? uses}) =>
       ApprenticeState(npc,
           name: name,
@@ -70,6 +80,7 @@ class ApprenticeState {
           neighbour: neighbour ?? this.neighbour,
           forecast: forecast ?? this.forecast,
           forecastDay: forecastDay ?? this.forecastDay,
+          leftDay: leftDay ?? this.leftDay,
           uses: uses ?? this.uses);
 
   Map<String, Object?> toJson() => {
@@ -80,6 +91,7 @@ class ApprenticeState {
         if (neighbour != NeighbourStatus.home) 'st': neighbour.code,
         if (forecast != null) 'fc': forecast,
         if (forecast != null) 'fd': forecastDay,
+        if (leftDay != 0) 'ld': leftDay,
         if (uses.isNotEmpty) 'u': uses,
       };
 
@@ -97,6 +109,7 @@ class ApprenticeState {
         neighbour: NeighbourStatus.fromCode(raw['st']),
         forecast: raw['fc'] is String ? raw['fc'] as String : null,
         forecastDay: day(raw['fd']),
+        leftDay: day(raw['ld']),
         uses: {
           if (raw['u'] case final Map u)
             for (final e in u.entries)
@@ -115,10 +128,11 @@ class ApprenticeState {
       other.neighbour == neighbour &&
       other.forecast == forecast &&
       other.forecastDay == forecastDay &&
+      other.leftDay == leftDay &&
       other.uses.length == uses.length &&
       uses.entries.every((e) => other.uses[e.key] == e.value);
 
   @override
   int get hashCode => Object.hash(npc, name, announceDay, arrivalDay,
-      neighbour, forecast, forecastDay, uses.length);
+      neighbour, forecast, forecastDay, leftDay, uses.length);
 }

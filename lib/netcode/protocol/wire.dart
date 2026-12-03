@@ -322,7 +322,9 @@ import '../../game_engine/serialization/session_json.dart';
 /// 127: apprentice helps, Phase 2b (apprentices.md § 8): cooldown uses
 /// per player (`apr` `u`, Brann's free fusion every 3 days) and the
 /// apprentices' rare wares in the town shops.
-const kProtocolVersion = 127;
+/// 128: the neighbour leaves to research (apprentices.md § 9): `apr`
+/// `ld` / `st` in use and cozy op `aprRescue`.
+const kProtocolVersion = 128;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en
 /// el snapshot, acciones `runStart` / `runVote` / `runReward` /

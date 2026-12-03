@@ -54,6 +54,18 @@ extension _CozyOp on _Op {
         _profileChange(p, got.$2);
         say('${p.name} recibió un Éter del aprendiz de Ilda.');
         return true;
+      case CozyOp.aprRescue:
+        // Accompany a researching neighbour home from its biome camp
+        // (apprentices.md § 9).
+        final lay = biomeLayout(s.place);
+        if (lay == null || lay.npc.id != a.id) return false;
+        final at = NpcCampRules.state(lay.npc, s.time);
+        if (WorldRules.distance(p.x, p.y, at.x, at.y) > 48) return false;
+        final next = ApprenticeRules.rescue(s.town, lay.npc.id);
+        if (next == null) return false;
+        s.town = next;
+        say('${p.name} acompaña a ${lay.npc.name} de vuelta al pueblo.');
+        return true;
       case CozyOp.buyAxe:
         if ((s.place ?? kPueblo) != kPueblo) return false;
         final next = TreeRules.buyAxe(p.profile);

@@ -1202,5 +1202,13 @@
   "ui.town.apprentice.dummy.line": "I set up a practice dummy next to {neighbour}'s house. Hit it as much as you like: you see your damage and it never complains.",
   "ui.town.apprentice.fusion.ready": "Your next fusion at the forge is free: I'll cover the gold.",
   "ui.town.apprentice.fusion.wait": "I can do your next free fusion in {n} days. Meanwhile, look at the rare minerals I brought to {neighbour}'s shop.",
-  "ui.town.apprentice.seeds": "I brought rare seeds from the forest. You'll find them in {neighbour}'s shop."
+  "ui.town.apprentice.seeds": "I brought rare seeds from the forest. You'll find them in {neighbour}'s shop.",
+  "ui.town.apprentice.left": "{neighbour} left for the {biome} to research the echoes of their craft. {name} runs the shop meanwhile. If someone walks them back within {n} days, they return safely.",
+  "ui.town.apprentice.lost": "There was no more news of {neighbour} in the {biome}: perhaps their echoes took them too far. {name} carries on with the craft and the shop, and remembers them every day.",
+  "ui.town.apprentice.back": "{neighbour} came back from the {biome} with what the echoes taught them. Now {name} and {neighbour} work together in town, for good.",
+  "ui.town.apprentice.research.line": "The echoes of my craft are loud here... but I can't make it back alone. Will you walk me to town? I have {n} days left.",
+  "ui.town.apprentice.research.go": "Walk them back to town",
+  "ui.town.apprentice.away.researching": "{neighbour} went to the {biome} to research the echoes of the craft. Meanwhile I run their shop and requests.",
+  "ui.town.apprentice.away.lost": "{neighbour} never came back... I carry on with the craft: I run their shop and requests.",
+  "ui.town.apprentice.away.shop": "See {neighbour}'s shop"
 }

@@ -1385,5 +1385,13 @@
   "ui.town.apprentice.dummy.line": "我在{neighbour}家旁边立了一个练习木人。尽管打吧：能看到你的伤害，它也从不抱怨。",
   "ui.town.apprentice.fusion.ready": "你在锻炉的下一次融合免费：金币我来出。",
   "ui.town.apprentice.fusion.wait": "下一次免费融合要再等{n}天。在那之前，看看我带到{neighbour}商店的稀有矿石吧。",
-  "ui.town.apprentice.seeds": "我从森林带来了稀有种子，可以在{neighbour}的商店里找到。"
+  "ui.town.apprentice.seeds": "我从森林带来了稀有种子，可以在{neighbour}的商店里找到。",
+  "ui.town.apprentice.left": "{neighbour}前往{biome}研究其技艺的回响。{name}暂时照看店铺。若有人在{n}天内陪其返回，便能平安归来。",
+  "ui.town.apprentice.lost": "{biome}再也没有{neighbour}的消息：也许回响把其带得太远了。{name}继续着这门技艺和店铺，每天都会想起其。",
+  "ui.town.apprentice.back": "{neighbour}从{biome}回来了，带着回响教给其的东西。现在{name}和{neighbour}将永远一起在镇上工作。",
+  "ui.town.apprentice.research.line": "我技艺的回响在这里很响亮……但我一个人回不去。你能陪我回镇上吗？我还剩{n}天。",
+  "ui.town.apprentice.research.go": "陪其返回小镇",
+  "ui.town.apprentice.away.researching": "{neighbour}去{biome}研究技艺的回响了。这段时间由我照看其店铺和委托。",
+  "ui.town.apprentice.away.lost": "{neighbour}没有回来……我会继续这门技艺：店铺和委托由我照看。",
+  "ui.town.apprentice.away.shop": "查看{neighbour}的店铺"
 }

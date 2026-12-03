@@ -1247,6 +1247,8 @@ abstract final class ResidentRules {
   static (double, double)? position(TownState s, String npc, double time,
       {required bool night}) {
     if (!s.resident(npc).invited) return null;
+    // Away researching or lost (apprentices.md § 9): the house is empty.
+    if (s.apprentices[npc]?.neighbour.away ?? false) return null;
     final h = s.houseOf(npc);
     // Sin casa: da vueltas por la plaza de la fuente, de día y de noche.
     if (h == null) return ResidentWalkRules.plaza(s, npc, time);
