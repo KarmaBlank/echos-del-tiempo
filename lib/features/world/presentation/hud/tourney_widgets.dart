@@ -124,7 +124,10 @@ Widget? tourneyCallCard(
             context.t(mine ? 'ui.coliseum.act.back' : 'ui.coliseum.act.watch'),
             key: const ValueKey('tourney-watch'),
             kind: DsButtonKind.primary,
-            onPressed: () => c.enterArena(fight)),
+            tooltip: mine ? null : c.watchBlock,
+            onPressed: mine || c.watchBlock == null
+                ? () => c.enterArena(fight)
+                : null),
         DsButton(context.t('ui.coliseum.act.not_now'),
             key: const ValueKey('tourney-watch-no'),
             onPressed: () => c.hideDuelInvite(fight)),

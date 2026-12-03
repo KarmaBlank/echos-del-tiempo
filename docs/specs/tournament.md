@@ -336,6 +336,13 @@ emparejados, así que **esto no mide el poder del equipo**.
   resto del mundo sigue con lo suyo. La arena se abre con cada pelea
   (`WorldEngine.startDuel`) y se cierra al terminar: todos vuelven al
   pueblo. Solo hay una a la vez.
+- **Desde la llave (v0.49.70):** DIARIO > TORNEO muestra la llave en
+  cualquier momento. La pelea en la arena dice **EN VIVO · clic para
+  mirar** y se entra a mirar con un clic en su casillero. Vale para toda
+  pelea con al menos un jugador, también contra un NPC. Las de NPC
+  contra NPC se resuelven al instante y solo muestran quién ganó.
+- Si no se puede ir (misión o pelea en curso), IR A MIRAR queda gris con
+  el motivo y el casillero no responde al clic.
 - Para ir a mirar hay que estar fuera de misiones y peleas. Un espectador
   puede salir cuando quiera; un luchador no sale: se rinde.
 - Un duelo no toca la vida, el maná, la definitiva, los consumibles, la

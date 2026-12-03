@@ -109,5 +109,7 @@
   "ui.coliseum.npc.duel_ulises": "First, you'll have to get past my shield.",
   "ui.coliseum.npc.duel_greta": "I gave my word to fight to the end.",
   "ui.coliseum.duel.vs": "VS",
-  "ui.coliseum.says": "{name}: “{line}”"
+  "ui.coliseum.says": "{name}: “{line}”",
+  "ui.coliseum.live": "LIVE · click to watch",
+  "ui.coliseum.why.busy": "Finish your mission or fight to go and watch"
 }

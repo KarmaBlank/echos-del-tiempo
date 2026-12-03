@@ -1961,6 +1961,17 @@ class SessionController extends StateNotifier<SessionView?> {
 
   bool leaveArena() => _apply(const ArenaLeaveAction());
 
+  /// Why the live duel can't be watched from here now (tournament.md
+  /// § 6.1: outside missions and fights), or `null`.
+  String? get watchBlock {
+    final s = _s;
+    if (s == null) return null;
+    if (s.battle?.duel != null) return null;
+    return s.mode == SessionMode.lobby && s.mission == null
+        ? null
+        : strings.t('ui.coliseum.why.busy');
+  }
+
   bool surrenderDuel(String fight) => _apply(DuelSurrenderAction(fight));
 
   /// The duel whose invitation to watch I closed.

@@ -109,5 +109,7 @@
   "ui.coliseum.npc.duel_ulises": "你得先突破我的盾牌。",
   "ui.coliseum.npc.duel_greta": "我承诺会战斗到底。",
   "ui.coliseum.duel.vs": "VS",
-  "ui.coliseum.says": "{name}：“{line}”"
+  "ui.coliseum.says": "{name}：“{line}”",
+  "ui.coliseum.live": "直播中 · 点击观战",
+  "ui.coliseum.why.busy": "先结束任务或战斗再去观战"
 }

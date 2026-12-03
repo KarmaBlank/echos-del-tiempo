@@ -20,7 +20,11 @@ class DsBracketSlot {
     this.tag,
     this.mark = DsBracketMark.normal,
     this.key,
+    this.onTap,
   });
+
+  /// Clicking the slot (watch the live fight); `null` = not clickable.
+  final VoidCallback? onTap;
 
   /// Empty while nobody is known.
   final String title, subtitle;
@@ -125,8 +129,8 @@ class _Slot extends StatelessWidget {
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerLeft,
         child: Text(retroText(t), maxLines: 1, style: style));
-    return Container(
-      key: s.key,
+    final box = Container(
+      key: s.onTap == null ? s.key : null,
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
       decoration: BoxDecoration(
         color: s.title.isEmpty ? DsColors.background : DsColors.surfaceSunken,
@@ -161,6 +165,13 @@ class _Slot extends StatelessWidget {
               ),
               if (s.tag != null) DsBadge(s.tag!),
             ]),
+    );
+    final tap = s.onTap;
+    if (tap == null) return box;
+    return MouseRegion(
+      key: s.key,
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(onTap: tap, child: box),
     );
   }
 }
