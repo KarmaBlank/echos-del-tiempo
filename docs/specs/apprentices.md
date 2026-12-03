@@ -123,3 +123,41 @@ Igual que en § 7: cada ayuda vale solo mientras el aprendiz de ese vecino vive 
 
 - **Reparto de pasivas gratis una vez por semana (Kael):** el reparto ya es **gratis siempre** en el pueblo (`ResetTreeAction` y quitar nodo no cobran nada; `canRespec` en lobby y preparación). Agregar una espera de 7 días a algo que ya es gratis no ayuda a nadie: queda para que el dueño decida qué debería dar (por ejemplo, repartir en medio de una mazmorra una vez por semana).
 - **Elección legendaria de Brann (Fase 2c):** cambiar el elemento o la pasiva especial de un legendario, o una ranura de fusión sobre el límite, una vez por arma. Pide una marca nueva por arma en `ItemInstance` (ya usada), una operación nueva para cambiar elemento/pasiva fija y que los topes de ranuras acepten una extra por arma: cambios grandes de modelo. Queda como **Fase 2c**.
+
+## 9. Fase 3 — partida y rescate (03/12/2026)
+
+Código: `ApprenticeRules` (sección «Phase 3»), lo corre el anfitrión en el cambio de día (`ApprenticeRules.onDay` → `departures`). Todo lo decide el anfitrión; el cliente solo muestra.
+
+### 9.1 Cuándo se va
+
+- **Una estación como mínimo:** `seasonDays` del clima (hoy 7 días del mundo, `WeatherRules.seasonDays`). Puede irse desde el día `arrivalDay + seasonDays`.
+- Desde ahí, cada día tira un **20 %** (`leaveChancePct`) con la semilla del mundo (`sky.seed`), el vecino y el día: mismo mundo, mismo día de partida.
+- Solo se va si está **en casa** y sigue viviendo en el pueblo. Un vecino que volvió (`back`) o se perdió (`lost`) no se vuelve a ir.
+- Al irse: estado `researching` y `leftDay` = ese día (JSON `ld`). Aviso en el pueblo (cada cliente en su idioma): adónde fue y cuántos días hay para buscarlo.
+
+### 9.2 Mientras está afuera (investigando o perdido)
+
+- **El beneficio del pueblo no se pierde:** `ResidentRules.bonus` sale de los habitantes (`invited`, casa, etapa) y el vecino **sigue siendo habitante**; el estado del aprendiz no lo toca. Lo mismo la tienda del pueblo (`townSeedPrice`, `townStock`).
+- **La casa queda vacía:** `ResidentRules.position` da `null` (no camina, no sale de noche, no se le puede hablar en el pueblo).
+- **La tienda y los encargos pasan por el aprendiz:** al hablarle, el aprendiz cuenta adónde fue el vecino y ofrece «Ver la tienda de {vecino}», que abre la pantalla de siempre del vecino (tienda, encargos, pedidos). No se perdió ninguna función.
+- Las ayudas del aprendiz (§ 7 y § 8) siguen igual.
+
+### 9.3 El evento en el bioma
+
+- Se revisaron los eventos del mundo (`WorldEvent`, world_events.md): son visitantes, élites, caravanas y grietas que salen del tirón diario y tienen su propio catálogo. Lo más cercano y simple fue el **campamento del vecino en su bioma** (overworld_biomes.md § 9.2): mientras investiga, el vecino **vuelve a aparecer en su campamento** (Ilda en el Bosque, Velda en las Ruinas, Kael en las Cavernas, Brann en la Grieta, Oren en el Abismo), con su fogata y su paseo de siempre (`ApprenticeRules.inCamp`).
+- Hablarle (E o clic) abre su diálogo: pide que lo acompañen y dice cuántos días le quedan. «Acompañar de vuelta al pueblo» manda la acción `cozy` con la op nueva `aprRescue`. El anfitrión comprueba que el jugador está en ese bioma y cerca del vecino (48 px) y lo pasa a `back`.
+
+### 9.4 Plazo y final
+
+- **Plazo: 5 días del mundo** (`researchDays`). Se puede rescatar desde el día que se fue hasta el día `leftDay + 4`; al empezar el día `leftDay + 5`, sin rescate, queda **perdido** (`lost`). Aviso suave en el pueblo; el aprendiz se queda con el servicio para siempre.
+- **Rescatado:** `back`, vuelve a su casa y quedan **los dos** con sus dos ayudas, para siempre. Aviso en el pueblo.
+
+### 9.5 Guardado y red
+
+- `ApprenticeState.leftDay` (JSON `ld`, se omite en 0) y el estado `st` (ya existía). Un guardado viejo sin `ld` / `st` carga con el vecino en casa.
+- Protocolo **128**: `ld`, los estados nuevos en uso y la op `aprRescue`.
+
+### 9.6 Lo que no se hizo
+
+- No hay marca en el mapa de viaje ni pelea: alcanza con ir al campamento y hablarle. Si el dueño quiere más tensión, se puede sumar una pelea antes de que acepte volver.
+- Un vecino perdido no tiene forma de volver.

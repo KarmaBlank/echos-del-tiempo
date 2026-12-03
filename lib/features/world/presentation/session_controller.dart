@@ -126,6 +126,7 @@ import '../../../game_engine/rules/fishing_minigame.dart';
 import '../../../game_engine/rules/map_fishing.dart';
 import '../../../game_engine/rules/animal_rules.dart';
 import '../../../game_engine/rules/apprentice_help_rules.dart';
+import '../../../game_engine/models/apprentice.dart';
 import '../../../game_engine/rules/apprentice_rules.dart';
 import '../../../game_engine/rules/farming_rules.dart';
 import '../../../game_engine/rules/life_time_rules.dart';
@@ -1897,13 +1898,21 @@ class SessionController extends StateNotifier<SessionView?> {
       }
       return null;
     }
-    if (s.town.resident(lay.npc.id).invited) return null;
+    // In town, unless researching back in its camp (apprentices.md § 9).
+    if (!ApprenticeRules.inCamp(s.town, lay.npc.id)) return null;
     final at = NpcCampRules.state(lay.npc, s.time);
     return near(at.x, at.y) ? lay.npc : null;
   }
 
   /// Abre la pantalla de [n] (clic o E).
   void openResident(BiomeNpcDef n) {
+    // Researching in its camp: the rescue dialogue (apprentices.md § 9).
+    if (_s?.place != null && ApprenticeRules.researching(town, n.id)) {
+      talkApprenticeNpc = n.id;
+      talkResearch = true;
+      openPanel(WorldPanel.apprentice);
+      return;
+    }
     talkNpc = n;
     openPanel(WorldPanel.biomeNpc);
   }
@@ -2322,6 +2331,31 @@ class SessionController extends StateNotifier<SessionView?> {
   /// Neighbour whose apprentice the player talks to (apprentices.md § 2).
   String? talkApprenticeNpc;
 
+  /// The dialogue is with the researching neighbour itself in its biome
+  /// camp, not with its apprentice (apprentices.md § 9).
+  bool talkResearch = false;
+
+  /// The neighbour of [npc] is away (researching or lost): its apprentice
+  /// runs the shop (apprentices.md § 9).
+  bool neighbourAway(String npc) => ApprenticeRules.away(town, npc);
+
+  /// World days left to accompany [npc] back, or `null`.
+  int? researchDaysLeft(String npc) =>
+      ApprenticeRules.daysLeft(town, npc, town.sky.day);
+
+  /// Accompany the researching neighbour [npc] home (host decides).
+  bool rescueNeighbour(String npc) =>
+      _apply(CozyAction(CozyOp.aprRescue, id: npc));
+
+  /// Open the shop / requests of the away neighbour [npc] through its
+  /// apprentice.
+  void openAwayShop(String npc) {
+    final n = biomeNpc(npc);
+    if (n == null) return;
+    talkNpc = n;
+    openPanel(WorldPanel.biomeNpc);
+  }
+
   /// Lines an apprentice says (`ui.town.apprentice.line.<i>`).
   static const kApprenticeLines = 3;
 
@@ -2417,6 +2451,7 @@ class SessionController extends StateNotifier<SessionView?> {
   /// Talk to the apprentice of [npc]: opens its dialogue box.
   void talkApprentice(String npc) {
     talkApprenticeNpc = npc;
+    talkResearch = false;
     openPanel(WorldPanel.apprentice);
   }
 
@@ -5999,7 +6034,7 @@ class SessionController extends StateNotifier<SessionView?> {
       return out;
     }
     // Already lives in town: no longer in its biome (§ 10.1).
-    if (s.town.resident(lay.npc.id).invited) return const [];
+    if (!ApprenticeRules.inCamp(s.town, lay.npc.id)) return const [];
     // Walking around its camp (§ 9.2).
     final at = NpcCampRules.state(lay.npc, s.time);
     if (WorldRules.distance(local.x, local.y, at.x, at.y) >= 26) {
@@ -7518,11 +7553,22 @@ class SessionController extends StateNotifier<SessionView?> {
     for (final a in now.apprentices.values) {
       final neighbour = biomeNpc(a.npc)?.name ?? a.npc;
       final args = {'neighbour': neighbour, 'name': a.name};
+      final was = before.apprentices[a.npc];
       String? key;
-      if (!before.apprentices.containsKey(a.npc)) {
+      if (was == null) {
         key = 'ui.town.apprentice.announce';
       } else if (!a.arrivedBy(before.sky.day) && a.arrivedBy(now.sky.day)) {
         key = 'ui.town.apprentice.arrived';
+      } else if (was.neighbour != a.neighbour) {
+        // Phase 3 (apprentices.md § 9).
+        key = switch (a.neighbour) {
+          NeighbourStatus.researching => 'ui.town.apprentice.left',
+          NeighbourStatus.lost => 'ui.town.apprentice.lost',
+          NeighbourStatus.back => 'ui.town.apprentice.back',
+          NeighbourStatus.home => null,
+        };
+        args['biome'] = biomeDef(biomeNpc(a.npc)?.biome)?.name ?? '';
+        args['n'] = '${ApprenticeRules.researchDays}';
       }
       if (key == null) continue;
       final text = strings.t(key, args);

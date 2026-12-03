@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../game_engine/models/custom_npc.dart';
 import '../../../../game_engine/rules/action_targeting.dart';
+import '../../../../game_engine/rules/apprentice_rules.dart';
 import 'object_outline.dart';
 import '../../../../game_engine/data/light_catalog.dart';
 import '../../../../game_engine/rules/light_rules.dart';
@@ -1418,7 +1419,7 @@ class MapGame extends Game {
         _drawLandmarkSprite(c, map, TownSpot.shop, 'tienda');
         _drawLandmarkSprite(c, map, TownSpot.forge, 'forja');
       } else if (biomeLayout(map.place) case final lay?
-          when !s.town.resident(lay.npc.id).invited) {
+          when ApprenticeRules.inCamp(s.town, lay.npc.id)) {
         // Habitante del bioma (overworld_biomes.md § 9); si ya se mudó al
         // pueblo, solo está allá (§ 10.1).
         // Campamento y paseo (§ 9.2): todo sale del reloj de la sala.
@@ -2184,7 +2185,7 @@ class MapGame extends Game {
           map.lobby && map.place == null ? s.town.lights : const <(int, int)>[];
       final campLay = map.lobby ? biomeLayout(map.place) : null;
       final campNpc =
-          campLay != null && !s.town.resident(campLay.npc.id).invited
+          campLay != null && ApprenticeRules.inCamp(s.town, campLay.npc.id)
               ? campLay.npc
               : null;
       if (ambient.$1 < 0.995 || ambient.$3 < 0.995) {
@@ -2275,7 +2276,7 @@ class MapGame extends Game {
           rl.add((x: o.dx, y: o.dy, color: LightPalette.tints['calida']!));
         }
         final clay = map.lobby ? biomeLayout(map.place) : null;
-        if (clay != null && !s.town.resident(clay.npc.id).invited) {
+        if (clay != null && ApprenticeRules.inCamp(s.town, clay.npc.id)) {
           if (NpcCampRules.light(clay.npc, vx0, vy0, vx1, vy1) case final l?) {
             addLight(l);
           }

@@ -1202,5 +1202,13 @@
   "ui.town.apprentice.dummy.line": "Armé un muñeco de práctica al lado de la casa de {neighbour}. Pegale cuanto quieras: ves cuánto daño hacés y no se queja.",
   "ui.town.apprentice.fusion.ready": "Tu próxima fusión en la forja sale gratis: el oro lo pongo yo.",
   "ui.town.apprentice.fusion.wait": "La próxima fusión gratis te la hago en {n} días. Mientras tanto, mirá los minerales raros que traje a la tienda de {neighbour}.",
-  "ui.town.apprentice.seeds": "Traje semillas raras del bosque. Las encontrás en la tienda de {neighbour}."
+  "ui.town.apprentice.seeds": "Traje semillas raras del bosque. Las encontrás en la tienda de {neighbour}.",
+  "ui.town.apprentice.left": "{neighbour} partió hacia {biome} a investigar los ecos de su oficio. {name} queda a cargo de su tienda. Si alguien lo acompaña de vuelta en los próximos {n} días, regresa a salvo.",
+  "ui.town.apprentice.lost": "No hubo más noticias de {neighbour} en {biome}: quizás sus ecos lo llevaron demasiado lejos. {name} sigue con su oficio y su tienda, y lo recuerda cada día.",
+  "ui.town.apprentice.back": "{neighbour} volvió de {biome} con lo que aprendió de los ecos. Ahora {name} y {neighbour} trabajan juntos en el pueblo, para siempre.",
+  "ui.town.apprentice.research.line": "Los ecos de mi oficio se oyen fuerte acá... pero solo no voy a poder volver. ¿Me acompañás al pueblo? Me quedan {n} días.",
+  "ui.town.apprentice.research.go": "Acompañar de vuelta al pueblo",
+  "ui.town.apprentice.away.researching": "{neighbour} se fue a {biome} a investigar los ecos del oficio. Mientras tanto, su tienda y sus encargos los atiendo yo.",
+  "ui.town.apprentice.away.lost": "{neighbour} no volvió... Sigo con su oficio: su tienda y sus encargos los atiendo yo.",
+  "ui.town.apprentice.away.shop": "Ver la tienda de {neighbour}"
 }
