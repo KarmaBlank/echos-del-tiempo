@@ -125,6 +125,7 @@ import '../../../game_engine/rules/fishing_rules.dart';
 import '../../../game_engine/rules/fishing_minigame.dart';
 import '../../../game_engine/rules/map_fishing.dart';
 import '../../../game_engine/rules/animal_rules.dart';
+import '../../../game_engine/rules/apprentice_help_rules.dart';
 import '../../../game_engine/rules/apprentice_rules.dart';
 import '../../../game_engine/rules/farming_rules.dart';
 import '../../../game_engine/rules/life_time_rules.dart';
@@ -2328,6 +2329,40 @@ class SessionController extends StateNotifier<SessionView?> {
   /// the world day).
   String apprenticeLineKey(String npc) =>
       'ui.town.apprentice.line.${(town.sky.day + npc.length) % kApprenticeLines}';
+
+  /// Velda's apprentice: the i18n key of today's rumour, or `null`
+  /// (apprentices.md § 7.1).
+  String? apprenticeRumorKey(String npc) {
+    if (npc != ApprenticeHelpRules.velda) return null;
+    final i = ApprenticeHelpRules.rumor(town, town.sky.day);
+    return i == null ? null : 'ui.town.apprentice.rumor.$i';
+  }
+
+  /// Oren's apprentice: what it says tomorrow brings, or `null` without
+  /// a forecast today (apprentices.md § 7.3).
+  String? apprenticeForecast(String npc) {
+    if (npc != ApprenticeHelpRules.oren) return null;
+    final f = ApprenticeHelpRules.forecastToday(town, town.sky.day);
+    if (f == null) return null;
+    final d = kWorldEvents.def(f);
+    if (d == null) return strings.t('ui.town.apprentice.forecast.none');
+    final title = d.title.text;
+    if (title.isEmpty) return strings.t('ui.town.apprentice.forecast.unknown');
+    return strings.t(
+        WorldEventRules.isFoe(d)
+            ? 'ui.town.apprentice.forecast.elite'
+            : 'ui.town.apprentice.forecast.event',
+        {'name': title});
+  }
+
+  /// Ilda's apprentice has today's potion for me (apprentices.md § 7.2).
+  bool apprenticeGiftReady(String npc) =>
+      npc == ApprenticeHelpRules.ilda &&
+      ApprenticeHelpRules.giftReady(town, _me);
+
+  /// Ask the host for today's potion of the apprentice of [npc].
+  bool takeApprenticeGift(String npc) =>
+      _apply(CozyAction(CozyOp.aprGift, id: npc));
 
   /// Talk to the apprentice of [npc]: opens its dialogue box.
   void talkApprentice(String npc) {

@@ -41,6 +41,19 @@ extension _CozyOp on _Op {
       case CozyOp.chop:
         final x = a.x, y = a.y;
         return x != null && y != null && _chop(p, x, y);
+      case CozyOp.aprGift:
+        // Ilda's apprentice hands today's potion (apprentices.md § 7.2).
+        if ((s.place ?? kPueblo) != kPueblo ||
+            a.id != ApprenticeHelpRules.ilda) {
+          return false;
+        }
+        final got =
+            ApprenticeHelpRules.takeGift(s.town, p.profile.name, p.profile);
+        if (got == null) return false;
+        s.town = got.$1;
+        _profileChange(p, got.$2);
+        say('${p.name} recibió un Éter del aprendiz de Ilda.');
+        return true;
       case CozyOp.buyAxe:
         if ((s.place ?? kPueblo) != kPueblo) return false;
         final next = TreeRules.buyAxe(p.profile);

@@ -24,7 +24,9 @@ class ApprenticeState {
       {required this.name,
       required this.announceDay,
       required this.arrivalDay,
-      this.neighbour = NeighbourStatus.home});
+      this.neighbour = NeighbourStatus.home,
+      this.forecast,
+      this.forecastDay = 0});
 
   /// Id of the neighbour (`kBiomeNpcs`).
   final String npc;
@@ -40,15 +42,26 @@ class ApprenticeState {
 
   final NeighbourStatus neighbour;
 
+  /// Oren's apprentice (apprentices.md § 7.3): what it says world day
+  /// [forecastDay] + 1 brings, a world event def id or `''` (nothing).
+  /// `null` = no prediction yet. JSON `fc` / `fd`.
+  final String? forecast;
+
+  /// The world day [forecast] was made on (it speaks of the next one).
+  final int forecastDay;
+
   /// Already living in town on world day [day].
   bool arrivedBy(int day) => day >= arrivalDay;
 
-  ApprenticeState copyWith({NeighbourStatus? neighbour}) =>
+  ApprenticeState copyWith(
+          {NeighbourStatus? neighbour, String? forecast, int? forecastDay}) =>
       ApprenticeState(npc,
           name: name,
           announceDay: announceDay,
           arrivalDay: arrivalDay,
-          neighbour: neighbour ?? this.neighbour);
+          neighbour: neighbour ?? this.neighbour,
+          forecast: forecast ?? this.forecast,
+          forecastDay: forecastDay ?? this.forecastDay);
 
   Map<String, Object?> toJson() => {
         'n': npc,
@@ -56,6 +69,8 @@ class ApprenticeState {
         'ad': announceDay,
         'd': arrivalDay,
         if (neighbour != NeighbourStatus.home) 'st': neighbour.code,
+        if (forecast != null) 'fc': forecast,
+        if (forecast != null) 'fd': forecastDay,
       };
 
   static ApprenticeState? fromJson(Object? raw) {
@@ -69,7 +84,9 @@ class ApprenticeState {
         name: name,
         announceDay: day(raw['ad']),
         arrivalDay: day(raw['d']),
-        neighbour: NeighbourStatus.fromCode(raw['st']));
+        neighbour: NeighbourStatus.fromCode(raw['st']),
+        forecast: raw['fc'] is String ? raw['fc'] as String : null,
+        forecastDay: day(raw['fd']));
   }
 
   @override
@@ -79,9 +96,12 @@ class ApprenticeState {
       other.name == name &&
       other.announceDay == announceDay &&
       other.arrivalDay == arrivalDay &&
-      other.neighbour == neighbour;
+      other.neighbour == neighbour &&
+      other.forecast == forecast &&
+      other.forecastDay == forecastDay;
 
   @override
   int get hashCode =>
-      Object.hash(npc, name, announceDay, arrivalDay, neighbour);
+      Object.hash(npc, name, announceDay, arrivalDay, neighbour, forecast,
+          forecastDay);
 }

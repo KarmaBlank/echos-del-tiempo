@@ -317,7 +317,9 @@ import '../../game_engine/serialization/session_json.dart';
 /// 124: Coliseum teams (tournament.md § 14): format `sz`, entrant team
 /// `tm`, `toFmt`, team sign-up and N-vs-M duels (seat `o`).
 /// 125: the neighbours' apprentices in the town (`apr`, apprentices.md).
-const kProtocolVersion = 125;
+/// 126: apprentice helps (apprentices.md § 7): Oren's forecast
+/// (`apr` `fc` / `fd`) and Ilda's potion (cozy op `aprGift`).
+const kProtocolVersion = 126;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en
 /// el snapshot, acciones `runStart` / `runVote` / `runReward` /

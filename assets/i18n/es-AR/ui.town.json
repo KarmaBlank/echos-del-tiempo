@@ -1183,5 +1183,19 @@
   "ui.town.apprentice.title": "{name}, aprendiz de {neighbour}",
   "ui.town.apprentice.line.0": "{neighbour} dice que tengo buena mano. Yo todavía no le creo.",
   "ui.town.apprentice.line.1": "Me levanto antes que {neighbour} para practicar. Algún día voy a dominar el oficio.",
-  "ui.town.apprentice.line.2": "Gracias por cuidar a {neighbour}. Por eso estoy acá."
+  "ui.town.apprentice.line.2": "Gracias por cuidar a {neighbour}. Por eso estoy acá.",
+  "ui.town.apprentice.rumor.0": "Dicen que en las ruinas hay una sala que nadie abrió en siglos. Velda jura que todavía late.",
+  "ui.town.apprentice.rumor.1": "Un viajero contó que vio su propio eco caminando al revés por el puente del río.",
+  "ui.town.apprentice.rumor.2": "En las cavernas se oye un engranaje girar solo. Nadie sabe qué máquina mueve.",
+  "ui.town.apprentice.rumor.3": "Las abuelas dicen que si una campana suena dos veces, el futuro ya lo escuchó.",
+  "ui.town.apprentice.rumor.4": "Alguien dejó flores frescas en la entrada de la grieta. Nadie las vio llegar.",
+  "ui.town.apprentice.rumor.5": "Velda encontró un mapa con el pueblo dibujado... pero con casas que todavía no existen.",
+  "ui.town.apprentice.rumor.6": "Cuentan que en el abismo un farol magitec se enciende cuando alguien piensa en volver.",
+  "ui.town.apprentice.rumor.7": "Dicen que los élites rondan más cuando cambia la estación. Mejor ir preparado.",
+  "ui.town.apprentice.forecast.none": "Leí los ecos de mañana: un día tranquilo, sin nada fuera de lo común.",
+  "ui.town.apprentice.forecast.unknown": "Los ecos de mañana se mueven... algo va a pasar, pero no logro verlo bien.",
+  "ui.town.apprentice.forecast.elite": "Leí los ecos de mañana: va a rondar {name}. A veces los ecos engañan.",
+  "ui.town.apprentice.forecast.event": "Leí los ecos de mañana: viene {name}. A veces los ecos engañan.",
+  "ui.town.apprentice.gift.take": "Tomar la poción del cofre",
+  "ui.town.apprentice.gift.ready": "Dejé un Éter en el cofre para vos. Ilda me enseñó a prepararlo: devuelve a un aliado caído."
 }

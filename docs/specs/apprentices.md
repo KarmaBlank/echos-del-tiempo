@@ -62,3 +62,31 @@ Cada fase es una versión propia.
 - **Avisos:** cada cliente agrega en su idioma el aviso del vecino y, al día siguiente, el de la llegada (registro, chat y aviso en pantalla).
 - **En el pueblo:** de día camina desde la puerta de la casa del vecino con su propio recorrido (`ResidentWalkRules` con id `apr:<vecino>`); de noche duerme adentro. Con E se abre un cuadro de diálogo con una frase del día (3 frases, `ui.town.apprentice.line.*`). Sprite provisorio por manifest (`vida_npc_apr_<vecino>`), cambiable sin tocar código.
 - **Pendiente para la Fase 2/3:** clic con el mouse sobre el aprendiz (hoy solo E), las ayudas y la partida del vecino.
+
+## 7. Fase 2a — rumor, poción y predicción (03/12/2026)
+
+Cada ayuda vale solo mientras el aprendiz de ese vecino vive en el pueblo (`arrivalDay` ya pasó). Todo lo decide el anfitrión; el cliente solo muestra. Código: `ApprenticeHelpRules` (`lib/game_engine/rules/apprentice_help_rules.dart`).
+
+### 7.1 Velda: el rumor del día
+
+- El sistema de rumores existente (marcas de rumores de las minas, world_events.md § 3.6.1) apunta a pisos de mina y no es texto para contar: no encajaba. Se usan **8 frases** propias (`ui.town.apprentice.rumor.0..7`), elegidas con la semilla del mundo (`sky.seed`) y el día. Mismo mundo y día, mismo rumor.
+- Al hablarle (E), en vez de la frase de siempre dice el rumor del día. No se guarda nada: sale de la semilla y el día, que ya viajan.
+
+### 7.2 Ilda: la poción del día
+
+- La poción especial es el **Éter** que ya existe (`aethers`, revive a un aliado caído con toda la vida). No hay objeto nuevo.
+- Cada día del mundo hay un Éter en el cofre **por jugador** (por nombre de perfil). Al hablarle aparece la opción «Tomar la poción del cofre»; el cliente pide la acción `cozy` con la op nueva `aprGift` (id `ilda`) y el anfitrión la da.
+- Se marca en `town.daily` con la clave `apr:gift:<jugador>:<día>`, que se borra sola al cambiar el día. Se guarda con el pueblo.
+- Con la pila de Éter llena (`kMaxItemStack`) no se entrega: queda en el cofre hasta que haya lugar ese mismo día.
+
+### 7.3 Oren: la predicción de mañana
+
+- Los eventos del mundo del día siguiente **sí se pueden calcular**: `WorldEventRules.onDay` es determinista con la semilla de eventos y el estado. La «verdad» es lo que daría ese tirón para mañana con el estado de hoy: el primer evento del mundo que empieza; si no hay, el primer élite errante (`isFoe`); si no, «día tranquilo» (`''`).
+- Cada día, después de tirar los eventos del día, el anfitrión guarda la predicción en el aprendiz de Oren (`fc` = id del evento o `''`, `fd` = día en que se hizo). Viaja en el pueblo: protocolo **126**. Un guardado viejo sin `fc` carga sin predicción.
+- Acierta el **75 %**: un número con la semilla del cielo y el día decide si ese día acierta (`rightOn`). Si no acierta, dice otra respuesta creíble elegida con la semilla: otro evento o élite del catálogo, o «día tranquilo» si mañana sí pasa algo.
+- Límite conocido: si durante el día cambia algo que pesa en el tirón (un habitante nuevo, el renombre), la predicción ya hecha no se rehace; ese día puede fallar aunque «debía» acertar.
+- Si el evento no tiene título, dice que algo pasa pero no lo ve bien.
+
+### 7.4 Pendiente
+
+- Fase 2b: Kael (muñeco y reparto semanal) y Brann. Sala secreta marcada por el aprendiz de Velda. Semillas raras del aprendiz de Ilda.

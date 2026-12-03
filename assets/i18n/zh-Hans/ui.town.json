@@ -1366,5 +1366,19 @@
   "ui.town.apprentice.title": "{name}，{neighbour}的学徒",
   "ui.town.apprentice.line.0": "{neighbour}说我手很巧。我还不太相信。",
   "ui.town.apprentice.line.1": "我比{neighbour}起得早，好多练习。总有一天我会学好这门手艺。",
-  "ui.town.apprentice.line.2": "谢谢你照顾{neighbour}。所以我才会在这里。"
+  "ui.town.apprentice.line.2": "谢谢你照顾{neighbour}。所以我才会在这里。",
+  "ui.town.apprentice.rumor.0": "听说废墟里有一间几百年没人打开过的房间。维尔达发誓它还在跳动。",
+  "ui.town.apprentice.rumor.1": "有个旅人说，他看见自己的回声倒着走过河上的桥。",
+  "ui.town.apprentice.rumor.2": "洞穴里能听到一个齿轮自己在转。没人知道它带动的是什么机器。",
+  "ui.town.apprentice.rumor.3": "老人们说，如果钟响了两次，未来就已经听见了。",
+  "ui.town.apprentice.rumor.4": "有人在裂隙入口放了新鲜的花。没人看见是谁放的。",
+  "ui.town.apprentice.rumor.5": "维尔达找到一张画着小镇的地图……上面却有还不存在的房子。",
+  "ui.town.apprentice.rumor.6": "据说深渊里有一盏魔导灯，每当有人想着回来时就会亮起。",
+  "ui.town.apprentice.rumor.7": "听说换季的时候精英怪会更常出没。最好做好准备。",
+  "ui.town.apprentice.forecast.none": "我读了明天的回声：平静的一天，没什么特别的。",
+  "ui.town.apprentice.forecast.unknown": "明天的回声在晃动……会发生些什么，但我看不清楚。",
+  "ui.town.apprentice.forecast.elite": "我读了明天的回声：{name}会出没。回声有时会骗人。",
+  "ui.town.apprentice.forecast.event": "我读了明天的回声：{name}要来了。回声有时会骗人。",
+  "ui.town.apprentice.gift.take": "从箱子里拿药水",
+  "ui.town.apprentice.gift.ready": "我在箱子里给你留了一瓶以太。伊尔达教我调制的：能让倒下的同伴复活。"
 }
