@@ -17,7 +17,12 @@ class TourneyEntrant {
     this.out = false,
     this.playerId,
     this.ready = false,
+    this.team = '',
   });
+
+  /// The captain it fights with (§ 14): its entrant id. Empty for a
+  /// captain or in 1 vs 1.
+  final String team;
 
   /// Number in this tournament: `h1`, `h2`...
   final String id;
@@ -45,6 +50,7 @@ class TourneyEntrant {
     bool? out,
     String? Function()? playerId,
     bool? ready,
+    String? team,
   }) =>
       TourneyEntrant(
         id: id,
@@ -56,6 +62,7 @@ class TourneyEntrant {
         out: out ?? this.out,
         playerId: playerId == null ? this.playerId : playerId(),
         ready: ready ?? this.ready,
+        team: team ?? this.team,
       );
 
   Map<String, Object?> toJson({required bool public}) => {
@@ -68,6 +75,7 @@ class TourneyEntrant {
         if (out) 'o': 1,
         if (public && playerId != null) 'p': playerId,
         if (public && ready) 'r': 1,
+        if (team.isNotEmpty) 'tm': team,
       };
 
   static final _id = RegExp(r'^h[1-9]\d*$');
@@ -77,12 +85,15 @@ class TourneyEntrant {
     if (raw is! Map) return null;
     final (id, name, cls) = (raw['i'], raw['n'], raw['c']);
     final (wins, key, pid) = (raw['w'] ?? 0, raw['k'], raw['p']);
+    final team = raw['tm'] ?? '';
     if (id is! String ||
         !isId(id) ||
         name is! String ||
         cls is! String ||
         wins is! int ||
         wins < 0 ||
+        team is! String ||
+        (team.isNotEmpty && (!isId(team) || team == id)) ||
         (key != null && DuelKey.parse(key) == null)) {
       return null;
     }
@@ -96,6 +107,7 @@ class TourneyEntrant {
       out: raw['o'] == 1,
       playerId: pid is String ? pid : null,
       ready: raw['r'] == 1,
+      team: team,
     );
   }
 }
@@ -114,7 +126,21 @@ class TournamentState {
     this.callLeft,
     this.callOn = false,
     this.live = false,
+    this.size = 1,
   });
+
+  /// Fighters per side (§ 14): 1, 2 or 3.
+  final int size;
+  static const maxSize = 3;
+
+  /// [captain] and the entrants signed up in its team.
+  List<TourneyEntrant> team(String captain) => [
+        for (final e in entrants)
+          if (e.id == captain || e.team == captain) e
+      ];
+
+  /// The bracket place [e] fights for: its captain, or itself.
+  String placeOf(TourneyEntrant e) => e.team.isEmpty ? e.id : e.team;
 
   /// 128 random bits: prizes are paid once per id.
   final String id;
@@ -181,6 +207,7 @@ class TournamentState {
     int? Function()? callLeft,
     bool? callOn,
     bool? live,
+    int? size,
   }) =>
       TournamentState(
         id: id,
@@ -195,6 +222,7 @@ class TournamentState {
         callLeft: callLeft == null ? this.callLeft : callLeft(),
         callOn: callOn ?? this.callOn,
         live: live ?? this.live,
+        size: size ?? this.size,
       );
 
   /// [entrant] changed, by its id.
@@ -216,6 +244,7 @@ class TournamentState {
         if (public && callLeft != null) 'cl': callLeft,
         if (public && callOn) 'co': 1,
         if (public && live) 'lv': 1,
+        if (size != 1) 'sz': size,
       };
 
   /// `null` if anything doesn't fit: the world loads without it.
@@ -227,13 +256,17 @@ class TournamentState {
     final list = raw['h'] ?? const [];
     final (open, end) = (raw['d'] ?? 0, raw['e'] ?? 0);
     final (next, seed, left) = (raw['n'] ?? 1, raw['s'] ?? 0, raw['cl']);
+    final size = raw['sz'] ?? 1;
     if (id == null ||
         phase == null ||
         list is! List ||
         open is! int ||
         end is! int ||
         next is! int ||
-        seed is! int) {
+        seed is! int ||
+        size is! int ||
+        size < 1 ||
+        size > maxSize) {
       return null;
     }
     final entrants = <TourneyEntrant>[];
@@ -275,6 +308,7 @@ class TournamentState {
       callLeft: left is int ? left : null,
       callOn: raw['co'] == 1,
       live: raw['lv'] == 1,
+      size: size,
     );
   }
 }

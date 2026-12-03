@@ -325,7 +325,13 @@ abstract final class ActionJson {
         ArenaEnterAction() => {'t': 'arIn', 'f': a.fight},
         ArenaLeaveAction() => {'t': 'arOut'},
         DuelSurrenderAction() => {'t': 'duGiveUp', 'f': a.fight},
-        TourneySignupAction() => {'t': 'toIn', 'i': a.id},
+        // Protocol 124: teams (tournament.md § 14).
+        TourneySignupAction() => {
+            't': 'toIn',
+            'i': a.id,
+            if (a.team != null) 'tm': a.team,
+          },
+        TourneyFormatAction() => {'t': 'toFmt', 'i': a.id, 'n': a.size},
         TourneyLeaveAction() => {'t': 'toOut', 'i': a.id},
         TourneyStartAction() => {'t': 'toGo', 'i': a.id},
         TourneyCancelAction() => {'t': 'toNo', 'i': a.id},
@@ -518,7 +524,9 @@ abstract final class ActionJson {
       case 'duGiveUp':
         return DuelSurrenderAction(j.str('f'));
       case 'toIn':
-        return TourneySignupAction(j.str('i'));
+        return TourneySignupAction(j.str('i'), team: j.strOrNull('tm'));
+      case 'toFmt':
+        return TourneyFormatAction(j.str('i'), j.integer('n'));
       case 'toOut':
         return TourneyLeaveAction(j.str('i'));
       case 'toGo':

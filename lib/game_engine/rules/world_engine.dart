@@ -803,7 +803,8 @@ class _W {
       if (duel?.winner case final winner?) {
         w.duelResult = DuelResult(m!.fight, winner, duel!.end!, {
           for (final e in duel.fighters.entries)
-            if (e.value.actions > 0 && !m.seats[e.key]!.npc) e.key
+            if (e.value.actions > 0 && !m.seats[e.key]!.npc)
+              if (w.arenaKeys[e.key] case final key?) key
         });
       }
       for (final p in [...r.playerList.where((q) => !q.isCompanion)]) {
