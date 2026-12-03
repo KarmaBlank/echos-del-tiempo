@@ -96,10 +96,14 @@ class WorldEngine {
     required DuelSide b,
     required int seed,
     Set<String> entrants = const {},
+    List<DuelSide> withA = const [],
+    List<DuelSide> withB = const [],
   }) {
     if (!split || w.rooms.containsKey(kArenaRoom)) return null;
     final op = _W(this, w);
-    return op.startDuel(fight, a, b, seed, entrants) ? op.finish() : null;
+    return op.startDuel(fight, [a, ...withA], [b, ...withB], seed, entrants)
+        ? op.finish()
+        : null;
   }
 
   /// Un jugador se fue de la sala.
@@ -672,9 +676,16 @@ class _W {
 
   // ---- arena (tournament.md § 6) ----
 
-  bool startDuel(
-      String fight, DuelSide a, DuelSide b, int seed, Set<String> entrants) {
-    final sides = {DuelMatch.a: a, DuelMatch.b: b};
+  /// Fighter ids: the first of each side is [DuelMatch.a] / [DuelMatch.b]
+  /// (it stands for the side in the result); teammates add a letter.
+  bool startDuel(String fight, List<DuelSide> a, List<DuelSide> b, int seed,
+      Set<String> entrants) {
+    String fid(String side, int i) =>
+        i == 0 ? side : '$side${String.fromCharCode(97 + i)}';
+    final sides = {
+      for (var i = 0; i < a.length; i++) fid(DuelMatch.a, i): a[i],
+      for (var i = 0; i < b.length; i++) fid(DuelMatch.b, i): b[i],
+    };
     final ids = <String, String>{};
     final members = <String, BattlePartyMember>{};
     for (final e in sides.entries) {
@@ -712,7 +723,15 @@ class _W {
         id: room.seq,
         state: engine.battles
             .startDuel(
-                a: members[DuelMatch.a]!, b: members[DuelMatch.b]!, seed: seed)
+                a: members[DuelMatch.a]!,
+                b: members[DuelMatch.b]!,
+                withA: [
+                  for (var i = 1; i < a.length; i++) members[fid(DuelMatch.a, i)]!
+                ],
+                withB: [
+                  for (var i = 1; i < b.length; i++) members[fid(DuelMatch.b, i)]!
+                ],
+                seed: seed)
             .state,
         fieldEnemyId: -1,
         boss: false,
@@ -784,7 +803,8 @@ class _W {
       if (duel?.winner case final winner?) {
         w.duelResult = DuelResult(m!.fight, winner, duel!.end!, {
           for (final e in duel.fighters.entries)
-            if (e.value.actions > 0 && !m.seats[e.key]!.npc) e.key
+            if (e.value.actions > 0 && !m.seats[e.key]!.npc)
+              if (w.arenaKeys[e.key] case final key?) key
         });
       }
       for (final p in [...r.playerList.where((q) => !q.isCompanion)]) {

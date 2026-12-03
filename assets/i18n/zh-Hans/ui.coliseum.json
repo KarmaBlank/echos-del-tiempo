@@ -111,5 +111,9 @@
   "ui.coliseum.duel.vs": "VS",
   "ui.coliseum.says": "{name}：“{line}”",
   "ui.coliseum.live": "直播中 · 点击观战",
-  "ui.coliseum.why.busy": "先结束任务或战斗再去观战"
+  "ui.coliseum.why.busy": "先结束任务或战斗再去观战",
+  "ui.coliseum.format.title": "赛制",
+  "ui.coliseum.format.n": "{n} 对 {n}",
+  "ui.coliseum.act.join": "加入 {name}",
+  "ui.coliseum.format.hint": "单独报名者会被分成实力相当的队伍；空位由 NPC 补上。"
 }

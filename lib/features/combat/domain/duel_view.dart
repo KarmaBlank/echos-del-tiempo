@@ -5,7 +5,8 @@ import '../../../game_engine/models/duel.dart';
 /// fighter on the party side. Spectators see the first one there. Only
 /// the view: the host's state never changes.
 BattleState duelSideView(BattleState s, DuelMatch m, String playerId) {
-  if (m.fighterOf(playerId) != DuelMatch.b) return s;
+  // Teammates of side B are `f1b`, `f1c` (tournament.md § 14).
+  if (!(m.fighterOf(playerId)?.startsWith(DuelMatch.b) ?? false)) return s;
   final n = s.copy();
   final party = [...n.party];
   n.party

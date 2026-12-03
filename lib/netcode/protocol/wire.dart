@@ -314,7 +314,9 @@ import '../../game_engine/serialization/session_json.dart';
 /// yields; harvests go straight into the bags instead of the floor.
 /// 123: the Coliseum (tournament.md): duel keys (`dk`), duels, the
 /// bracket in the town and its actions.
-const kProtocolVersion = 123;
+/// 124: Coliseum teams (tournament.md § 14): format `sz`, entrant team
+/// `tm`, `toFmt`, team sign-up and N-vs-M duels (seat `o`).
+const kProtocolVersion = 124;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en
 /// el snapshot, acciones `runStart` / `runVote` / `runReward` /

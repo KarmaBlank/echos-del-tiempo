@@ -1943,6 +1943,7 @@ const _duelLabels = {
   'riseFrom': 'Daño creciente: desde qué ronda (0 = apagado)',
   'risePer': 'Daño creciente: cuánto suma cada ronda',
   'firstHitMult': 'Primer golpe del duelo: multiplicador',
+  'teamDmgExp': 'Duelo por equipos: el daño baja con el tamaño del bando (exponente)',
   'npcSpread': 'NPC del Coliseo: paso de poder sobre/bajo el promedio',
   'speedMix': 'Velocidad: cuánto se igualan las clases (0 a 1)',
   'speedBase': 'Velocidad común',
