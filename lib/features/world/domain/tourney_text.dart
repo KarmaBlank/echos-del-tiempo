@@ -4,8 +4,13 @@ import '../../../game_engine/models/duel.dart';
 import '../../../game_engine/models/tournament.dart';
 
 /// Name of [id] (an entrant or an NPC) in the bracket of [s].
-String tourneyName(TournamentState s, String id) =>
-    s.entrant(id)?.name ?? duelNpc(id)?.name ?? id;
+/// A bracket place by name: in teams (§ 14) all its humans.
+String tourneyName(TournamentState s, String id) {
+  if (s.size > 1 && s.entrant(id) != null) {
+    return [for (final e in s.team(id)) e.name].join(' · ');
+  }
+  return s.entrant(id)?.name ?? duelNpc(id)?.name ?? id;
+}
 
 /// Its class id.
 String? tourneyClass(TournamentState s, String id) =>

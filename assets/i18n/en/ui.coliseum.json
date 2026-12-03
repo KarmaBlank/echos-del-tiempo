@@ -111,5 +111,9 @@
   "ui.coliseum.duel.vs": "VS",
   "ui.coliseum.says": "{name}: “{line}”",
   "ui.coliseum.live": "LIVE · click to watch",
-  "ui.coliseum.why.busy": "Finish your mission or fight to go and watch"
+  "ui.coliseum.why.busy": "Finish your mission or fight to go and watch",
+  "ui.coliseum.format.title": "FORMAT",
+  "ui.coliseum.format.n": "{n} vs {n}",
+  "ui.coliseum.act.join": "JOIN {name}",
+  "ui.coliseum.format.hint": "Solo sign-ups are shared out into even teams; NPCs fill the gaps."
 }

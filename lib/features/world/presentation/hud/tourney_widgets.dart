@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../app/design/design.dart';
 import '../../../../app/theme/retro_text.dart';
 import '../../../../app/theme/retro_type.dart';
+import '../../../../game_engine/models/battle_state.dart';
 import '../../../../game_engine/models/duel.dart';
 import '../../../../game_engine/models/game_session.dart';
 import '../../../../game_engine/models/session_action.dart';
@@ -253,7 +254,17 @@ class _DuelOverlayState extends State<DuelOverlay> {
         d.fighters.values.every((f) => f.turns == 0 && f.actions == 0);
     Widget? center;
     if (b.outcomeShown) {
-      center = _result(context, st.byId(d.winner ?? '')?.name ?? '', d, run);
+      final win = st.byId(d.winner ?? '');
+      center = _result(
+          context,
+          win == null
+              ? ''
+              : [
+                  for (final c in st.alliesOf(win))
+                    if (!c.isSummon) c.name
+                ].join(' · '),
+          d,
+          run);
     } else if (st.outcome == null && m.paused) {
       center = _Panel(key: const ValueKey('duel-away'), test: test, children: [
         for (final e in m.seats.entries)
@@ -270,17 +281,27 @@ class _DuelOverlayState extends State<DuelOverlay> {
           ],
       ]);
     } else if (st.outcome == null && fresh) {
-      Widget side(String f) => Column(mainAxisSize: MainAxisSize.min, children: [
-            ClassPortrait(st.byId(f)?.classId, size: 72),
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                  maxWidth: RetroType.width(context, 200)),
-              child: Text(st.byId(f)?.name ?? '',
-                  textAlign: TextAlign.center,
-                  softWrap: true,
-                  style: DsText.title(DsColors.textTitle)),
-            ),
-          ]);
+      // Every fighter of the side (teams, tournament.md § 14).
+      Widget side(String f) {
+        final team = [
+          for (final c in st.byId(f) == null ? const <Combatant>[] : st.alliesOf(st.byId(f)!))
+            if (!c.isSummon) c
+        ];
+        return Column(mainAxisSize: MainAxisSize.min, children: [
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            for (final c in team)
+              ClassPortrait(c.classId, size: team.length > 1 ? 48 : 72),
+          ]),
+          ConstrainedBox(
+            constraints:
+                BoxConstraints(maxWidth: RetroType.width(context, 200)),
+            child: Text(team.map((c) => c.name).join(' · '),
+                textAlign: TextAlign.center,
+                softWrap: true,
+                style: DsText.title(DsColors.textTitle)),
+          ),
+        ]);
+      }
       center = _Panel(key: const ValueKey('duel-intro'), test: test, children: [
         Text(retroText(context.t('ui.coliseum.duel.next')),
             style: DsText.subtitle()),
