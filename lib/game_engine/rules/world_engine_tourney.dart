@@ -261,7 +261,7 @@ extension _TourneyOp on _W {
       DuelSide side(String id) => s.entrant(id) == null
           ? DuelSide.npc(_npc(id))
           : DuelSide.human(s.entrant(id)!.key);
-      if (startDuel(s.fight!, side(a), side(b), _fightSeed(s),
+      if (startDuel(s.fight!, [side(a)], [side(b)], _fightSeed(s),
           {for (final e in s.entrants) if (e.key.isNotEmpty) e.key})) {
         _setTourney(
             test,

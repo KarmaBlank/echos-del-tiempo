@@ -48,7 +48,7 @@ class DuelFighter {
 
 /// Who plays a duel fighter (docs/specs/tournament.md § 6).
 class DuelSeat {
-  DuelSeat({this.npc = false, this.playerId, this.away = 0});
+  DuelSeat({this.npc = false, this.playerId, this.away = 0, this.out = false});
 
   final bool npc;
 
@@ -58,9 +58,13 @@ class DuelSeat {
   /// Seconds left to come back, for the whole fight.
   double away;
 
-  bool get missing => !npc && playerId == null;
+  /// Its fighter already fell for being away (§ 14): nobody waits for it.
+  bool out;
 
-  DuelSeat copy() => DuelSeat(npc: npc, playerId: playerId, away: away);
+  bool get missing => !npc && !out && playerId == null;
+
+  DuelSeat copy() =>
+      DuelSeat(npc: npc, playerId: playerId, away: away, out: out);
 }
 
 /// The room side of a duel: the fight never knows about connections, it

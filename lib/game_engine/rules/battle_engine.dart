@@ -469,8 +469,11 @@ class BattleEngine {
     required BattlePartyMember a,
     required BattlePartyMember b,
     required int seed,
+    List<BattlePartyMember> withA = const [],
+    List<BattlePartyMember> withB = const [],
   }) {
     assert(a.id != b.id);
+    final sideA = [a, ...withA], sideB = [b, ...withB];
     Combatant fighter(BattlePartyMember m) {
       final c = _playerCombatant(
         BattlePartyMember(
@@ -488,15 +491,20 @@ class BattleEngine {
 
     final ids = [a.id, b.id]..sort();
     final state = BattleState(
-      party: [fighter(a)],
-      enemies: [fighter(b)],
+      party: [for (final m in sideA) fighter(m)],
+      enemies: [for (final m in sideB) fighter(m)],
       turnRule: TurnRule.porRonda,
       duel: DuelState(
         seed: seed,
         first: ids[seed.abs() % 2],
-        fighters: {a.id: DuelFighter(), b.id: DuelFighter()},
+        fighters: {
+          for (final m in [...sideA, ...sideB]) m.id: DuelFighter(),
+        },
       ),
-      logLine: _l('duel_start', {'a': a.name, 'b': b.name}),
+      logLine: _l('duel_start', {
+        'a': sideA.map((m) => m.name).join(', '),
+        'b': sideB.map((m) => m.name).join(', '),
+      }),
     );
     return BattleStep(state, const []);
   }
@@ -507,7 +515,9 @@ class BattleEngine {
     final c = state.byId(id);
     if (state.ended || c == null || !state.isDuel || c.isSummon) return null;
     final t = _Turn(this, state.copy());
-    t._endDuel(t.state.foesOf(c).first.id, end);
+    final me = t.state.byId(id)!;
+    // With teammates still up only this fighter falls (§ 14).
+    if (!t._duelDrop(me)) t._endDuel(t._duelRep(!t._onA(me)), end);
     return t.result;
   }
 
@@ -1322,7 +1332,35 @@ class _Turn {
 
   void _countDuelDamage(Combatant t, int lost) {
     if (!_duelist(t)) return;
-    state.duel!.fighters[state.foesOf(t).first.id]!.dealt += lost;
+    final fighters = state.duel!.fighters;
+    final by = _attacker == null
+        ? null
+        : state.byId(_attacker!.summonOwner ?? _attacker!.id);
+    final id = by != null && fighters.containsKey(by.id) && _onA(by) != _onA(t)
+        ? by.id
+        : _duelRep(!_onA(t));
+    fighters[id]!.dealt += lost;
+  }
+
+  /// [c] (or its summoner) fights on side A.
+  bool _onA(Combatant c) => state.sideOf(c) == BattleSide.a;
+
+  /// The fighters of side A or B (no summons).
+  List<Combatant> _duelSide(bool a) =>
+      (a ? state.party : state.enemies).where((c) => !c.isSummon).toList();
+
+  /// The id that stands for a side in the result.
+  String _duelRep(bool a) => _duelSide(a).first.id;
+
+  /// [c] falls alone if a teammate is still up; false when it was the
+  /// last of its side.
+  bool _duelDrop(Combatant c) {
+    if (!_duelSide(_onA(c)).any((x) => x.alive && x.id != c.id)) return false;
+    if (!c.alive) return true;
+    c.hp = 0;
+    _knockedOut(c);
+    if (state.currentId == c.id) nextTurn();
+    return true;
   }
 
   /// Extra damage to a broken [t].
@@ -1497,7 +1535,9 @@ class _Turn {
         if (state.duel case final duel?) {
           int rank(Combatant c) =>
               (c.isSummon ? 2 : 0) +
-              ((c.summonOwner ?? c.id) == duel.first ? 0 : 1);
+              (state.sideOf(c) == state.sideOf(state.byId(duel.first)!)
+                  ? 0
+                  : 1);
           final r = rank(a).compareTo(rank(b));
           if (r != 0) return r;
         }
@@ -1749,55 +1789,61 @@ class _Turn {
 
   /// [winner] takes the duel.
   void _endDuel(String winner, DuelEnd end) {
-    final victory = state.party.first.id == winner;
+    final onA = _onA(state.byId(winner)!);
+    final victory = onA;
     state.duel!
       ..winner = winner
       ..end = end;
     state
       ..outcome = BattleOutcome(victory: victory)
       ..currentId = null
-      ..logLine = _l('duel_end', {'a': state.byId(winner)!.name});
+      ..logLine = _l('duel_end',
+          {'a': _duelSide(onA).map((c) => c.name).join(', ')});
     events.add(BattleEndedEvent(victory, 0, 0));
   }
 
-  /// Who did more real damage, then the seed.
+  /// The side that did more real damage, then the seed.
   String _duelByDamage() {
     final duel = state.duel!;
-    final a = state.party.first.id, b = state.enemies.first.id;
-    final da = duel.fighters[a]!.dealt, db = duel.fighters[b]!.dealt;
+    int dealt(bool a) =>
+        _duelSide(a).fold(0, (n, c) => n + duel.fighters[c.id]!.dealt);
+    final da = dealt(true), db = dealt(false);
     return da == db
         ? duel.first
-        : da > db
-            ? a
-            : b;
+        : _duelRep(da > db);
   }
 
-  /// Who has the bigger HP share, then [_duelByDamage].
+  /// The side with the bigger HP share, then [_duelByDamage].
   String _duelLeader() {
-    final a = state.party.first, b = state.enemies.first;
+    int hp(bool a) => _duelSide(a).fold(0, (n, c) => n + math.max(0, c.hp));
+    int max(bool a) => _duelSide(a).fold(0, (n, c) => n + c.maxHp);
     // Cross products: no rounding.
-    final ha = a.hp * b.maxHp, hb = b.hp * a.maxHp;
+    final ha = hp(true) * max(false), hb = hp(false) * max(true);
     return ha == hb
         ? _duelByDamage()
-        : ha > hb
-            ? a.id
-            : b.id;
+        : _duelRep(ha > hb);
   }
 
-  /// End of a duel (docs/specs/tournament.md § 5.1). Only the fighters
-  /// count, never their summons.
+  /// End of a duel (docs/specs/tournament.md § 5.1, § 14). Only the
+  /// fighters count, never their summons.
   void _checkDuelEnd(DuelState duel) {
-    final a = state.party.first, b = state.enemies.first;
-    final fa = duel.fighters[a.id]!, fb = duel.fighters[b.id]!;
-    if (!a.alive && !b.alive) return _endDuel(_duelByDamage(), DuelEnd.doubleKo);
-    if (!a.alive || !b.alive) {
-      return _endDuel(a.alive ? a.id : b.id, DuelEnd.ko);
+    final a = _duelSide(true), b = _duelSide(false);
+    final upA = a.any((c) => c.alive), upB = b.any((c) => c.alive);
+    if (!upA && !upB) return _endDuel(_duelByDamage(), DuelEnd.doubleKo);
+    if (!upA || !upB) return _endDuel(_duelRep(upA), DuelEnd.ko);
+    for (final c in [...a, ...b]) {
+      if (!c.alive || duel.fighters[c.id]!.idle < DuelRules.maxTimeouts) {
+        continue;
+      }
+      if (!_duelDrop(c)) return _endDuel(_duelRep(!_onA(c)), DuelEnd.idle);
     }
-    if (fa.idle >= DuelRules.maxTimeouts) return _endDuel(b.id, DuelEnd.idle);
-    if (fb.idle >= DuelRules.maxTimeouts) return _endDuel(a.id, DuelEnd.idle);
+    final turns = [
+      for (final c in [...a, ...b])
+        if (c.alive) duel.fighters[c.id]!.turns,
+    ];
+    if (turns.isEmpty) return;
     final max = DuelRules.maxTurns;
-    if (math.min(fa.turns, fb.turns) >= max ||
-        math.max(fa.turns, fb.turns) >= max * 2) {
+    if (turns.reduce(math.min) >= max || turns.reduce(math.max) >= max * 2) {
       _endDuel(_duelLeader(), DuelEnd.limit);
     }
   }

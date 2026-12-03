@@ -122,6 +122,8 @@ extension _DuelOp on _Op {
     final step = out.length == m.seats.length
         ? e.battles.abandonDuel(b.state)
         : e.battles.concedeDuel(b.state, out.first, end: DuelEnd.forfeit);
+    // A teammate is still up: only this fighter fell (§ 14).
+    if (step != null && !step.state.ended) m.seats[out.first]!.out = true;
     if (step != null) _duelStep(b, step);
   }
 }
