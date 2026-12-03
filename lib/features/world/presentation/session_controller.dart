@@ -125,6 +125,7 @@ import '../../../game_engine/rules/fishing_rules.dart';
 import '../../../game_engine/rules/fishing_minigame.dart';
 import '../../../game_engine/rules/map_fishing.dart';
 import '../../../game_engine/rules/animal_rules.dart';
+import '../../../game_engine/rules/apprentice_rules.dart';
 import '../../../game_engine/rules/farming_rules.dart';
 import '../../../game_engine/rules/life_time_rules.dart';
 import '../../../game_engine/rules/profession_gear_rules.dart';
@@ -2316,6 +2317,23 @@ class SessionController extends StateNotifier<SessionView?> {
   /// world day).
   String mineNpcLineKey(String id) =>
       'ui.world.mine.npc.$id.${(town.sky.day + id.length) % kMineNpcLines}';
+
+  /// Neighbour whose apprentice the player talks to (apprentices.md § 2).
+  String? talkApprenticeNpc;
+
+  /// Lines an apprentice says (`ui.town.apprentice.line.<i>`).
+  static const kApprenticeLines = 3;
+
+  /// The i18n key of the line of the apprentice of [npc] (changes with
+  /// the world day).
+  String apprenticeLineKey(String npc) =>
+      'ui.town.apprentice.line.${(town.sky.day + npc.length) % kApprenticeLines}';
+
+  /// Talk to the apprentice of [npc]: opens its dialogue box.
+  void talkApprentice(String npc) {
+    talkApprenticeNpc = npc;
+    openPanel(WorldPanel.apprentice);
+  }
 
   /// Talk to the mine NPC [id]: opens its dialogue box (cozy_life.md § 3).
   void talkMineNpc(String id) {
@@ -5571,6 +5589,22 @@ class SessionController extends StateNotifier<SessionView?> {
     for (final (t, n) in _npcTargets()) {
       add(t, () => openResident(n), () => (WorldPrompt.poi, talk(n.name)));
     }
+    // Neighbours' apprentices walking in town (apprentices.md § 2).
+    if (lay == null && s.place == null && !editingTown && !isRun) {
+      for (final a in ApprenticeRules.living(s.town, s.town.sky.day)) {
+        final pos = ApprenticeRules.position(s.town, a.npc, s.time);
+        if (pos == null ||
+            WorldRules.distance(local.x, local.y, pos.$1, pos.$2) >= 26) {
+          continue;
+        }
+        final (tx, ty) = tileOf(pos.$1, pos.$2);
+        add(
+            ActionTarget(tx, ty, ActionTargetKind.npc,
+                key: 'npc:${ApprenticeRules.walkId(a.npc)}'),
+            () => talkApprentice(a.npc),
+            () => (WorldPrompt.poi, talk(a.name)));
+      }
+    }
     if (lay != null) {
       // Native fisher of the biome (fishing.md § 12).
       if (kBiomeFishers[lay.id] case final f?) {
@@ -7382,11 +7416,35 @@ class SessionController extends StateNotifier<SessionView?> {
   @visibleForTesting
   void debugMissionLoot(LootDrop drop) => _missionLoot.add(drop);
 
+  /// Apprentices (apprentices.md § 2): every peer adds, in its own
+  /// language, the neighbour's notice and the arrival the next day.
+  /// Nothing on the first state (joining).
+  void _announceApprentices(TownState? before, TownState now) {
+    if (before == null) return;
+    for (final a in now.apprentices.values) {
+      final neighbour = biomeNpc(a.npc)?.name ?? a.npc;
+      final args = {'neighbour': neighbour, 'name': a.name};
+      String? key;
+      if (!before.apprentices.containsKey(a.npc)) {
+        key = 'ui.town.apprentice.announce';
+      } else if (!a.arrivedBy(before.sky.day) && a.arrivedBy(now.sky.day)) {
+        key = 'ui.town.apprentice.arrived';
+      }
+      if (key == null) continue;
+      final text = strings.t(key, args);
+      _messages.add(text);
+      if (_messages.length > maxMessages) _messages.removeAt(0);
+      _addChat(ChatLine.system(text));
+      actionNotice = ((actionNotice?.$1 ?? 0) + 1, text);
+    }
+  }
+
   void _step(SessionStep step) {
     // Deed tokens for every shown text (renown_town_growth.md § 3).
     LocalizedText.tokens = RenownRules.tokens(step.state.town,
         worldName: step.state.worldName);
     _announceWorldEvents(_s?.town.events, step.state.town.events);
+    _announceApprentices(_s?.town, step.state.town);
     final was = _s;
     _announceTourney(was, step.state);
     // Also when there is no `MissionStartedEvent`: a saved dungeon or a

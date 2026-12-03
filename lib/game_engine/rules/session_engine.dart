@@ -1,3 +1,4 @@
+import 'apprentice_rules.dart';
 import 'boss_rules.dart';
 import 'gear_v2_rules.dart';
 import 'profession_gear_rules.dart';

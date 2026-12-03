@@ -1177,5 +1177,11 @@
   "ui.town.npc.event_open": "See tournament",
   "ui.town.home.why.champion": "Only for someone who won a Coliseum tournament.",
   "ui.town.home.f.champion_trophy.name": "Champion's trophy",
-  "ui.town.home.f.champion_trophy.info": "The Coliseum cup. It's free, one per house. If you remove it, you can place it again."
+  "ui.town.home.f.champion_trophy.info": "The Coliseum cup. It's free, one per house. If you remove it, you can place it again.",
+  "ui.town.apprentice.announce": "{neighbour} says {name}, an apprentice, arrives tomorrow to learn the trade. They will sleep at {neighbour}'s house.",
+  "ui.town.apprentice.arrived": "{name} arrived in town: learning the trade with {neighbour}.",
+  "ui.town.apprentice.title": "{name}, {neighbour}'s apprentice",
+  "ui.town.apprentice.line.0": "{neighbour} says I have a good hand. I don't believe it yet.",
+  "ui.town.apprentice.line.1": "I get up before {neighbour} to practice. Someday I'll master the trade.",
+  "ui.town.apprentice.line.2": "Thanks for looking after {neighbour}. That's why I'm here."
 }

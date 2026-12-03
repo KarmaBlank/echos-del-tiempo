@@ -90,6 +90,9 @@ enum WorldPanel {
   /// Mine NPC dialogue (cozy_life.md § 3).
   mineNpc,
 
+  /// A neighbour's apprentice dialogue (apprentices.md § 2).
+  apprentice,
+
   /// NPC hecho con datos (npc_editor.md § 6): charla del cuadro de diálogo.
   customNpc,
 

@@ -143,6 +143,8 @@ extension _FarmingOp on _Op {
               1, (a, h) => math.max(a, FarmingRules.level(h.profile))),
           smithLv: worldHumans.fold(
               0, (a, h) => math.max(a, SmithRules.level(h.profile))));
+      // Neighbours' apprentices (apprentices.md § 2).
+      s.town = ApprenticeRules.onDay(s.town, sky.day);
       // Town mood, then the town may grow (town_mood.md § 3, § 4.1).
       s.town = TownMoodRules.grow(TownMoodRules.dayAll(s.town, sky.day));
       s.town = s.town.copyWith(daily: {

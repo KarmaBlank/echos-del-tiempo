@@ -674,6 +674,12 @@ items:
   vida_npc_ev_elite: { idle: items/vida_npc_granjero_trabajo.png, size: [16, 16] }
   vida_npc_ev_mercader: { idle: items/vida_npc_granjero.png, size: [16, 16] }
   vida_npc_ev_viajero: { idle: items/vida_npc_pescador.png, size: [16, 16] }
+  # Aprendices de los vecinos (apprentices.md § 2).
+  vida_npc_apr_ilda: { idle: items/vida_npc_granjero.png, size: [16, 16] }
+  vida_npc_apr_velda: { idle: items/vida_npc_pescador.png, size: [16, 16] }
+  vida_npc_apr_kael: { idle: items/vida_npc_granjero_trabajo.png, size: [16, 16] }
+  vida_npc_apr_brann: { idle: items/vida_npc_granjero_trabajo.png, size: [16, 16] }
+  vida_npc_apr_oren: { idle: items/vida_npc_pescador.png, size: [16, 16] }
   # Habitantes de bioma (overworld_biomes.md § 9): cuerpo de personaje
   # jugable con paleta y accesorios de su rol (tool/export_npc_sprites.dart).
   vida_npc_ilda: { idle: items/vida_npc_ilda.png, size: [14, 18] }

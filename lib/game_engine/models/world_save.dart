@@ -11,6 +11,7 @@ import 'resident.dart';
 import 'sky.dart';
 import 'town_build.dart';
 import 'renown.dart';
+import 'apprentice.dart';
 import 'tournament.dart';
 import 'world_event.dart';
 
@@ -61,6 +62,7 @@ class TownState {
       this.paths = const {},
       this.sky = const SkyState(),
       this.residents = const {},
+      this.apprentices = const {},
       this.daily = const {},
       this.bonds = const {},
       this.dungeons = const {},
@@ -145,6 +147,10 @@ class TownState {
   /// Habitantes de bioma (overworld_biomes.md § 10): relación, encargos,
   /// pedidos y si viven en el pueblo. Por id del habitante.
   final Map<String, ResidentState> residents;
+
+  /// Apprentices of the neighbours (apprentices.md § 2), by neighbour id.
+  /// Travel and are saved (`apr`).
+  final Map<String, ApprenticeState> apprentices;
 
   /// El estado de [npc] (vacío si todavía no hay nada).
   ResidentState resident(String npc) =>
@@ -326,6 +332,7 @@ class TownState {
     Map<String, String>? discovery,
     Map<String, String>? felled,
     Map<String, ResidentState>? residents,
+    Map<String, ApprenticeState>? apprentices,
     Map<String, int>? daily,
     Map<String, NpcBond>? bonds,
     Map<String, DungeonSave>? dungeons,
@@ -357,6 +364,7 @@ class TownState {
         discovery: discovery ?? this.discovery,
         felled: felled ?? this.felled,
         residents: residents ?? this.residents,
+        apprentices: apprentices ?? this.apprentices,
         daily: daily ?? this.daily,
         bonds: bonds ?? this.bonds,
         dungeons: dungeons ?? this.dungeons,
@@ -419,6 +427,11 @@ class TownState {
           'res': [
             for (final k in (residents.keys.toList()..sort()))
               residents[k]!.toJson()
+          ],
+        if (apprentices.isNotEmpty)
+          'apr': [
+            for (final k in (apprentices.keys.toList()..sort()))
+              apprentices[k]!.toJson()
           ],
         if (daily.isNotEmpty) 'dy': daily,
         if (!events.isEmpty) 'wev': events.toJson(),
@@ -593,6 +606,12 @@ class TownState {
           ? {
               for (final v in raw['res'] as List)
                 if (ResidentState.fromJson(v) case final r?) r.npc: r,
+            }
+          : const {},
+      apprentices: raw['apr'] is List
+          ? {
+              for (final v in raw['apr'] as List)
+                if (ApprenticeState.fromJson(v) case final a?) a.npc: a,
             }
           : const {},
       daily: raw['dy'] is Map

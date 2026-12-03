@@ -316,7 +316,8 @@ import '../../game_engine/serialization/session_json.dart';
 /// bracket in the town and its actions.
 /// 124: Coliseum teams (tournament.md § 14): format `sz`, entrant team
 /// `tm`, `toFmt`, team sign-up and N-vs-M duels (seat `o`).
-const kProtocolVersion = 124;
+/// 125: the neighbours' apprentices in the town (`apr`, apprentices.md).
+const kProtocolVersion = 125;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en
 /// el snapshot, acciones `runStart` / `runVote` / `runReward` /
