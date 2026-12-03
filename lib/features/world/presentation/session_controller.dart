@@ -1194,6 +1194,7 @@ class SessionController extends StateNotifier<SessionView?> {
     if (s == null || !mounted) return;
     // A failing tick rule is skipped and logged once with its stack
     // (netcode.md § "Tick a prueba de fallos").
+    SessionEngine.onNote ??= EcosLog.info;
     SessionEngine.onRuleError ??= (rule, e, st) =>
         EcosLog.error('Regla del tick "$rule" falló (se saltea)', '$e\n$st');
     try {

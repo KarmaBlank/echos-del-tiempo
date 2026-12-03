@@ -224,6 +224,62 @@ void main() {
       expect(s.town.mine(place).dug, st.dug);
     });
 
+    test('con mineros contratados el jugador sigue picando', () {
+      final (e, s0) = inMine(kBosque, 0);
+      var s = s0;
+      final place = MiningRules.placeOf(kBosque, 0);
+      final lvl = MiningRules.level(place, worldId: s.worldId)!;
+      final open = walk(lvl, s.town.mine(place));
+      final (sx, sy) = open.first;
+      s.town = s.town.withMine(
+          place,
+          s.town.mine(place).copyWith(station: true, miners: [
+            MinerState(sx, sy),
+            MinerState(sx, sy),
+            MinerState(sx, sy),
+          ]));
+      final (rx, ry) = [
+        for (final (x, y) in walk(lvl, s.town.mine(place)))
+          for (final (dx, dy) in const [(1, 0), (-1, 0), (0, 1)])
+            if (lvl.at(x + dx, y + dy) == Tile.wall) (x + dx, y + dy)
+      ].last;
+      standNextTo(s, rx, ry - 1);
+      s.players['p0']!
+        ..x = (rx + 0.5) * 16
+        ..y = (ry + 0.5) * 16 - 16;
+      var swings = 0, ok = 0;
+      while (MiningRules.tileAt(lvl, s.town.mine(place), rx, ry) == Tile.wall &&
+          swings < 30) {
+        final next = e.apply(s, 'p0', MineAction(MineOp.dig, x: rx, y: ry));
+        if (next != null) {
+          ok++;
+          s = next.state;
+        }
+        s = e.tick(s, 0.5).state;
+        swings++;
+      }
+      expect(MiningRules.tileAt(lvl, s.town.mine(place), rx, ry), Tile.floor,
+          reason: 'golpes aceptados: $ok de $swings');
+    });
+
+    test('roca en diagonal desde la esquina de la casilla: el golpe cuenta',
+        () {
+      final (e, s0) = inMine(kBosque, 0);
+      var s = s0;
+      final place = MiningRules.placeOf(kBosque, 0);
+      final lvl = MiningRules.level(place, worldId: s.worldId)!;
+      final (rx, ry) = [
+        for (final (x, y) in walk(lvl, s.town.mine(place)))
+          if (lvl.at(x + 1, y + 1) == Tile.wall) (x + 1, y + 1)
+      ].first;
+      // The far corner of the tile up-left of the rock.
+      s.players['p0']!
+        ..x = (rx - 1) * 16 + 1
+        ..y = (ry - 1) * 16 + 1;
+      expect(e.apply(s, 'p0', MineAction(MineOp.dig, x: rx, y: ry)),
+          isNotNull);
+    });
+
     test('bomba: radio, mecha y nunca roca madre', () {
       final lvl = level0();
       final r = t().i('bombRadius');
