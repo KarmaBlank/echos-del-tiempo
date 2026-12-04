@@ -56,6 +56,7 @@ extension _SummonTurn on _Turn {
         defensePercent: owner.defensePercent,
         build: owner.build,
         ids: ids);
+    final hp = st.hp;
     var n = state.summons.length;
     String id() => 'sum_${owner.id}_${kind.name}_$n';
     while (state.byId(id()) != null) {
@@ -65,8 +66,8 @@ extension _SummonTurn on _Turn {
       id: id(),
       name: d.name,
       isPlayer: false,
-      hp: st.hp,
-      maxHp: st.hp,
+      hp: hp,
+      maxHp: hp,
       speed: st.speed,
       attack: st.attack,
       magic: st.attack,
@@ -355,7 +356,11 @@ extension _SummonTurn on _Turn {
         if (q != null) {
           final amount = jsRound(owner.magic *
               kGolemShield *
-              (1 + _smod(owner, SummonMod.golemShield)) *
+              (1 +
+                  _smod(owner, SummonMod.golemShield) +
+                  (_smod(owner, SummonMod.golemGuard) > 0
+                      ? kGolemGuardShield
+                      : 0)) *
               mult *
               (_duelist(q) ? kSummonDuelShield : 1));
           q.effects = [
@@ -443,6 +448,7 @@ extension _SummonTurn on _Turn {
     final prevA = _attacker, prevAct = _act;
     _attacker = s;
     _act = null;
+    _resonate(s, owner, e, d);
     final grow = SummonRules.killBonus(_ids(owner), s.summonKills);
     final inherit = _inheritedDamage(owner, e, d.element);
     final h = _damageEnemy(
@@ -463,6 +469,32 @@ extension _SummonTurn on _Turn {
     _attacker = prevA;
     _act = prevAct;
     return h;
+  }
+
+  /// Resonancia Elemental (summoner.md § 9): si [owner] tiene activo otro
+  /// elemental cuyo estado reacciona con el elemento de [s], ese estado
+  /// entra en [e] antes del golpe (así el golpe detona la reacción).
+  void _resonate(Combatant s, Combatant owner, Combatant e, SummonDef d) {
+    final chance = _smod(owner, SummonMod.resonance);
+    if (chance <= 0 || !e.alive || d.role != SummonRole.elemental) return;
+    if (_reactionFor(e, d.element) != null) return;
+    for (final o in _summonsOf(owner)) {
+      if (o.id == s.id) continue;
+      final od = _defOf(o);
+      final primer = od.status?.kind;
+      if (od.role != SummonRole.elemental ||
+          od.element == d.element ||
+          primer == null ||
+          reactionOf(primer, d.element) == null) {
+        continue;
+      }
+      final p = chance * (_duelist(e) ? kResonanceDuelChance : 1);
+      if (p < 1 && _rand() >= p) return;
+      if (_addStatus(e, StatusApplication(primer, 1), source: owner)) {
+        _notes.add(_l('summon_resonance', {'a': o.name, 'b': e.name}));
+      }
+      return;
+    }
   }
 
   /// Multiplicador de los golpes de una invocación de [owner] a [e] con
@@ -519,6 +551,15 @@ extension _SummonTurn on _Turn {
           'p': parts.join(', '),
         }));
       }
+    }
+    // Vínculo Protector: el Gólem que se va cura al grupo.
+    final guard = _smod(owner, SummonMod.golemGuard);
+    if (guard > 0 && owner.alive && s.summonKind == SummonKind.golem.name) {
+      final h = math.max(1, jsRound(owner.magic * guard));
+      for (final q in _aliveAllies(owner).toList()) {
+        _heal(q, h);
+      }
+      _notes.add(_l('golem_guard_heal', {'a': s.name, 'h': h}));
     }
     _summonSync(owner);
   }

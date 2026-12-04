@@ -120,7 +120,8 @@ invocaciones vía `kSummonerModOf`).
 | `invocador_kl` Legión | keystone | máx. 6, −20% stats |
 | `invocador_kp` Pacto Eterno | keystone | duran hasta caer; −2,5% de tu vida máx. por invocación al empezar tu turno (nunca menos de 1) |
 
-Legión y Pacto Eterno se excluyen. Total del árbol: 597 nodos.
+Legión y Pacto Eterno se excluyen. Total del árbol: 597 nodos (613 con
+el recorrido de § 9).
 
 ## 6. Red
 
@@ -188,6 +189,125 @@ persona: sirve para encontrar problemas grandes.
 - Pendiente: el tope de 15 pasivas en duelo (`maxPassives`) corta el
   cluster; no se tocó.
 
-## 9. Pendiente
+## 9. Recorrido desde nivel 1 (v0.49.80)
+
+Pedido del dueño: que la Maga pueda jugar de Invocador desde el nivel 1,
+con una línea clara de daño, de apoyo o mixta, combinable con el resto
+del árbol y las habilidades de arma. Sigue siendo opcional.
+
+### 9.1 Grimorio de Aprendiz
+
+`grimorio_aprendiz` (`kSummonerStarterWeapon`): tomo tier 0, nivel 1,
+precio 0, 4.ª base de la Maga al crear el personaje (weapon_start.md §
+1; `GameCatalog.starterIds` lo toma solo por ser tier 0). Habilidades
+Invocar Elemental de Fuego (daño) e Invocar Gólem (apoyo). MAG base 3 +
+ESP × 0,6 (un poco debajo del Tomo de Aprendiz, 5 + 0,8: las
+invocaciones ya suman acciones). El arte sale del tipo `tomo`. El Tomo
+de Aprendiz no cambia.
+
+Tienda: todos los tomos de § 4 tienen precio > 0 y ya se venden (la
+tienda lista cualquier base con precio > 0), así que quien empezó con
+otra arma puede cambiarse a su nivel. No hizo falta tocarla.
+
+### 9.2 Recorrido en el árbol
+
+16 notables nuevos en la ruta `invocador` (`kSummonerJourneyNodes`,
+`kSummonerJourneyLinks`). `invocador_e1` cuelga del inicio de la Maga;
+el resto está en el hueco entre Prisma, Runas y Alquimia (una arista
+larga une `e1` con `h1`). Son notables para que el árbol v7 no los
+fusione: el costo en puntos es exacto. Los hitos de nivel 5 y 10 son
+pares excluyentes (`kSummonerJourneyExclusions`, como Legión/Pacto
+Eterno), no hitos de keystone: los hitos 10/20 de keystone de clase
+siguen igual. Nivel mínimo = puntos + 1.
+
+| Nivel | Nodo | Efecto |
+|---|---|---|
+| 1 | Grimorio de Aprendiz | Fuego + Gólem |
+| 2 | `invocador_e1` Llamado del Aprendiz | invocaciones +5% vida y daño |
+| 3–4 | `invocador_h1`, `h2` Lazo de Eco | +1% vida y daño cada uno |
+| 5 (elegí uno) | `invocador_v1` **Vínculo de Batalla** | elementales +15% de daño |
+| | `invocador_v2` **Vínculo Protector** | escudo del Gólem +25% (`kGolemGuardShield`); al irse (vencido, sacrificado o al terminar) cura MAG × 0,5 a tu grupo |
+| 6–9 | `invocador_j1`–`j4` Lazo de Eco | +1% cada uno |
+| 10 (elegí uno) | `invocador_sp` **Senda del Espíritu** | aprendés Invocar Espíritu con cualquier arma |
+| | `invocador_sc` **Senda del Sacrificio** | aprendés Sacrificio con cualquier arma |
+| 11–14 | `invocador_k1`–`k4` Lazo de Eco | +1% cada uno |
+| 15 | `invocador_rs` **Resonancia Elemental** | con dos elementales tuyos de distinto elemento activos, cada golpe de uno tiene 35% de dejar antes 1 del estado del otro y detonar la reacción (tabla de reacciones de siempre); en duelos × 0,25 (`kResonanceDuelChance`) |
+| 16+ | cluster de § 5 | por Galvánica, como siempre |
+
+- **Sendas**: dar habilidades por nodo no existía. Implementación mínima:
+  `SummonMod.grantSkill` + `kSummonerNodeSkill` (mecánica → habilidad);
+  el motor las agrega al combatiente después de las del arma
+  (`_playerCombatant`) y el GRIMORIO las cuenta como tuyas. No pasan por
+  fusión ni ocupan ranuras del arma.
+- Pares con reacción entre elementales: Agua→Electro (Electrocución),
+  Agua→Hielo (Congelación Súbita), Hielo→Fuego (Derretir), Electro→Agua
+  (Cortocircuito). Fuego + Gólem del Grimorio no resuena.
+- Todo es opcional y se combina con cualquier otra rama.
+- Es del Mundo: las recompensas de la Travesía no ofrecen estos nodos
+  (`RewardOfferRules.candidates`), así la Paradoja no cambia.
+
+### 9.3 Plantillas
+
+| Plantilla | Recorrido | Después |
+|---|---|---|
+| `mag_invocador` (mixto) | e1 → Vínculo de Batalla → Senda del Espíritu → Resonancia | cluster (Herencia, Llamado, Festín, Pacto Eterno) |
+| `mag_invocador_dano` | e1 → Vínculo de Batalla → Senda del Sacrificio → Resonancia | Ofrenda Volátil, Coro de Ecos, Legión |
+| `mag_invocador_soporte` | e1 → Vínculo Protector → Senda del Espíritu → Resonancia | Sacrificio Ritual, Piedra Viva, Pacto Eterno |
+
+Las tres empiezan con el Grimorio de Aprendiz (el `duel_lab` lo usa
+mientras no tienen un tomo de invocador a su nivel).
+
+### 9.4 Simulación
+
+`summoner_balance_test.dart` (tag `perf`): las 3 plantillas contra todas
+las demás menos los Invocadores, 100 duelos por par y nivel (`SUMMONER_SIM_N`,
+niveles con `SUMMONER_SIM_LEVELS`), y el proxy JcE: daño por turno
+propio contra 3 enemigos y turnos propios que aguanta sin curarse (de 20).
+"Antes" = `mag_invocador` de v0.49.79 (40 duelos por par); "después" =
+v0.49.80 (100). Entre paréntesis, la diferencia con el promedio de las
+otras Magas.
+
+| Duelo | Nv 1 | Nv 5 | Nv 10 | Nv 20 | Nv 30 | Nv 50 |
+|---|---|---|---|---|---|---|
+| `mag_invocador` antes | 87,8% (+1,1) | 68,4% (−7,4) | 84,4% (+16,6) | 81,9% (+20,7) | 57,6% (+4,0) | 48,0% (−5,6) |
+| `mag_invocador` después | 81,9% (−4,8) | 85,5% (+8,6) | 84,2% (+16,4) | 82,5% (+20,5) | 54,1% (+1,0) | 51,2% (−2,2) |
+| `mag_invocador_dano` | 81,9% (−4,8) | 85,5% (+8,6) | 84,2% (+16,4) | 82,5% (+20,5) | 54,1% (+1,0) | 51,2% (−2,2) |
+| `mag_invocador_soporte` | 81,9% (−4,8) | 85,5% (+8,6) | 84,4% (+16,6) | 82,2% (+20,2) | 53,3% (+0,1) | 49,8% (−3,6) |
+| Promedio otras Magas | 86,7% | 77,0% | 67,8% | 62,0% | 53,1% | 53,4% |
+| Mejor otra Maga | 99,3% | 87,6% | 77,8% | 69,1% | 64,8% | 66,9% |
+
+| Daño/turno · turnos aguantados | Nv 1 | Nv 5 | Nv 10 | Nv 20 | Nv 30 | Nv 50 |
+|---|---|---|---|---|---|---|
+| `mag_invocador` antes | 28 · 5,8 | 46 · 7,5 | 32 · 2,0 | 41 · 2,0 | 116 · 2,8 | 120 · 2,3 |
+| `mag_invocador` después | 42 · 4,7 | 89 · 6,0 | 36 · 2,1 | 46 · 2,5 | 160 · 3,3 | 188 · 2,9 |
+| `mag_invocador_dano` | 42 · 4,7 | 89 · 6,0 | 36 · 2,1 | 46 · 2,5 | 160 · 3,3 | 125 · 2,1 |
+| `mag_invocador_soporte` | 42 · 4,7 | 81 · 6,0 | 38 · 2,1 | 40 · 2,0 | 106 · 2,6 | 137 · 2,5 |
+| otras Magas (rango) | 28–36 · 3,4–5,8 | 46–60 · 4,0–7,5 | 32–68 · 3,0–4,4 | 50–93 · 3,5–5,2 | 55–109 · 2,6–20 | 31–224 · 1,0–20 |
+
+Primera pasada (sin ajustar): Grimorio con MAG 5 + 0,8, Lazos de Eco
++2,5% y Resonancia 100%: daño JcE 52 (Nv 1), 116 (Nv 5), 233 (Nv 30) y
+239 (Nv 50), la mejor Maga en todos esos niveles. Ajustes: Grimorio 3 +
+0,6, Lazos +1%, Resonancia 35%.
+
+- **Duelos Nv 1, 30 y 50: dentro de ±5.** Nunca es la Maga más fuerte en
+  esos niveles.
+- **Duelos Nv 5–20: fuera de ±5 (+8,6 a +20,5)**, igual que antes de este
+  cambio en 10 y 20. No viene de las invocaciones: con su daño al
+  duelista en 0 (`kSummonDuelDamage = 0`), sin desvío de golpes, con la
+  mitad de vida o con el escudo del Gólem al 20% el resultado no se
+  mueve. En los duelos del laboratorio el Invocador casi no invoca: su
+  luchador elige en cada turno la acción que más suma en el momento, y
+  con pocas habilidades de arma usa siempre el combo de clase Ascua
+  Fugaz (instantánea + Quemadura), que en esos niveles gana a los
+  Guerreros y Paladines cuerpo a cuerpo. Es un artefacto del luchador
+  del `duel_lab` (los Cronomantes con Tomo de Aprendiz muestran lo
+  mismo al revés), no del kit de invocador; se dejó sin tocar y las
+  constantes de duelo de § 8 no cambian. En 10 y 20 queda como la Maga
+  con más victorias en el laboratorio.
+- **JcE:** daño por turno arriba del rango en Nv 1, 5 y 30 (las
+  invocaciones son acciones extra; el proxy suma su daño), dentro en 10,
+  20 y 50. Aguante dentro del rango salvo Nv 10 (2,1 contra 3,0–4,4).
+
+## 10. Pendiente
 
 - Arte propio (hoy procedural; cuando haya, al manifiesto de sprites).

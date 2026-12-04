@@ -99,7 +99,7 @@
   "lib/game_engine/data/ults_v2_catalog.dart": 50,
   "lib/game_engine/data/uniques_catalog.dart": 29,
   "lib/game_engine/data/weapon_passives.dart": 50,
-  "lib/game_engine/data/weapons_catalog.dart": 102,
+  "lib/game_engine/data/weapons_catalog.dart": 103,
   "lib/game_engine/data/zones_catalog.dart": 20,
   "lib/game_engine/data/zone_bosses_catalog.dart": 7
 }

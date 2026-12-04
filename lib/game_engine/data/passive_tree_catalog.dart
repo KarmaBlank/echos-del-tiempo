@@ -704,6 +704,14 @@ PassiveTreeCatalog _build() {
   for (final (a, b) in kSummonerTreeLinks) {
     link(a, b);
   }
+  // Recorrido del Invocador desde nivel 1 (summoner.md § 9).
+  for (final (id, x, y, kind, mech) in kSummonerJourneyNodes) {
+    add(id, (x, y), names[mech]!, const {}, kind,
+        path: 'invocador', mech: mech);
+  }
+  for (final (a, b) in kSummonerJourneyLinks) {
+    link(a, b);
+  }
 
   return PassiveTreeCatalog(
     nodes: {for (final n in nodes.values) n.id: n.freeze()},
@@ -714,6 +722,7 @@ PassiveTreeCatalog _build() {
       // Legión o Pacto Eterno (summoner.md § 5).
       'invocador_kl': 'invocador_kp',
       'invocador_kp': 'invocador_kl',
+      ...kSummonerJourneyExclusions,
     },
     paths: paths,
   );

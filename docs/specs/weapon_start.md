@@ -4,13 +4,14 @@ Decisiones del dueño (02/12/2026, preguntas 10–12).
 
 ## 1. Armas base
 
-Cada clase tiene 3 armas base (tier 0, nivel 1, precio 0). La primera
+Cada clase tiene 3 armas base (tier 0, nivel 1, precio 0; la Maga 4
+desde v0.49.80). La primera
 es la de siempre (`ClassDef.startWeaponId`); las otras son nuevas.
 
 | Clase | Base | Habilidades |
 |---|---|---|
 | Guerrero | Espada de Bronce · **Hacha de Bronce** · **Lanza de Bronce** | giro/embestida · sismo/rompearmaduras · perforar/barrido |
-| Maga | Báculo de Aprendiz · **Tomo de Aprendiz** · **Varita de Aprendiz** | chispa/cura · chispa/detener · misil/silencio |
+| Maga | Báculo de Aprendiz · **Tomo de Aprendiz** · **Varita de Aprendiz** · **Grimorio de Aprendiz** (v0.49.80, summoner.md § 9) | chispa/cura · chispa/detener · misil/silencio · invFuego/invGolem |
 | Paladín | Espada y Escudo de Novicio · **Maza y Escudo de Novicio** · **Martillo y Escudo de Novicio** | estocada/golpeEscudo/sanar · golpeEscudo/sanar · aplastar/sanar |
 | Tirador | Arco Corto · **Rifle de Chispa** · **Dagas de Bronce** | venenosa/ráfaga/certero · aturdir/ráfagaTriple · tajoGemelo/dagaSaltarina |
 

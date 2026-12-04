@@ -303,6 +303,8 @@
   "ui.battle_log.spirit_mark": "",
   "ui.battle_log.stuns_pct": "",
   "ui.battle_log.summon_burst": "",
+  "ui.battle_log.summon_resonance": "{a} 产生共鸣：{b} 已为反应做好准备。",
+  "ui.battle_log.golem_guard_heal": "{a} 离场，为队伍恢复 {h} 点生命！",
   "ui.battle_log.summon_fades": "",
   "ui.battle_log.summon_fades_max": "",
   "ui.battle_log.summon_fades_owner": "",

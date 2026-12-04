@@ -1,4 +1,5 @@
 import '../data/branch_ults_catalog.dart' show kBranchUltList, kBranchUltPathTypes;
+import '../data/summoner_catalog.dart' show kSummonerJourneyNodes;
 import '../data/game_catalog.dart';
 import '../data/run_boons.dart';
 import '../data/tuning_catalog.dart';
@@ -47,6 +48,10 @@ class RewardOfferRules {
     return false;
   }
 
+  /// El recorrido del Invocador desde nivel 1 (summoner.md § 9) es del
+  /// Mundo: la Travesía no lo ofrece.
+  static final _journey = {for (final n in kSummonerJourneyNodes) n.$1};
+
   /// Nodos que se le pueden ofrecer a [p] ahora.
   List<String> candidates(PlayerProfile p) {
     final paths = classPaths(p.classId).toSet();
@@ -57,7 +62,8 @@ class RewardOfferRules {
             n.pathId != null &&
             paths.contains(n.pathId) &&
             !taken.contains(n.id) &&
-            !excluded(n.id, taken))
+            !excluded(n.id, taken) &&
+            !_journey.contains(n.id))
           n.id,
     ]..sort();
   }

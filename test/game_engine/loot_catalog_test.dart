@@ -13,8 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('89 bases (80 + 9 de Agua y Electro v0.7), niveles 1–50 y las 32 del '
       'prototipo', () {
-    expect(kWeapons, hasLength(107)); // + 5 tomos del Invocador v0.8.1 + 5 de soporte v0.21 + 8 bases v0.49.62
-    const perFamily = {'guerrero': 25, 'maga': 33, 'tirador': 25, 'paladin': 24};
+    expect(kWeapons, hasLength(108)); // + 5 tomos del Invocador v0.8.1 + 5 de soporte v0.21 + 8 bases v0.49.62 + Grimorio de Aprendiz v0.49.80
+    const perFamily = {'guerrero': 25, 'maga': 34, 'tirador': 25, 'paladin': 24};
     for (final cls in kClasses.keys) {
       expect(kWeapons.values.where((w) => w.classId == cls),
           hasLength(perFamily[cls]),

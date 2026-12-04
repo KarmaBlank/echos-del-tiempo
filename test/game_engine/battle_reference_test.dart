@@ -14,6 +14,7 @@ import 'dart:io';
 import 'package:echos_del_tiempo/game_engine/data/ascension_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/game_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/passive_tree_catalog.dart';
+import 'package:echos_del_tiempo/game_engine/data/summoner_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/uniques_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/zone_bosses_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/models/ascension.dart';
@@ -123,13 +124,20 @@ class _Coverage {
   var summons = 0, joins = 0, leaves = 0, phases = 0, traps = 0;
 }
 
+/// Content added after the recording (summoner.md § 9): left out of the
+/// random builds so the draws stay the same.
+final _after = {
+  kSummonerStarterWeapon,
+  for (final n in kSummonerJourneyNodes) n.$1,
+};
+
 T _pick<T>(double Function() r, List<T> l) => l[(r() * l.length).floor()];
 
 BattlePartyMember _member(double Function() r, String id, String classId) {
   final level = 1 + (r() * 50).floor();
   final bases = [
     for (final w in _catalog.weapons.values)
-      if (w.classId == classId) w
+      if (w.classId == classId && !_after.contains(w.id)) w
   ];
   final uniques = [
     for (final u in kUniques.values)
@@ -160,7 +168,8 @@ BattlePartyMember _member(double Function() r, String id, String classId) {
       item: item,
       passiveProgress: PlayerPassiveProgress([
         for (final n in kPassiveTree.nodes.values)
-          if (n.kind != 'st' && r() < share) n.id
+          if (n.kind != 'st' && !_after.contains(n.id) && r() < share)
+            n.id
       ]),
       ascension: a == null
           ? AscensionProgress.empty

@@ -1078,6 +1078,18 @@ class BattleEngine {
       skillScale: m.skillScale,
     );
     _refreshStats(c, townHp: townHp, duel: duel);
+    // Sendas del Invocador: habilidades por nodo (summoner.md § 9), junto
+    // a las del arma.
+    var at = math.min(c.skillIds.length,
+        cls.kitSkillIds.length + w.skillIds.length);
+    for (final id in c.mechanics) {
+      final sk = kSummonerNodeSkill[id];
+      if (sk != null &&
+          catalog.skills.containsKey(sk) &&
+          !c.skillIds.contains(sk)) {
+        c.skillIds = [...c.skillIds]..insert(at++, sk);
+      }
+    }
     c.hp = math.min(m.hp ?? c.maxHp, c.maxHp);
     c.mp = math.min(m.mp ?? c.maxMp.toDouble(), c.maxMp.toDouble());
     c.pulse = pulseStart;

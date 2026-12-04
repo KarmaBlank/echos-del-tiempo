@@ -40,16 +40,17 @@ void main() {
   final tree = kPassiveTreeV6;
   final rules = PassiveTreeRules(tree);
 
-  test('597 nodos: 207 notables, 38 keystones (v6 + Invocador)', () {
+  test('613 nodos: 223 notables, 38 keystones (v6 + Invocador)', () {
     // v6 (584) + cluster Invocador v0.8.1 (summoner.md § 5): 4 chicos, 7
-    // notables y 2 keystones.
-    expect(tree.nodes, hasLength(597));
+    // notables y 2 keystones; recorrido desde nivel 1 (summoner.md § 9):
+    // 16 notables.
+    expect(tree.nodes, hasLength(613));
     final kinds = <String, int>{};
     for (final n in tree.nodes.values) {
       kinds[n.kind] = (kinds[n.kind] ?? 0) + 1;
     }
     expect(kinds,
-        {'st': 4, 's': 597 - 4 - 207 - 38, 'n': 207, 'k': 38});
+        {'st': 4, 's': 613 - 4 - 223 - 38, 'n': 223, 'k': 38});
     expect(tree.paths, hasLength(49));
     for (final cls in tree.startNodeByClass.keys) {
       expect(tree.paths.values.where((p) => p.classId == cls),
@@ -122,6 +123,7 @@ void main() {
       ...v5.exclusions,
       'invocador_kl': 'invocador_kp',
       'invocador_kp': 'invocador_kl',
+      ...kSummonerJourneyExclusions,
     });
     expect(tree.startNodeByClass, v5.startNodeByClass);
   });
