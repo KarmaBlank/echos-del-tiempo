@@ -103,23 +103,38 @@ BattlePartyMember labFighter(
 double _share(Combatant c) =>
     c.alive ? math.min(1.2, (c.hp + c.shield) / c.maxHp) : -2;
 
+/// Expected damage still to come from [owner]'s live summons on [foe],
+/// as a share of its max HP: each summon's attack, at the duel fraction,
+/// for the turns it has left (capped, so Eternal Pact doesn't count 99).
+double _summonValue(BattleState s, Combatant owner, Combatant foe) {
+  var v = 0.0;
+  for (final x in s.summonsWith(owner)) {
+    if (!x.alive) continue;
+    v += x.attack * kSummonDuelDamage * math.min(x.summonTurns, kSummonTurns);
+  }
+  return v / foe.maxHp;
+}
+
 double _score(BattleState s, String id) {
   final me = s.byId(id)!;
   final foe = s.foesOf(me).first;
   double load(Combatant c) =>
       0.006 * c.statuses.values.fold(0, (a, b) => a + b.clamp(0, 10));
+  // Summons pay off over the turns they have left: half weight.
   return _share(me) -
       _share(foe) +
       load(foe) -
       load(me) +
-      0.08 * s.summonsWith(me).where((x) => x.alive).length -
-      0.08 * s.summonsWith(foe).where((x) => x.alive).length +
+      0.5 * (_summonValue(s, me, foe) - _summonValue(s, foe, me)) +
       0.001 * me.ult;
 }
 
 /// A whole duel where each fighter tries every action on a copy (with
-/// other dice) and takes the best one.
-DuelState labDuel(BattlePartyMember a, BattlePartyMember b, int seed) {
+/// other dice) and takes the best one. [onPick] sees each action taken
+/// and [allow] can restrict the options (both for tracing the lab).
+DuelState labDuel(BattlePartyMember a, BattlePartyMember b, int seed,
+    {void Function(String id, BattleCommand c)? onPick,
+    bool Function(String id, BattleCommand c)? allow}) {
   final engine =
       BattleEngine(stats: statsCalc, random: mulberry32(seed * 17 + 3));
   final guess =
@@ -141,13 +156,17 @@ DuelState labDuel(BattlePartyMember a, BattlePartyMember b, int seed) {
             SkillCommand(k, targetId: cur.id),
         ],
       ]) {
+        if (allow != null && !allow(cur.id, c)) continue;
         final out = guess.command(s, cur.id, c);
         if (out != null) options.add((_score(out.state, cur.id), c));
       }
       options.sort((x, y) => y.$1.compareTo(x.$1));
       for (final o in options) {
         next = engine.command(s, cur.id, o.$2);
-        if (next != null) break;
+        if (next != null) {
+          onPick?.call(cur.id, o.$2);
+          break;
+        }
       }
       next ??= engine.timeout(s);
     } else if (cur != null && cur.isSummon) {
