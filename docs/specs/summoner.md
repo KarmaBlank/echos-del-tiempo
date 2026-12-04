@@ -308,6 +308,64 @@ Primera pasada (sin ajustar): Grimorio con MAG 5 + 0,8, Lazos de Eco
   invocaciones son acciones extra; el proxy suma su daño), dentro en 10,
   20 y 50. Aguante dentro del rango salvo Nv 10 (2,1 contra 3,0–4,4).
 
+### 9.5 Luchador del laboratorio corregido (v0.49.81)
+
+**Causa del +8 a +20 en Nv 5–20 (confirmada).** El luchador de
+`duel_lab` valoraba cada invocación viva con 0,08 fijo, sin contar el
+daño que haría en los turnos que le quedan. Ascua Fugaz es Instante: no
+termina el turno, y con el turno ya encadenado se vuelve a usar como
+acción normal (2 de MP). Con las habilidades del Grimorio y del Tomo del
+Invocador valiendo casi nada, el luchador usaba Ascua Fugaz dos veces
+por turno y nunca invocaba. Traza (5 duelos contra 4 plantillas por
+nivel): Nv 5 `ascuaEco` 125 veces, ninguna invocación; Nv 10, 135 y
+ninguna; Nv 20, 168 y 8 invocaciones. Las otras Magas casi no la usan
+porque sus habilidades de arma suman más en el momento.
+
+**¿Ascua Fugaz está pasada en el juego?** No se cambió. Forzando a cada
+Maga a usar solo Ascua Fugaz y ataque (8 duelos por par), gana 83–98 %
+en Nv 5 y 73–80 % en Nv 10–20, más que el kit propio de Cronomante y
+Grupo, pero menos que el de Brasa. Es fuerte repetida, igual que los
+otros combos de clase Instante (Brasa Fugaz, Púa Fugaz), así que es una
+decisión del combo de clase entero y queda para el dueño. La Quemadura
+del laboratorio no estaba sobrevalorada: pesa 0,006 por stack, menos que
+su daño real; valorarla por su daño real movía los resultados de las
+clases (Paladín de 49 a 30 % en Nv 30), así que se dejó como estaba.
+
+**Cambio (solo en `duel_lab`):** cada invocación viva vale el daño que
+haría al duelista rival en los turnos que le quedan (ataque ×
+`kSummonDuelDamage` × turnos, tope `kSummonTurns`), sobre la vida máx.
+del rival, a mitad de peso porque puede caer antes. El resto del puntaje
+no cambia. Las clases quedan igual que en tournament.md § 12.5 (6
+duelos por cruce de builds, laboratorio anterior → nuevo: Nv 30 Guerrero
+54,3 → 53,6, Maga 51,6 → 52,6, Tirador 44,7 → 44,4, Paladín 49,4 →
+49,4; Nv 40 y 50 dentro de 1 punto, cruce más desparejo igual).
+
+`summoner_balance_test.dart`, 100 duelos por par y nivel. Entre
+paréntesis, la diferencia con el promedio de las otras Magas.
+
+| Duelo | Nv 1 | Nv 5 | Nv 10 | Nv 20 | Nv 30 | Nv 50 |
+|---|---|---|---|---|---|---|
+| Invocadores antes | 81,9% (−4,8) | 85,5% (+8,6) | 84,2–84,4% (+16,5) | 82,2–82,5% (+20,4) | 53,3–54,1% (+0,6) | 49,8–51,2% (−2,9) |
+| `mag_invocador` / `_dano` después | 64,7% (−20,5) | 65,3% (−11,7) | 59,6% (−8,2) | 63,3% (+3,1) | 66,8% (+12,9) | 61,1% (+8,2) |
+| `mag_invocador_soporte` después | 64,7% (−20,5) | 67,9% (−9,1) | 61,5% (−6,3) | 61,5% (+1,3) | 65,3% (+11,5) | 58,2% (+5,4) |
+| Promedio otras Magas antes → después | 86,7 → 85,2% | 77,0 → 77,0% | 67,8 → 67,8% | 62,0 → 60,2% | 53,1 → 53,8% | 53,4 → 52,8% |
+| Mejor otra Maga antes → después | 99,3 → 99,3% | 87,6 → 87,6% | 77,8 → 77,8% | 69,1 → 69,8% | 64,8 → 69,4% | 66,9 → 66,6% |
+
+El proxy JcE no cambia (no usa el luchador de duelo).
+
+- Ahora el Invocador invoca, y su resultado es el del kit: **abajo en Nv
+  1–10, dentro en 20 y arriba en 30–50.** Nunca es la mejor Maga.
+- **No cumple ±5 y no se tocaron constantes.** Se probaron (40 duelos
+  por par): peso de la invocación 0,2 / 1 y horizonte 1–2 turnos (el
+  patrón abajo-arriba se mantiene); Grimorio con MAG 5 + 0,8 junto con
+  `kSummonDuelDamage` 0,3 (Nv 1 baja a 57 %, Nv 30 queda en 64 %). Las
+  constantes del recorrido (Lazos, Vínculos, Grimorio) pesan en Nv 1–15 y
+  no alcanzan al exceso de Nv 30–50, que viene del cluster y de los
+  tomos (§ 5, § 8). Queda para decidir con el dueño.
+- En Nv 1 el luchador invoca aunque Ascua Fugaz rinda más con el
+  Grimorio: el valor futuro supone que la invocación sobrevive. Es un
+  límite del luchador de un paso, no una medida del Grimorio.
+
 ## 10. Pendiente
 
 - Arte propio (hoy procedural; cuando haya, al manifiesto de sprites).
