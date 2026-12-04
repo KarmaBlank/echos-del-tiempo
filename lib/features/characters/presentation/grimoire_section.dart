@@ -25,13 +25,18 @@ class GrimoireSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final skills = rules.weaponSkills(profile).toSet();
+    final d = rules.derivedStats(profile);
+    // Las del arma y las de las Sendas del árbol (summoner.md § 9).
+    final skills = {
+      ...rules.weaponSkills(profile),
+      for (final m in d.mechanics)
+        if (kSummonerNodeSkill[m] case final sk?) sk,
+    };
     final has = {
       for (final e in kSummonSkillKind.entries)
         if (skills.contains(e.key)) e.value: e.key,
     };
     if (has.isEmpty && profile.classId != 'maga') return const SizedBox.shrink();
-    final d = rules.derivedStats(profile);
     final b = rules.buildOf(profile);
     final w = rules.equippedWeapon(profile);
     final extra = rules.equippedItem(profile)?.extraSkills ?? const <String>[];

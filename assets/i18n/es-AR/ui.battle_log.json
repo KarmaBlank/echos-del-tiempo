@@ -303,6 +303,8 @@
   "ui.battle_log.spirit_mark": "{a} marca a {b} (+{p} daño recibido) · {d}",
   "ui.battle_log.stuns_pct": "¡aturde! ({p}%)",
   "ui.battle_log.summon_burst": "¡{a} explota! {e} (MAG × {x}): {p}",
+  "ui.battle_log.summon_resonance": "{a} resuena: {b} queda listo para la reacción.",
+  "ui.battle_log.golem_guard_heal": "¡{a} se va y cura {h} a tu grupo!",
   "ui.battle_log.summon_fades": "{a} se desvanece",
   "ui.battle_log.summon_fades_max": "{a} se desvanece (máx. {n})",
   "ui.battle_log.summon_fades_owner": "{a} se desvanece (su invocador cayó)",

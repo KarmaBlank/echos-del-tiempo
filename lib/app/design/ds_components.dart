@@ -93,7 +93,7 @@ class DsTabBar extends StatefulWidget {
 }
 
 class _DsTabBarState extends State<DsTabBar>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late TabController _c = _make();
 
   TabController _make() => TabController(

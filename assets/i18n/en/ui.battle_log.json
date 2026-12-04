@@ -303,6 +303,8 @@
   "ui.battle_log.spirit_mark": "{a} marks {b} (+{p} damage taken) · {d}",
   "ui.battle_log.stuns_pct": "stuns! ({p}%)",
   "ui.battle_log.summon_burst": "{a} explodes! {e} (MAG × {x}): {p}",
+  "ui.battle_log.summon_resonance": "{a} resonates: {b} is primed for the reaction.",
+  "ui.battle_log.golem_guard_heal": "{a} leaves and heals your party for {h}!",
   "ui.battle_log.summon_fades": "{a} fades away",
   "ui.battle_log.summon_fades_max": "{a} fades away (max {n})",
   "ui.battle_log.summon_fades_owner": "{a} fades away (their summoner fell)",

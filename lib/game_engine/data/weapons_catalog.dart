@@ -67,6 +67,10 @@ const Map<String, WeaponDef> kWeapons = {
   'tomo_aprendiz': WeaponDef(id: 'tomo_aprendiz', name: 'Tomo de Aprendiz', classId: 'maga', type: 'tomo', tier: 0, level: 1, price: 0, weight: 0.3,
       requirements: {_esp: 8}, atk: PowerFormula(base: 2, coefficients: {_fue: 0.3}), mag: PowerFormula(base: 5, coefficients: {_esp: 0.8}),
       skillIds: ['chispa', 'detener']),
+  // Grimorio de Aprendiz (summoner.md § 9): el Invocador desde el nivel 1.
+  'grimorio_aprendiz': WeaponDef(id: 'grimorio_aprendiz', name: 'Grimorio de Aprendiz', classId: 'maga', type: 'tomo', tier: 0, level: 1, price: 0, weight: 0.3,
+      requirements: {_esp: 8}, atk: PowerFormula(base: 2, coefficients: {_fue: 0.3}), mag: PowerFormula(base: 3, coefficients: {_esp: 0.6}),
+      skillIds: ['invFuego', 'invGolem']),
   'varita_aprendiz': WeaponDef(id: 'varita_aprendiz', name: 'Varita de Aprendiz', classId: 'maga', type: 'varita', tier: 0, level: 1, price: 0,
       requirements: {_esp: 8}, atk: PowerFormula(base: 3, coefficients: {_fue: 0.3}), mag: PowerFormula(base: 4, coefficients: {_esp: 0.7}),
       skillIds: ['misil', 'silencio'], implicit: [ItemMod(ModStat.maxMp, 5)]),

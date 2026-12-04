@@ -30,10 +30,10 @@ void main() {
     expect(file.templates, isNotEmpty);
   });
 
-  test('5 por clase (6 la Maga, con el Invocador), una de grupo, ids únicos', () {
+  test('5 por clase (8 la Maga, con los 3 Invocadores), una de grupo, ids únicos', () {
     for (final c in kClasses.keys) {
       final mine = file.templates.where((t) => t.classId == c).toList();
-      expect(mine.length, c == 'maga' ? 6 : 5, reason: c);
+      expect(mine.length, c == 'maga' ? 8 : 5, reason: c);
       expect(mine.where((t) => t.isGroup).length, 1, reason: c);
     }
     final ids = {for (final t in file.templates) t.id};

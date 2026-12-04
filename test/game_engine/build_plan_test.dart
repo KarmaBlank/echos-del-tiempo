@@ -483,7 +483,7 @@ void main() {
       const cat = GameCatalog.standard;
       for (final c in cat.classes.keys) {
         // La Maga suma la plantilla del Invocador (v0.49.79).
-        expect(buildTemplatesFor(c).length, c == 'maga' ? 6 : 5, reason: c);
+        expect(buildTemplatesFor(c).length, c == 'maga' ? 8 : 5, reason: c);
       }
       for (final t in kBuildTemplates) {
         final p = _rules.applyTemplate(BuildPlan.empty, t);

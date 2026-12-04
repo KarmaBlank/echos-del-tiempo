@@ -51,7 +51,13 @@ BattlePartyMember labFighter(
     for (final w in t.weapons)
       if (kSummonerWeapons[w.base] case final d? when d.level <= level) d
   ]..sort((a, b) => b.level - a.level);
-  final weapon = tomes.isNotEmpty ? tomes.first : base;
+  // Before its first tome, a summoner template plays the Apprentice
+  // Grimoire (summoner.md § 9).
+  final starter = tomes.isEmpty &&
+          t.weapons.any((w) => kSummonerWeapons.containsKey(w.base))
+      ? _catalog.weapons[kSummonerStarterWeapon]
+      : null;
+  final weapon = tomes.isNotEmpty ? tomes.first : starter ?? base;
   final item = const LootRules().generate(r,
       itemLevel: level,
       rarity: level >= 40

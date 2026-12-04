@@ -133,6 +133,24 @@ const kSummonDuelStatusChance = 0.1;
 /// Duelos: el escudo del Gólem al duelista es esta fracción.
 const kSummonDuelShield = 0.5;
 
+// ---------------- recorrido desde nivel 1 (summoner.md § 9) ----------------
+
+/// Base inicial del Invocador (4.ª opción de la Maga al crear).
+const kSummonerStarterWeapon = 'grimorio_aprendiz';
+
+/// Vínculo Protector: el escudo del Gólem es esta fracción más grande.
+const kGolemGuardShield = 0.25;
+
+/// Resonancia Elemental en duelos: probabilidad de que el estado del otro
+/// elemental entre en el duelista rival.
+const kResonanceDuelChance = 0.25;
+
+/// Habilidad que da cada nodo de Senda (hito del nivel 10).
+const Map<String, String> kSummonerNodeSkill = {
+  'sendaEspiritu': 'invEspiritu',
+  'sendaSacrificio': 'sacrificio',
+};
+
 // ---------------- habilidades ----------------
 
 const _sup = SkillKind.support;
@@ -303,6 +321,18 @@ enum SummonMod {
 
   /// Pacto: duran para siempre; −2,5% de vida por invocación por turno.
   pact,
+
+  /// Vínculo Protector: escudo del Gólem +[kGolemGuardShield] y, al
+  /// irse el Gólem, cura MAG × valor a tu grupo.
+  golemGuard,
+
+  /// Senda: da una habilidad ([kSummonerNodeSkill]).
+  grantSkill,
+
+  /// Resonancia Elemental: con otro elemental tuyo de otro elemento
+  /// activo, el golpe deja antes su estado y detona la reacción
+  /// (probabilidad = valor).
+  resonance,
 }
 
 const _sm = ProcEffectKind.summon;
@@ -331,11 +361,19 @@ final List<PassiveMechanic> kSummonerTreeMechanics = [
   _m('pactoDuradero', 'Pacto Duradero', 2, 'Tus invocaciones duran 2 turnos más.'),
   _m('coroEcos', 'Coro de Ecos', 0.05, 'Por cada invocación activa hacés +5% de daño.'),
   _m('legion', 'Legión', 0.20, 'Hasta 6 invocaciones a la vez, pero cada una tiene −20% de vida y daño.'),
+  _m('llamadoAprendiz', 'Llamado del Aprendiz', 0.05, 'Tus invocaciones tienen +5% de vida y daño.'),
+  for (var i = 1; i <= 10; i++)
+    _m('lazoEco$i', 'Lazo de Eco', 0.01, 'Tus invocaciones tienen +1% de vida y daño.'),
+  _m('vinculoBatalla', 'Vínculo de Batalla', 0.15, 'Tus elementales (Fuego, Agua, Electro, Hielo) hacen +15% de daño.'),
+  _m('vinculoProtector', 'Vínculo Protector', 0.5, 'El escudo de tu Gólem es 25% más grande y, al irse, el Gólem cura MAG × 0.5 a tu grupo.'),
+  _m('sendaEspiritu', 'Senda del Espíritu', 1, 'Aprendés Invocar Espíritu (con cualquier arma).'),
+  _m('sendaSacrificio', 'Senda del Sacrificio', 1, 'Aprendés Sacrificio (con cualquier arma).'),
+  _m('resonanciaElemental', 'Resonancia Elemental', 0.35, 'Si tenés dos elementales de distinto elemento activos, cada golpe de uno tiene 35% de dejar antes el estado del otro y detonar su reacción.'),
   _m('pacto', 'Pacto Eterno', 0.025, 'Tus invocaciones duran hasta que caen, pero al empezar tu turno perdés 2,5% de tu vida máx. por cada una (nunca te deja en menos de 1).'),
 ];
 
 /// Modificador de cada mecánica del cluster.
-const Map<String, SummonMod> kSummonerModOf = {
+final Map<String, SummonMod> kSummonerModOf = {
   'invocador_s1': SummonMod.stats,
   'invocador_s2': SummonMod.elementalDamage,
   'invocador_s4': SummonMod.golemShield,
@@ -349,11 +387,71 @@ const Map<String, SummonMod> kSummonerModOf = {
   'coroEcos': SummonMod.danceDamage,
   'legion': SummonMod.legion,
   'pacto': SummonMod.pact,
+  'llamadoAprendiz': SummonMod.stats,
+  for (var i = 1; i <= 10; i++) 'lazoEco$i': SummonMod.stats,
+  'vinculoBatalla': SummonMod.elementalDamage,
+  'vinculoProtector': SummonMod.golemGuard,
+  'sendaEspiritu': SummonMod.grantSkill,
+  'sendaSacrificio': SummonMod.grantSkill,
+  'resonanciaElemental': SummonMod.resonance,
 };
 
 /// Valor de cada mecánica del cluster.
 final Map<String, double> kSummonerModValue = {
   for (final m in kSummonerTreeMechanics) m.id: m.effects.first.value,
+};
+
+/// Recorrido desde nivel 1 (summoner.md § 9): costo en puntos = nivel
+/// mínimo − 1. Entrada `invocador_e1` desde el inicio de la Maga (nivel
+/// 2), hito de Vínculo (nivel 5), de Senda (nivel 10) y Resonancia
+/// (nivel 15); el resto son Lazos de Eco. Todos notables, en el hueco
+/// entre Prisma, Runas y Alquimia.
+const List<(String, double, double, String, String)> kSummonerJourneyNodes = [
+  ('invocador_e1', 3.75, 1.1, 'n', 'llamadoAprendiz'),
+  ('invocador_h1', 11.0, 6.5, 'n', 'lazoEco1'),
+  ('invocador_h2', 11.85, 6.5, 'n', 'lazoEco2'),
+  ('invocador_v1', 12.7, 6.05, 'n', 'vinculoBatalla'),
+  ('invocador_v2', 12.7, 6.95, 'n', 'vinculoProtector'),
+  ('invocador_j1', 13.55, 6.5, 'n', 'lazoEco3'),
+  ('invocador_j2', 14.4, 6.5, 'n', 'lazoEco4'),
+  ('invocador_j3', 14.4, 7.4, 'n', 'lazoEco5'),
+  ('invocador_j4', 13.55, 7.4, 'n', 'lazoEco6'),
+  ('invocador_sp', 12.7, 7.95, 'n', 'sendaEspiritu'),
+  ('invocador_sc', 13.55, 8.3, 'n', 'sendaSacrificio'),
+  ('invocador_k1', 12.7, 8.85, 'n', 'lazoEco7'),
+  ('invocador_k2', 11.85, 8.4, 'n', 'lazoEco8'),
+  ('invocador_k3', 11.0, 8.1, 'n', 'lazoEco9'),
+  ('invocador_k4', 10.95, 7.3, 'n', 'lazoEco10'),
+  ('invocador_rs', 11.85, 7.5, 'n', 'resonanciaElemental'),
+];
+
+const List<(String, String)> kSummonerJourneyLinks = [
+  ('s_mag', 'invocador_e1'),
+  ('invocador_e1', 'invocador_h1'),
+  ('invocador_h1', 'invocador_h2'),
+  ('invocador_h2', 'invocador_v1'),
+  ('invocador_h2', 'invocador_v2'),
+  ('invocador_v1', 'invocador_j1'),
+  ('invocador_v2', 'invocador_j1'),
+  ('invocador_j1', 'invocador_j2'),
+  ('invocador_j2', 'invocador_j3'),
+  ('invocador_j3', 'invocador_j4'),
+  ('invocador_j4', 'invocador_sp'),
+  ('invocador_j4', 'invocador_sc'),
+  ('invocador_sp', 'invocador_k1'),
+  ('invocador_sc', 'invocador_k1'),
+  ('invocador_k1', 'invocador_k2'),
+  ('invocador_k2', 'invocador_k3'),
+  ('invocador_k3', 'invocador_k4'),
+  ('invocador_k4', 'invocador_rs'),
+];
+
+/// Hitos del recorrido: se elige uno de cada par (exclusiones del árbol).
+const Map<String, String> kSummonerJourneyExclusions = {
+  'invocador_v1': 'invocador_v2',
+  'invocador_v2': 'invocador_v1',
+  'invocador_sp': 'invocador_sc',
+  'invocador_sc': 'invocador_sp',
 };
 
 /// Nodos del cluster (geometría en unidades de árbol, en el hueco entre
