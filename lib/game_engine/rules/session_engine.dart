@@ -206,6 +206,10 @@ class SessionEngine {
         _abyssRandom = abyssRandom ?? math.Random().nextDouble,
         _seeds = seeds ?? (() => math.Random().nextInt(1000000000));
 
+  /// Host only: session time of each player's last dummy hit of the
+  /// day (`<player>:<day>`), Kael's drill rate limit (apprentices.md § 10).
+  final drillLastHit = <String, double>{};
+
   /// Versión del juego (docs/specs/roguelike.md § 9): la inyecta el
   /// composition root. En [GameModeKind.travesia] la sala juega la run.
   final GameModeKind gameMode;
