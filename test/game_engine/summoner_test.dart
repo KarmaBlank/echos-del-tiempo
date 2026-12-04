@@ -213,4 +213,27 @@ void main() {
     expect(back.summons.single.summonKills, 2);
     expect(back.byId(back.summons.single.id), isNotNull);
   });
+
+  test('v0.49.79: vida MAG × 2.2, defensa heredada y nodos de stats al 10%', () {
+    final d = kSummons[SummonKind.golem]!;
+    final st = SummonRules.stats(d,
+        magic: 100,
+        maxHp: 400,
+        speed: 10,
+        crit: 0,
+        level: 10,
+        defense: 20,
+        defensePercent: 0.3);
+    expect(st.hp, ((100 * kSummonHpPerMagic + 10 * 6 + 400 * 0.15) * d.hp).round());
+    expect(st.defense, 10);
+    expect(st.defensePercent, closeTo(0.15, 1e-9));
+    final tree = SummonRules.stats(d,
+        magic: 100, maxHp: 400, speed: 10, crit: 0, level: 10,
+        ids: const ['invocador_s1', 'invocador_s6']);
+    expect(tree.scale, closeTo(1.2, 1e-9));
+    final legion = SummonRules.stats(d,
+        magic: 100, maxHp: 400, speed: 10, crit: 0, level: 10,
+        ids: const ['legion']);
+    expect(legion.scale, closeTo(0.8, 1e-9));
+  });
 }

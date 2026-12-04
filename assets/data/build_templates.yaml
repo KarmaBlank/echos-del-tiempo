@@ -433,6 +433,49 @@ templates:
       ecoMods: {prefer: [prisa, vida], avoid: [furia]}
       checklist: ["Prueba III superada", "Grupo de 4 en el Abismo"]
 
+  - id: mag_invocador
+    class: maga
+    name: Invocador
+    desc: Elementales, Gólem y Espíritu pelean a tu lado; el cluster Invocador los hace más fuertes y duraderos.
+    tags: [invocación, grupo-apoyo]
+    difficulty: 2
+    tree:
+      - {lvl: 2, node: cronos_n1}
+      - {lvl: 10, milestone: 10, key: cronos_k, alt: brasa_k}
+      - {lvl: 11, node: invocador_s1}
+      - {lvl: 20, milestone: 20, key: prisma_k, alt: escarcha_k}
+      - {lvl: 21, node: invocador_n1}
+      - {lvl: 24, node: invocador_s2}
+      - {lvl: 28, node: invocador_nb}
+      - {lvl: 32, node: invocador_nk}
+      - {lvl: 36, node: invocador_nc}
+      - {lvl: 39, node: invocador_s6}
+      - {lvl: 42, node: invocador_nd}
+      - {lvl: 46, node: invocador_kp}
+    ascension:
+      id: elementalista
+      order: [elementalista_m11, elementalista_m12, elementalista_a1, elementalista_m14, elementalista_m15, elementalista_a2, elementalista_m17, elementalista_m18, elementalista_m19, elementalista_a3, elementalista_m31, elementalista_m32, elementalista_c1]
+    attributes:
+      - {from: 2, to: 17, attr: ESP}
+      - {from: 18, to: 31, attr: VIT}
+      - {from: 32, to: 41, attr: AGI}
+      - {from: 42, to: 50, attr: DES}
+    weapons:
+      - {priority: transition, lvl: 6, base: tomo_invocador, rarity: raro, slots: 4, ilvl: 10,
+         mods: [[arcano, 4], [del_sabio, 4]]}
+      - {priority: main, lvl: 30, base: codice_enjambre, rarity: epico, slots: 6, ilvl: 40,
+         mods: [[arcano, 1], [runico, 2], [del_sabio, 2], [del_eter, 3], [de_la_vida, 3]],
+         forge: {power: 5}}
+      - {priority: alt, lvl: 44, base: libro_cuatro, rarity: epico, slots: 6, ilvl: 40,
+         mods: [[arcano, 1], [runico, 2]]}
+    ult: {active: ult2_chispaRelojera, upgrades: {ult2_prismaPasado: 3}}
+    feats: [tree_milestone, combat_convergence]
+    endgame:
+      mastery: [{ms: 4, node: invocador_kl}, {ms: 10, node: alquimia_n1}]
+      atlas: [rutas, tiempo, resonancia, gratis, potencia]
+      ecoMods: {prefer: [horda], avoid: [sequia]}
+      checklist: ["Códice del Enjambre Épico", "Prueba III superada"]
+
   # ------------------------------------------------------------------
   # Tirador
   # ------------------------------------------------------------------

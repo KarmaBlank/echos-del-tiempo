@@ -32,6 +32,8 @@ SummonStats? summonStatsFor(SummonDef d, Combatant? p, {PlayerBuild? build}) {
       speed: p.speed,
       crit: p.critChance,
       level: b?.level ?? 1,
+      defense: p.defense,
+      defensePercent: p.defensePercent,
       build: b,
       ids: {...p.mechanics, ...p.keystones});
 }
@@ -40,7 +42,7 @@ SummonStats? summonStatsFor(SummonDef d, Combatant? p, {PlayerBuild? build}) {
 String summonStatsText(SummonDef d, Combatant? p, {PlayerBuild? build}) {
   final st = summonStatsFor(d, p, build: build);
   if (st == null) {
-    return 'Vida (MAG × 1.5 + nivel × 6 + 15% de tu vida) × ${fm(d.hp)} · '
+    return 'Vida (MAG × ${fm(kSummonHpPerMagic)} + nivel × 6 + 15% de tu vida) × ${fm(d.hp)} · '
         'poder MAG × ${fm(d.atk)} · dura $kSummonTurns turnos';
   }
   return 'Vida <b>${st.hp}</b> · poder <b>${st.attack}</b> · crítico '

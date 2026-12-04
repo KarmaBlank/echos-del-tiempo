@@ -102,11 +102,36 @@ const kSacrificePower = 1.6;
 const kPortalStrike = 1.5;
 const kPortalBurst = 0.8;
 
-/// Pacto: −5% de vida máx. por invocación al empezar tu turno.
-const kPactCost = 0.05;
+/// Pacto: −2,5% de vida máx. por invocación al empezar tu turno
+/// (v0.49.79; antes 5%).
+const kPactCost = 0.025;
 
-/// Legión: cada invocación −30% de stats.
-const kLegionPenalty = 0.30;
+/// Legión: cada invocación −20% de stats (v0.49.79; antes 30%).
+const kLegionPenalty = 0.20;
+
+/// Vida de una invocación: MAG × esto (+ nivel × 6 + 15% de la vida
+/// máx. del invocador), por su multiplicador y la escala (v0.49.79;
+/// antes 1.5).
+const kSummonHpPerMagic = 2.2;
+
+/// Fracción de los bonos de daño del invocador (pasivas de daño, buffs,
+/// Aura y bono de reacción) que heredan los golpes de sus invocaciones.
+const kSummonInheritDamage = 0.5;
+
+/// Fracción de la defensa del invocador que tiene cada invocación.
+const kSummonInheritDefense = 0.5;
+
+/// Duelos: los golpes de las invocaciones al duelista rival hacen esta
+/// fracción (summoner.md § 8: sin esto el Invocador era la Maga más
+/// fuerte en duelo).
+const kSummonDuelDamage = 0.4;
+
+/// Duelos: probabilidad de que el golpe de una invocación deje su estado
+/// en el duelista rival.
+const kSummonDuelStatusChance = 0.1;
+
+/// Duelos: el escudo del Gólem al duelista es esta fracción.
+const kSummonDuelShield = 0.5;
 
 // ---------------- habilidades ----------------
 
@@ -273,10 +298,10 @@ enum SummonMod {
   /// +fracción de daño por enemigo que matan (tope 5 muertes).
   killGrowth,
 
-  /// Legión: máx. 6, −30% de stats.
+  /// Legión: máx. 6, −20% de stats.
   legion,
 
-  /// Pacto: duran para siempre; −5% de vida por invocación por turno.
+  /// Pacto: duran para siempre; −2,5% de vida por invocación por turno.
   pact,
 }
 
@@ -294,10 +319,10 @@ PassiveMechanic _m(String id, String name, double v, String text) =>
 /// Mecánicas del cluster (chicos con el id de su nodo, notables y las
 /// 2 keystones), en el orden de [kSummonerTreeNodes].
 final List<PassiveMechanic> kSummonerTreeMechanics = [
-  _m('invocador_s1', 'Vínculo', 0.06, 'Tus invocaciones tienen +6% de vida y daño.'),
+  _m('invocador_s1', 'Vínculo', 0.10, 'Tus invocaciones tienen +10% de vida y daño.'),
   _m('invocador_s2', 'Chispa Elemental', 0.08, 'Tus elementales (Fuego, Agua, Electro, Hielo) hacen +8% de daño.'),
   _m('invocador_s4', 'Piedra Viva', 0.15, 'El escudo de tu Gólem es 15% más grande.'),
-  _m('invocador_s6', 'Conjuro Amplio', 0.06, 'Tus invocaciones tienen +6% de vida y daño.'),
+  _m('invocador_s6', 'Conjuro Amplio', 0.10, 'Tus invocaciones tienen +10% de vida y daño.'),
   _m('herenciaArcana', 'Herencia Arcana', 0.30, 'Tus invocaciones heredan el 30% de tu probabilidad de crítico.'),
   _m('ofrendaVolatil', 'Ofrenda Volátil', 0.8, 'Al morir (o sacrificarse), una invocación explota con su elemento: MAG × 0.8 a todos los enemigos (puede detonar reacciones).'),
   _m('sacrificioRitual', 'Sacrificio Ritual', 1, 'Sacrificio deja además el estado de la invocación en todos los enemigos.'),
@@ -305,8 +330,8 @@ final List<PassiveMechanic> kSummonerTreeMechanics = [
   _m('festinArcano', 'Festín Arcano', 0.10, 'Tus invocaciones ganan +10% de daño por cada enemigo que matan (hasta +50%).'),
   _m('pactoDuradero', 'Pacto Duradero', 2, 'Tus invocaciones duran 2 turnos más.'),
   _m('coroEcos', 'Coro de Ecos', 0.05, 'Por cada invocación activa hacés +5% de daño.'),
-  _m('legion', 'Legión', 0.30, 'Hasta 6 invocaciones a la vez, pero cada una tiene −30% de vida y daño.'),
-  _m('pacto', 'Pacto Eterno', 0.05, 'Tus invocaciones duran hasta que caen, pero al empezar tu turno perdés 5% de tu vida máx. por cada una (nunca te deja en menos de 1).'),
+  _m('legion', 'Legión', 0.20, 'Hasta 6 invocaciones a la vez, pero cada una tiene −20% de vida y daño.'),
+  _m('pacto', 'Pacto Eterno', 0.025, 'Tus invocaciones duran hasta que caen, pero al empezar tu turno perdés 2,5% de tu vida máx. por cada una (nunca te deja en menos de 1).'),
 ];
 
 /// Modificador de cada mecánica del cluster.

@@ -482,7 +482,8 @@ void main() {
     test('5 por clase y sin metas bloqueadas para un personaje nuevo', () {
       const cat = GameCatalog.standard;
       for (final c in cat.classes.keys) {
-        expect(buildTemplatesFor(c).length, 5, reason: c);
+        // La Maga suma la plantilla del Invocador (v0.49.79).
+        expect(buildTemplatesFor(c).length, c == 'maga' ? 6 : 5, reason: c);
       }
       for (final t in kBuildTemplates) {
         final p = _rules.applyTemplate(BuildPlan.empty, t);

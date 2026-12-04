@@ -15,6 +15,8 @@ class SummonStats {
     required this.crit,
     required this.turns,
     required this.scale,
+    this.defense = 0,
+    this.defensePercent = 0,
   });
   final int hp;
 
@@ -28,6 +30,10 @@ class SummonStats {
 
   /// Multiplicador total de stats (rareza, forja, árbol, Legión).
   final double scale;
+
+  /// Defensa heredada del invocador ([kSummonInheritDefense]).
+  final int defense;
+  final double defensePercent;
 }
 
 /// Duración "para siempre" (keystone Pacto Eterno).
@@ -75,7 +81,8 @@ class SummonRules {
   }
 
   /// Stats de [d] invocada por alguien con [magic], [maxHp], [speed],
-  /// [crit] y [level], con el arma de [build] y las mecánicas [ids].
+  /// [crit], [level] y defensa ([defense], [defensePercent]), con el
+  /// arma de [build] y las mecánicas [ids].
   static SummonStats stats(
     SummonDef d, {
     required int magic,
@@ -83,6 +90,8 @@ class SummonRules {
     required double speed,
     required double crit,
     required int level,
+    int defense = 0,
+    double defensePercent = 0,
     PlayerBuild? build,
     Iterable<String> ids = const [],
   }) {
@@ -92,7 +101,8 @@ class SummonRules {
     final dmg = 1 +
         affix(build, ModStat.summonDamage) * ModStat.summonDamage.scale +
         (elemental ? mod(ids, SummonMod.elementalDamage) : 0);
-    final hp = jsRound((magic * 1.5 + level * 6 + maxHp * 0.15) * d.hp * scale);
+    final hp = jsRound(
+        (magic * kSummonHpPerMagic + level * 6 + maxHp * 0.15) * d.hp * scale);
     final atk = jsRound(magic * d.atk * scale * dmg);
     final turns = has(ids, SummonMod.pact)
         ? kSummonForever
@@ -106,6 +116,8 @@ class SummonRules {
       crit: 0.05 + crit * mod(ids, SummonMod.critInherit),
       turns: turns,
       scale: scale * dmg,
+      defense: jsRound(defense * kSummonInheritDefense),
+      defensePercent: defensePercent * kSummonInheritDefense,
     );
   }
 

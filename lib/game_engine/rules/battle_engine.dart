@@ -3089,6 +3089,11 @@ class _Turn {
       mult *= 1 + _brokenBonus(e);
       mods.add(_mod(1 + _brokenBonus(e), _l('mod.break')));
     }
+    // Invocaciones: la defensa que heredan del invocador.
+    if (e.isSummon && e.defensePercent > 0) {
+      mult *= 1 - e.defensePercent;
+      mods.add(_mod(1 - e.defensePercent, _l('mod.defense')));
+    }
     final armor = engine.catalog.enemies[e.enemyType]?.armor ?? 0;
     if (armor > 0) {
       mult *= 1 - armor;
@@ -3241,6 +3246,10 @@ class _Turn {
       dmg = limited;
     }
     if (_duelist(e)) dmg = _duelTaken(e, dmg, from: a);
+    // A summon in a duel takes the duel's damage scale too.
+    if (state.isDuel && e.isSummon) {
+      dmg = DuelRules.damage(dmg, state.round, size: _duelSize);
+    }
     // Quebrar (combo_balance.md § 5): el golpe quiebra a un Fisurado de
     // antes de este paso. Se mira antes de que el golpe sume puntos.
     final quebrar = primary &&
@@ -4130,6 +4139,10 @@ class _Turn {
       _notes.add(c.isPlayer
           ? _l('practice_hold', {'a': c.name})
           : _l('practice_recover', {'a': c.name.toLowerCase()}));
+      return;
+    }
+    if (c.isSummon) {
+      _summonDown(c);
       return;
     }
     events.add(KnockedOutEvent(c.id));
@@ -5994,8 +6007,11 @@ class _Turn {
       UltimateCommand(:final targetId) => targetId,
       _ => null,
     };
-    final target =
+    var target =
         foes.firstWhere((e) => e.id == targetId, orElse: () => foes.first);
+    // Duelos: las invocaciones del rival pueden llevarse el golpe
+    // (summoner.md § 3).
+    if (state.isDuel) target = _duelSummonDraw(p, cmd, target, foes) ?? target;
 
     _dealt = 0;
     _dealtMaxHp = 1;

@@ -52,6 +52,8 @@ extension _SummonTurn on _Turn {
         speed: owner.speed,
         crit: owner.critChance,
         level: owner.build?.level ?? 1,
+        defense: owner.defense,
+        defensePercent: owner.defensePercent,
         build: owner.build,
         ids: ids);
     var n = state.summons.length;
@@ -69,6 +71,8 @@ extension _SummonTurn on _Turn {
       attack: st.attack,
       magic: st.attack,
       critChance: st.crit,
+      defense: st.defense,
+      defensePercent: st.defensePercent,
       summonOwner: owner.id,
       summonKind: kind.name,
       summonTurns: st.turns,
@@ -283,7 +287,8 @@ extension _SummonTurn on _Turn {
     final ritual = _smod(p, SummonMod.sacrificeStatus) > 0;
     final parts = <String>[];
     for (final e in _aliveFoes(p).toList()) {
-      final h = _damageEnemy(e, p.magic * kSacrificePower, p.critChance,
+      final h = _damageEnemy(e, p.magic * kSacrificePower * _duelSummonMult(e),
+          p.critChance,
           element: d.element,
           physical: d.element == GameElement.fisico,
           hitStatus: d.status);
@@ -351,7 +356,8 @@ extension _SummonTurn on _Turn {
           final amount = jsRound(owner.magic *
               kGolemShield *
               (1 + _smod(owner, SummonMod.golemShield)) *
-              mult);
+              mult *
+              (_duelist(q) ? kSummonDuelShield : 1));
           q.effects = [
             for (final fx in q.effects)
               if (!(fx.sourceId == 'golem' && fx.stat == BuffStat.shield)) fx,
@@ -438,17 +444,46 @@ extension _SummonTurn on _Turn {
     _attacker = s;
     _act = null;
     final grow = SummonRules.killBonus(_ids(owner), s.summonKills);
-    final h = _damageEnemy(e, s.attack * mult * (1 + grow), s.critChance,
+    final inherit = _inheritedDamage(owner, e, d.element);
+    final h = _damageEnemy(
+        e, s.attack * mult * (1 + grow) * inherit * _duelSummonMult(e),
+        s.critChance,
         primary: primary,
         element: d.element,
         physical: d.element == GameElement.fisico,
         hitStatus: d.status);
-    if (d.status != null && e.alive) _addStatus(e, d.status!, source: owner);
+    // Duelos: el estado entra con [kSummonDuelStatusChance] (sin esto,
+    // los elementales encadenan estados sobre el duelista rival).
+    if (d.status != null &&
+        e.alive &&
+        (!_duelist(e) || _rand() < kSummonDuelStatusChance)) {
+      _addStatus(e, d.status!, source: owner);
+    }
     if (!e.alive) s.summonKills++;
     _attacker = prevA;
     _act = prevAct;
     return h;
   }
+
+  /// Multiplicador de los golpes de una invocación de [owner] a [e] con
+  /// [el]: hereda [kSummonInheritDamage] de los bonos de daño del
+  /// invocador (pasivas, buffs, Aura y, si reacciona, bono de reacción).
+  /// `_damageEnemy` los lee del atacante, y la invocación no tiene build.
+  double _inheritedDamage(Combatant owner, Combatant e, GameElement el) {
+    var bonus = owner.effectTotal(BuffStat.damage) +
+        _aura(owner, BuffStat.damage);
+    for (final (_, v) in _conditionParts(owner, BuffStat.damage, e)) {
+      bonus += v;
+    }
+    if (_reactionFor(e, el) != null) {
+      bonus += _modTotal(owner, ProcEffectKind.reactionBonus);
+    }
+    return math.max(0, 1 + bonus * kSummonInheritDamage);
+  }
+
+  /// Duelos: el daño que sale de invocaciones (golpes, Sacrificio y
+  /// explosiones) al duelista rival ([kSummonDuelDamage]).
+  double _duelSummonMult(Combatant e) => _duelist(e) ? kSummonDuelDamage : 1;
 
   /// [s] se va (vencida, sacrificada o desvanecida). Con [burst] y
   /// Ofrenda Volátil (o Portal) detona su elemento en todos.
@@ -467,7 +502,7 @@ extension _SummonTurn on _Turn {
         final prevA = _attacker, prevAct = _act;
         _attacker = s;
         _act = null;
-        final h = _damageEnemy(e, owner.magic * power, 0,
+        final h = _damageEnemy(e, owner.magic * power * _duelSummonMult(e), 0,
             primary: false,
             element: d.element,
             physical: d.element == GameElement.fisico,
@@ -490,12 +525,13 @@ extension _SummonTurn on _Turn {
 
   // ---------------- golpes enemigos (gancho de `_basicAttack`) ----------
 
-  /// Un golpe de un solo objetivo de [e] puede ir a una invocación: el
-  /// Gólem provoca (50%); sin Gólem, 12% por invocación (tope 40%).
-  bool _summonIntercept(Combatant e) {
-    if (e.areaAttack) return false;
-    final alive = state.summons.where((s) => s.alive).toList();
-    if (alive.isEmpty) return false;
+  /// Qué invocación de [guards] se lleva un golpe de un solo objetivo:
+  /// la que provoca (Marea) seguro; si no, el Gólem con [kGolemTaunt];
+  /// sin Gólem, [kSummonDrawChance] por invocación (tope 40%). `null`:
+  /// el golpe sigue a su blanco. `golem`: la provocación del Gólem.
+  ({Combatant summon, bool golem})? _drawHit(Iterable<Combatant> guards) {
+    final alive = guards.where((s) => s.alive).toList();
+    if (alive.isEmpty) return null;
     // Marea de Espíritus: las que provocan se llevan el golpe seguro.
     final taunter = alive.where((s) => s.taunt > 0).firstOrNull;
     final golem = taunter ??
@@ -505,23 +541,75 @@ extension _SummonTurn on _Turn {
         : golem != null
             ? kGolemTaunt
             : math.min(0.4, kSummonDrawChance * alive.length);
-    if (taunter == null && _rand() >= chance) return false;
+    if (taunter == null && _rand() >= chance) return null;
     if (taunter != null) taunter.taunt--;
-    final t = golem ?? alive[(_rand() * alive.length).floor()];
+    return (
+      summon: golem ?? alive[(_rand() * alive.length).floor()],
+      golem: golem != null,
+    );
+  }
+
+  /// Un golpe de un solo objetivo de [e] puede ir a una invocación
+  /// ([_drawHit]). Le resta su defensa heredada.
+  bool _summonIntercept(Combatant e) {
+    if (e.areaAttack) return false;
+    final draw = _drawHit(state.summons);
+    if (draw == null) return false;
+    final t = draw.summon;
     final atk =
         math.max(1, jsRound(e.attack * (1 + e.effectTotal(BuffStat.attack))));
-    final dmg = math.max(1, jsRound(atk * (golem != null ? 0.6 : 1.0)));
+    final dmg = math.max(
+        1,
+        jsRound(
+            atk * (draw.golem ? 0.6 : 1.0) * (1 - t.defensePercent)));
     events.add(ActionEvent(e.id, BattleActionKind.enemyAttack, targetId: t.id));
     t.hp = math.max(0, t.hp - dmg);
     events.add(DamageEvent(t.id, dmg));
     final hit = _l('enemy_hit', {'a': e.name, 'b': t.name, 'd': dmg});
-    state.logLine = golem != null ? hit.plus(_l('taunted'), ' ') : hit;
+    state.logLine = draw.golem ? hit.plus(_l('taunted'), ' ') : hit;
     if (!t.alive) {
       _notes.add(_l('falls', {'a': t.name}));
       _summonGone(t, _ownerOf(t));
     }
     _flush();
     return true;
+  }
+
+  /// Duelos: el golpe de un solo objetivo de [p] a [target] (el duelista
+  /// rival) puede ir a una de sus invocaciones, como con los enemigos
+  /// ([_drawHit]). Devuelve el nuevo blanco o `null`.
+  Combatant? _duelSummonDraw(
+      Combatant p, BattleCommand cmd, Combatant target, List<Combatant> foes) {
+    if (!_duelist(target)) return null;
+    final SkillDef? sk = switch (cmd) {
+      SkillCommand(:final skillId) => engine.catalog.skills[skillId],
+      _ => null,
+    };
+    final single = switch (cmd) {
+      AttackCommand() => !p.keystones.contains('imparable'),
+      SkillCommand() => sk != null &&
+          !sk.allTargets &&
+          (sk.kind == SkillKind.physical || sk.kind == SkillKind.magical),
+      _ => false,
+    };
+    if (!single) return null;
+    final draw = _drawHit(state.summonsWith(target));
+    if (draw == null) return null;
+    final t = draw.summon;
+    // Una habilidad que no puede usarse sobre la invocación sigue al
+    // duelista (el host no rechaza la acción por el desvío).
+    if (sk != null &&
+        SkillRequirements.missing(sk, p, t, foes: foes).isNotEmpty) {
+      return null;
+    }
+    _notes.add(_l('summon_draws', {'a': t.name, 'b': target.name}));
+    return t;
+  }
+
+  /// Una invocación vencida por un golpe (`_knockedOut`).
+  void _summonDown(Combatant s) {
+    _notes.add(_l('falls', {'a': s.name}));
+    _summonGone(s, _ownerOf(s));
   }
 
   // ---------------- inicio del turno del invocador ----------------
