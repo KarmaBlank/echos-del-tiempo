@@ -66,6 +66,9 @@ extension _CozyOp on _Op {
         s.town = next;
         say('${p.name} acompaña a ${lay.npc.name} de vuelta al pueblo.');
         return true;
+      case CozyOp.aprDrill:
+        // Kael's daily drill (apprentices.md § 10): a hit on the dummy.
+        return _drillHit(p);
       case CozyOp.buyAxe:
         if ((s.place ?? kPueblo) != kPueblo) return false;
         final next = TreeRules.buyAxe(p.profile);
@@ -91,6 +94,43 @@ extension _CozyOp on _Op {
         say('${p.name} preparó abono.');
         return true;
     }
+  }
+
+  /// [p] hits Kael's practice dummy for today's drill (apprentices.md
+  /// § 10): the host checks the town, the reach and the rate, rolls the
+  /// crit and, when the drill is done, grants its XP.
+  bool _drillHit(SessionPlayer p) {
+    if (s.place != null) return false;
+    final who = p.profile.name;
+    final key = '$who:${s.town.sky.day}';
+    final got = ApprenticeHelpRules.drillHit(s.town, who,
+        dummy: ApprenticeHelpRules.dummyAt(s.town, s.town.sky.day),
+        px: p.x,
+        py: p.y,
+        now: s.time,
+        lastHit: e.drillLastHit[key],
+        critChance: rules.derivedStats(p.profile).critChance);
+    if (got == null) return false;
+    e.drillLastHit
+      ..removeWhere((k, _) => !k.endsWith(':${s.town.sky.day}'))
+      ..[key] = s.time;
+    s.town = got.town;
+    if (!got.done) return true;
+    final prof = p.profile;
+    final need = prof.level < ProgressionRules.maxLevel
+        ? ProgressionRules.xpNeed(prof.level)
+        : prof.mastery < PlayerProfile.maxMastery
+            ? ProgressionRules.masteryNeed(prof.mastery)
+            : 0;
+    final all = humans.toList();
+    final avg = all.isEmpty
+        ? 0.0
+        : all.fold<int>(0, (a, h) => a + h.profile.level) / all.length;
+    final xp = ApprenticeHelpRules.drillXp(prof, need, avg);
+    say('${p.name} completó el entrenamiento del aprendiz de Kael'
+        '${got.crit ? ' con un golpe crítico' : ''}: +$xp de experiencia.');
+    grantCharXp(p, xp);
+    return true;
   }
 
   /// Search the tree at ([x], [y]) of the exterior (cozy_life.md § 3):

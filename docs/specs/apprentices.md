@@ -33,7 +33,7 @@ Pedido del dueño (P18 "B", P19 "A", P20 "por ahí va", 02/12/2026). Aprobado el
 | **Brann** | Vende minerales raros. De vez en cuando, una mejora de fusión gratis. A su nivel máximo, **una vez por arma legendaria**, el jugador elige una de dos: cambiar el elemento o la pasiva especial, **o** una ranura de fusión por encima del límite. |
 | **Ilda** | Cada día deja una **poción especial** en un cofre. Vende **semillas raras**. |
 | **Velda** | **Marca la sala secreta** de las mazmorras. Cada día cuenta un **rumor**. |
-| **Kael** | Pone un **muñeco de práctica** en el pueblo. Una vez por semana, **reparto de pasivas gratis**. |
+| **Kael** | Pone un **muñeco de práctica** en el pueblo. ~~Una vez por semana, reparto de pasivas gratis~~ → **entrenamiento diario** (§ 10). |
 | **Oren** | **Predice el élite o evento de mañana**. A veces se equivoca (los ecos pueden engañar). |
 
 ## 4. Respuestas del dueño (02/12/2026) — APROBADO para programar
@@ -121,7 +121,7 @@ Igual que en § 7: cada ayuda vale solo mientras el aprendiz de ese vecino vive 
 
 ### 8.5 Lo que no se hizo
 
-- **Reparto de pasivas gratis una vez por semana (Kael):** el reparto ya es **gratis siempre** en el pueblo (`ResetTreeAction` y quitar nodo no cobran nada; `canRespec` en lobby y preparación). Agregar una espera de 7 días a algo que ya es gratis no ayuda a nadie: queda para que el dueño decida qué debería dar (por ejemplo, repartir en medio de una mazmorra una vez por semana).
+- **Reparto de pasivas gratis una vez por semana (Kael):** **reemplazado por el entrenamiento diario (§ 10)**, aprobado por el dueño. el reparto ya es **gratis siempre** en el pueblo (`ResetTreeAction` y quitar nodo no cobran nada; `canRespec` en lobby y preparación). Agregar una espera de 7 días a algo que ya es gratis no ayuda a nadie: queda para que el dueño decida qué debería dar (por ejemplo, repartir en medio de una mazmorra una vez por semana).
 - **Elección legendaria de Brann (Fase 2c):** cambiar el elemento o la pasiva especial de un legendario, o una ranura de fusión sobre el límite, una vez por arma. Pide una marca nueva por arma en `ItemInstance` (ya usada), una operación nueva para cambiar elemento/pasiva fija y que los topes de ranuras acepten una extra por arma: cambios grandes de modelo. Queda como **Fase 2c**.
 
 ## 9. Fase 3 — partida y rescate (03/12/2026)
@@ -161,3 +161,37 @@ Código: `ApprenticeRules` (sección «Phase 3»), lo corre el anfitrión en el 
 
 - No hay marca en el mapa de viaje ni pelea: alcanza con ir al campamento y hablarle. Si el dueño quiere más tensión, se puede sumar una pelea antes de que acepte volver.
 - Un vecino perdido no tiene forma de volver.
+
+## 10. Kael: el entrenamiento diario (03/12/2026)
+
+Reemplaza al reparto de pasivas semanal (§ 8.5), que no ayudaba porque el reparto ya es gratis. Aprobado por el dueño; puede cambiar. Código: `ApprenticeHelpRules` (sección «Kael: the daily drill») y la op `aprDrill` en `session_engine_cozy.dart`.
+
+### 10.1 Qué pide
+
+- **Uno por jugador y por día del mundo**, solo mientras el aprendiz de Kael vive en el pueblo. Se ve hablándole: el diálogo muestra el entrenamiento de hoy y el progreso, o que ya está hecho.
+- Dos tipos, elegidos con la semilla del mundo (`sky.seed`), el día y el nombre del jugador (`ApprenticeHelpRules.drill`): mismo mundo, día y jugador, mismo entrenamiento.
+  - **Golpes:** pegarle **5 veces** al muñeco (`drillHits`).
+  - **Crítico:** darle **un golpe crítico** al muñeco.
+
+### 10.2 Los golpes llegan al anfitrión
+
+- El muñeco sigue mostrando su número local como en § 8.4. Mientras el entrenamiento de hoy no está hecho, cada golpe manda además la acción `cozy` con la op nueva **`aprDrill`**.
+- El anfitrión la toma solo si: el jugador está en el pueblo (lobby), el aprendiz de Kael está y hay muñeco (`dummyAt`), está a **40 px** o menos del muñeco (alcance del tajo, 30 px, más margen por latencia; `drillReach`) y pasaron **0,4 s** desde su último golpe tomado (`drillGapSec`; el tajo del cliente ya espera 0,45 s).
+- **El crítico lo tira el anfitrión**, con la semilla del mundo, el jugador, el día y un contador de golpes del día, y la chance de crítico del jugador. El número que ve el cliente puede decir otra cosa: lo que cuenta es lo del anfitrión.
+- La espera de 0,4 s vive solo en la memoria del anfitrión (`SessionEngine.drillLastHit`), no se guarda.
+
+### 10.3 Premio
+
+- **XP = redondeo del 7 % de la XP que le falta al jugador para su próximo nivel** (`drillXpPct`, `drillXp`). En el nivel 50 se usa lo que falta para la próxima Maestría; con la Maestría al tope no da nada.
+- **Alcance:** si el nivel del jugador está por debajo del promedio de los jugadores conectados en la sala, **+50 %** de esa XP (`drillCatchUpPct`).
+- Entra por el camino de siempre (`grantCharXp` → `gainXp`), así que las subidas de nivel funcionan igual. Aviso en el pueblo: «X completó el entrenamiento del aprendiz de Kael: +N de experiencia».
+
+### 10.4 Guardado y red
+
+- El progreso va en `town.daily`: `apr:drill:<jugador>:<día>` (progreso) y `apr:drillN:<jugador>:<día>` (golpes tomados, para el crítico). Se borra al cambiar el día. Un guardado viejo carga sin progreso.
+- Protocolo **129**: la op `aprDrill`.
+
+### 10.5 Lo que no se hizo
+
+- El número de daño y el destello del cliente no se corrigen con el crítico del anfitrión (sería otro evento de red); el aviso al completar sí sale del anfitrión.
+- El promedio de nivel es el de los jugadores de la misma sala, no de otras salas del mundo.

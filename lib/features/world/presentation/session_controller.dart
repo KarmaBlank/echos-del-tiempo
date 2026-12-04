@@ -2423,9 +2423,22 @@ class SessionController extends StateNotifier<SessionView?> {
   /// How long a dummy number floats.
   static const dummyNumberMs = 900;
 
+  /// Kael's apprentice: my drill today (apprentices.md § 10), or `null`.
+  DrillKind? apprenticeDrill(String npc) => npc == ApprenticeHelpRules.kael
+      ? ApprenticeHelpRules.drill(town, _me, town.sky.day)
+      : null;
+
+  /// My progress in today's drill (0..goal).
+  int get drillProgress =>
+      ApprenticeHelpRules.drillProgress(town, _me, town.sky.day);
+
+  /// I finished today's drill.
+  bool get drillDone => ApprenticeHelpRules.drillDone(town, _me, town.sky.day);
+
   /// The local player hits the practice dummy: the slash, the hit flash
-  /// and a damage number from its attack. Only here; nothing is sent,
-  /// given or taken.
+  /// and a damage number from its attack, shown here. While today's drill
+  /// is open the hit also goes to the host, which counts it, rolls the
+  /// crit and rewards the drill (apprentices.md § 10).
   void hitDummy() {
     final d = dummyAt;
     final me = _homeMe;
@@ -2446,6 +2459,9 @@ class SessionController extends StateNotifier<SessionView?> {
     dummyHits
       ..removeWhere((h) => now - h.$1 > dummyNumberMs)
       ..add((now, dmg, crit));
+    if (apprenticeDrill(ApprenticeHelpRules.kael) != null && !drillDone) {
+      _apply(const CozyAction(CozyOp.aprDrill, id: ApprenticeHelpRules.kael));
+    }
   }
 
   /// Talk to the apprentice of [npc]: opens its dialogue box.

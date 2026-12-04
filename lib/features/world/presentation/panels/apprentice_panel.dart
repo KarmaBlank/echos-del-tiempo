@@ -119,6 +119,17 @@ class ApprenticePanel extends StatelessWidget {
               {'n': '$n', 'neighbour': neighbour});
     }
     if (npc == ApprenticeHelpRules.kael && c.dummyAt != null) {
+      // Today's drill (apprentices.md § 10).
+      if (c.apprenticeDrill(npc) case final k?) {
+        if (c.drillDone) return context.t('ui.town.apprentice.drill.done');
+        return k == DrillKind.hits
+            ? context.t('ui.town.apprentice.drill.hits', {
+                'n': '${ApprenticeHelpRules.drillHits}',
+                'done': '${c.drillProgress}',
+                'neighbour': neighbour,
+              })
+            : context.t('ui.town.apprentice.drill.crit', {'neighbour': neighbour});
+      }
       return context.t('ui.town.apprentice.dummy.line', {'neighbour': neighbour});
     }
     if (npc == ApprenticeHelpRules.ilda) {

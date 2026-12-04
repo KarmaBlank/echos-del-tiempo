@@ -324,7 +324,9 @@ import '../../game_engine/serialization/session_json.dart';
 /// apprentices' rare wares in the town shops.
 /// 128: the neighbour leaves to research (apprentices.md § 9): `apr`
 /// `ld` / `st` in use and cozy op `aprRescue`.
-const kProtocolVersion = 128;
+/// 129: Kael's daily drill (apprentices.md § 10): cozy op `aprDrill`,
+/// one per dummy hit, the host counts and rewards it.
+const kProtocolVersion = 129;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en
 /// el snapshot, acciones `runStart` / `runVote` / `runReward` /

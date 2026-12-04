@@ -251,4 +251,117 @@ abstract final class ApprenticeHelpRules {
     if (crit) dmg = (dmg * critMultiplier).round();
     return (dmg < 1 ? 1 : dmg, crit);
   }
+
+  // ---------------- Kael: the daily drill (apprentices.md § 10) ----------------
+
+  /// Hits the "hit the dummy" drill asks for.
+  static const drillHits = 5;
+
+  /// The host takes at most one dummy hit per player this often (s).
+  static const drillGapSec = 0.4;
+
+  /// How far from the dummy the host takes a hit (px): the slash reach
+  /// plus some slack for latency.
+  static const drillReach = 30.0 + 10;
+
+  /// The drill XP: this % of what is left to the next level.
+  static const drillXpPct = 7;
+
+  /// Extra % of the drill XP for a player below the world average level.
+  static const drillCatchUpPct = 50;
+
+  /// `town.daily` key of [player]'s drill progress on [day].
+  static String drillKey(String player, int day) => 'apr:drill:$player:$day';
+
+  /// `town.daily` key of [player]'s hits sent to the drill on [day] (the
+  /// crit roll counter).
+  static String drillTriesKey(String player, int day) =>
+      'apr:drillN:$player:$day';
+
+  /// Today's drill of [player]: seeded by the world seed, the day and the
+  /// player. `null` without Kael's apprentice in town.
+  static DrillKind? drill(TownState s, String player, int day) {
+    if (!present(s, kael, day)) return null;
+    final h = ResidentWalkRules.hash('apr:drill:$player:$day', s.sky.seed);
+    return DrillKind.values[h % DrillKind.values.length];
+  }
+
+  /// Progress needed to finish a drill of [k].
+  static int drillGoal(DrillKind k) => k == DrillKind.hits ? drillHits : 1;
+
+  /// [player]'s progress in today's drill (0..[drillGoal]).
+  static int drillProgress(TownState s, String player, int day) =>
+      s.daily[drillKey(player, day)] ?? 0;
+
+  /// [player] finished today's drill.
+  static bool drillDone(TownState s, String player, int day) {
+    final k = drill(s, player, day);
+    return k != null && drillProgress(s, player, day) >= drillGoal(k);
+  }
+
+  /// The host takes a dummy hit of [player] at ([px], [py]) at session time
+  /// [now] (s; its last one at [lastHit]): Kael's apprentice in town, the
+  /// drill not done, the dummy at [dummy] within [drillReach] and no hit in
+  /// the last [drillGapSec]. The crit is rolled with the seed and
+  /// [critChance]. `null` when rejected; else the new town, the crit and
+  /// whether this hit finished the drill.
+  static DrillHit? drillHit(
+    TownState s,
+    String player, {
+    required (double, double)? dummy,
+    required double px,
+    required double py,
+    required double now,
+    double? lastHit,
+    required double critChance,
+  }) {
+    final day = s.sky.day;
+    final k = drill(s, player, day);
+    if (k == null || dummy == null) return null;
+    if (drillDone(s, player, day)) return null;
+    final dx = px - dummy.$1, dy = py - dummy.$2;
+    if (dx * dx + dy * dy > drillReach * drillReach) return null;
+    if (lastHit != null && now - lastHit < drillGapSec) return null;
+    final n = s.daily[drillTriesKey(player, day)] ?? 0;
+    final crit = ResidentWalkRules.hash(
+                'apr:drill:crit:$player:$day:$n', s.sky.seed) %
+            1000 <
+        critChance * 1000;
+    var prog = drillProgress(s, player, day);
+    if (k == DrillKind.hits || crit) prog++;
+    final done = prog >= drillGoal(k);
+    return (
+      town: s.copyWith(daily: {
+        ...s.daily,
+        drillTriesKey(player, day): n + 1,
+        drillKey(player, day): prog,
+      }),
+      crit: crit,
+      done: done,
+    );
+  }
+
+  /// The drill XP for [profile]: [drillXpPct] % of the XP it still needs
+  /// for its next level ([need] = XP of that level), + [drillCatchUpPct] %
+  /// of it when its level is below [avgLevel] (the world average).
+  static int drillXp(PlayerProfile profile, int need, double avgLevel) {
+    final left = need - profile.xp;
+    if (left <= 0) return 0;
+    final base = (left * drillXpPct / 100).round();
+    return profile.level < avgLevel
+        ? base + (base * drillCatchUpPct / 100).round()
+        : base;
+  }
 }
+
+/// What Kael's apprentice asks for today (apprentices.md § 10).
+enum DrillKind {
+  /// Hit the dummy [ApprenticeHelpRules.drillHits] times.
+  hits,
+
+  /// Land a critical hit on the dummy.
+  crit,
+}
+
+/// A dummy hit the host took: the new town, the crit and the drill done.
+typedef DrillHit = ({TownState town, bool crit, bool done});
