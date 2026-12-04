@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:echos_del_tiempo/game_engine/data/ascension_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/build_templates_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/game_catalog.dart';
+import 'package:echos_del_tiempo/game_engine/data/summoner_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/models/ascension.dart';
 import 'package:echos_del_tiempo/game_engine/models/battle_command.dart';
 import 'package:echos_del_tiempo/game_engine/models/battle_state.dart';
@@ -44,6 +45,13 @@ BattlePartyMember labFighter(
             if (w.classId == t.classId && w.level <= level) w
         ]..sort((a, b) => b.level - a.level));
   final base = all[(r() * math.min(2, all.length)).floor()];
+  // Summoner templates keep their own tome (the best one at [level]):
+  // any other tome would drop the summons.
+  final tomes = [
+    for (final w in t.weapons)
+      if (kSummonerWeapons[w.base] case final d? when d.level <= level) d
+  ]..sort((a, b) => b.level - a.level);
+  final weapon = tomes.isNotEmpty ? tomes.first : base;
   final item = const LootRules().generate(r,
       itemLevel: level,
       rarity: level >= 40
@@ -51,7 +59,7 @@ BattlePartyMember labFighter(
           : level >= 20
               ? Rarity.raro
               : Rarity.magico,
-      baseId: base.id);
+      baseId: weapon.id);
   final trials = BuildTemplateRules.trialsAt(level);
   final nodes = <String>[];
   final asc = trials == 0 ? null : kAscensions[t.ascensionId];
@@ -72,7 +80,7 @@ BattlePartyMember labFighter(
       classId: t.classId,
       level: level,
       attributes: attributes,
-      equippedWeapon: base,
+      equippedWeapon: weapon,
       item: item,
       passiveProgress: PlayerPassiveProgress([
         for (final s in rules.timeline(t).steps)

@@ -27,11 +27,13 @@ turno. Familias: no tiene ("invocación").
 |---|---|
 | Máximo activas por invocador | **4** (Legión: 6); al pasarse se va la más vieja |
 | Duración | **4** turnos propios (+2 Pacto Duradero, +1 afijo del Pacto / implícito; Pacto Eterno: hasta caer) |
-| Vida | (MAG × 1.5 + nivel × 6 + 15% de la vida máx. del invocador) × mult. de vida × escala |
+| Vida | (MAG × 2.2 + nivel × 6 + 15% de la vida máx. del invocador) × mult. de vida × escala (`kSummonHpPerMagic`; antes de v0.49.79, × 1.5) |
+| Defensa | 50% de la del invocador (`kSummonInheritDefense`): baja los golpes enemigos que se llevan y el daño de los duelistas |
 | Poder (daño base) | MAG × mult. de daño × escala × (1 + % afijo + % elementales) |
+| Bonos heredados | cada golpe × (1 + 50% de los bonos de daño del invocador: pasivas de daño, buffs como Coro de Ecos, Aura y, si reacciona, bono de reacción) (`kSummonInheritDamage`) |
 | Velocidad | la del invocador × mult. de velocidad |
 | Crítico | 5% + crítico del invocador × herencia (Herencia Arcana 30%) |
-| Escala | 1 + rareza del tomo (Mágico 5%, Raro 10%, Épico 15%, Legendario 25%) + forja Poder 4%/nivel + nodos de stats; × 0.7 con Legión |
+| Escala | 1 + rareza del tomo (Mágico 5%, Raro 10%, Épico 15%, Legendario 25%) + forja Poder 4%/nivel + nodos de stats; × 0.8 con Legión |
 | Festín Arcano | +10% de daño por enemigo que mató (tope +50%) |
 
 | Invocación | Elemento / estado | Vida | Daño | Vel. | IA |
@@ -44,7 +46,12 @@ turno. Familias: no tiene ("invocación").
 | Espíritu | Sagrado | 0.8 | 0.4 | 1.1 | cura MAG × 0.9 al más herido si está bajo 80%; si no, Marca +12% daño recibido (2 turnos) + golpe |
 
 Sin Gólem, cada invocación atrae un golpe enemigo de un objetivo con
-12% (tope 40%). Los ataques en área no las tocan. Sus golpes usan
+12% (tope 40%). Los ataques en área no las tocan. Desde v0.49.79 pasa
+lo mismo en duelos: el ataque normal o la habilidad física/mágica de un
+objetivo del duelista rival puede ir a una invocación del otro (log
+`summon_draws`); si la habilidad no se puede usar sobre la invocación,
+sigue al duelista. Una invocación vencida por un golpe se va (con
+Ofrenda Volátil explota). Sus golpes usan
 `_damageEnemy` con su elemento: detonan reacciones como cualquier golpe;
 el estado lo aplican a nombre del invocador (cuenta para quién preparó
 la reacción).
@@ -100,7 +107,7 @@ invocaciones vía `kSummonerModOf`).
 
 | Nodo | Tipo | Efecto |
 |---|---|---|
-| `invocador_s1` Vínculo / `invocador_s6` Conjuro Amplio | chico | +6% vida y daño |
+| `invocador_s1` Vínculo / `invocador_s6` Conjuro Amplio | chico | +10% vida y daño |
 | `invocador_s2` Chispa Elemental | chico | elementales +8% daño |
 | `invocador_s4` Piedra Viva | chico | escudo del Gólem +15% |
 | `invocador_n1` Herencia Arcana | notable | heredan 30% de tu crítico |
@@ -110,8 +117,8 @@ invocaciones vía `kSummonerModOf`).
 | `invocador_nk` Festín Arcano | notable | +10% daño por muerte (tope 50%) |
 | `invocador_nc` Pacto Duradero | notable | +2 turnos |
 | `invocador_nd` Coro de Ecos | notable | +5% de daño propio por invocación activa |
-| `invocador_kl` Legión | keystone | máx. 6, −30% stats |
-| `invocador_kp` Pacto Eterno | keystone | duran hasta caer; −5% de tu vida máx. por invocación al empezar tu turno (nunca menos de 1) |
+| `invocador_kl` Legión | keystone | máx. 6, −20% stats |
+| `invocador_kp` Pacto Eterno | keystone | duran hasta caer; −2,5% de tu vida máx. por invocación al empezar tu turno (nunca menos de 1) |
 
 Legión y Pacto Eterno se excluyen. Total del árbol: 597 nodos.
 
@@ -133,6 +140,54 @@ v0.8.0).
 - **GRIMORIO** (ATRIBUTOS): las que tenés (stats con tu equipo, de qué
   arma salen, trasladadas) y las que no, con "Se obtiene con: …".
 
-## 8. Pendiente
+## 8. Balance (v0.49.79)
+
+Medido con `test/game_engine/summoner_balance_test.dart` (tag `perf`):
+la plantilla `mag_invocador` contra las otras 20 plantillas en duelos
+de `duel_lab.dart` (luchador que prueba cada acción en una copia),
+200 duelos por par y nivel, lados alternados. Cada Maga se compara
+contra todas las demás (sin sí misma ni el Invocador). No juega como una
+persona: sirve para encontrar problemas grandes.
+
+| Duelo (victorias) | Nv 30 antes | Nv 30 después | Nv 50 antes | Nv 50 después |
+|---|---|---|---|---|
+| `mag_invocador` | 72,6% | 59,9% | 66,8% | 51,6% |
+| `mag_brasa` | 38,5% | 38,4% | 50,7% | 51,5% |
+| `mag_cronos` | 71,7% | 64,0% | 60,8% | 51,3% |
+| `mag_galvanica` | 56,2% | 56,3% | 57,5% | 58,4% |
+| `mag_hielo_forja` | 65,0% | 65,2% | 64,7% | 65,6% |
+| `mag_grupo` | 41,1% | 41,1% | 37,4% | 37,4% |
+| Promedio de las otras Magas | 54,5% | 53,0% | 54,2% | 52,8% |
+
+| Daño por turno propio contra 3 enemigos (proxy JcE, 20 semillas × 10 turnos) | Nv 30 antes | Nv 30 después | Nv 50 antes | Nv 50 después |
+|---|---|---|---|---|
+| `mag_invocador` | 88 | 116 | 111 | 120 |
+| otras Magas (rango) | 55–109 | 55–109 | 31–224 | 31–224 |
+
+- **Antes**, en duelo el Invocador era la Maga más fuerte: las
+  invocaciones del rival no se podían golpear y los elementales
+  encadenaban sus estados (Congelación, Mojado, Cargado) sobre el
+  duelista. En JcE iba bien en daño, pero sus invocaciones no heredaban
+  ningún bono del invocador y morían rápido.
+- **Cambios en JcE y duelo:** vida MAG × 2.2 (antes 1.5), defensa 50%
+  del invocador, golpes con 50% de los bonos de daño del invocador,
+  Vínculo y Conjuro Amplio +10% (antes 6%), Legión −20% (antes 30%),
+  Pacto Eterno 2,5% (antes 5%).
+- **Solo en duelo:** las invocaciones pueden llevarse el golpe de un
+  objetivo del rival (§ 2), su daño al duelista rival (golpes,
+  Sacrificio y explosiones) es × 0.4 (`kSummonDuelDamage`), su estado
+  entra con 10% (`kSummonDuelStatusChance`), el escudo del Gólem al
+  duelista es × 0.5 (`kSummonDuelShield`) y su daño recibido usa la
+  escala de daño del duelo.
+- **Resultado:** en Nv 50 queda en el promedio (−1,2 puntos); en Nv 30,
+  +6,9 puntos (un poco fuera de ±5), pero detrás de Cronomante y Escarcha
+  y forja. Ya no es la mejor Maga en ningún nivel.
+- El `duel_lab` sortea la base del arma entre los dos tomos de mayor
+  nivel: el Cronomante a veces lleva un tomo de invocador, por eso su
+  fila también cambia. Las plantillas sin tomo de invocador no cambian.
+- Pendiente: el tope de 15 pasivas en duelo (`maxPassives`) corta el
+  cluster; no se tocó.
+
+## 9. Pendiente
 
 - Arte propio (hoy procedural; cuando haya, al manifiesto de sprites).
