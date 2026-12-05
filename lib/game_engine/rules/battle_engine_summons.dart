@@ -288,7 +288,7 @@ extension _SummonTurn on _Turn {
     final ritual = _smod(p, SummonMod.sacrificeStatus) > 0;
     final parts = <String>[];
     for (final e in _aliveFoes(p).toList()) {
-      final h = _damageEnemy(e, p.magic * kSacrificePower * _duelSummonMult(e),
+      final h = _damageEnemy(e, p.magic * kSacrificePower * _duelSummonMult(e, p),
           p.critChance,
           element: d.element,
           physical: d.element == GameElement.fisico,
@@ -452,7 +452,7 @@ extension _SummonTurn on _Turn {
     final grow = SummonRules.killBonus(_ids(owner), s.summonKills);
     final inherit = _inheritedDamage(owner, e, d.element);
     final h = _damageEnemy(
-        e, s.attack * mult * (1 + grow) * inherit * _duelSummonMult(e),
+        e, s.attack * mult * (1 + grow) * inherit * _duelSummonMult(e, owner),
         s.critChance,
         primary: primary,
         element: d.element,
@@ -514,8 +514,10 @@ extension _SummonTurn on _Turn {
   }
 
   /// Duelos: el daño que sale de invocaciones (golpes, Sacrificio y
-  /// explosiones) al duelista rival ([kSummonDuelDamage]).
-  double _duelSummonMult(Combatant e) => _duelist(e) ? kSummonDuelDamage : 1;
+  /// explosiones) al duelista rival ([summonDuelDamage]).
+  double _duelSummonMult(Combatant e, Combatant owner) => _duelist(e)
+      ? summonDuelDamage(owner.build?.equippedWeapon.id)
+      : 1;
 
   /// [s] se va (vencida, sacrificada o desvanecida). Con [burst] y
   /// Ofrenda Volátil (o Portal) detona su elemento en todos.
@@ -534,7 +536,7 @@ extension _SummonTurn on _Turn {
         final prevA = _attacker, prevAct = _act;
         _attacker = s;
         _act = null;
-        final h = _damageEnemy(e, owner.magic * power * _duelSummonMult(e), 0,
+        final h = _damageEnemy(e, owner.magic * power * _duelSummonMult(e, owner), 0,
             primary: false,
             element: d.element,
             physical: d.element == GameElement.fisico,

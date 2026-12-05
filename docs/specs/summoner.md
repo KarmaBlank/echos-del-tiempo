@@ -176,7 +176,8 @@ persona: sirve para encontrar problemas grandes.
   Pacto Eterno 2,5% (antes 5%).
 - **Solo en duelo:** las invocaciones pueden llevarse el golpe de un
   objetivo del rival (§ 2), su daño al duelista rival (golpes,
-  Sacrificio y explosiones) es × 0.4 (`kSummonDuelDamage`), su estado
+  Sacrificio y explosiones) es × 0.4 (`kSummonDuelDamage`; desde v0.49.81
+  algunos tomos tienen la suya, § 9.6), su estado
   entra con 10% (`kSummonDuelStatusChance`), el escudo del Gólem al
   duelista es × 0.5 (`kSummonDuelShield`) y su daño recibido usa la
   escala de daño del duelo.
@@ -365,6 +366,66 @@ El proxy JcE no cambia (no usa el luchador de duelo).
 - En Nv 1 el luchador invoca aunque Ascua Fugaz rinda más con el
   Grimorio: el valor futuro supone que la invocación sobrevive. Es un
   límite del luchador de un paso, no una medida del Grimorio.
+
+### 9.6 Curva (v0.49.81)
+
+Pedido del dueño: subir al Invocador temprano y bajarlo tarde, cada
+arquetipo a ±5 del promedio de las otras Magas en Nv 1, 5, 10, 20, 30 y
+50, sin ser nunca la mejor.
+
+**Por qué por tomo.** En duelo todos pelean al nivel de duelo
+(`duelLevel`, 30: `DuelRules.build`), así que una fracción por nivel del
+invocador no separa temprano de tarde. Lo que cambia con el nivel es el
+tomo que lleva. Se probó (40 duelos por par) y no movió Nv 1–5: Grimorio
+con MAG 6 + 0,9, Llamado del Aprendiz 15%, Vínculo de Batalla 25% o
+5%, vida de las invocaciones × 2; en Nv 20, Vínculo (`invocador_s1`) en 0
+y `kResonanceDuelChance` 0,05 tampoco (el tope de 15 pasivas en duelo y
+el nivel fijo los tapan). Por eso el ajuste es solo de duelo y el JcE no
+cambia.
+
+**Cambio (solo en duelo):** `kSummonDuelDamageByWeapon` le da a algunos
+tomos su propia fracción del daño de invocaciones al duelista rival
+(golpes, Sacrificio y explosiones), en lugar de `kSummonDuelDamage`
+(0,4, que sigue para el resto). El `duel_lab` valora las invocaciones
+con la misma fracción.
+
+| Tomo | Fracción antes → después |
+|---|---|
+| `grimorio_aprendiz` (Nv 1–5) | 0,4 → 0,7 |
+| `tomo_invocador` (Nv 6–29 en las plantillas) | 0,4 → 0,45 |
+| `codice_enjambre` (Nv 30–43) | 0,4 → 0,15 |
+| `libro_cuatro` (Nv 44+) | 0,4 → 0,35 |
+| resto (Mareas Vivas, Pacto) | 0,4 |
+
+`summoner_balance_test.dart`, 100 duelos por par y nivel (Nv 30 con
+0,15: corrida aparte de 100 solo de los Invocadores). Entre paréntesis,
+la diferencia con el promedio de las otras Magas.
+
+| Duelo | Nv 1 | Nv 5 | Nv 10 | Nv 20 | Nv 30 | Nv 50 |
+|---|---|---|---|---|---|---|
+| `mag_invocador` / `_dano` antes | 64,7% (−20,5) | 65,3% (−11,7) | 59,6% (−8,2) | 63,3% (+3,1) | 66,8% (+12,9) | 61,1% (+8,2) |
+| `mag_invocador_soporte` antes | 64,7% (−20,5) | 67,9% (−9,1) | 61,5% (−6,3) | 61,5% (+1,3) | 65,3% (+11,5) | 58,2% (+5,4) |
+| `mag_invocador` / `_dano` después | 63,3% (−21,6) | 78,2% (+1,2) | 62,5% (−5,3) | 67,0% (+6,8) | 52,3% (−0,7) | 57,3% (+4,7) |
+| `mag_invocador_soporte` después | 63,3% (−21,6) | 73,2% (−3,8) | 59,4% (−8,4) | 63,2% (+3,0) | 50,1% (−2,9) | 54,0% (+1,4) |
+| Promedio otras Magas | 85,0% | 77,0% | 67,8% | 60,2% | 53,0% | 52,6% |
+| Mejor otra Maga | 99,3% | 87,6% | 77,8% | 69,8% | 64,9% | 66,7% |
+
+JcE (proxy de § 9.4): sin cambios (42 / 89 / 36 / 46 / 160 / 188 de
+daño por turno en Nv 1 / 5 / 10 / 20 / 30 / 50 para `mag_invocador`).
+Sigue arriba del rango de las otras Magas en Nv 1, 5 y 30, como en
+v0.49.80; no se tocó porque los cambios de JcE probados no movían el
+duelo.
+
+- **Dentro de ±5:** Nv 5, 30 y 50; Nv 20 el de apoyo. Nunca es la mejor
+  Maga.
+- **Nv 10 y 20 (−5,3 a −8,4 y +3,0 a +6,8):** los dos usan el Tomo del
+  Invocador y no hay nada del Invocador que esté solo en uno de los dos;
+  0,45 es el punto medio (0,4: −7 / +2; 0,55: 0 / +15).
+- **Nv 1 (−21,6), fuera de −8:** con el Grimorio a 1,3, Nv 1 llega a
+  76% (−9) pero Nv 5 a 93% (+16). Es el límite del luchador de un paso:
+  en Nv 1 invoca Fuego casi cada turno (1196 de 1292 acciones en una
+  traza de 10 duelos por par) porque supone que la invocación sobrevive;
+  sin invocar, con Ascua Fugaz, gana 81%. Se dejó a favor de Nv 5.
 
 ## 10. Pendiente
 
