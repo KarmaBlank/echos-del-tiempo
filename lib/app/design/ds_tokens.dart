@@ -258,7 +258,21 @@ abstract final class DsMetrics {
   static const focusGap = 2.0;
   static const minHeight = 40.0;
   static const minHeightCompact = 32.0;
-  static const tooltipWidth = 360.0;
+  /// Ancho de la caja de un tooltip a 720p (ui_reform.md, tooltips):
+  /// de [tooltipMinWidth] a [tooltipWidth] px lógicos, × el factor de
+  /// texto ([RetroType.width]).
+  static const tooltipMinWidth = 280.0;
+  static const tooltipWidth = 440.0;
+
+  /// Padding + borde de la caja: el texto mide la caja menos esto.
+  static const tooltipInset = 26.0;
+
+  /// Ancho del motivo escrito al lado de un botón deshabilitado
+  /// (`PanelButton.reason`).
+  static const reasonWidth = 220.0;
+
+  /// Líneas de contenido como máximo; el resto, en "Más detalle".
+  static const tooltipMaxLines = 7;
 
   /// Tope del ancho de todo tooltip: [tooltipWidth] × factor de texto,
   /// nunca más del 45 % del ancho de la ventana (regla global, v0.20.1).
@@ -266,6 +280,14 @@ abstract final class DsMetrics {
     final w = RetroType.width(context, tooltipWidth);
     final cap = MediaQuery.sizeOf(context).width * 0.45;
     return w < cap ? w : cap;
+  }
+
+  /// Piso del ancho de todo tooltip: [tooltipMinWidth] × factor de
+  /// texto, nunca más que [tooltipMaxWidth].
+  static double tooltipMinWidthOf(BuildContext context) {
+    final w = RetroType.width(context, tooltipMinWidth);
+    final max = tooltipMaxWidth(context);
+    return w < max ? w : max;
   }
 }
 

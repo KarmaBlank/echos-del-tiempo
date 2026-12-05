@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:echos_del_tiempo/app/design/ds_tokens.dart';
 import 'package:echos_del_tiempo/app/theme/retro_theme.dart';
 import 'package:echos_del_tiempo/core/settings/game_settings.dart';
 import 'package:echos_del_tiempo/features/build_planner/presentation/build_plan_providers.dart';
@@ -52,7 +55,11 @@ void main() {
           // Una columna (Shift no está apretado): el ancho escalado de
           // la ficha, no el que le haya quedado al SizedBox.
           final col =
-              RetroType.width(tester.element(card), HoverCompareCard.cardWidth);
+              math.max(
+              RetroType.width(tester.element(card), HoverCompareCard.cardWidth),
+              // Piso de todo tooltip (ui_reform.md): 280 px × texto.
+              DsMetrics.tooltipMinWidthOf(
+                  tester.element(find.byType(Scaffold).first)));
           expect(w, lessThanOrEqualTo(col + 1), reason: '${cells[i]} ($size)');
         } else {
           expect(w, lessThan(screenW * 0.6), reason: '${cells[i]} ($size)');

@@ -70,6 +70,15 @@ void main() {
     await tester.pump();
     final body = find.byKey(const ValueKey('tip-fold-body-Habilidades'));
     expect(body, findsNothing);
+    // Sin fijar, Alt no despliega nada (v0.49.84).
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.pump();
+    expect(body, findsNothing);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    // Fijada con clic, sí.
+    await mouse.down(tester.getCenter(cellOf('e1')));
+    await mouse.up();
+    await tester.pump();
     await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
     await tester.pump();
     expect(body, findsOneWidget);

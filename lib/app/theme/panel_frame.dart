@@ -358,7 +358,8 @@ class PanelButton extends StatelessWidget {
       children: [
         // Sin `Flexible`: el botón suele ir en filas de ancho libre.
         ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: RetroType.width(context, 220)),
+          constraints: BoxConstraints(
+              maxWidth: RetroType.width(context, DsMetrics.reasonWidth)),
           child: DsGoldText(reason!,
               textAlign: TextAlign.right,
               style: TextStyle(
@@ -505,15 +506,16 @@ class RetroTooltip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final n = foldAfter;
-    final parts = n == null ? null : splitAt(message, n);
-    final fold = parts != null && parts.$2.isNotEmpty;
+    // Nunca más de [DsMetrics.tooltipMaxLines] líneas a la vista.
+    final n = foldAfter ?? DsMetrics.tooltipMaxLines;
+    final parts = splitAt(message, n);
+    final fold = parts.$2.isNotEmpty;
     final more = detail != null && detail != message ? detail! : null;
     return RetroHoverCard(
       placement: RetroTipPlacement.below,
       gap: 4,
-      // Siempre toma el mouse: pasar a la caja la deja abierta (scroll,
-      // ▸ Más detalle); ui_style.md § "Tooltips anclados".
+      // Clic en el objetivo: la fija (scroll, ▸ Más detalle); sin fijar
+      // se cierra al salir (ui_style.md § "Tooltips anclados").
       interactive: true,
       keyboardFocus: keyboardFocus,
       builder: (ctx) {

@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// Tooltips anclados (ui_style.md § "Tooltips anclados"): cerca del borde
 /// de abajo la caja no salta arriba del cursor; si no entra, scrollea, y
-/// sigue abierta con el mouse encima. Desplegar "▸ Más detalle" no la
+/// fijada con clic sigue abierta con el mouse encima. Desplegar "▸ Más detalle" no la
 /// mueve.
 void main() {
   Future<TestGesture> setUp(WidgetTester t, Widget tip) async {
@@ -26,8 +26,14 @@ void main() {
     final g = await t.createGesture(kind: PointerDeviceKind.mouse);
     await g.addPointer(location: Offset.zero);
     addTearDown(g.removePointer);
-    await g.moveTo(t.getCenter(find.byKey(const ValueKey('target'))));
+    final at = t.getCenter(find.byKey(const ValueKey('target')));
+    await g.moveTo(at);
     await t.pumpAndSettle();
+    // Clic en el objetivo: la caja queda fijada (toma el mouse).
+    await g.down(at);
+    await g.up();
+    await t.pumpAndSettle();
+    expect(RetroHoverCard.pinned, isTrue);
     return g;
   }
 
@@ -36,7 +42,9 @@ void main() {
 
   testWidgets('RetroTooltip abajo: anclado debajo, scrollea, abierto encima',
       (t) async {
-    final g = await setUp(t, RetroTooltip(message: long, child: target));
+    // Sin plegar (más de las 7 líneas a la vista): tiene que scrollear.
+    final g = await setUp(
+        t, RetroTooltip(message: long, foldAfter: 1000, child: target));
     final tRect = t.getRect(find.byKey(const ValueKey('target')));
     final scroll = find.byKey(const ValueKey('retro-tip-scroll'));
     expect(scroll, findsOneWidget);

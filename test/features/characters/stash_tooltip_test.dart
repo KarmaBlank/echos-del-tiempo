@@ -2,6 +2,9 @@
 // el inventario (ui_style.md § "Tooltips cortos", characters.md § 3):
 // una columna `HoverCompareCard`, Shift muestra la equipada y nunca tapa
 // la otra grilla. Capturas con STASH_SHOTS=<carpeta>.
+import 'dart:math' as math;
+
+import 'package:echos_del_tiempo/app/design/ds_tokens.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -123,7 +126,11 @@ void main() {
         final card = find.byKey(const ValueKey('inv-cmp-tip'));
         expect(card, findsOneWidget, reason: e.key);
         final col =
-            RetroType.width(tester.element(card), HoverCompareCard.cardWidth);
+            math.max(
+              RetroType.width(tester.element(card), HoverCompareCard.cardWidth),
+              // Piso de todo tooltip (ui_reform.md): 280 px × texto.
+              DsMetrics.tooltipMinWidthOf(
+                  tester.element(find.byType(Scaffold).first)));
         final r = tester.getRect(_tipBox);
         expect(r.width, lessThanOrEqualTo(col + 1), reason: '${e.key} $size');
         // Nunca tapa la otra grilla.

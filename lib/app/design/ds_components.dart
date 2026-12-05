@@ -983,7 +983,9 @@ class DsTooltipCard extends StatelessWidget {
     final maxH = screen.height * 0.45;
     return Container(
       constraints: BoxConstraints(
-          maxWidth: DsMetrics.tooltipMaxWidth(context), maxHeight: maxH),
+          minWidth: DsMetrics.tooltipMinWidthOf(context),
+          maxWidth: DsMetrics.tooltipMaxWidth(context),
+          maxHeight: maxH),
       decoration: BoxDecoration(
         color: DsColors.background,
         border: Border.all(color: DsColors.borderControl, width: 2),

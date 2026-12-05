@@ -1,3 +1,4 @@
+import 'package:echos_del_tiempo/app/theme/retro_hover_card.dart';
 import 'package:echos_del_tiempo/features/world/presentation/session_controller.dart';
 import 'package:echos_del_tiempo/features/world/presentation/session_view.dart';
 import 'package:echos_del_tiempo/game_engine/data/town_layout.dart';
@@ -77,6 +78,8 @@ void main() {
 
     Future<void> pick(String key) async {
       await tester.tap(find.byKey(ValueKey(key)));
+      // The click pins the button's tooltip (v0.49.84): let it go.
+      RetroHoverCard.dismissAll();
       await h.frames(2);
     }
 

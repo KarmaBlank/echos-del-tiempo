@@ -193,13 +193,39 @@ Una sola implementación para todo tooltip con caja: `RetroHoverCard`
   hacia el mismo lado y, si no entra, scrollea; nunca salta.
 - Las columnas de `RetroTipText` se calculan con el alto de la pantalla
   entera, no con el lugar de su lado (así no se ensancha de golpe).
-- `RetroTooltip` y `DsTooltip` toman el mouse (`interactive`): pasar del
-  objetivo a la caja la deja abierta (`pinDelay`), y ahí se puede
-  scrollear y desplegar. Los atravesables de las grillas
-  (`pinOnClick`) siguen como abajo.
+- **v0.49.84 — cierre inmediato y fijar con clic (por defecto)**
+  (ui_reform.md, tooltips):
+  - Sin fijar, la caja no toma el mouse (`IgnorePointer`) y se cierra
+    en el mismo cuadro en que el puntero sale del objetivo: ya no hay
+    demora (`pinDelay` se quitó) ni `MouseRegion` propia de la caja que
+    la sostenga. El siguiente objetivo muestra la suya al instante.
+  - Un clic izquierdo sobre el objetivo la **fija** (`pinOnClick`, por
+    defecto en todo `RetroHoverCard`): ahí toma el mouse, se puede
+    scrollear y desplegar. Un segundo clic en el objetivo, Esc o un clic
+    afuera la sueltan. Un arrastre que sale del objetivo no fija (y la
+    esconde). El clic afuera y Esc los maneja el rastreador de entrada
+    global (`RetroHoverCard._installInputTracker`), no cada caja.
+  - `▸ Más detalle` (`RetroTipFold`) solo se despliega con la caja
+    fijada (`RetroTipPinned`); sin fijar, ni Alt lo abre. Fuera de una
+    caja (fichas de detalle) se despliega como siempre.
+  - Ancho de la caja: de `DsMetrics.tooltipMinWidth` (280) a
+    `DsMetrics.tooltipWidth` (440) px lógicos a 720p, × el factor de
+    texto (`RetroType.width`), con el tope del 45 % de la ventana. El
+    texto mide la caja menos `DsMetrics.tooltipInset`.
+  - A lo sumo `DsMetrics.tooltipMaxLines` (7) líneas a la vista:
+    `RetroTooltip` pliega el resto en `▸ Más detalle` aunque no se pida
+    `foldAfter`.
+  - Orden de la ficha de un arma (`itemTipParts`, `itemTipSummaryParts`):
+    nombre + nivel (título) → rareza · tipo (subtítulo) → 1–2 cifras
+    (ATQ / MAG) → requisitos (rol clave si falta alguno) → una línea de
+    datos (detalle). La historia del arma solo va en la ficha de
+    detalle, no en el tooltip.
+  - `beside`: las fichas de las grillas se pegan a la casilla del lado
+    con más lugar, sin taparla (antes iba atado a `pinOnClick`).
 - Quedan `Tooltip` de Flutter solo para frases de una línea (botones,
   íconos); no tienen lugar para crecer.
-- Tests: `test/design/tooltip_anchor_test.dart`.
+- Tests: `test/design/tooltip_anchor_test.dart`,
+  `test/app/retro_hover_card_test.dart`, `test/design/tooltip_cap_test.dart`.
 
 ### Tooltips cortos con detalle desplegable (v0.9.7)
 

@@ -1,3 +1,4 @@
+import 'package:echos_del_tiempo/app/theme/retro_hover_card.dart';
 import 'package:echos_del_tiempo/app/feature_flags.dart';
 import 'package:echos_del_tiempo/core/settings/game_settings.dart';
 import 'package:echos_del_tiempo/features/characters/data/account_repository.dart';
@@ -258,6 +259,8 @@ void main() {
     // The detail shows the chosen drop with the filter's label.
     expect(find.byType(LootLabel), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('results-drop-1')));
+    // The click pins the drop's tooltip (v0.49.84): let it go.
+    RetroHoverCard.dismissAll();
     await tester.pumpAndSettle();
     expect(find.textContaining('(oculto por tu filtro)'), findsOneWidget);
   });

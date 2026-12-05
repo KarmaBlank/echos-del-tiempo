@@ -57,7 +57,7 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('tooltip corto: resumen + ▸ que se despliega con la caja fija',
+  testWidgets('tooltip corto: el ▸ se despliega solo con la caja fijada',
       (tester) async {
     await tester.pumpWidget(_app(Align(
         alignment: Alignment.topLeft,
@@ -68,24 +68,127 @@ void main() {
     await mouse.moveTo(tester.getCenter(find.text('A')));
     await tester.pump();
     final fold = find.byKey(const ValueKey('tip-fold-Más detalle'));
+    final body = find.byKey(const ValueKey('tip-fold-body-Más detalle'));
     expect(fold, findsOneWidget);
-    expect(find.byKey(const ValueKey('tip-fold-body-Más detalle')),
-        findsNothing);
-    // Del objetivo a la caja: no se cierra (se fija) y el ▸ despliega.
+    expect(body, findsNothing);
+    // Sin fijar, Alt tampoco lo despliega.
+    RetroHoverCard.altHeld.value = true;
+    await tester.pump();
+    expect(body, findsNothing);
+    RetroHoverCard.altHeld.value = false;
+    // Clic en el objetivo: fija; ahora el ▸ se abre.
+    await mouse.down(tester.getCenter(find.text('A')));
+    await mouse.up();
+    await tester.pump();
+    expect(RetroHoverCard.pinned, isTrue);
     await mouse.moveTo(tester.getCenter(fold));
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.pump(RetroHoverCard.pinDelay);
-    expect(fold, findsOneWidget, reason: 'fija con el mouse encima');
+    await tester.pump();
+    expect(fold, findsOneWidget, reason: 'fijada no se cierra al salir');
     await mouse.down(tester.getCenter(fold));
     await mouse.up();
     await tester.pump();
-    expect(find.byKey(const ValueKey('tip-fold-body-Más detalle')),
-        findsOneWidget);
-    // Afuera de las dos: se cierra.
+    expect(body, findsOneWidget);
+    // Un clic afuera la suelta y la cierra.
     await mouse.moveTo(const Offset(700, 500));
-    await tester.pump(RetroHoverCard.pinDelay + const Duration(milliseconds: 50));
+    await mouse.down(const Offset(700, 500));
+    await mouse.up();
+    await tester.pump();
     expect(fold, findsNothing);
+    expect(RetroHoverCard.pinned, isFalse);
     await mouse.removePointer();
     await tester.pump();
+  });
+
+  testWidgets('sale del objetivo: se cierra en el acto y la siguiente abre ya',
+      (tester) async {
+    await tester.pumpWidget(_app(Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [_tip('A', 'tip A'), _tip('B', 'tip B')])));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.text('A')));
+    await tester.pump();
+    expect(find.text('tip A'), findsOneWidget);
+    // Afuera: cerrada en el mismo cuadro, sin demora.
+    await mouse.moveTo(const Offset(5, 5));
+    await tester.pump();
+    expect(find.text('tip A'), findsNothing);
+    expect(RetroHoverCard.anyShowing, isFalse);
+    // De A directo a B: B al instante.
+    await mouse.moveTo(tester.getCenter(find.text('A')));
+    await tester.pump();
+    await mouse.moveTo(tester.getCenter(find.text('B')));
+    await tester.pump();
+    expect(find.text('tip A'), findsNothing);
+    expect(find.text('tip B'), findsOneWidget);
+    await mouse.removePointer();
+    await tester.pump();
+  });
+
+  testWidgets('clic fija, segundo clic suelta; arrastrar no fija',
+      (tester) async {
+    await tester.pumpWidget(_app(Center(child: _tip('A', 'tip A'))));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    final a = tester.getCenter(find.text('A'));
+    await mouse.moveTo(a);
+    await tester.pump();
+    await mouse.down(a);
+    await mouse.up();
+    await tester.pump();
+    expect(RetroHoverCard.pinned, isTrue);
+    // Fijada: salir del objetivo no la cierra.
+    await mouse.moveTo(const Offset(5, 5));
+    await tester.pump();
+    expect(find.text('tip A'), findsOneWidget);
+    await mouse.moveTo(a);
+    await mouse.down(a);
+    await mouse.up();
+    await tester.pump();
+    expect(RetroHoverCard.pinned, isFalse);
+    expect(find.text('tip A'), findsNothing);
+    // Un arrastre desde el objetivo la esconde y no la fija.
+    await mouse.moveTo(const Offset(5, 5));
+    await tester.pump();
+    await mouse.moveTo(a);
+    await tester.pump();
+    expect(find.text('tip A'), findsOneWidget);
+    await mouse.down(a);
+    await mouse.moveTo(a + const Offset(40, 0));
+    await mouse.up();
+    await tester.pump();
+    expect(RetroHoverCard.pinned, isFalse);
+    expect(find.text('tip A'), findsNothing);
+    await mouse.removePointer();
+    await tester.pump();
+  });
+
+  testWidgets('ancho de la caja: de 280 a 440 px a 720p', (tester) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app(Row(children: [
+      _tip('A', 'x'),
+      _tip('B', List.filled(60, 'palabra').join(' ')),
+    ])));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    for (final t in ['A', 'B']) {
+      await mouse.moveTo(tester.getCenter(find.text(t)));
+      await tester.pump();
+      final box = tester.getSize(find
+          .ancestor(of: find.byType(RetroTipText), matching: find.byType(Container))
+          .first);
+      expect(box.width, inInclusiveRange(280, 440), reason: t);
+    }
+    await mouse.removePointer();
+    await tester.pump();
+  });
+
+  test('a lo sumo 7 líneas a la vista: el resto se pliega', () {
+    final msg = List.generate(10, (i) => 'línea $i').join('<br>');
+    final (head, rest) = RetroTooltip.splitAt(msg, 7);
+    expect(head.split('<br>'), hasLength(7));
+    expect(rest.split('<br>'), hasLength(3));
   });
 }

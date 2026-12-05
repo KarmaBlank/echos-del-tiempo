@@ -1,3 +1,4 @@
+import 'package:echos_del_tiempo/app/theme/retro_hover_card.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -228,6 +229,8 @@ void main() {
     expect(find.byKey(const ValueKey('animal-buy-gallina')), findsNothing);
     final n = c.town.build('e0')!.animals.length;
     await tester.tap(find.byKey(const ValueKey('animal-buy-oveja')));
+    // The click pins its tooltip (v0.49.84): let it go.
+    RetroHoverCard.dismissAll();
     await tester.pump();
     expect(find.text('ACA HAY 2'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('animal-buy-go-oveja')));

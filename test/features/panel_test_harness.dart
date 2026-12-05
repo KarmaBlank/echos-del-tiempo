@@ -1,3 +1,4 @@
+import 'package:echos_del_tiempo/app/theme/retro_hover_card.dart';
 import 'package:echos_del_tiempo/app/theme/retro_theme.dart';
 import 'package:echos_del_tiempo/core/settings/game_settings.dart';
 import 'package:echos_del_tiempo/features/inventory/presentation/inventory_action_menu.dart';
@@ -110,6 +111,9 @@ Future<void> tapVisible(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
   await tester.pump();
   await tester.tap(finder);
+  // A click pins the target's tooltip (v0.49.84); the panel tests look
+  // at the panel, not at it.
+  RetroHoverCard.dismissAll();
   await tester.pump();
 }
 

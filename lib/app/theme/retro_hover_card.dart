@@ -1,10 +1,9 @@
-import 'dart:async';
-
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../design/ds_tokens.dart';
 import 'proto_colors.dart';
 import 'proto_markup.dart';
 import 'retro_theme.dart';
@@ -40,7 +39,8 @@ class RetroHoverCard extends StatefulWidget {
     this.placement = RetroTipPlacement.side,
     this.interactive = false,
     this.keyboardFocus = false,
-    this.pinOnClick = false,
+    this.pinOnClick = true,
+    this.beside = false,
     this.hint,
     this.frameless = false,
   });
@@ -49,12 +49,17 @@ class RetroHoverCard extends StatefulWidget {
   /// `DsTooltipCard`), que scrollea en el alto que le toca.
   final bool frameless;
 
-  /// Tooltip atravesable (v0.9.13, ui_style.md § "Tooltips cortos"): no
-  /// toma el mouse (pasar a otra casilla, aunque la caja la tape, cambia
-  /// al instante) y se pega a la casilla del lado con más lugar sin
-  /// taparla. Un clic izquierdo sobre el objetivo la fija (ahí sí toma
-  /// el mouse: scroll y ▸); Esc o un clic afuera la sueltan.
+  /// Fijar con clic (por defecto; ui_style.md § "Tooltips anclados"):
+  /// sin fijar, la caja no toma el mouse y se cierra apenas el puntero
+  /// sale del objetivo (pasar a otra casilla la cambia al instante). Un
+  /// clic izquierdo sobre el objetivo la fija (ahí sí toma el mouse:
+  /// scroll y ▸ Más detalle); un segundo clic, Esc o un clic afuera la
+  /// sueltan. Con `false` un clic solo la esconde.
   final bool pinOnClick;
+
+  /// Pegada a la casilla del lado con más lugar, sin taparla nunca
+  /// (fichas de ítems de las grillas).
+  final bool beside;
 
   /// Línea de ayuda chiquita al pie (p. ej. `Alt: detalle · ...`).
   final String? hint;
@@ -79,14 +84,10 @@ class RetroHoverCard extends StatefulWidget {
   /// que con el mouse (v0.9.9, panels.md § "Teclado").
   final bool keyboardFocus;
 
-  /// Con secciones plegables ([RetroTipFold]): la caja toma el mouse y
-  /// se **fija** mientras el mouse está encima: se puede pasar de la
-  /// casilla a la caja sin que se cierre ([pinDelay]) y hacer clic en
-  /// los ▸. Sin esto la caja no toma el mouse.
+  /// La caja tiene contenido para usar con el mouse (scroll, ▸): solo
+  /// lo toma cuando está fijada con clic. Sin fijar se cierra al salir
+  /// del objetivo, sin demora (v0.49.84).
   final bool interactive;
-
-  /// Margen para cruzar de la casilla a una caja [interactive].
-  static const pinDelay = Duration(milliseconds: 220);
 
   /// La caja visible (una sola a la vez en toda la app; ui_style.md §
   /// "Tooltips").
@@ -133,12 +134,16 @@ class RetroHoverCard extends StatefulWidget {
           (e is PointerHoverEvent && e.delta != Offset.zero)) {
         _keyboardNav = false;
       }
+      // Un clic fuera de la caja abierta (y de su objetivo) la cierra
+      // (fijada o no; ui_style.md § "Tooltips anclados").
+      if (e is PointerDownEvent) _active?._onOutside(e);
     });
   }
 
   static bool _onKey(KeyEvent e) {
+    if (_active != null) syncModifiers();
     if (e is KeyDownEvent && !_isModifier(e.logicalKey)) _keyboardNav = true;
-    return false;
+    return _active?._onEscape(e) ?? false;
   }
 
   static bool _isModifier(LogicalKeyboardKey k) => _modifiers.contains(k);
@@ -170,9 +175,10 @@ class RetroHoverCard extends StatefulWidget {
       height: RetroType.line,
       color: ProtoColors.ink);
 
-  /// Ancho máximo del texto de un tip en Normal (~45 letras de VT323);
-  /// crece con el tamaño del texto ([RetroType.width]).
-  static const textWidth = 360.0;
+  /// Ancho máximo del texto de un tip en Normal: la caja de
+  /// [DsMetrics.tooltipWidth] menos su padding y borde; crece con el
+  /// tamaño del texto ([RetroType.width]).
+  static const textWidth = DsMetrics.tooltipWidth - DsMetrics.tooltipInset;
 
   /// Padding interno de la caja (8 × 10 del `#tip`; más en AMPLIO).
   static EdgeInsets get padding => EdgeInsets.symmetric(
@@ -192,9 +198,11 @@ class RetroHoverCard extends StatefulWidget {
 
 class _RetroHoverCardState extends State<RetroHoverCard> {
   final _portal = OverlayPortalController();
-  Timer? _closer;
   bool _overTarget = false;
-  bool _overBox = false;
+
+  /// Dónde bajó el botón izquierdo sobre el objetivo: al soltar cerca es
+  /// un clic (fija / suelta); si se arrastra, la caja se cierra.
+  Offset? _downAt;
 
   /// Fijada con clic ([RetroHoverCard.pinOnClick]).
   bool _pinned = false;
@@ -234,8 +242,9 @@ class _RetroHoverCardState extends State<RetroHoverCard> {
   }
 
   void _show() {
-    _closer?.cancel();
     if (!mounted || !_routeCurrent || RetroHoverCard.suppressed) return;
+    // Sin Overlay (un widget suelto en un test) no hay dónde dibujarla.
+    if (Overlay.maybeOf(context) == null) return;
     final other = RetroHoverCard._active;
     // Una caja fijada no se reemplaza al pasar por otra casilla.
     if (other != null && other != this && other._pinned) return;
@@ -243,51 +252,34 @@ class _RetroHoverCardState extends State<RetroHoverCard> {
     RetroHoverCard.syncModifiers();
     RetroHoverCard._active = this;
     if (!_portal.isShowing) _portal.show();
-    _listen(true);
+    // El rastreador de entrada (Esc, clic afuera) va antes que los demás.
+    RetroHoverCard._installInputTracker();
   }
 
   final _boxKey = GlobalKey();
   final _scroll = ScrollController();
-  bool _listening = false;
 
-  /// Mientras está abierta: Esc y un clic fuera de la caja la cierran
-  /// (ui_style.md § "Tooltips cortos"; nunca queda pegada).
-  void _listen(bool on) {
-    if (on == _listening) return;
-    _listening = on;
-    final router = GestureBinding.instance.pointerRouter;
-    if (on) {
-      router.addGlobalRoute(_onPointer);
-      HardwareKeyboard.instance.addHandler(_onKey);
-    } else {
-      router.removeGlobalRoute(_onPointer);
-      HardwareKeyboard.instance.removeHandler(_onKey);
-    }
-  }
-
-  void _onPointer(PointerEvent e) {
-    if (e is! PointerDownEvent || !_portal.isShowing) return;
+  /// Clic (cualquier botón) fuera de la caja: la cierra. Lo llama el
+  /// rastreador de entrada de [RetroHoverCard].
+  void _onOutside(PointerDownEvent e) {
+    if (!mounted || !_portal.isShowing) return;
     final box = _boxKey.currentContext?.findRenderObject();
     if (box is RenderBox && box.hasSize) {
       final r = box.localToGlobal(Offset.zero) & box.size;
       if (r.contains(e.position)) return;
     }
-    // Clic sobre el objetivo de una caja que se fija: lo maneja el
-    // objetivo (fija o suelta).
-    if (widget.pinOnClick) {
-      final t = context.findRenderObject();
-      if (t is RenderBox && t.hasSize) {
-        final r = t.localToGlobal(Offset.zero) & t.size;
-        if (r.contains(e.position)) return;
-      }
+    // Clic sobre el objetivo: lo maneja el objetivo (fija o suelta).
+    final t = context.findRenderObject();
+    if (t is RenderBox && t.hasSize) {
+      final r = t.localToGlobal(Offset.zero) & t.size;
+      if (r.contains(e.position)) return;
     }
     _hide();
   }
 
-  bool _onKey(KeyEvent e) {
-    RetroHoverCard.syncModifiers();
+  bool _onEscape(KeyEvent e) {
     // Abierta por el cursor de teclado: Esc sigue siendo del panel.
-    if (_byKeyboard || !_portal.isShowing) return false;
+    if (!mounted || _byKeyboard || !_portal.isShowing) return false;
     if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.escape) {
       _hide();
       return true;
@@ -296,25 +288,31 @@ class _RetroHoverCardState extends State<RetroHoverCard> {
   }
 
   void _hide() {
-    _listen(false);
     _byKeyboard = false;
-    _closer?.cancel();
     _overTarget = false;
-    _overBox = false;
-    _pinned = false;
+    _downAt = null;
+    if (_pinned && mounted) {
+      setState(() => _pinned = false);
+    } else {
+      _pinned = false;
+    }
     if (RetroHoverCard._active == this) RetroHoverCard._active = null;
     if (_portal.isShowing) _portal.hide();
   }
 
-  /// Salida del objetivo o de la caja: en una caja [interactive] espera
-  /// un poco por si el mouse va hacia la caja.
+  /// Salida del objetivo: sin fijar, se cierra en el acto.
   void _leave() {
     if (_pinned) return;
-    if (widget.pinOnClick || !widget.interactive) return _hide();
-    _closer?.cancel();
-    _closer = Timer(RetroHoverCard.pinDelay, () {
-      if (!_overTarget && !_overBox) _hide();
-    });
+    _hide();
+  }
+
+  /// Clic izquierdo sobre el objetivo: fija, o suelta si ya estaba fijada.
+  void _togglePin() {
+    if (!widget.pinOnClick) return _hide();
+    if (_pinned) return _hide();
+    _byKeyboard = false;
+    _show();
+    if (RetroHoverCard._active == this) setState(() => _pinned = true);
   }
 
   @override
@@ -333,10 +331,8 @@ class _RetroHoverCardState extends State<RetroHoverCard> {
     // Sale del árbol (cambió la pantalla): deja de ser la caja activa.
     // El portal se va con el elemento; si vuelve (se movió), se cierra
     // después del cuadro (no se puede ocultar en medio del build).
-    _closer?.cancel();
-    _listen(false);
     _overTarget = false;
-    _overBox = false;
+    _downAt = null;
     _pinned = false;
     if (RetroHoverCard._active == this) RetroHoverCard._active = null;
     if (_portal.isShowing) {
@@ -350,8 +346,6 @@ class _RetroHoverCardState extends State<RetroHoverCard> {
   @override
   void dispose() {
     _scroll.dispose();
-    _listen(false);
-    _closer?.cancel();
     if (RetroHoverCard._active == this) RetroHoverCard._active = null;
     super.dispose();
   }
@@ -388,34 +382,17 @@ class _RetroHoverCardState extends State<RetroHoverCard> {
       overlayChildBuilder: (ctx) {
         final rect = _targetRect(ctx);
         if (rect == null) return const SizedBox.shrink();
-        final box = widget.interactive && !widget.pinOnClick
-            ? MouseRegion(
-                key: const ValueKey('retro-tip-pinned'),
-                onEnter: (_) {
-                  _overBox = true;
-                  _closer?.cancel();
-                },
-                onExit: (_) {
-                  _overBox = false;
-                  _leave();
-                },
-                child: _box(ctx),
-              )
-            : _box(ctx);
-        final takesMouse =
-            widget.pinOnClick ? _pinned : widget.interactive && !_byKeyboard;
-        final child = takesMouse
-            ? box
-            // Abierta por el cursor de teclado: no toma el mouse (no
-            // tapa botones que estén debajo).
-            : IgnorePointer(child: box);
+        // Solo fijada toma el mouse (scroll, ▸); si no, es atravesable:
+        // nunca tapa la casilla de al lado ni los botones de abajo.
+        final box = RetroTipPinned(pinned: _pinned, child: _box(ctx));
+        final child = _pinned ? box : IgnorePointer(child: box);
         final area = _areaRect();
         if (area == null) {
           return Positioned.fill(
             child: CustomSingleChildLayout(
               delegate: _HoverLayout(rect, widget.gap, widget.margin,
                   widget.placement, MediaQuery.devicePixelRatioOf(ctx),
-                  beside: widget.pinOnClick),
+                  beside: widget.beside),
               child: child,
             ),
           );
@@ -433,7 +410,7 @@ class _RetroHoverCardState extends State<RetroHoverCard> {
                   widget.margin,
                   widget.placement,
                   MediaQuery.devicePixelRatioOf(ctx),
-                  beside: widget.pinOnClick),
+                  beside: widget.beside),
               child: child,
             ),
           ),
@@ -457,20 +434,32 @@ class _RetroHoverCardState extends State<RetroHoverCard> {
             _overTarget = false;
             _leave();
           },
-          // Como el Tooltip: un clic o un arrastre lo esconde.
+          // Clic izquierdo: fija o suelta; otro botón o un arrastre la
+          // esconden.
           child: Listener(
+            // Toda el área del objetivo, como su MouseRegion.
+            behavior: HitTestBehavior.translucent,
             onPointerDown: (e) {
-              if (!widget.pinOnClick || e.buttons != kPrimaryButton) {
+              if (e.buttons != kPrimaryButton) {
+                _downAt = null;
                 return _hide();
               }
-              // Clic izquierdo: fija (o suelta si ya estaba fijada).
-              if (_pinned) return _hide();
-              _byKeyboard = false;
-              _show();
-              if (RetroHoverCard._active == this) {
-                setState(() => _pinned = true);
-              }
+              _downAt = e.position;
             },
+            onPointerMove: (e) {
+              final d = _downAt;
+              if (d == null || (e.position - d).distance <= kTouchSlop) {
+                return;
+              }
+              _downAt = null;
+              if (!_pinned) _hide();
+            },
+            onPointerUp: (e) {
+              if (_downAt == null) return;
+              _downAt = null;
+              _togglePin();
+            },
+            onPointerCancel: (_) => _downAt = null,
             child: widget.child,
           ),
         ),
@@ -494,6 +483,9 @@ class _RetroHoverCardState extends State<RetroHoverCard> {
               child: Builder(builder: widget.builder)))
       : Container(
         key: _boxKey,
+        // 280–440 px × texto (ui_reform.md): nunca angosta.
+        constraints: BoxConstraints(
+            minWidth: DsMetrics.tooltipMinWidthOf(ctx)),
         padding: RetroHoverCard.padding,
         decoration: BoxDecoration(
           color: ProtoColors.bg.withValues(alpha: 0xF5 / 0xFF),
@@ -553,6 +545,21 @@ class _RetroHoverCardState extends State<RetroHoverCard> {
           ),
         ),
       );
+}
+
+/// ¿La caja de tip de arriba está fijada con clic? Las secciones
+/// plegables ([RetroTipFold]) solo se abren fijadas.
+class RetroTipPinned extends InheritedWidget {
+  const RetroTipPinned({super.key, required this.pinned, required super.child});
+
+  final bool pinned;
+
+  /// `null` fuera de una caja de tip.
+  static bool? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<RetroTipPinned>()?.pinned;
+
+  @override
+  bool updateShouldNotify(RetroTipPinned old) => old.pinned != pinned;
 }
 
 /// Alto disponible dentro de la caja de un tip (la pantalla menos los
@@ -835,10 +842,17 @@ class _RetroTipFoldState extends State<RetroTipFold> {
     );
   }
 
+  /// Solo se despliega con la caja fijada (clic en el objetivo): sin
+  /// fijar, la caja no toma el mouse y queda corta (v0.49.84). Fuera de
+  /// una caja (fichas de detalle) se despliega siempre.
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
-      valueListenable: RetroHoverCard.altHeld,
-      builder: (context, alt, _) => _build(context, _open || alt));
+  Widget build(BuildContext context) {
+    final pinned = RetroTipPinned.of(context) ?? true;
+    return ValueListenableBuilder<bool>(
+        valueListenable: RetroHoverCard.altHeld,
+        builder: (context, alt, _) =>
+            _build(context, pinned && (_open || alt)));
+  }
 
   Widget _build(BuildContext context, bool open) {
     final head = FocusableActionDetector(

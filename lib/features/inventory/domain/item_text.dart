@@ -86,6 +86,20 @@ String requirementsLineMarkup(WeaponDef w, int level, PlayerAttributes a) {
 String itemTitleMarkup(ProgressionRules rules, ItemInstance it) =>
     '<title>${_esc(localItemName(rules.items, it))}</title>';
 
+/// Header of an item tooltip: name (title role) and item level.
+String itemTitleLevelMarkup(ProgressionRules rules, ItemInstance it) =>
+    '${itemTitleMarkup(rules, it)} <sub>Nv ${it.itemLevel}</sub>';
+
+/// The base stat that decides a weapon: `ATQ base 14` (or MAG).
+String weaponBaseStatMarkup(WeaponDef w) =>
+    (w.mag != null && w.mag!.base > w.atk.base)
+        ? 'MAG base <b>${w.mag!.base.round()}</b>'
+        : 'ATQ base <b>${w.atk.base.round()}</b>';
+
+/// Most content lines of a tooltip (ui_reform.md, tooltips); the same
+/// value as `DsMetrics.tooltipMaxLines`.
+const kTooltipMaxLines = 7;
+
 /// Nombre de un objeto en el color de su rareza (negrita).
 String itemNameMarkup(ProgressionRules rules, ItemInstance it) =>
     '<b style="color:${rarityHex(it.rarity)}">'
@@ -366,17 +380,22 @@ String itemTooltipMarkup(
   final w = items.baseOf(it);
   final base = w?.text ?? it.baseId;
   final generated = it.rarity.index >= Rarity.raro.index;
+  // Prioridad aprobada (ui_reform.md, tooltips): nombre y nivel → tipo
+  // y rareza → 1–2 cifras clave → requisitos (clave) → una línea de
+  // datos (detalle). La historia va solo en la ficha de detalle.
   final head = <String>[
-    itemTitleMarkup(rules, it),
+    itemTitleLevelMarkup(rules, it),
     '${_c(rarityHex(it.rarity), it.rarity.text)}'
-        '<sub> · ${w?.type ?? '?'} · nivel de objeto ${it.itemLevel}</sub>'
+        '<sub> · ${w?.type ?? '?'}</sub>'
         '${generated ? ' ${_c(_dim, _esc(base))}' : ''}'
         '${equipped ? ' <title>EQUIPADA</title>' : ''}',
-    if (w != null && !rules.ignoreRequirements)
-      requirementsLineMarkup(w, level, attributes),
     if (stats != null)
       'ATQ <b>${stats.attack}</b> · MAG <b>${stats.magic}</b>'
-          '${_c(_dim, ' (con tus atributos)')}',
+          '${_c(_dim, ' (con tus atributos)')}'
+    else if (w != null)
+      weaponBaseStatMarkup(w),
+    if (w != null && !rules.ignoreRequirements)
+      requirementsLineMarkup(w, level, attributes),
   ];
   // Mods (implícito, afijos y ULT especial).
   final implicit = w == null ? const <ItemMod>[] : items.implicitMods(w);
@@ -392,7 +411,6 @@ String itemTooltipMarkup(
     if (w != null) ...weightLinesMarkup(rules, w, stats: stats),
     if (it.forgeLevel > 0 || ItemRules.forgeCapOf(it) > 0) forgeText(it),
   ];
-  final flavor = items.uniqueOf(it)?.flavorText;
   final hasMods = it.rarity.maxMods > 0 || it.affixes.isNotEmpty;
   final element = weaponElementMarkup(it);
   final el = weaponElementOf(it);
@@ -413,8 +431,6 @@ String itemTooltipMarkup(
       if (passive != null) ('Pasiva', _mod(_esc(modShort(passive)))),
       ('Habilidades', _skillFolds(rules, it, stats).join('<br>')),
       ('Peso y forja', weight.join('<br>')),
-      if (flavor != null && flavor.isNotEmpty)
-        ('Historia', _c(_dim, _esc(flavor))),
     ],
   );
 }
@@ -448,16 +464,14 @@ String weaponRoleLine(WeaponDef w, ItemInstance it) {
   final w = items.baseOf(it);
   String short(String t) => _esc(plainShort(t, sentence: false));
   final l = <String>[
-    itemTitleMarkup(rules, it),
+    itemTitleLevelMarkup(rules, it),
     '${_c(rarityHex(it.rarity), it.rarity.text)}'
+        '${w == null ? '' : '<sub> · ${_esc(weaponRoleLine(w, it))}</sub>'}'
         '${equipped ? ' <title>EQUIPADA</title>' : ''}',
-    if (w != null) '<sub>${_esc(weaponRoleLine(w, it))}</sub>',
     if (stats != null)
       'ATQ <b>${stats.attack}</b> · MAG <b>${stats.magic}</b>'
     else if (w != null)
-      (w.mag != null && w.mag!.base > w.atk.base)
-          ? 'MAG base <b>${w.mag!.base.round()}</b>'
-          : 'ATQ base <b>${w.atk.base.round()}</b>',
+      weaponBaseStatMarkup(w),
     if (w != null && !rules.ignoreRequirements &&
         missingRequirements(w, attributes).isNotEmpty)
       requirementsLineMarkup(w, level, attributes),
@@ -474,6 +488,9 @@ String weaponRoleLine(WeaponDef w, ItemInstance it) {
   if (passive != null) {
     l.add('${_keyText('Pasiva:')} ${_mod(_esc(plainShort(passive)))}');
   }
+  // Tope de líneas de un tooltip (DsMetrics.tooltipMaxLines): lo que no
+  // entra queda en MÁS DETALLE (la ficha entera).
+  if (l.length > kTooltipMaxLines) l.removeRange(kTooltipMaxLines, l.length);
   final full = TextDetail.run(
       TextDetail.full,
       () => itemTooltipMarkup(rules, it,
