@@ -126,6 +126,23 @@ const kSummonInheritDefense = 0.5;
 /// fuerte en duelo).
 const kSummonDuelDamage = 0.4;
 
+/// Duelos: fracción propia de algunos tomos, en lugar de
+/// [kSummonDuelDamage] (summoner.md § 9.6). En duelo todos pelean al
+/// mismo nivel, así que la curva del Invocador se ajusta por el tomo que
+/// lleva: más con el Grimorio de Aprendiz y el Tomo del Invocador
+/// (temprano), menos con los tomos de nivel 30 en adelante.
+const Map<String, double> kSummonDuelDamageByWeapon = {
+  'grimorio_aprendiz': 0.7,
+  'tomo_invocador': 0.45,
+  'codice_enjambre': 0.15,
+  'libro_cuatro': 0.35,
+};
+
+/// Fracción del daño de invocaciones al duelista rival para quien lleva
+/// el arma [weaponId].
+double summonDuelDamage(String? weaponId) =>
+    kSummonDuelDamageByWeapon[weaponId] ?? kSummonDuelDamage;
+
 /// Duelos: probabilidad de que el golpe de una invocación deje su estado
 /// en el duelista rival.
 const kSummonDuelStatusChance = 0.1;

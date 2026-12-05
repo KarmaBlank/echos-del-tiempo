@@ -110,7 +110,8 @@ double _summonValue(BattleState s, Combatant owner, Combatant foe) {
   var v = 0.0;
   for (final x in s.summonsWith(owner)) {
     if (!x.alive) continue;
-    v += x.attack * kSummonDuelDamage * math.min(x.summonTurns, kSummonTurns);
+    v += x.attack *
+        summonDuelDamage(owner.build?.equippedWeapon.id) * math.min(x.summonTurns, kSummonTurns);
   }
   return v / foe.maxHp;
 }
