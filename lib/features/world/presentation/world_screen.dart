@@ -150,6 +150,11 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
   final _battleKey = GlobalKey<BattleViewState>();
   MapGame? _game;
 
+  /// The map layer, made once: the same widget instance, so the screen's
+  /// rebuilds never touch it, and in its own layer, so the map's frames
+  /// don't repaint the HUD (and the other way round).
+  Widget? _mapLayer;
+
   /// Ya se pidió volver al título por una desconexión.
   bool _leaving = false;
 
@@ -405,7 +410,10 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
   Widget build(BuildContext context) {
     // A language change rebuilds the HUD and panels (world_strings.dart).
     ref.watch(stringsProvider);
-    final view = ref.watch(sessionControllerProvider);
+    // Only what the frame around the field needs: the view of each tick
+    // is read below, in the `Consumer` of the field.
+    final (hasView, lost) = ref.watch(sessionControllerProvider
+        .select((v) => (v != null, v?.disconnected)));
     final sprites = ref.watch(gameSpritesProvider);
     final controller = ref.read(sessionControllerProvider.notifier);
     _events ??= controller.events.listen(_onSessionEvent);
@@ -418,18 +426,9 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
     // Música: el bucle y los jingles según el estado (session_music.dart).
     ref.watch(sessionMusicProvider);
 
-    // Recupera el foco si un cambio de pantalla lo dejó sin dueño.
-    // No con un diálogo encima (p. ej. el panel de sonido).
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted &&
-          !_focus.hasFocus &&
-          (ModalRoute.of(context)?.isCurrent ?? true)) {
-        _focus.requestFocus();
-      }
-    });
+    _reclaimFocus();
 
     // Se perdió la sala (el host se fue): vuelve al título con el motivo.
-    final lost = view?.disconnected;
     if (lost != null && !_leaving) {
       _leaving = true;
       WidgetsBinding.instance.addPostFrameCallback((_) => _leaveLost(lost));
@@ -456,7 +455,7 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
           ],
         ),
       );
-    } else if (view == null || !sprites.hasValue) {
+    } else if (!hasView || !sprites.hasValue) {
       body = Center(
         child: Text(
           sprites.hasError
@@ -488,15 +487,24 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
         // Texto del mapa (accessibility.md § 9.5 y 9.6).
         ..noticeFactor = gfx.noticeDuration.factor
         ..labelBackdrop = gfx.mapLabelBackdrop;
-      body = Stack(
-        children: [
-          // El GameWidget se queda con todas las teclas si tiene el foco:
-          // el teclado lo maneja esta pantalla (ver `_onKey`).
-          Positioned.fill(
-            child: ExcludeFocus(
-              child: GameWidget(game: game, autofocus: false),
-            ),
+      // El GameWidget se queda con todas las teclas si tiene el foco:
+      // el teclado lo maneja esta pantalla (ver `_onKey`).
+      final mapLayer = _mapLayer ??= Positioned.fill(
+        child: RepaintBoundary(
+          child: ExcludeFocus(
+            child: GameWidget(game: game, autofocus: false),
           ),
+        ),
+      );
+      // Everything that follows the session view, rebuilt on each tick
+      // without rebuilding the screen around it.
+      body = Consumer(builder: (context, ref, _) {
+      final view = ref.watch(sessionControllerProvider);
+      if (view == null) return const SizedBox.shrink();
+      _reclaimFocus();
+      return Stack(
+        children: [
+          mapLayer,
           // Edición del pueblo (town_editor.md § 1): arrastrar mueve la
           // cámara, la rueda hace zoom y un clic sin arrastre elige.
           if (controller.editingTown)
@@ -925,6 +933,7 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
           ],
         ],
       );
+      });
     }
     return Focus(
       focusNode: _focus,
@@ -932,6 +941,18 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
       onKeyEvent: _onKey,
       child: Scaffold(body: body),
     );
+  }
+
+  /// Recupera el foco si un cambio de pantalla lo dejó sin dueño.
+  /// No con un diálogo encima (p. ej. el panel de sonido).
+  void _reclaimFocus() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          !_focus.hasFocus &&
+          (ModalRoute.of(context)?.isCurrent ?? true)) {
+        _focus.requestFocus();
+      }
+    });
   }
 
   List<Widget> _overlays(

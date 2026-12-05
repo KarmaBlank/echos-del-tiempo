@@ -231,6 +231,9 @@ class Minimap extends StatelessWidget {
   /// virtuales, ×2 para la pantalla).
   static const baseCell = 2.5;
 
+  /// Times the minimap was painted (perf tests).
+  static int debugPaintCount = 0;
+
   /// Factor de los puntos respecto del prototipo.
   static const dotScale = baseCell / 1.25;
 
@@ -305,7 +308,101 @@ final _bossStar = <(bool, double), TextPainter>{};
 (Object, ui.Picture)? _discoveryFogCache;
 
 class _MinimapPainter extends CustomPainter {
-  _MinimapPainter(this.w, this.v);
+  _MinimapPainter(this.w, this.v) : _sig = _signature(w, v);
+
+  /// What [paint] draws, as one hash (`null` = changes on its own every
+  /// frame: dark-dungeon sight or mine workers). The session is mutated in
+  /// place, so this is taken when the painter is made, not compared later.
+  final int? _sig;
+
+  static int? _signature(Minimap w, Rect v) {
+    final map = w.map;
+    final s = w.session;
+    if (w.fog?.active ?? false) return null;
+    if (MiningRules.level(map.place, worldId: s.worldId) case final lvl?
+        when lvl.width == map.width) {
+      return null;
+    }
+    final h = <Object?>[
+      v,
+      w.cell,
+      w.localX,
+      w.localY,
+      identityHashCode(map),
+      MapPalette.version,
+      s.gateOpen,
+      w.exit,
+    ];
+    final ow = w.overworld, dg = w.dungeon;
+    if (ow != null) {
+      h.add(ow.cacheKey);
+      for (final m in ow.marks) {
+        h
+          ..add(m.kind)
+          ..add(m.x)
+          ..add(m.y)
+          ..add(m.zone);
+        if (m.kind == OverworldMarkKind.waystone) {
+          h.add(ow.waystoneActive?.call(m.index ?? -1));
+        }
+        if (m.goal) h.add(ow.entranceOpen?.call(m.zone ?? -1));
+      }
+    } else {
+      for (final e in map.entrances) {
+        h.add(w.entranceOpen?.call(e.zone));
+      }
+    }
+    if (dg != null) {
+      h.add(dg.mask.cacheKey);
+      for (final g in dg.goals) {
+        h
+          ..add(g.kind)
+          ..add(g.x)
+          ..add(g.y);
+      }
+    }
+    if (s.mission case final m?) {
+      h
+        ..add(m.floor)
+        ..add(m.poiUsed.length)
+        ..add(m.poiSeen.length);
+      var boss = false;
+      for (final e in m.enemies) {
+        if (e.floor != m.floor || !e.alive) continue;
+        if (e.boss) boss = true;
+        h
+          ..add(e.x)
+          ..add(e.y)
+          ..add(e.boss)
+          ..add(e.elite);
+      }
+      // The boss star blinks every 300 ms.
+      if (boss) h.add((w.time * 1000 / 300).floor() % 2);
+      for (final it in m.items) {
+        if (it.floor != m.floor) continue;
+        h
+          ..add(it.kind)
+          ..add(it.done)
+          ..add(it.x)
+          ..add(it.y)
+          ..add(it.secret == null || m.poiUsed.contains(it.secret));
+      }
+    }
+    for (final l in w.loot) {
+      h
+        ..add(l.x)
+        ..add(l.y)
+        ..add(l.icon.shape)
+        ..add(l.icon.color);
+    }
+    for (final pl in s.playerList) {
+      h
+        ..add(pl.id)
+        ..add(pl.x)
+        ..add(pl.y);
+    }
+    return Object.hashAll(h);
+  }
 
   final Minimap w;
 
@@ -367,6 +464,7 @@ class _MinimapPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    Minimap.debugPaintCount++;
     final map = w.map;
     final s = w.session;
     final b = w.area;
@@ -744,5 +842,6 @@ class _MinimapPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_MinimapPainter old) => true;
+  bool shouldRepaint(_MinimapPainter old) =>
+      _sig == null || old._sig != _sig;
 }
