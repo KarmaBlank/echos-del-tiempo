@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recorrido de la experiencia: hoy y propuesta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#000;--title:#FFFFFF;--sub:#9EE6FF;--body:#FFF2D9;--det:#D4C4FF;--key:#FF9AD5;--dis:#9A9A9A;--focus:#FFE600}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--body);font:20px/1.35 VT323,monospace;padding:16px;max-width:1200px;margin:auto}
+h1,h2,h3{font-family:"Press Start 2P",monospace;color:var(--title);line-height:1.5}
+h1{font-size:16px}h2{font-size:13px;color:var(--sub);margin-top:32px}h3{font-size:11px;color:var(--sub)}
+.det{color:var(--det)}.key{color:var(--key)}
+a:focus,button:focus{outline:2px solid var(--focus)}
+.trees{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:700px){.trees{grid-template-columns:1fr}}
+.tree{border:2px solid var(--sub);padding:10px}
+ul{margin:4px 0;padding-left:18px}li{margin:2px 0}
+.t{font-family:"Press Start 2P",monospace;font-size:8px;padding:2px 4px;margin-left:6px;border:1px solid;white-space:nowrap;vertical-align:middle}
+.m{color:#FFF2D9;border-color:#FFF2D9}.mv{color:#9EE6FF;border-color:#9EE6FF}.f{color:#FF9AD5;border-color:#FF9AD5}.e{color:#9A9A9A;border-color:#9A9A9A;text-decoration:line-through}.n{color:#FFE600;border-color:#FFE600}
+.legend span{margin-right:8px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:560px}
+th,td{border:1px solid #333;padding:4px 6px;text-align:left;vertical-align:top}
+th{color:var(--sub);font-weight:normal}
+.j{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:700px){.j{grid-template-columns:1fr}}
+.j ol{border:1px solid #333;padding:8px 8px 8px 28px;margin:0}
+.j b{color:var(--sub);font-weight:normal}
+.big{font-family:"Press Start 2P",monospace;font-size:12px;color:var(--key)}
+</style></head><body>
+<h1>RECORRIDO DE LA EXPERIENCIA</h1>
+<p class="det">Hoy (código de echos-release) frente a la propuesta del marco nuevo. Los clics de hoy son estimados leyendo el código.</p>
+<p><span class="big">~44 → ~36</span> pantallas · <span class="big">~62 → ~34</span> pestañas · <span class="big">5 → 1</span> botones de HUD · <span class="big">36 → 21</span> clics en 11 acciones</p>
+<p class="legend"><span class="t m">SE MANTIENE</span><span class="t mv">SE MUEVE</span><span class="t f">SE FUSIONA</span><span class="t e">SE ELIMINA</span><span class="t n">NUEVO</span></p>
+
+<h2>1. MAPA DEL SITIO</h2>
+<div class="trees">
+<div class="tree"><h3>HOY</h3><ul>
+<li>Título: JUGAR · OPCIONES · NOTAS · SALIR<ul><li>Modo: SOLO · COOP (anfitrión / unirse)</li><li>Personaje: elegir / crear</li></ul></li>
+<li>HUD: reloj · oro · minimapa · encargos · chat · pociones 1/2 · herramienta<ul>
+<li>Botón ALIJO <span class="key">B</span> <span class="t f">fusiona</span></li>
+<li>Botón DIARIO <span class="key">J</span>: SEGUIDOS · EVENTOS · COLISEO · tab por NPC · OFICIOS <span class="t mv">mueve</span></li>
+<li>Botón PARTY <span class="key">P</span> <span class="t mv">mueve</span></li>
+<li>Botón MAPA <span class="key">M</span> <span class="t mv">mueve</span></li>
+<li>Botón PERSONAJE <span class="key">Tab/C/I</span><ul>
+<li>ATRIBUTOS <span class="t f">fusiona</span></li>
+<li>OFICIOS: HABILIDADES · INVENTARIO <span class="t mv">mueve</span></li>
+<li>EQUIPAMIENTO <span class="t m">mantiene</span></li>
+<li>ÁRBOL <span class="t m">mantiene</span></li>
+<li>ULT <span class="t f">fusiona</span></li>
+<li>FILTRO <span class="t mv">mueve</span></li>
+<li>BUILD <span class="t mv">mueve</span></li>
+<li>BESTIARIO <span class="t mv">mueve</span></li>
+<li>HAZAÑAS <span class="t mv">mueve</span></li></ul></li>
+<li>Esc: 5 tabs de ajustes <span class="t m">mantiene</span></li>
+<li>Llama <span class="key">L</span> <span class="t f">fusiona</span></li></ul></li>
+<li>NPC / objetos [E]<ul>
+<li>ARMERÍA: COMPRAR · VENDER · CONSUMIBLES</li>
+<li>FORJA: MEJORAR · CONDENSAR · FUSIÓN · HERRERÍA (FUNDIR · FORJAR · HERRAMIENTAS) <span class="t f">aplana</span></li>
+<li>TALLER DE OFICIOS <span class="t f">fusiona</span></li>
+<li>COCINA: RECETAS · COMIDAS · COLECCIÓN <span class="t mv">a filtros</span></li>
+<li>AGROPECUARIO: 2 barras de tabs (2×4) <span class="t mv">a filtros</span></li>
+<li>PUESTO: MÍO · EQUIPO · REGISTRO</li>
+<li>FUENTE: 8 entradas apiladas<ul><li>TABLÓN, ENCARGOS <span class="t e">duplicados</span></li><li>CASAS · HABITANTES <span class="t f">fusiona</span></li></ul></li>
+<li>Ayudante: SEMILLAS · TAREAS · MEJORAS · COFRE</li>
+<li>Corral · Pozo de loot · Mineros · Piedras de viaje</li>
+<li>Portal del Eco: ZONAS · ECOS · ATLAS · ABISMO</li>
+<li>Estatua: PRUEBAS · ASCENSIÓN · Altar de Ofrenda</li>
+<li>NPC de bioma / mina / aprendiz / evento: diálogo</li>
+<li>Tablón → PREPARACIÓN → VOTO → combate → RESULTADOS</li></ul></li>
+</ul></div>
+
+<div class="tree"><h3>PROPUESTA</h3><ul>
+<li>Título <span class="t m">igual</span></li>
+<li>Banda superior: <b>MENÚ</b> · día/reloj/clima · oro<ul>
+<li>PERSONAJE<ul><li>EQUIPO (grilla + detalle con atributos) <span class="t f">fusiona</span></li><li>ÁRBOL (+ nodo ULT, ★ build) <span class="t f">fusiona</span></li><li>OFICIOS (filtro por oficio)</li></ul></li>
+<li>INVENTARIO: filtros armas · consumibles · oficio · CUENTA (alijo) <span class="t n">nuevo</span></li>
+<li>DIARIO: filtros SEGUIDOS · EVENTOS · POR NPC · OFICIOS · COLISEO · COLECCIÓN (bestiario, hazañas)</li>
+<li>MAPA</li>
+<li>AJUSTES: 5 subtabs (JUEGO incluye filtro de loot)</li></ul></li>
+<li>Banda izquierda: party ×8 (clic = ficha) · minimapa (clic = MAPA) · objetivos (clic = encargo) <span class="t n">nuevo</span></li>
+<li>Banda inferior: chat · barra rápida 1–8 (pociones, comida, herramienta, Llama, ULT) · barras <span class="t n">nuevo</span></li>
+<li>[E] + anillo contextual 2–4 acciones <span class="t n">nuevo</span></li>
+<li>Ficha de detalle (doble clic) · tooltip fijable <span class="t n">nuevo</span></li>
+<li>NPC / objetos<ul>
+<li>ARMERÍA: COMPRAR (filtro consumibles) · VENDER</li>
+<li>FORJA plana: 6 filtros en una grilla de recetas</li>
+<li>COCINA: grilla con filtro</li>
+<li>AGROPECUARIO: COMPRAR · VENDER + filtro de rubro</li>
+<li>PUESTO, Ayudante, Corral, Portal, Estatua <span class="t m">igual</span></li>
+<li>FUENTE: EDITAR PUEBLO · CASAS Y HABITANTES · CONTRATAR · VIAJE</li>
+<li>COLISEO (NPC): INSCRIBIR · LLAVE · PREMIOS <span class="t mv">mueve</span></li>
+<li>Tablón → PREPARACIÓN → VOTO → combate → RESULTADOS</li></ul></li>
+</ul></div>
+</div>
+
+<h2>2. ANTES → DESPUÉS</h2>
+<div class="tw"><table>
+<tr><th>Hoy</th><th>Después</th><th>Estado</th></tr>
+<tr><td>PERSONAJE › ATRIBUTOS</td><td>EQUIPO, panel derecho</td><td><span class="t f">FUSIONA</span></td></tr>
+<tr><td>PERSONAJE › ULT</td><td>nodo del ÁRBOL + barra rápida</td><td><span class="t f">FUSIONA</span></td></tr>
+<tr><td>OFICIOS › HABILIDADES</td><td>PERSONAJE › OFICIOS, filtro</td><td><span class="t mv">MUEVE</span></td></tr>
+<tr><td>OFICIOS › INVENTARIO</td><td>INVENTARIO, filtro oficio</td><td><span class="t mv">MUEVE</span></td></tr>
+<tr><td>PERSONAJE › FILTRO</td><td>AJUSTES › JUEGO</td><td><span class="t mv">MUEVE</span></td></tr>
+<tr><td>PERSONAJE › BUILD</td><td>★ en EQUIPO + desde ÁRBOL</td><td><span class="t mv">MUEVE</span></td></tr>
+<tr><td>BESTIARIO · HAZAÑAS</td><td>DIARIO › COLECCIÓN</td><td><span class="t mv">MUEVE</span></td></tr>
+<tr><td>ALIJO (B)</td><td>INVENTARIO › CUENTA</td><td><span class="t f">FUSIONA</span></td></tr>
+<tr><td>Botones PARTY y MAPA</td><td>banda izquierda</td><td><span class="t mv">MUEVE</span></td></tr>
+<tr><td>DIARIO › tab por NPC</td><td>filtro POR NPC</td><td><span class="t mv">MUEVE</span></td></tr>
+<tr><td>DIARIO › COLISEO</td><td>estado en DIARIO, gestión en el NPC</td><td><span class="t mv">MUEVE</span></td></tr>
+<tr><td>Pociones 1/2 · herramienta · Llama</td><td>barra rápida 1–8</td><td><span class="t f">FUSIONA</span></td></tr>
+<tr><td>ARMERÍA › CONSUMIBLES</td><td>COMPRAR, filtro</td><td><span class="t f">FUSIONA</span></td></tr>
+<tr><td>FORJA › HERRERÍA (3 subtabs)</td><td>FORJA plana con filtros</td><td><span class="t f">FUSIONA</span></td></tr>
+<tr><td>TALLER DE OFICIOS</td><td>FORJA › HERRAMIENTAS</td><td><span class="t f">FUSIONA</span></td></tr>
+<tr><td>AGROPECUARIO 2×4 tabs</td><td>2 tabs + filtro</td><td><span class="t mv">MUEVE</span></td></tr>
+<tr><td>COCINA 3 tabs</td><td>filtro</td><td><span class="t mv">MUEVE</span></td></tr>
+<tr><td>FUENTE › TABLÓN, ENCARGOS</td><td>—</td><td><span class="t e">ELIMINA</span></td></tr>
+<tr><td>ASIGNAR CASAS + HABITANTES</td><td>CASAS Y HABITANTES</td><td><span class="t f">FUSIONA</span></td></tr>
+<tr><td>Ficha del aprendiz</td><td>en CASAS Y HABITANTES</td><td><span class="t mv">MUEVE</span></td></tr>
+<tr><td>—</td><td>INVENTARIO en MENÚ, anillo [E], ficha de detalle, tooltip fijable</td><td><span class="t n">NUEVO</span></td></tr>
+</table></div>
+
+<h2>3. CLICS</h2>
+<div class="tw"><table>
+<tr><th>Acción</th><th>Hoy</th><th>Después</th></tr>
+<tr><td>Vender un ítem</td><td>4</td><td>3</td></tr>
+<tr><td>Cambiar equipo</td><td>3</td><td>2</td></tr>
+<tr><td>Cocinar</td><td>4</td><td>3</td></tr>
+<tr><td>Comer</td><td>3</td><td>1</td></tr>
+<tr><td>Ver un encargo</td><td>3</td><td>1</td></tr>
+<tr><td>Plantar</td><td>2</td><td>1–2</td></tr>
+<tr><td>Dormir</td><td>2</td><td>2</td></tr>
+<tr><td>Fundir mineral</td><td>5</td><td>3</td></tr>
+<tr><td>Ver el Coliseo</td><td>2</td><td>1</td></tr>
+<tr><td>Asignar casa</td><td>4</td><td>3</td></tr>
+<tr><td>Ficha de un enemigo</td><td>3</td><td>1</td></tr>
+<tr><td><b>Total</b></td><td class="key">36</td><td class="key">21</td></tr>
+</table></div>
+
+<h2>4. RECORRIDOS</h2>
+<h3>Primera hora</h3><div class="j">
+<ol><b>HOY</b><li>Título → JUGAR → modo → personaje</li><li>Pueblo con 5 botones</li><li>Buscar el tablón</li><li>PREPARACIÓN → combate → resultados</li><li>Tab → ATRIBUTOS → CONFIRMAR → ÁRBOL</li></ol>
+<ol><b>DESPUÉS</b><li>Título → JUGAR → modo → personaje</li><li>Marco limpio: solo MENÚ</li><li>Objetivo "Ir al tablón" (clic = ruta)</li><li>Misión → combate → resultados</li><li>El aviso abre EQUIPO con el punto marcado</li></ol></div>
+<h3>Minar → forjar → vender</h3><div class="j">
+<ol><b>HOY · ~15 clics</b><li>Piedra → mina → G/U</li><li>Tab › OFICIOS › INVENTARIO</li><li>FORJA › HERRERÍA › FUNDIR → FORJAR</li><li>AGRO › VENDER › MINA → ítem → confirmar</li></ol>
+<ol><b>DESPUÉS · ~9 clics</b><li>Mina con pico en barra rápida</li><li>INVENTARIO filtro mina</li><li>FORJA filtro FUNDIR → FORJAR</li><li>AGRO VENDER (ya filtrado) → ítem → VENDER</li></ol></div>
+<h3>Mazmorra con amigos</h3><div class="j">
+<ol><b>HOY</b><li>P party</li><li>Tab › EQUIPAMIENTO → BUILD</li><li>ARMERÍA › CONSUMIBLES</li><li>Tablón → PREPARACIÓN → VOTO</li></ol>
+<ol><b>DESPUÉS</b><li>Party en la banda (tooltip por amigo)</li><li>I › EQUIPO con ★</li><li>ARMERÍA filtro consumibles → barra rápida</li><li>Tablón → PREPARACIÓN → VOTO</li></ol></div>
+<h3>Casa y aprendices</h3><div class="j">
+<ol><b>HOY</b><li>Fuente: EDITAR / CASAS / HABITANTES</li><li>Aprendiz: diálogo en el mundo</li><li>Casa: overlay, cocina y soporte aparte</li></ol>
+<ol><b>DESPUÉS</b><li>Fuente → CASAS Y HABITANTES</li><li>Detalle: habitante, aprendiz, amistad, fusión</li><li>Editar casa desde su detalle</li></ol></div>
+<h3>Coliseo</h3><div class="j">
+<ol><b>HOY</b><li>J › COLISEO</li><li>Caminar al NPC → inscribirse</li><li>Combate</li><li>J otra vez para la llave</li></ol>
+<ol><b>DESPUÉS</b><li>Objetivo del torneo en la banda</li><li>NPC: INSCRIBIR · LLAVE · PREMIOS</li><li>Combate</li><li>Llave en el tooltip del objetivo</li></ol></div>
+
+<h2>5. DECISIONES (RECOMENDADA PRIMERO)</h2>
+<ol>
+<li>INVENTARIO propio en MENÚ con alijo y bolsas · o subtab de PERSONAJE</li>
+<li>ATRIBUTOS en el detalle de EQUIPO · o subtab</li>
+<li>ULT como nodo del ÁRBOL + barra rápida · o subtab</li>
+<li>BESTIARIO y HAZAÑAS en DIARIO › COLECCIÓN · o entrada propia · o quedan</li>
+<li>FILTRO de loot en AJUSTES › JUEGO · o acción en INVENTARIO</li>
+<li>ALIJO fuera del pueblo: solo lectura · u oculto</li>
+<li>TALLER dentro de FORJA · o panel propio</li>
+<li>FUENTE con 4 acciones · o las 8 de hoy</li>
+<li>Anillo contextual [E] · o solo el prompt</li>
+<li>Barra rápida libre (1–2 pociones por defecto) · o fija</li>
+<li>Coliseo gestionado en el NPC · o en DIARIO</li>
+<li>Conservar B, P, L como atajos · o quitarlos</li>
+</ol>
+</body></html>
