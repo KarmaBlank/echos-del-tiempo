@@ -192,6 +192,10 @@ class LootPainter {
   // ------------------------------------------------------------ piso
 
   /// Brillo de rareza + ícono (capa del piso, debajo de los actores).
+  /// Room of every floor icon around its anchor (they span about
+  /// ±8 px), with margin.
+  static const _iconBounds = Rect.fromLTRB(-16, -16, 16, 16);
+
   void drawItem(Canvas c, LootOnFloor l, double t) {
     final g = l.ground;
     final d = g.drop;
@@ -217,8 +221,11 @@ class LootPainter {
         Rect.fromCenter(center: Offset(x, y + 1), width: 9, height: 3), _fill);
     c.save();
     c.translate(x, y);
+    // Faded as one piece (the icon's pixels overlap), but in a layer
+    // the size of the icon, not of the whole map.
     if (alpha < 1) {
-      c.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, alpha));
+      c.saveLayer(
+          _iconBounds, Paint()..color = Color.fromRGBO(0, 0, 0, alpha));
     }
     if (d.item case final it?) {
       _weaponIcon(c, weaponTypeOf(it.baseId));

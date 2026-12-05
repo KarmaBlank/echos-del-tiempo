@@ -189,7 +189,9 @@ class ToolHud extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: DsSpace.xs),
       onTap: onTap,
       child: Row(children: [
-        Opacity(opacity: dim ? 0.4 : 1, child: icon),
+        // [dim] greys the text; a dim icon comes faded already (an alpha
+        // paint, no layer per row).
+        icon,
         SizedBox(width: DsSpace.xs),
         Expanded(
           child: FittedBox(
@@ -214,10 +216,13 @@ class ToolHud extends StatelessWidget {
     );
   }
 
-  Widget _icon(String id, LifeIconKind kind, {Key? key}) => SizedBox(
-      width: iconSize,
-      height: iconSize,
-      child: LifeIcon(id, kind, key: key, size: iconSize));
+  Widget _icon(String id, LifeIconKind kind,
+          {Key? key, double opacity = 1}) =>
+      SizedBox(
+          width: iconSize,
+          height: iconSize,
+          child: LifeIcon(id, kind,
+              key: key, size: iconSize, opacity: opacity));
 
   static const _noIcon = SizedBox(width: iconSize, height: iconSize);
 
@@ -232,7 +237,8 @@ class ToolHud extends StatelessWidget {
         String? count, String tip) {
       return _row(
           key: key,
-          icon: _icon(icon, LifeIconKind.herramienta),
+          icon: _icon(icon, LifeIconKind.herramienta,
+              opacity: count == '×0' ? 0.4 : 1),
           label: name,
           count: count,
           dim: count == '×0',

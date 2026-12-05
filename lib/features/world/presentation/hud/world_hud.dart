@@ -406,8 +406,12 @@ class WorldHud extends StatelessWidget {
                                         zoom + (e.scrollDelta.dy < 0 ? 1 : -1));
                                   }
                                 },
-                                child: hudMinimap(view, controller,
-                                    zoom: zoom, cell: biomeCell),
+                                // Own layer: the map and the rest of the
+                                // HUD repaint without it.
+                                child: RepaintBoundary(
+                                  child: hudMinimap(view, controller,
+                                      zoom: zoom, cell: biomeCell),
+                                ),
                               ),
                             ),
                             // Tiempo en la mazmorra bajo el minimapa
@@ -461,7 +465,9 @@ class WorldHud extends StatelessWidget {
                             if (s.mode == SessionMode.lobby &&
                                 s.town.sky.started) ...[
                               const SizedBox(height: 4),
-                              DayClock(sky: s.town.sky, place: s.place),
+                              RepaintBoundary(
+                                  child: DayClock(
+                                      sky: s.town.sky, place: s.place)),
                             ],
                             // Herramienta en la mano (v0.49.21): columna
                             // fija bajo el reloj; el aviso sigue abajo.
@@ -469,7 +475,9 @@ class WorldHud extends StatelessWidget {
                                 controller.axeHere)
                               if (view.me?.profile case final prof?) ...[
                                 const SizedBox(height: 4),
-                                ToolHud(controller: controller, profile: prof),
+                                RepaintBoundary(
+                                    child: ToolHud(
+                                        controller: controller, profile: prof)),
                               ],
                             // Encargos seguidos (roles.md § 8.2).
                             if (s.mode == SessionMode.lobby &&
@@ -567,7 +575,8 @@ class WorldHud extends StatelessWidget {
                           chatFocus == null
                               ? _MessageLog(messages: view.messages)
                               // CHAT: OCULTO / SIEMPRE VISIBLE (v0.8.1).
-                              : Consumer(builder: (context, ref, _) {
+                              : RepaintBoundary(
+                                  child: Consumer(builder: (context, ref, _) {
                                   final (chat, notices, duration) = ref.watch(
                                       gameSettingsProvider.select((g) =>
                                           (g.chat, g.chatNotices, g.noticeDuration)));
@@ -589,7 +598,7 @@ class WorldHud extends StatelessWidget {
                                             me.profile.ascension.id,
                                             champion: me.profile.champion),
                                   );
-                                }),
+                                })),
                           // Aviso de guardado bajo el chat (save_indicator.md § 2).
                           if (view.saving) ...[
                             const SizedBox(height: 4),
@@ -625,7 +634,10 @@ class WorldHud extends StatelessWidget {
                           height: cardH == null
                               ? null
                               : cardH * (partyWidth / natural).clamp(0.0, 1.0),
-                          child: FittedBox(
+                          // Own layer: the cards repaint only when one
+                          // of them changes.
+                          child: RepaintBoundary(
+                           child: FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.bottomRight,
                             child: Row(
@@ -681,6 +693,7 @@ class WorldHud extends StatelessWidget {
                                       child: c),
                               ],
                             ),
+                          ),
                           ),
                         ),
                       ],
@@ -1573,21 +1586,35 @@ class CompactPlayerBox extends StatelessWidget {
     ]);
   }
 
+  /// Measured first-line pieces, by span, text scale and line style.
+  static final _widths = <(TextSpan, TextScaler, TextStyle), double>{};
+
+  /// Text layouts done by [naturalWidthOf] (cache misses), for the perf
+  /// tests.
+  static int debugMeasureCount = 0;
+
   /// Width the box needs so its first line fits at full size (v0.49.22):
   /// never less than [PartyBox.compactWidthOf], at most twice it.
   static double naturalWidthOf(BuildContext context, SessionPlayer p,
       ProgressionRules progression) {
     final scaler = MediaQuery.textScalerOf(context);
+    final style = _lineStyle();
+    // Measured once per (text, styles, text scale, font): the HUD asks
+    // for every card on every tick.
     double measure(TextSpan span) {
+      final key = (span, scaler, style);
+      if (_widths[key] case final w?) return w;
+      debugMeasureCount++;
       final tp = TextPainter(
-          text: TextSpan(style: _lineStyle(), children: [span]),
+          text: TextSpan(style: style, children: [span]),
           textDirection: TextDirection.ltr,
           textScaler: scaler,
           maxLines: 1)
         ..layout();
       final w = tp.width;
       tp.dispose();
-      return w;
+      if (_widths.length >= 512) _widths.clear();
+      return _widths[key] = w;
     }
 
     // 6 + 6 of padding, 2 + 2 of border and air for the spacing the

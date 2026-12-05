@@ -13,17 +13,21 @@ enum LifeIconKind { herramienta, pescado, semilla, cosecha, basura }
 /// `items.vida_<id>` vía [GameSprites]; si falta, el de su categoría; si
 /// todavía no cargaron los sprites, la casilla vacía del átomo.
 class LifeIcon extends ConsumerWidget {
-  const LifeIcon(this.id, this.kind, {super.key, this.size = 32});
+  const LifeIcon(this.id, this.kind,
+      {super.key, this.size = 32, this.opacity = 1});
 
   /// Id del sprite: el del ítem, `semilla_<cultivo>` o `cosecha_<cultivo>`.
   final String id;
   final LifeIconKind kind;
   final double size;
 
+  /// Faded icon (`1` = opaque), see [DsSpriteIcon.opacity].
+  final double opacity;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(gameSpritesProvider).valueOrNull;
     return DsSpriteIcon(s?.lifeIcon(id, kind.name),
-        key: ValueKey('life-icon-$id'), size: size);
+        key: ValueKey('life-icon-$id'), size: size, opacity: opacity);
   }
 }

@@ -9,10 +9,14 @@ import 'ds_tokens.dart';
 /// casilla hundida vacía (quien lo usa elige el sprite; acá no hay
 /// lógica de juego).
 class DsSpriteIcon extends StatelessWidget {
-  const DsSpriteIcon(this.image, {super.key, this.size = 24});
+  const DsSpriteIcon(this.image,
+      {super.key, this.size = 24, this.opacity = 1});
 
   final ui.Image? image;
   final double size;
+
+  /// Faded sprite (`1` = opaque), drawn with an alpha paint: no layer.
+  final double opacity;
 
   @override
   Widget build(BuildContext context) {
@@ -20,12 +24,15 @@ class DsSpriteIcon extends StatelessWidget {
     return SizedBox.square(
       dimension: size,
       child: img == null
-          ? Container(
-              decoration: BoxDecoration(
-                  color: DsColors.surfaceSunken,
-                  border: Border.all(color: DsColors.border)))
+          ? Opacity(
+              opacity: opacity,
+              child: Container(
+                  decoration: BoxDecoration(
+                      color: DsColors.surfaceSunken,
+                      border: Border.all(color: DsColors.border))))
           : RawImage(
               image: img,
+              opacity: opacity < 1 ? AlwaysStoppedAnimation(opacity) : null,
               width: size,
               height: size,
               fit: BoxFit.contain,

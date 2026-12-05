@@ -1175,6 +1175,31 @@ rasterizaba en cada cuadro sin que se viera (~5,6 ms de media en el
 arnés, más en mazmorras oscuras). `test/perf/battle_perf_test.dart`
 mide la batalla y exige que ese render quede casi en cero.
 
+**HUD con muchos jugadores (v0.49.83).** Sin cambiar lo que se ve:
+
+- `RepaintBoundary` (capa propia) en el mapa (`GameWidget`, instancia
+  única guardada en `WorldScreen`), el minimapa, la fila de cajas del
+  grupo, el chat, el reloj del día y la barra de herramientas. El HUD
+  entero ya tiene capa propia por `CozyHudDim` (`AnimatedOpacity`, que a
+  opacidad 1 no compone con `saveLayer`).
+- `WorldScreen` solo escucha si hay vista y si se perdió la sala
+  (`select`); la vista de cada tick la lee un `Consumer` dentro del campo.
+- `CompactPlayerBox.naturalWidthOf` guarda los anchos medidos por
+  (`TextSpan`, escala del texto, estilo): antes, 2 `TextPainter` por
+  jugador y tick (16 con 8 jugadores); ahora 0 en ticks sin cambios.
+- El minimapa toma al armarse una firma (hash) de todo lo que dibuja
+  (ventana, jugadores, enemigos, objetos, loot, marcas, máscaras,
+  parpadeo del jefe) y `shouldRepaint` la compara; con niebla de mazmorra
+  oscura o en la mina (mineros que se mueven solos) se repinta siempre.
+- Loot escondido: la capa de opacidad del ícono tiene el tamaño del ícono
+  (antes `saveLayer(null)` = todo el lienzo). Íconos sin carga de la
+  barra de herramientas: `RawImage.opacity` en vez de `Opacity`.
+
+`test/perf/eight_player_hud_perf_test.dart` arma la `WorldScreen` del
+anfitrión de una sala de 8 por loopback e imprime armados por tick
+(`WorldScreen`, `WorldHud`, `Minimap`, cajas), dibujos del minimapa,
+medidas de texto de las cajas y el cuadro (`pump`) p50 / p90.
+
 **En el juego real**: con **FPS Y PING** prendido, cada 10 s se escribe
 en `ecos.log` una línea `Rendimiento: N cuadros (X fps) · build p50 …
 · raster p50 … · total … · mapa: tiles en caché (B bloques, G grabados)
