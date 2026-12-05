@@ -177,6 +177,13 @@ class TilePainter {
       }
       return;
     }
+    // Cave plants of a dry cavern (biome_exploration.md § 2): the bush on
+    // the cave floor, never on a square of outdoor grass (v0.49.82).
+    if (cave && (ch == Tile.forage || ch == Tile.forageUsed)) {
+      _caveFloor(c, CavePalette.of(themeId), px, py, tx, ty, h, at);
+      _forageBush(c, px, py, tx, ty, themeId, used: ch == Tile.forageUsed);
+      return;
+    }
     // A chest of the wilds (biome_exploration.md § 3.3): on the cave
     // floor or the grass, the one chest sprite on top (loot.md § 23).
     if (ch == MineTile.chest && !themeId.startsWith('mina_')) {

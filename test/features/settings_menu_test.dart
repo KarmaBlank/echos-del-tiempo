@@ -164,10 +164,10 @@ void main() {
       (tester) async {
     final f = await _pumpMenu(tester);
     await _tap(tester, 'tab-1');
-    // Por defecto: AJUSTAR, CRT SUAVE (v0.49.9), ALTA, 60.
+    // Por defecto: AJUSTAR, CRT NORMAL (v0.49.82), ALTA, 60.
     for (final k in [
       'display-scale-AJUSTAR',
-      'display-crt-SUAVE',
+      'display-crt-NORMAL',
       'display-particles-ALTA',
       'display-fps-60',
     ]) {

@@ -56,14 +56,20 @@ extension _HomeOp on _Op {
     fastForward(HomeInteriorRules.skipSeconds(s.town.sky));
   }
 
-  /// Advances the world [seconds] with the normal step, 1 s at a time
+  /// World seconds per step of the sleep skip. Every per-second rule
+  /// accumulates its own dt (crops, sky, animals, helper rounds), so 5 s
+  /// steps give the same morning with a fifth of the work: the skip ran
+  /// ~330 one-second steps in a single host frame (v0.49.82).
+  static const sleepStepSec = 5.0;
+
+  /// Advances the world [seconds] with the normal step, [sleepStepSec] at a time
   /// (crops, animals, helpers, weather, residents, events, timers), then
   /// wakes everyone up.
   void fastForward(double seconds) {
     final toMorning = SkyRules.isNight(s.town.sky);
     var left = seconds;
     while (left > 1e-9) {
-      final dt = math.min(1.0, left);
+      final dt = math.min(sleepStepSec, left);
       tick(dt);
       left -= dt;
     }

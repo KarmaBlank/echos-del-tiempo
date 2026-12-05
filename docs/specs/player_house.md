@@ -65,7 +65,10 @@ sala), `tool/export_player_house_sprites.dart` (arte).
   en `duskSec` (ya de día pleno); de día hasta la noche, en
   `daySec + duskSec` (noche cerrada). `HomeInteriorRules.skipSeconds`.
 - El salto NUNCA toca el reloj a mano: corre el paso normal del mundo
-  (`_Op.tick`) de a 1 s todos los segundos que faltan
+  (`_Op.tick`) de a 5 s (`sleepStepSec`; cada regla acumula su
+  propio dt, así que la mañana es la misma con un quinto del trabajo —
+  antes eran ~330 pasos de 1 s en un solo cuadro del anfitrión y el
+  juego se trababa al dormir, v0.49.82) todos los segundos que faltan
   (`SessionEngine.fastForward`). Así pasa todo lo que pasaría:
   - cielo y clima del día siguiente, pronóstico y rayos;
   - cultivos que crecen (con riego y afinidad), ayudantes que trabajan;

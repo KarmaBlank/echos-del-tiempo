@@ -207,7 +207,12 @@ class TileLayerCache {
     final lay = map.lobby ? biomeLayout(map.place) : null;
     bool cave(String ch, int x, int y) {
       if (lay == null) return false;
-      if (ch == Tile.floor || ch == MineTile.chest) return lay.isIndoor(x, y);
+      if (ch == Tile.floor ||
+          ch == MineTile.chest ||
+          ch == Tile.forage ||
+          ch == Tile.forageUsed) {
+        return lay.isIndoor(x, y);
+      }
       return ch == Tile.rock &&
           RegionAmbienceRules.caveWall(lay, map.tileAt, x, y);
     }
@@ -242,7 +247,10 @@ class TileLayerCache {
     final lay = map.lobby ? biomeLayout(map.place) : null;
     var cave = false;
     if (lay != null) {
-      cave = ch == Tile.floor || ch == MineTile.chest
+      cave = ch == Tile.floor ||
+              ch == MineTile.chest ||
+              ch == Tile.forage ||
+              ch == Tile.forageUsed
           ? lay.isIndoor(x, y)
           : ch == Tile.rock &&
               RegionAmbienceRules.caveWall(lay, map.tileAt, x, y);

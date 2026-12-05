@@ -51,7 +51,10 @@ piedra de paso, § 5) y un tipo:
 **Cavernas secas, nunca vacías (v0.49.63):** además del cofre de siempre
 (`wildChestChance`), toda caverna seca trae una cosa: 2–3 plantas del
 bioma para recolectar en el piso (50 %) o unos restos de viajero con botín
-(un cofre más). Si no entran las plantas, van los restos.
+(un cofre más). Si no entran las plantas, van los restos. Las plantas
+se dibujan sobre el piso de la cueva (`_caveFloor`), sin el cuadrado de
+pasto de afuera que tenían hasta v0.49.81; la sombra de la cueva las
+oscurece como al resto y su luz `flora` es la suave de siempre.
 
 - Los senderos unen los centros en un árbol (más alguna vuelta extra) y
   serpentean. Todo lo caminable es alcanzable desde la llegada.

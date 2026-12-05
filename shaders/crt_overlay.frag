@@ -14,6 +14,8 @@ uniform float uCurve;    // sin uso aquí
 uniform float uLine;
 uniform float uMaskW;
 uniform float uBezel;   // esquinas redondeadas (ver crt.frag)
+uniform float uTube;    // curvatura visual del tubo (no mueve píxeles)
+uniform float uGain;    // sin uso aquí: la ganancia va en otra pasada
 
 out vec4 fragColor;
 
@@ -27,10 +29,24 @@ float bezelAt(vec2 p, vec2 size, float bezel) {
   return edge * shade;
 }
 
+// Tubo curvo sin remuestrear (settings.md § 3.2): las scanlines siguen
+// el barril y el borde del vidrio es curvo (negro fuera, sombreado
+// adentro); el contenido no se mueve, el texto queda nítido.
+float tubeAt(vec2 c, float k) {
+  if (k <= 0.0) return 1.0;
+  vec2 q = c * (1.0 + k * dot(c, c));
+  vec2 e = 0.5 - abs(q);           // distancia al borde curvo (uv)
+  float d = min(e.x, e.y);
+  float rim = smoothstep(0.0, 0.002, d);
+  float shade = 1.0 - 0.35 * (1.0 - smoothstep(0.0, k * 0.6, d));
+  return rim * shade;
+}
+
 void main() {
   vec2 p = FlutterFragCoord().xy;
   vec2 c = p / uSize - 0.5;
-  float s = 0.5 - 0.5 * cos(6.2831853 * p.y / uLine);
+  vec2 bent = (0.5 + c * (1.0 + uTube * dot(c, c))) * uSize;
+  float s = 0.5 - 0.5 * cos(6.2831853 * bent.y / uLine);
   vec3 col = vec3(1.0 - uScan * s);
   float m = mod(floor(p.x / uMaskW), 3.0);
   vec3 mask = vec3(1.0 - uMask);
@@ -46,6 +62,7 @@ void main() {
   // Uso mínimo de los uniformes sin efecto (el compilador los quitaría
   // y cambiaría los índices).
   col *= bezelAt(p, uSize, uBezel);
-  col *= 1.0 + 0.0 * (uBloom + uCurve);
+  col *= tubeAt(c, uTube);
+  col *= 1.0 + 0.0 * (uBloom + uCurve + uGain);
   fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
