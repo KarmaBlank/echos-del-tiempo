@@ -8,24 +8,27 @@ import 'package:material_ui/material_ui.dart';
 
 void main() {
   group('CRT por defecto y migración', () {
-    test('instalación nueva: SUAVE', () {
-      expect(const GameSettings().crt, CrtLevel.soft);
-      expect(GameSettings.fromJson(const {}).crt, CrtLevel.soft);
+    test('instalación nueva: NORMAL (v0.49.82)', () {
+      expect(const GameSettings().crt, CrtLevel.normal);
+      expect(GameSettings.fromJson(const {}).crt, CrtLevel.normal);
     });
-    test('game.json viejo pasa una vez a SUAVE, con cualquier nivel', () {
-      expect(GameSettings.fromJson(const {'version': 2, 'crt': 'strong'}).crt,
-          CrtLevel.soft);
-      expect(GameSettings.fromJson(const {'crt': 'strong'}).crt, CrtLevel.soft);
-      expect(GameSettings.fromJson(const {'version': 2, 'crt': 'normal'}).crt,
-          CrtLevel.soft);
-      expect(GameSettings.fromJson(const {'version': 2, 'crt': 'off'}).crt,
-          CrtLevel.soft);
-      expect(GameSettings.fromJson(const {'version': 3, 'crt': 'off'}).crt,
+    test('game.json viejo pasa una vez a NORMAL, con cualquier nivel', () {
+      for (final v in [2, 3]) {
+        for (final l in ['strong', 'soft', 'off']) {
+          expect(GameSettings.fromJson({'version': v, 'crt': l}).crt,
+              CrtLevel.normal);
+        }
+      }
+      expect(GameSettings.fromJson(const {'crt': 'strong'}).crt,
+          CrtLevel.normal);
+      expect(GameSettings.fromJson(const {'version': 4, 'crt': 'off'}).crt,
           CrtLevel.off);
+      expect(GameSettings.fromJson(const {'version': 4, 'crt': 'soft'}).crt,
+          CrtLevel.soft);
     });
     test('después de migrar, un FUERTE manual se respeta', () {
       final migrated =
-          GameSettings.fromJson(const {'version': 2, 'crt': 'strong'});
+          GameSettings.fromJson(const {'version': 3, 'crt': 'soft'});
       final manual = migrated.copyWith(crt: CrtLevel.strong);
       final round = GameSettings.fromJson(manual.toJson());
       expect(round.crt, CrtLevel.strong);
@@ -49,15 +52,19 @@ void main() {
       expect(s.curve, 0, reason: 'SUAVE no curva');
       // La curva remuestrea la UI y ensucia la fuente pixel: ningún nivel
       // curva (v0.8.2: FUERTE es el por defecto); FUERTE tiene bisel.
-      expect(n.curve, 0, reason: 'NORMAL no curva');
+      expect(n.curve, 0, reason: 'NORMAL no remuestrea');
       expect(f.curve, 0, reason: 'FUERTE no remuestrea');
+      // Tubo curvo visual (v0.49.82) en NORMAL y FUERTE, no en SUAVE.
+      expect(s.tube, 0);
+      expect(n.tube, greaterThan(0));
+      expect(f.tube, greaterThan(n.tube));
       // SUAVE (por defecto desde v0.49.9) es de verdad sutil.
       expect(s.scan, lessThanOrEqualTo(0.1));
       expect(s.mask, lessThanOrEqualTo(0.04));
       expect(s.vignette, lessThanOrEqualTo(0.08), reason: 'casi no oscurece');
       expect(s.bezel, 0);
-      expect(f.bezel, greaterThan(0));
-      expect(n.bezel, 0);
+      expect(f.bezel, greaterThan(n.bezel));
+      expect(n.bezel, greaterThan(0));
       // Legible: la scanline de NORMAL oscurece como mucho un 24%.
       expect(n.scan, lessThanOrEqualTo(0.25));
     });
@@ -69,7 +76,18 @@ void main() {
       expect(CrtParams.lineFor(300), 2);
       expect(CrtParams.maskWidthFor(1), 1);
       expect(CrtParams.maskWidthFor(2), 2);
-      expect(CrtParams.of(CrtLevel.normal)!.uniforms(3, 1), hasLength(8));
+      expect(CrtParams.of(CrtLevel.normal)!.uniforms(3, 1), hasLength(10));
+    });
+
+    test('la ganancia deja el brillo medio como sin filtro (±10 %)', () {
+      for (final l in [CrtLevel.soft, CrtLevel.normal, CrtLevel.strong]) {
+        final p = CrtParams.of(l)!;
+        expect(p.gain, greaterThan(1));
+        expect(p.meanFactor * p.gain, closeTo(1, 1e-9));
+      }
+      // Sin compensar, NORMAL y FUERTE oscurecían > 15 %.
+      expect(CrtParams.of(CrtLevel.normal)!.meanFactor, lessThan(0.85));
+      expect(CrtParams.of(CrtLevel.strong)!.meanFactor, lessThan(0.75));
     });
   });
 
@@ -111,7 +129,7 @@ void main() {
   });
 
   group('CrtFilter en la app', () {
-    testWidgets('prendido por defecto (FUERTE) y se apaga en vivo',
+    testWidgets('prendido por defecto (NORMAL) y se apaga en vivo',
         (tester) async {
       final settings = GameSettingsController(store: InMemoryGameSettingsStore());
       await tester.pumpWidget(ProviderScope(
@@ -130,7 +148,7 @@ void main() {
       await tester.runAsync(() => CrtShaders.load());
       await tester.pump();
       final state = tester.state<CrtFilterState>(find.byType(CrtFilter));
-      expect(state.widget.level, CrtLevel.soft);
+      expect(state.widget.level, CrtLevel.normal);
       expect(state.mode, isNot('off'));
       expect(state.mode, 'overlay', reason: 'flutter test no usa Impeller');
       // Sin Impeller (flutter test): capa encima, o nada si no cargó.

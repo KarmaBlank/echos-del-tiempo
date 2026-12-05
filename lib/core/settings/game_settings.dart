@@ -238,7 +238,7 @@ class GameSettings {
     this.damageNumbers = true,
     this.confirmDrop = true,
     this.scale = ScaleMode.fit,
-    this.crt = CrtLevel.soft,
+    this.crt = CrtLevel.normal,
     this.particles = ParticleLevel.high,
     this.reflections = ReflectionLevel.high,
     this.fpsLimit = FpsLimit.fps60,
@@ -506,7 +506,9 @@ class GameSettings {
   /// Versión del formato guardado. v2 (v0.13.1): `readingTitles` pasó a SÍ
   /// por defecto; un archivo sin versión (v1) que lo tenga en NO lo tenía
   /// por el default viejo (v1 no distingue "elegido"), así que migra a SÍ.
-  static const formatVersion = 3;
+  /// v3 (v0.49.9): CRT a SUAVE una vez. v4 (v0.49.82): CRT a NORMAL una
+  /// vez.
+  static const formatVersion = 4;
 
   Map<String, Object?> toJson() => {
         'version': formatVersion,
@@ -567,8 +569,9 @@ class GameSettings {
       damageNumbers: flag(json['damageNumbers'], d.damageNumbers),
       confirmDrop: flag(json['confirmDrop'], d.confirmDrop),
       scale: ScaleMode.fromName(json['scale'], d.scale),
-      // v0.49.9: todo `game.json` anterior pasa una vez a SUAVE.
-      crt: version < 3 ? CrtLevel.soft : CrtLevel.fromName(json['crt'], d.crt),
+      // v0.49.82 (formato 4): todo `game.json` anterior pasa una vez a
+      // NORMAL (v0.49.9 hizo lo mismo con SUAVE).
+      crt: version < 4 ? CrtLevel.normal : CrtLevel.fromName(json['crt'], d.crt),
       particles: ParticleLevel.fromName(json['particles'], d.particles),
       reflections:
           ReflectionLevel.fromName(json['reflections'], d.reflections),

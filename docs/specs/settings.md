@@ -93,7 +93,7 @@ botones no cambiaron (`display-text-*`, `display-font-*`,
 | FONDO DEL TEXTO EN EL MAPA (ACCESIBILIDAD › TEXTO, v0.8.1) | **NINGUNO** / SOMBREADO / CAJA OPACA | detrás de nombres, carteles, avisos y loot del mapa. `mapLabelBackdrop` (§ 9.6) |
 | REGISTRO DE BATALLA (ACCESIBILIDAD › TEXTO, v0.8.1) | **NORMAL** / EXTENDIDO | EXTENDIDO: las 3 últimas líneas del log arriba de la escena, 10 s cada una. `battleLog` (§ 9.7) |
 | ESCALADO | PIXEL PERFECT / **AJUSTAR** | cómo se agranda el mundo pixelado (§ 3.1) |
-| FILTRO CRT | APAGADO / **SUAVE** (por defecto desde v0.49.9) / NORMAL / FUERTE | post-proceso retro sobre toda la pantalla (§ 3.2) |
+| FILTRO CRT | APAGADO / SUAVE / **NORMAL** (por defecto desde v0.49.82) / FUERTE | post-proceso retro sobre toda la pantalla (§ 3.2) |
 | PARTÍCULAS | BAJA / MEDIA / **ALTA** | cantidad de partículas: ×0.3 / ×0.6 / ×1 (§ 3.3) |
 | LÍMITE DE FPS | 30 / **60** / SIN LÍMITE | tope de cuadros por segundo de toda la app (§ 3.4) |
 | FPS Y PING (v0.5.1) | SÍ / **NO** | indicador chico en una esquina con los cuadros por segundo y, en una sala, el ping (§ 3.9) |
@@ -158,16 +158,16 @@ elige.
 Post-proceso sobre **toda** la pantalla (título, mapa, batalla, HUD y
 menús: `MaterialApp.builder` envuelve el `Navigator` en `CrtFilter`),
 como los filtros retro de los emuladores. Prendido por defecto en
-SUAVE desde v0.49.9 (FUERTE de v0.8.2 a v0.49.8, antes NORMAL; ver "Por defecto SUAVE" abajo). Shader de fragmento propio (`shaders/crt.frag` y
+NORMAL desde v0.49.82 (SUAVE de v0.49.9 a v0.49.81, FUERTE de v0.8.2 a v0.49.8, antes NORMAL; ver "Por defecto NORMAL" abajo). Shader de fragmento propio (`shaders/crt.frag` y
 `shaders/crt_overlay.frag`, en `flutter: shaders:` del pubspec), sin
 paquetes nuevos.
 
-| Nivel | Scanlines | Máscara RGB | Brillo (bloom) | Viñeta | Curvatura | Bisel |
-|---|---|---|---|---|---|---|
-| APAGADO | — | — | — | — | — | — |
-| SUAVE | 0.08 (era 0.14) | 0.03 (era 0.05) | 0.10 (era 0.15) | 0.06 (era 0.15) | 0 | 0 |
-| NORMAL | 0.24 | 0.09 | 0.25 | 0.25 | 0 | 0 |
-| FUERTE | 0.38 | 0.16 | 0.40 | 0.40 | 0 (era 0.05) | 0.035 |
+| Nivel | Scanlines | Máscara RGB | Brillo (bloom) | Viñeta | Curvatura (remuestreo) | Bisel | Tubo (visual) | Ganancia |
+|---|---|---|---|---|---|---|---|---|
+| APAGADO | — | — | — | — | — | — | — | — |
+| SUAVE | 0.08 (era 0.14) | 0.03 (era 0.05) | 0.10 (era 0.15) | 0.06 (era 0.15) | 0 | 0 | 0 | ~×1.05 |
+| NORMAL | 0.24 | 0.09 | 0.25 | 0.25 | 0 | 0.02 | 0.03 | ~×1.2 |
+| FUERTE | 0.38 | 0.16 | 0.40 | 0.40 | 0 (era 0.05) | 0.035 | 0.06 | ~×1.4 |
 
 - Scanlines: una línea oscura cada `round(alto físico / 240)` px (≥ 2;
   3 px en 720p), con forma de seno para que no titile. Máscara: rejilla
@@ -221,6 +221,35 @@ paquetes nuevos.
   `soft` sea cual sea el nivel guardado (pedido del dueño: es un cambio
   visual y todos lo ven una vez). Al guardar se escribe la versión 3,
   así que un FUERTE elegido después a mano se respeta siempre.
+- **Pantalla curva sin remuestrear (v0.49.82)**: pedido del dueño ("que
+  se vea como una pantalla CRT curva" en NORMAL y FUERTE). El camino que
+  se usa en Windows es el overlay, que no puede leer ni mover la imagen,
+  y remuestrear toda la UI ya se descartó por la fuente pixel. Así que la
+  curva se **simula**: uniforme `uTube` (k): las scanlines se calculan
+  sobre la coordenada de barril `c·(1 + k·|c|²)` (se curvan hacia los
+  bordes) y el borde del vidrio es esa misma curva: negro fuera (borde
+  suave de 0.2 %) y hasta 35 % de sombra en los últimos `0.6·k` (uv)
+  hacia adentro. Ningún píxel se mueve: el texto queda nítido y los
+  clics no cambian (`curve` sigue en 0; `_CrtHitWarp` solo actúa con
+  `curve`). Con k = 0.03 (NORMAL) el borde negro mide ~5 px en el medio
+  de cada lado y ~10 px en las esquinas a 1280×720; FUERTE (0.06), el
+  doble. NORMAL suma un bisel chico (0.02). Mismo código en `crt.frag`.
+- **Brillo compensado (v0.49.82)**: NORMAL y FUERTE oscurecían la
+  imagen (~21 % y ~33 % menos luminancia media). `CrtParams.gain` =
+  1 / factor medio del filtro (`meanFactor`: scanlines y máscara
+  analíticos, viñeta, bisel y tubo muestreados en 1280×720, espejo del
+  shader). En el overlay es una pasada previa con `BlendMode.colorDodge`
+  y un gris `s = 1 − 1/gain` (`dst / (1 − s)`, sin capa extra); en
+  `crt.frag` es el uniforme `uGain` (reemplaza la compensación fija
+  vieja). Lo blanco satura en 1, el resto recupera el brillo: en la
+  captura de referencia la luminancia media queda a ±2 % de APAGADO.
+  Capturas: `docs/preview/crt/{off,normal,strong}_{before,after}.png`
+  (`PREVIEW_SHOTS=1 CRT_TAG=after flutter test
+  test/design/crt_preview_shots_test.dart`).
+- **Por defecto NORMAL (v0.49.82)**: pedido del dueño. Migración única
+  como la de v0.49.9: `game.json` formato 4; si la versión guardada es
+  < 4, `crt` pasa a `normal` sea cual sea el nivel guardado. Al guardar
+  se escribe 4, así que lo que el jugador elija después se respeta.
 - Costo: ver § 3.5.
 
 ### 3.3 PARTÍCULAS (`ParticleLevel`)

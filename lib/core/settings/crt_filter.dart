@@ -17,12 +17,72 @@ class CrtParams {
     required this.vignette,
     required this.curve,
     this.bezel = 0,
+    this.tube = 0,
   });
 
   /// [curve]: curvatura de barril (remuestrea la imagen; hoy 0 en todos
   /// los niveles). [bezel]: radio de las esquinas redondeadas del "tubo"
   /// (fracción del lado menor), que oscurece sin mover píxeles.
-  final double scan, mask, bloom, vignette, curve, bezel;
+  /// [tube]: curvatura *visual* del tubo (v0.49.82): las scanlines
+  /// siguen el barril `c·(1 + k·|c|²)` y el borde del vidrio es curvo
+  /// (negro fuera, sombreado adentro), sin mover ni remuestrear ningún
+  /// píxel: el texto queda nítido y los clics no cambian.
+  final double scan, mask, bloom, vignette, curve, bezel, tube;
+
+  /// Factor medio con que el filtro multiplica la imagen (espejo de
+  /// `crt_overlay.frag` en una grilla de 1280×720): scanlines y máscara
+  /// analíticos, viñeta, bisel y tubo muestreados.
+  double get meanFactor {
+    const w = 1280.0, h = 720.0, nx = 128, ny = 72;
+    var sum = 0.0;
+    for (var j = 0; j < ny; j++) {
+      for (var i = 0; i < nx; i++) {
+        final px = (i + 0.5) * w / nx, py = (j + 0.5) * h / ny;
+        final cx = px / w - 0.5, cy = py / h - 0.5;
+        final r2 = cx * cx + cy * cy;
+        var f = 1 - vignette * _smooth(0.08, 0.5, r2);
+        f *= _bezelAt(px, py, w, h);
+        f *= _tubeAt(cx, cy);
+        sum += f;
+      }
+    }
+    return (1 - scan / 2) * (1 - 2 * mask / 3) * sum / (nx * ny);
+  }
+
+  /// Ganancia que devuelve el brillo medio que se comen scanlines,
+  /// máscara, viñeta y bordes (v0.49.82: NORMAL y FUERTE oscurecían).
+  /// En el overlay va como una pasada `colorDodge` (`dst / (1 - s)`).
+  double get gain => _gains[this] ??= 1 / meanFactor;
+
+  static final _gains = Expando<double>('crtGain');
+
+  static double _smooth(double a, double b, double x) {
+    final t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    return t * t * (3 - 2 * t);
+  }
+
+  double _bezelAt(double px, double py, double w, double h) {
+    if (bezel <= 0) return 1;
+    final r = bezel * math.min(w, h);
+    final qx = (px - w / 2).abs() - (w / 2 - r);
+    final qy = (py - h / 2).abs() - (h / 2 - r);
+    final d = math.sqrt(math.pow(math.max(qx, 0.0), 2) +
+            math.pow(math.max(qy, 0.0), 2)) +
+        math.min(math.max(qx, qy), 0.0) -
+        r;
+    final edge = 1 - _smooth(-1.5, 0, d);
+    final shade = 1 - 0.3 * _smooth(-r * 0.6, 0, d);
+    return edge * shade;
+  }
+
+  double _tubeAt(double cx, double cy) {
+    if (tube <= 0) return 1;
+    final f = 1 + tube * (cx * cx + cy * cy);
+    final d = math.min(0.5 - (cx * f).abs(), 0.5 - (cy * f).abs());
+    final rim = _smooth(0, 0.002, d);
+    final shade = 1 - 0.35 * (1 - _smooth(0, tube * 0.6, d));
+    return rim * shade;
+  }
 
   /// `null` = APAGADO.
   static CrtParams? of(CrtLevel level) => switch (level) {
@@ -31,11 +91,17 @@ class CrtParams {
         // scanlines tenues, sin curvatura ni bisel y casi sin oscurecer.
         CrtLevel.soft => const CrtParams(
             scan: 0.08, mask: 0.03, bloom: 0.10, vignette: 0.06, curve: 0),
-        // Sin curvatura: la curva remuestrea toda la UI y la fuente pixel
-        // pierde nitidez (columnas duplicadas o salteadas; settings.md §
-        // 3.2).
+        // NORMAL (por defecto desde v0.49.82): tubo curvo visual y bisel
+        // chico; `curve` (remuestreo) sigue en 0 porque ensucia la fuente
+        // pixel (settings.md § 3.2).
         CrtLevel.normal => const CrtParams(
-            scan: 0.24, mask: 0.09, bloom: 0.25, vignette: 0.25, curve: 0),
+            scan: 0.24,
+            mask: 0.09,
+            bloom: 0.25,
+            vignette: 0.25,
+            curve: 0,
+            bezel: 0.02,
+            tube: 0.03),
         // FUERTE (por defecto de v0.8.2 a v0.49.8): el look marcado sin
         // remuestrear; la "pantalla curva" la dan las esquinas
         // redondeadas del bisel y la viñeta.
@@ -45,7 +111,8 @@ class CrtParams {
             bloom: 0.40,
             vignette: 0.40,
             curve: 0,
-            bezel: 0.035),
+            bezel: 0.035,
+            tube: 0.06),
       };
 
   /// Px físicos por scanline para una pantalla de [physicalHeight] px:
@@ -58,9 +125,9 @@ class CrtParams {
       math.max(1, devicePixelRatio.roundToDouble());
 
   /// Los uniformes después de `uSize` (mismo orden en los dos shaders;
-  /// `uBezel` va al final).
+  /// `uBezel`, `uTube` y `uGain` van al final).
   List<double> uniforms(double line, double maskW) =>
-      [scan, mask, bloom, vignette, curve, line, maskW, bezel];
+      [scan, mask, bloom, vignette, curve, line, maskW, bezel, tube, gain];
 }
 
 /// Punto del contenido que se ve en el punto [p] de la pantalla con la
@@ -236,6 +303,18 @@ class _OverlayPainter extends CustomPainter {
     final u = params.uniforms(line, maskW);
     for (var i = 0; i < u.length; i++) {
       sh.setFloat(2 + i, u[i]);
+    }
+    // Primero la ganancia (`dst / (1 - s)`, sin capa extra), después el
+    // patrón multiplicando: el brillo medio queda como sin filtro.
+    final g = params.gain;
+    if (g > 1.001) {
+      final v = 1 - 1 / g;
+      canvas.drawRect(
+          Offset.zero & size,
+          Paint()
+            ..color = Color.fromARGB(255, (v * 255).round(), (v * 255).round(),
+                (v * 255).round())
+            ..blendMode = BlendMode.colorDodge);
     }
     canvas.drawRect(
         Offset.zero & size,

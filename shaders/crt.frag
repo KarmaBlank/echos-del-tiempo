@@ -14,6 +14,8 @@ uniform float uCurve;    // curvatura de barril (k)
 uniform float uLine;     // px físicos por scanline (>= 2)
 uniform float uMaskW;    // px físicos por columna de la máscara
 uniform float uBezel;    // radio de las esquinas redondeadas (× lado menor)
+uniform float uTube;     // curvatura visual del tubo (no mueve píxeles)
+uniform float uGain;     // compensa lo que oscurecen scanlines y máscara
 uniform sampler2D uTexture;
 
 out vec4 fragColor;
@@ -31,6 +33,16 @@ float bezelAt(vec2 p, vec2 size, float bezel) {
   float edge = 1.0 - smoothstep(-1.5, 0.0, d);
   float shade = 1.0 - 0.3 * smoothstep(-r * 0.6, 0.0, d);
   return edge * shade;
+}
+
+float tubeAt(vec2 c, float k) {
+  if (k <= 0.0) return 1.0;
+  vec2 q = c * (1.0 + k * dot(c, c));
+  vec2 e = 0.5 - abs(q);
+  float d = min(e.x, e.y);
+  float rim = smoothstep(0.0, 0.002, d);
+  float shade = 1.0 - 0.35 * (1.0 - smoothstep(0.0, k * 0.6, d));
+  return rim * shade;
 }
 
 void main() {
@@ -57,8 +69,9 @@ void main() {
   }
 
   vec2 p = cuv * uSize;
+  vec2 bent = (0.5 + (cuv - 0.5) * (1.0 + uTube * dot(cuv - 0.5, cuv - 0.5))) * uSize;
   // Scanlines con forma de seno (una fila oscura cada uLine px).
-  float s = 0.5 - 0.5 * cos(6.2831853 * p.y / uLine);
+  float s = 0.5 - 0.5 * cos(6.2831853 * bent.y / uLine);
   col *= 1.0 - uScan * s;
 
   // Rejilla de apertura: columnas R / G / B.
@@ -74,7 +87,7 @@ void main() {
   col *= mask;
 
   // Compensa el brillo que se comen scanlines y máscara.
-  col *= 1.0 + uScan * 0.35 + uMask * 0.5;
+  col *= uGain;
 
   // Viñeta.
   float v = 1.0 - uVignette * smoothstep(0.08, 0.5, dot(c, c));
@@ -83,6 +96,7 @@ void main() {
   // Bisel (v0.8.2): esquinas redondeadas negras y un borde apenas más
   // oscuro. No remuestrea: el texto queda nítido (settings.md § 3.2).
   col *= bezelAt(frag, uSize, uBezel);
+  col *= tubeAt(c, uTube);
 
   fragColor = vec4(min(col, vec3(base.a)), base.a);
 }

@@ -114,15 +114,14 @@ void main() {
       expect(await file.load(), s);
     });
 
-    test('por defecto: CRT SUAVE (v0.49.9), partículas ALTA, 60 FPS, AJUSTAR',
+    test('por defecto: CRT NORMAL (v0.49.82), partículas ALTA, 60 FPS, AJUSTAR',
         () {
       const d = GameSettings();
-      expect(d.crt, CrtLevel.soft);
-      // Desde el formato 3, el nivel guardado se conserva.
-      expect(GameSettings.fromJson(const {'version': 3, 'crt': 'normal'}).crt,
-          CrtLevel.normal);
-      expect(const GameSettings(crt: CrtLevel.normal).toJson()['crt'],
-          'normal');
+      expect(d.crt, CrtLevel.normal);
+      // Desde el formato 4, el nivel guardado se conserva.
+      expect(GameSettings.fromJson(const {'version': 4, 'crt': 'soft'}).crt,
+          CrtLevel.soft);
+      expect(const GameSettings(crt: CrtLevel.soft).toJson()['crt'], 'soft');
       expect(d.particles, ParticleLevel.high);
       expect(d.fpsLimit, FpsLimit.fps60);
       expect(d.scale, ScaleMode.fit);
@@ -144,12 +143,12 @@ void main() {
               screenShake: false,
               flashes: FlashLevel.reduced,
               confirmDrop: false));
-      // Los gráficos nuevos, por defecto (CRT prendido, SUAVE).
-      expect(s!.crt, CrtLevel.soft);
+      // Los gráficos nuevos, por defecto (CRT prendido, NORMAL).
+      expect(s!.crt, CrtLevel.normal);
       await store.save(s);
       final raw = await store.file.readAsString();
       expect(raw, isNot(contains('battleSpeed')));
-      expect(raw, contains('"crt":"soft"'));
+      expect(raw, contains('"crt":"normal"'));
     });
 
     test('el controlador aplica el límite de FPS (al crear, cargar y cambiar)',
