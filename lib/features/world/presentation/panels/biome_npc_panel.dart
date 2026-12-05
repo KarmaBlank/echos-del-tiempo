@@ -92,7 +92,7 @@ LifeItemCellData _forgeOrderCell(Strings s, SessionController c, BiomeNpcDef n,
   final (type, il) = ResidentRules.parseForgeOrder(o) ?? ('espada', 1);
   final q = Rarity.values[r.orderQ.clamp(0, Rarity.values.length - 1)];
   final matches =
-      p == null ? const [] : ResidentRules.forgeOrderMatches(p, o, r.orderQ);
+      p == null ? const <Never>[] : ResidentRules.forgeOrderMatches(p, o, r.orderQ);
   final w = ResidentRules.orderReward(r);
   final tName = weaponTypeText(s, type);
   return LifeItemCellData(
