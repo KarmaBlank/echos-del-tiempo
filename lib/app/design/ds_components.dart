@@ -192,7 +192,18 @@ class DsToolbar extends StatelessWidget {
             child: Align(
                 alignment: Alignment.centerLeft,
                 child: center ?? const SizedBox.shrink())),
-        for (final a in actions) ...[SizedBox(width: DsSpace.xs), a],
+        // The actions wrap (16 px labels, R1) instead of overflowing.
+        if (actions.isNotEmpty) ...[
+          SizedBox(width: DsSpace.xs),
+          Flexible(
+            child: Wrap(
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: DsSpace.xs,
+                runSpacing: DsSpace.xs,
+                children: actions),
+          ),
+        ],
       ]),
     );
   }
@@ -666,12 +677,15 @@ class DsStatLine extends StatelessWidget {
       Text(f(from), style: DsText.detail()),
       if (changed) ...[
         Text(' → ',
+            // Glifo de 16 px (R1) sin agrandar la línea de Cuerpo.
             style: RetroType.style(RetroType.glyph,
-                color: DsColors.textSecondary)),
+                    color: DsColors.textSecondary)
+                .copyWith(height: 1)),
         Text(f(to), style: DsText.body(DsColors.textPrimary)),
         SizedBox(width: DsSpace.sm),
         Text(good ? '▲' : '▼',
-            style: RetroType.style(RetroType.glyph, color: c)),
+            style: RetroType.style(RetroType.glyph, color: c)
+                .copyWith(height: 1)),
         Text((diffFormat ?? f)(d.abs()), style: DsText.body(c)),
       ],
       if (suffix != null) ...[

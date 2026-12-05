@@ -272,8 +272,13 @@ void main() {
       await tester.pumpAndSettle();
       final n = c.town.build('e0')!.animals.length;
       await tester.tap(find.byKey(const ValueKey('animal-buy-oveja')));
+      // The click pins its tooltip (v0.49.84): let it go.
+      RetroHoverCard.dismissAll();
       await tester.pumpAndSettle();
       final buy = find.byKey(const ValueKey('animal-buy-go-oveja'));
+      // 16 px labels (R1): with ENORME the button may sit below the fold.
+      await tester.ensureVisible(buy);
+      await tester.pumpAndSettle();
       expect(buy.hitTestable(), findsOneWidget);
       await tester.tap(buy);
       await tester.pumpAndSettle();

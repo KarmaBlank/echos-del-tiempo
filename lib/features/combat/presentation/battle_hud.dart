@@ -777,7 +777,9 @@ class _BarRow extends StatelessWidget {
   /// del ajuste (sin la ventana) y no por el ancho: la tarjeta mide su
   /// alto intrínseco (sin `LayoutBuilder`).
   static bool stacked(BuildContext context) =>
-      RetroType.settingFactor(context) >= 1.9; // ENORME
+      // MUY GRANDE y ENORME: con las etiquetas de 16 px (R1) la tarjeta no
+      // tiene ancho para etiqueta + barra + cifra en una fila.
+      RetroType.settingFactor(context) >= 1.45;
 
   @override
   Widget build(BuildContext context) {
@@ -811,10 +813,18 @@ class _BarRow extends StatelessWidget {
     }
     return Row(
       children: [
+        // Etiquetas de 16 px (R1): si no entran, la etiqueta cede (se
+        // achica) antes que desbordar.
         if (label != null)
-          SizedBox(
-              width: labelW,
-              child: Text(label!, maxLines: 1, softWrap: false, style: style)),
+          Flexible(
+            child: SizedBox(
+                width: labelW,
+                child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(label!,
+                        maxLines: 1, softWrap: false, style: style))),
+          ),
         Expanded(child: bar),
         SizedBox(
           width: valueW,

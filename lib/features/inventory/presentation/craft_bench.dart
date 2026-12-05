@@ -639,7 +639,8 @@ class _CraftBenchState extends State<CraftBench> {
     }
     return Row(
       children: [
-        if (crumbs != null) crumbs,
+        // Las migas ceden (se parten en líneas) antes que desbordar.
+        if (crumbs != null) Flexible(child: crumbs),
         const SizedBox(width: 12),
         // Lo elegido en los pasos anteriores, al lado de las migas.
         if (summary != null) ...[

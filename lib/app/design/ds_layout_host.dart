@@ -176,6 +176,18 @@ class DsLayoutHost extends StatelessWidget {
             ],
           ],
         );
+      // A row with nothing to stretch wraps instead of overflowing when
+      // its labels grow (16 px labels, R1/R13 of ui_visual_rules.md).
+      case LayoutAxis.row
+          when kids.every((k) => l.ruleOf(k.$1).stretch != true):
+        out = Wrap(
+          spacing: isGroup ? groupGap : _gap('sm'),
+          runSpacing: DsSpace.xs,
+          crossAxisAlignment: isGroup
+              ? WrapCrossAlignment.center
+              : WrapCrossAlignment.start,
+          children: [for (final k in kids) k.$2],
+        );
       case LayoutAxis.row:
         out = Row(
           mainAxisSize: MainAxisSize.min,

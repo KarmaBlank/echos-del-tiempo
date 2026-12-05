@@ -1408,8 +1408,14 @@ class BattleViewState extends State<BattleView>
     // texto grande) y la escena gana ese alto.
     final base = compact ? (f <= 1 ? 0.30 : 0.34) : 0.42;
     return math
-        .min(h * (base + 0.08 * (f - 1) + (big ? 0.09 : 0)),
-            h * (big ? 0.68 : 0.62))
+        // Desde MUY GRANDE las etiquetas de 16 px (R1) piden más alto en
+        // las tarjetas.
+        .min(h * (base +
+                0.08 * (f - 1) +
+                (f >= 1.45 ? 0.01 : 0) +
+                0.2 * math.max(0.0, f - 1.5) +
+                (big ? 0.09 : 0)),
+            h * (big ? 0.72 : 0.66))
         .clamp(math.min(260.0, h * 0.6), double.infinity);
   }
 

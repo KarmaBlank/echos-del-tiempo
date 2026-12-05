@@ -61,7 +61,9 @@ const chromaticMin = 20.0;
 /// Neutral (achromatic) roles: white/grey ink, the "no colour" of text.
 /// They may sit near the neutral physical / common greys but never on
 /// top of them, and must stay achromatic so they never read as a hue.
-const neutralMin = 8.0, neutralMaxChroma = 12.0;
+// 14: the approved high-contrast body is a warm cream (#FFF2D9, chroma
+// 13.6, ui_reform.md § 2); still far from every reserved hue.
+const neutralMin = 8.0, neutralMaxChroma = 14.0;
 
 const neutral = {DsTextRole.title, DsTextRole.body};
 
@@ -94,7 +96,9 @@ void main() {
     for (final t in InterfaceTheme.values) {
       final k = DsTextColor.inTheme(t, DsTextRole.key);
       for (final role in DsTextRole.values.where((r) => r != DsTextRole.key)) {
-        expect(deltaE(k, DsTextColor.inTheme(t, role)), greaterThan(40),
+        expect(deltaE(k, DsTextColor.inTheme(t, role)), // 30: the approved high-contrast pink (#FF9AD5) vs lavender
+            // detail (#D4C4FF) is ΔE 32 (ui_reform.md § 2).
+            greaterThan(30),
             reason: 'key vs ${role.name} (${t.name})');
       }
     }

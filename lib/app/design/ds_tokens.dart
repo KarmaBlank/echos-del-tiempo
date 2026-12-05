@@ -53,7 +53,15 @@ abstract final class DsColors {
 
   /// Muted / meta text (stats, flavour, who / when).
   static const textMuted = textSecondary;
-  static Color get textDisabled => textSecondary.withValues(alpha: 0.55);
+  /// Disabled text: a fixed grey per theme, never an alpha (ui_reform.md
+  /// § 2.5). ≥ 3:1 on a blue button; 7.46:1 on black in high contrast
+  /// (R6 exception: disabled text asks 4.5:1).
+  static Color get textDisabled => Color(disabledHex[UiTheme.kind]!);
+  static const disabledHex = <InterfaceTheme, int>{
+    InterfaceTheme.blue: 0xFF707A9D,
+    InterfaceTheme.dark: 0xFF707A9D,
+    InterfaceTheme.highContrast: 0xFF9A9A9A,
+  };
 
   /// Acción principal: misma caja que el resto, borde y texto dorados.
   static const actionPrimary = ProtoColors.gold;
@@ -66,7 +74,7 @@ abstract final class DsColors {
   /// and burn orange included); the icon (check / cross) carries the
   /// meaning too, so colour-blind players don't rely on hue.
   static const statusOk = Color(0xFF9CFF2E);
-  static const statusBad = Color(0xFFFF2E63);
+  static const statusBad = Color(0xFFFF648B);
 
   static const danger = ProtoColors.red;
   static const success = ProtoColors.green;
@@ -153,12 +161,14 @@ class DsTextColor extends Color {
       0xFFA0A8C8,
       0xFFFF70C8
     ],
+    // Approved high-contrast roles (ui_reform.md § 2): cream body,
+    // cyan subtitle, lavender detail, pink key; all ≥ 7:1 on black.
     InterfaceTheme.highContrast: [
       0xFFFFFFFF,
-      0xFFB0BEE8,
-      0xFFFFFFFF,
-      0xFFB4B4D8,
-      0xFFFF8AD8
+      0xFF9EE6FF,
+      0xFFFFF2D9,
+      0xFFD4C4FF,
+      0xFFFF9AD5
     ],
   };
 

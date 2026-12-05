@@ -37,7 +37,8 @@ void main() {
         }),
       ));
       expect(body, 30);
-      expect(label, 16);
+      // Etiquetas a 14 nominal (R1, ui_reform.md § 3): 21 → grilla 24.
+      expect(label, 24);
     });
   });
 

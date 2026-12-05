@@ -622,8 +622,14 @@ class StashBoardState extends State<StashBoard> {
                       color: on ? DsColors.selected : Colors.transparent,
                       width: 3))),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(retroText(_s.t(StashBoard.tabLabels[t])),
-                style: DsText.subtitle(on ? DsColors.selected : DsColors.text)),
+            Flexible(
+              child: Text(retroText(_s.t(StashBoard.tabLabels[t])),
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style:
+                      DsText.subtitle(on ? DsColors.selected : DsColors.text)),
+            ),
             SizedBox(width: DsSpace.sm),
             DsBadge('${_tabUsed(s, t)}/${Stash.perTab}'),
           ]),

@@ -30,7 +30,7 @@ import 'eco_text.dart';
 
 /// Met / unmet (DsColors.statusOk / statusBad, design_system.md § 3.4).
 const _green = '#9cff2e';
-const _red = '#ff2e63';
+const _red = '#ff648b';
 const _orange = '#ff9f43';
 const _dim = '#7d8bc4';
 

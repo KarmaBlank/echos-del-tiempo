@@ -256,8 +256,11 @@ class WorldHud extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
+                          // Wrap: with 16 px labels (R1) the buttons take
+                          // a second line before overflowing.
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            runSpacing: 4,
                             children: [
                               if (s.mode == SessionMode.lobby &&
                                   onExit != null) ...[

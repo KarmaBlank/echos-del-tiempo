@@ -3,6 +3,7 @@ import 'dart:ui' show ColorSpace;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/settings/game_settings.dart' show ColorVision;
+import 'ui_theme.dart';
 
 export '../../core/settings/game_settings.dart' show ColorVision;
 
@@ -55,7 +56,19 @@ abstract final class VisionPalette {
   static ColorVision mode = ColorVision.off;
 
   /// El color de [slot] en el modo activo.
-  static Color of(VisionSlot slot) => Color(table[mode]![slot.index]);
+  static Color of(VisionSlot slot) {
+    // ALTO CONTRASTE sin modo daltónico: barras de HP / MP más claras,
+    // 7:1 contra el fondo de barra (ui_reform.md § 2.4).
+    if (mode == ColorVision.off &&
+        UiTheme.kind == InterfaceTheme.highContrast) {
+      if (slot == VisionSlot.hp) return const Color(highContrastHp);
+      if (slot == VisionSlot.mp) return const Color(highContrastMp);
+    }
+    return Color(table[mode]![slot.index]);
+  }
+
+  /// HP / MP fill in high contrast.
+  static const highContrastHp = 0xFF4ADB85, highContrastMp = 0xFF8CC6FF;
 
   /// El color de [slot] en [m].
   static Color inMode(ColorVision m, VisionSlot slot) =>
@@ -68,7 +81,7 @@ abstract final class VisionPalette {
       0xFFDB828F, // bad
       0xFFDB8289, // crimson
       0xFF2ED573, // hp
-      0xFF1E90FF, // mp
+      0xFF389DFF, // mp (4.5:1 as text on a blue button)
       0xFF7BED9F, // heal
       0xFFFF6B81, // hurt
       0xFFFF4757, // critHurt
@@ -79,7 +92,7 @@ abstract final class VisionPalette {
       0xFFFF3355, // enemyUlt
       0xFF7896FF, // magic
       0xFFFFD23C, // rare
-      0xFFBE6EFF, // epic
+      0xFFC378FF, // epic (4.5:1 on a blue button)
       0xFFFF8C28, // legendary
     ],
     // Verde / rojo: el bien en azul y el mal en ámbar; HP azul y MP

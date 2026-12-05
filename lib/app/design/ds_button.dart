@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/proto_markup.dart';
 import '../theme/retro_text.dart';
+import '../theme/retro_theme.dart';
 import '../theme/ui_theme.dart';
 import 'ds_focus.dart';
 import 'ds_gold.dart';
@@ -114,7 +115,12 @@ class DsButton extends StatelessWidget {
     BorderSide side(Set<WidgetState> s) {
       final w = DsMetrics.controlBorder;
       if (s.contains(WidgetState.disabled)) {
-        return BorderSide(color: DsColors.border, width: w);
+        // ALTO CONTRASTE: borde gris punteado ([RetroTheme.buttonShape]).
+        return BorderSide(
+            color: UiTheme.kind == InterfaceTheme.highContrast
+                ? DsColors.textDisabled
+                : DsColors.border,
+            width: w);
       }
       final hot = s.contains(WidgetState.hovered);
       final Color c;
@@ -133,7 +139,8 @@ class DsButton extends StatelessWidget {
     return ButtonStyle(
       animationDuration: Duration.zero,
       elevation: const WidgetStatePropertyAll(0),
-      shape: const WidgetStatePropertyAll(RoundedRectangleBorder()),
+      // Disabled variant: dashed in high contrast.
+      shape: WidgetStateProperty.resolveWith<OutlinedBorder>(RetroTheme.buttonShape),
       padding: WidgetStatePropertyAll(padding()),
       minimumSize: const WidgetStatePropertyAll(Size.zero),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,

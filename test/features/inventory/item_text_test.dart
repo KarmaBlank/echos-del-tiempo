@@ -16,9 +16,9 @@ void main() {
     expect(rarityHex(Rarity.comun), '#dcdcdc');
     expect(rarityHex(Rarity.magico), '#7896ff');
     expect(rarityHex(Rarity.raro), '#ffd23c');
-    expect(rarityHex(Rarity.epico), '#be6eff');
+    expect(rarityHex(Rarity.epico), '#c378ff');
     expect(rarityHex(Rarity.legendario), '#ff8c28');
-    expect(RarityColors.of(Rarity.epico), const Color(0xFFBE6EFF));
+    expect(RarityColors.of(Rarity.epico), const Color(0xFFC378FF));
   });
 
   test('ficha de un épico: nombre, rareza, requisitos, mods, pasiva, forja',
@@ -31,7 +31,7 @@ void main() {
     // Name in the Title role; the rarity word in its rarity colour
     // (design_system.md § 3.4).
     expect(m, contains('<title>Filo del Alba +1</title>'));
-    expect(m, contains('<span style="color:#be6eff">Épico</span>'));
+    expect(m, contains('<span style="color:#c378ff">Épico</span>'));
     final t = protoPlain(m);
     expect(t, contains(protoPlain('Épico · espada · nivel de objeto 10')));
     expect(t, contains(protoPlain('Espada Ígnea')));
@@ -53,8 +53,8 @@ void main() {
     final staff = p.itemByUid('c1')!.copyWith(extraSkills: const ['sismo']);
     final m = itemTooltipMarkup(progression, staff,
         level: 1, attributes: p.attributes);
-    expect(m, contains('<span style="color:#ff2e63">Nv 2</span>'));
-    expect(m, contains('<span style="color:#ff2e63">ESP 14</span>'));
+    expect(m, contains('<span style="color:#ff648b">Nv 2</span>'));
+    expect(m, contains('<span style="color:#ff648b">ESP 14</span>'));
     expect(protoPlain(m), contains('(trasladada)'));
     expect(missingRequirements(
             progression.catalog.weapons['baculo_fuego']!, p.attributes),
