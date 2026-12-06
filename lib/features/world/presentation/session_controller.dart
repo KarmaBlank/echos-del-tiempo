@@ -19,7 +19,7 @@ import '../../../core/persistence/exit_guard.dart';
 import '../../../core/settings/game_settings.dart' show kDefaultQuickBar;
 import '../../../core/settings/settings_providers.dart';
 import '../../../game_engine/models/run_save.dart';
-import '../../../game_engine/models/trade_events.dart';
+import '../../../game_engine/rules/trade_event_rules.dart';
 import '../../../game_engine/models/travesia_meta.dart';
 import '../../../game_engine/rules/goods_rules.dart';
 import '../../../game_engine/rules/meta_progress_rules.dart';
@@ -5184,6 +5184,24 @@ class SessionController extends StateNotifier<SessionView?> {
   /// filter; it also does the pick up).
   bool Function()? lootInReach;
 
+  /// Today's raft legendary can bite the local line (trade_events.md
+  /// § 2): on a raft, in its lake, in reach and in its time window.
+  bool _legendLastWon = false;
+
+  bool get legendInReach {
+    final s = _s;
+    if (s == null || !onRaft) return false;
+    final e = s.town.trade.of(TradeEventKind.legend);
+    if (e == null || e.hp <= 0 || e.place != s.place) return false;
+    final t = TradeEventRules.t;
+    final cx = (e.x + 0.5) * 16, cy = (e.y + 0.5) * 16;
+    if (WorldRules.distance(local.x, local.y, cx, cy) >
+        t.d('legendReachTiles') * 16) {
+      return false;
+    }
+    return TradeEventRules.legendBites(e, SkyRules.phase(s.town.sky));
+  }
+
   /// La pesca del jugador local en el mapa (`null` = sin caña afuera).
   MapFishing? get mapFishing => _fishing;
   bool get isFishing => _fishing != null;
@@ -5331,6 +5349,18 @@ class SessionController extends StateNotifier<SessionView?> {
 
   void _tickFishing(MapFishing f, double dt) {
     f.tick(dt);
+    if (f.game.legend && f.phase == FishPhase.reel) {
+      for (final won in f.game.legendResults) {
+        _legendLastWon = won;
+        _apply(CozyAction(won ? CozyOp.tevReel : CozyOp.tevSlip));
+        fishSfx?.call(won ? Sfx.clang : Sfx.thaw);
+      }
+      f.game.legendResults.clear();
+      // The host removes the event when the fish is caught or escapes.
+      if (town.trade.of(TradeEventKind.legend) == null) {
+        f.game.endLegend(_legendLastWon);
+      }
+    }
     // Clavado sin respuesta del anfitrión: se escapa.
     if (f.phase == FishPhase.hooking && f.game.phaseTime > 3) f.game.cancel();
     final nib = f.game.nibbling;
@@ -5355,7 +5385,14 @@ class SessionController extends StateNotifier<SessionView?> {
         case FishPhase.hooking:
           _fishSent = false;
           fishSfx?.call(Sfx.whump);
-          fishBite(f.game.power);
+          if (legendInReach) {
+            // Today's raft legendary bites (trade_events.md § 2): the
+            // fight runs in rounds the host counts; no normal fish.
+            _fishSent = true;
+            f.game.hookLegend();
+          } else {
+            fishBite(f.game.power);
+          }
         case FishPhase.reel:
           fishSfx?.call(Sfx.clang);
         case FishPhase.won:
@@ -5399,7 +5436,11 @@ class SessionController extends StateNotifier<SessionView?> {
             : strings.t('ui.world.ctl.fish.waiting'),
         FishPhase.bite => strings.t('ui.world.ctl.fish.bite'),
         FishPhase.hooking => strings.t('ui.world.ctl.fish.hooking'),
-        FishPhase.reel => strings.t('ui.world.ctl.fish.reel'),
+        FishPhase.reel => strings.t(f.game.legend
+            ? 'ui.world.ctl.fish.legend'
+            : 'ui.world.ctl.fish.reel'),
+        FishPhase.won when f.game.legend =>
+          strings.t('ui.world.ctl.fish.legend_won'),
         FishPhase.won => strings.t('ui.world.ctl.fish.won', {'fish': f.fish?.def.text ?? strings.t('ui.world.ctl.fish.a_fish')}),
         FishPhase.lost => strings.t('ui.world.ctl.fish.lost', {'reason': f.game.lostReason ?? strings.t('ui.world.ctl.fish.escaped')}),
       };

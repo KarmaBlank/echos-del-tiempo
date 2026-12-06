@@ -131,12 +131,31 @@ RgbaImage rubble() {
   return p.img;
 }
 
+/// The legendary fish's shadow under the water, 32 × 16 (it faces right).
+RgbaImage legendShadow() {
+  final p = _Pen(32, 16);
+  const deep = 0x0b1a2a, mid = 0x16304a;
+  p.ellipse(14, 8, 11, 5, deep);
+  p.ellipse(15, 7, 7, 2.5, mid);
+  // Tail fin.
+  for (var i = 0; i < 6; i++) {
+    p.line(3 - i ~/ 2, 8, 0, 3 + i, deep);
+    p.line(3 - i ~/ 2, 8, 0, 13 - i, deep);
+  }
+  // Dorsal fin and the echo glint of its eye.
+  p.line(12, 3, 17, 2, deep);
+  p.line(12, 3, 15, 4, deep);
+  p.px(22, 7, _echo);
+  return p.img;
+}
+
 void main() {
   final out = <String, RgbaImage>{
     'vein_0': vein(0),
     'vein_1': vein(1),
     'vein_2': vein(2),
     'rubble': rubble(),
+    'legend_shadow': legendShadow(),
   };
   for (final e in out.entries) {
     File('assets/sprites/items/vida_tev_${e.key}.png')

@@ -773,5 +773,13 @@
   "ui.world.hud.quick.empty": {
     "text": "空：将其他栏位拖到这里",
     "status": "draft"
+  },
+  "ui.world.ctl.fish.legend": {
+    "text": "传说之鱼！按住 [E 或鼠标] 顶住它的反扑：每填满一次都会消耗它的体力",
+    "status": "draft"
+  },
+  "ui.world.ctl.fish.legend_won": {
+    "text": "你钓起了传说之鱼！",
+    "status": "draft"
   }
 }

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import '../data/fishing_catalog.dart';
 import '../data/tuning_catalog.dart';
 import 'fishing_rules.dart';
+import 'trade_event_rules.dart';
 
 /// Fases del minijuego (docs/specs/fishing.md § 4).
 enum FishPhase {
@@ -89,19 +90,57 @@ class FishingMinigame {
   bool _holding = false;
 
   double get zoneSize =>
-      (_t.d('zoneBase') * (1 + zoneBonus)).clamp(0.08, 0.6);
+      (_t.d('zoneBase') * (1 + zoneBonus) * (legend ? _lt.d('legendZoneMult') : 1))
+          .clamp(0.06, 0.6);
+
+  static TuningDef get _lt => TradeEventRules.t;
+
+  // ---- Legendary variant (trade_events.md § 2) ----
+
+  /// The hooked fish is today's raft legendary: a long fight in rounds,
+  /// narrower zone, faster fish that lunges (fights back).
+  bool legend = false;
+
+  /// Round results not yet sent to the host (`true` = won round).
+  final legendResults = <bool>[];
+
+  /// Seconds to the fish's next lunge, and whether it is lunging now.
+  double _lunge = 0;
+  double lungeLeft = 0;
+  bool get lunging => lungeLeft > 0;
+
+  /// Hooks the legendary instead of waiting for the host's fish.
+  void hookLegend() {
+    if (phase != FishPhase.hooking) return;
+    legend = true;
+    legendResults.clear();
+    _lunge = 2.5;
+    lungeLeft = 0;
+    hook(const FishCatch('', 0));
+    fish = null;
+  }
+
+  /// The host ended the fight: [caught] or it got away.
+  void endLegend(bool caught) {
+    if (!legend || phase != FishPhase.reel) return;
+    caught ? _go(FishPhase.won) : _lose('El legendario volvió a su era.');
+  }
 
   bool get fishInside =>
       fishPos >= zonePos && fishPos <= zonePos + zoneSize;
 
-  double get _difficulty =>
-      _t.d('barSpeed') * _t.d('diff${(fish?.rarity ?? FishRarity.comun).key}');
+  double get _difficulty => legend
+      ? _t.d('barSpeed') * _t.d('diff${FishRarity.legendario.key}') *
+          _lt.d('legendSpeedMult')
+      : _t.d('barSpeed') *
+          _t.d('diff${(fish?.rarity ?? FishRarity.comun).key}');
 
   /// Mantener: cargar el lance, clavar la picada o subir la zona.
   void press() {
     _holding = true;
     switch (phase) {
       case FishPhase.idle || FishPhase.won || FishPhase.lost:
+        legend = false;
         _go(FishPhase.charging);
         power = 0;
         fish = null;
@@ -195,10 +234,30 @@ class FishingMinigame {
       _fishTarget = _rand();
       _retarget = (1.6 - 0.6 * d).clamp(0.25, 2.0) * (0.5 + _rand());
     }
-    final speed = 0.35 * d;
+    // The legendary fights back: every few seconds it lunges to the far
+    // end of the bar, twice as fast, and drains the line harder.
+    if (legend) {
+      _lunge -= dt;
+      lungeLeft = math.max(0, lungeLeft - dt);
+      if (_lunge <= 0) {
+        _lunge = 2 + 2 * _rand();
+        lungeLeft = 0.6;
+        _fishTarget = fishPos < 0.5 ? 0.95 : 0.05;
+      }
+    }
+    final speed = 0.35 * d * (lunging ? 2 : 1);
     final step = (_fishTarget - fishPos).clamp(-speed * dt, speed * dt);
     fishPos = (fishPos + step).clamp(0.0, 1.0);
-    progress += (fishInside ? _t.d('progressGain') : -_t.d('progressDrain')) * dt;
+    // Legend rounds are longer: the bar fills slower.
+    final gain = _t.d('progressGain') * (legend ? 0.6 : 1);
+    final drain = _t.d('progressDrain') * (lunging ? 1.5 : 1);
+    progress += (fishInside ? gain : -drain) * dt;
+    if (legend && (progress >= 1 || progress <= 0)) {
+      // One round: the host counts it; the fight goes on until it says.
+      legendResults.add(progress >= 1);
+      progress = _t.d('progressStart');
+      return;
+    }
     if (progress >= 1) {
       progress = 1;
       _go(FishPhase.won);

@@ -57,9 +57,19 @@ anterior. Nada nombra juegos ni películas.
   balsa se **construye** o se **pide prestada** en el muelle (sistema
   existente, fishing.md § 15): cualquier jugador puede subir a la del
   muelle.
-- **Minijuego largo**: igual al normal pero con zona ×`legendZoneMult`
-  (0.6), pez ×`legendSpeedMult` (1.6). Cada ronda ganada envía la op
-  `tevReel`; cada ronda perdida `tevSlip`.
+- **Minijuego**: es el **mismo** minijuego de pesca (`FishingMinigame`,
+  variante `legend`, v0.49.86). Si al clavar la picada el jugador está en
+  balsa, en el lago del legendario, a alcance y en su ventana horaria, no
+  se pide pez al anfitrión: `hookLegend()` arranca la barra legendaria,
+  más alta, con zona ×`legendZoneMult` (0.6), pez ×`legendSpeedMult`
+  (1.6) sobre la dificultad legendaria, rondas más largas (la barra
+  llena a ×0.6) y el pez **tironea**: cada 2–4 s se lanza al otro
+  extremo al doble de velocidad durante 0,6 s y vacía la barra ×1.5 (el
+  marcador parpadea). Cada barra llena es una ronda ganada (`tevReel`),
+  cada barra vacía una perdida (`tevSlip`); la pelea sigue hasta que el
+  anfitrión saca el evento (capturado o escapado).
+- **Sombra**: el pez se ve como una sombra (`vida_tev_legend_shadow`)
+  que nada en círculos en su punto del lago.
 - **Ronda ganada**: daño = `legendReelBase` (90) + `legendReelPerLevel`
   (4) × nivel de Pesca, × (1 + `legendHelpBonus` (0.25) × ayudantes),
   con un máximo de `legendHelpMax` (4) ayudantes. Ayudante: otro jugador
@@ -212,7 +222,7 @@ de oficio (Herrería en la mina, Granjero en la plaga).
 sala. PERSONAJE › OFICIOS › **EVENTOS** con subpestañas HOY, ENCARGOS y
 LIBROS: grilla (`DsGridDetailLayout` + `DsItemCell`) y detalle a la
 derecha (`DsDetailPane`, `DsBossHealthBar` con las fases y el aporte).
-El legendario, en balsa, muestra `LegendReelMeter` (zona ×0.6, marcador
-×1.6): TIRAR dentro de la zona = `tevReel`, afuera = `tevSlip`. Íconos del manifiesto:
+El legendario se pesca con la caña de siempre (§ 2); EVENTOS solo
+explica cómo llegar. Íconos del manifiesto:
 `ui_trade_legend`, `ui_trade_vein`, `ui_trade_event` y los materiales
 `gem_chrono`, `geode`, `geode_core`, `hybrid_seed`.

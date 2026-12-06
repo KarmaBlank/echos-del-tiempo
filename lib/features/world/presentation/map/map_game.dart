@@ -35,6 +35,7 @@ import 'ambient_life_layer.dart';
 import 'cozy_layer.dart';
 import 'tile_target.dart';
 import 'trade_event_layer.dart';
+import '../../../../game_engine/models/trade_events.dart';
 import '../../../../game_engine/data/cozy_catalog.dart';
 import '../../../../game_engine/models/life_skills.dart';
 import '../../../../game_engine/rules/cozy_rules.dart';
@@ -1351,6 +1352,17 @@ class MapGame extends Game {
         fishing.drawHiddenSpot(
             c, map, place, math.max(1, s.town.sky.day), t / 1000);
         _drawRaftDocks(c, place, t);
+        // Today's raft legendary glides under the water (trade_events.md
+        // § 2): its shadow shows where to fish.
+        if (s.town.trade.of(TradeEventKind.legend) case final e?
+            when e.place == place && e.hp > 0) {
+          TradeEventLayer.drawShadow(
+              c,
+              sprites.lifeIcon(TradeEventLayer.spriteOf(e)!, 'pescado'),
+              e.x,
+              e.y,
+              reduceMotion ? 0.0 : t);
+        }
       }
       if (map.place == null && !controller.editingTown) {
         // Tier and event dressing (renown_town_growth.md § 5.2, § 6.4).
