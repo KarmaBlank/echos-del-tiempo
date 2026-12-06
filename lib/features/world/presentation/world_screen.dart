@@ -68,6 +68,7 @@ import 'panels/apprentice_panel.dart';
 import 'panels/custom_npc_panel.dart';
 import 'panels/world_event_panel.dart';
 import 'panels/quest_log_panel.dart';
+import 'panels/tourney_view.dart' show TourneyPanel;
 import 'panels/travel_panel.dart';
 import 'panels/mine_stone_panel.dart';
 import 'panels/waystone_panel.dart';
@@ -1378,6 +1379,8 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
         return WorldEventPanel(view: view, controller: controller);
       case WorldPanel.questLog:
         return QuestLogPanel(view: view, controller: controller);
+      case WorldPanel.tourney:
+        return TourneyPanel(view: view, controller: controller);
       case WorldPanel.houses:
         return HouseAssignPanel(controller: controller);
       case WorldPanel.residents:

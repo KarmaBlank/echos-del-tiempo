@@ -118,5 +118,6 @@
   "ui.coliseum.format.hint": "Los que se anotan solos se reparten en equipos parejos; los huecos los llena un NPC.",
   "ui.coliseum.side.a": "BANDO A ({n}/{max})",
   "ui.coliseum.side.b": "BANDO B ({n}/{max})",
-  "ui.coliseum.format.free": "LIBRE {a} vs {b}"
+  "ui.coliseum.format.free": "LIBRE {a} vs {b}",
+  "ui.coliseum.manage_at_npc": "Inscripción, llave y premios: en el NPC del Coliseo."
 }

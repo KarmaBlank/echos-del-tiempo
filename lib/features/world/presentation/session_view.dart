@@ -102,6 +102,10 @@ enum WorldPanel {
   /// Registro de encargos de los habitantes (overworld_biomes.md § 10.2).
   questLog,
 
+  /// The Coliseum managed at its NPC: sign up, bracket, prizes
+  /// (ux_journey.md § 4, decision 11).
+  tourney,
+
   /// ASIGNAR CASAS from the rune fountain (town_editor.md § 1.1).
   houses,
 

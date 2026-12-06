@@ -1947,7 +1947,12 @@ class SessionController extends StateNotifier<SessionView?> {
   /// The journal opens on its tournament tab.
   bool journalTourney = false;
 
-  void openTourney() {
+  /// Opens the Coliseum management (sign up, bracket, prizes); the
+  /// DIARIO only shows its status (decision 11).
+  void openTourney() => openPanel(WorldPanel.tourney);
+
+  /// The DIARIO on its tournament status tab.
+  void openTourneyStatus() {
     journalTourney = true;
     openPanel(WorldPanel.questLog);
   }
@@ -8105,6 +8110,7 @@ class SessionController extends StateNotifier<SessionView?> {
             _panel == WorldPanel.travel ||
             _panel == WorldPanel.biomeNpc ||
             _panel == WorldPanel.questLog ||
+            _panel == WorldPanel.tourney ||
             _panel == WorldPanel.helper) &&
         mode != SessionMode.lobby &&
         !((_panel == WorldPanel.armory || _panel == WorldPanel.forge) &&

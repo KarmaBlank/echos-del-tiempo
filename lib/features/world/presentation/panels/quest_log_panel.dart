@@ -192,7 +192,8 @@ class _QuestLogPanelState extends State<QuestLogPanel> {
               child: TourneyView(
                   key: const ValueKey('quest-log-tourney'),
                   view: widget.view,
-                  controller: c),
+                  controller: c,
+                  statusOnly: true),
             )
           else if (prof && p != null)
             SizedBox(
