@@ -72,7 +72,13 @@ class StashBoard extends StatefulWidget {
       this.title,
       this.layout,
       this.layoutCatalog,
-      this.layoutHooks});
+      this.layoutHooks,
+      this.readOnly});
+
+  /// Why transfers are off (outside town; ux_journey.md § 4, decision 6):
+  /// the stash stays visible and the move buttons go grey with this
+  /// reason. `null` = transfers allowed.
+  final String? readOnly;
 
   final StashBoardHost host;
 
@@ -186,6 +192,7 @@ class StashBoardState extends State<StashBoard> {
   void _result(String? why) => setState(() => _error = why);
 
   void _move() {
+    if (widget.readOnly case final why?) return _result(why);
     final m = _dryRun();
     if (m == null) return;
     if (!m.ok) return _result(m.error);
@@ -198,6 +205,7 @@ class StashBoardState extends State<StashBoard> {
   }
 
   void _moveAll() {
+    if (widget.readOnly case final why?) return _result(why);
     setState(_clearSel);
     final toks = _stashRules.movableTokens(host.profile);
     final why = host.put(toks, _tab);
@@ -731,7 +739,8 @@ class StashBoardState extends State<StashBoard> {
   /// CANCELAR en el de MOVER TODO.
   Widget _transfer() {
     final busy = host.busy;
-    final wait = busy ? _s.t('ui.characters.stash.waiting') : null;
+    final wait =
+        widget.readOnly ?? (busy ? _s.t('ui.characters.stash.waiting') : null);
     if (_picking) {
       final n = _pickedTokens.length + _pickedCells.length;
       final toStash = _pickedCells.isEmpty;
@@ -777,14 +786,15 @@ class StashBoardState extends State<StashBoard> {
     }
     final busy = host.busy;
     final all = _stashRules.movableTokens(p);
+    final ro = widget.readOnly;
     return DsButton(_s.t('ui.characters.stash.move_all'),
         key: const ValueKey('stash-move-all'),
-        tooltip: _s.t(busy
+        tooltip: ro ?? _s.t(busy
             ? 'ui.characters.stash.waiting'
             : all.isEmpty
                 ? 'ui.characters.stash.move_all_none'
                 : 'ui.characters.stash.move_all_hint'),
-        onPressed: all.isEmpty || busy ? null : _moveAll);
+        onPressed: all.isEmpty || busy || ro != null ? null : _moveAll);
   }
 
   Widget? _pickButton() => _picking

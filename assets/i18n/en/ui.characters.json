@@ -116,5 +116,6 @@
   "ui.characters.unclaimed.take": "TAKE",
   "ui.characters.unclaimed.title": "UNCLAIMED ITEMS",
   "ui.characters.tree_class": "CLASS",
-  "ui.characters.tree_ult": "ULT"
+  "ui.characters.tree_ult": "ULT",
+  "ui.characters.stash.town_only": "Read-only: transfer in town"
 }

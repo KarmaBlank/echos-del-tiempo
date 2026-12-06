@@ -7114,6 +7114,15 @@ class SessionController extends StateNotifier<SessionView?> {
     return null;
   }
 
+  /// Transfers only happen in town (ux_journey.md § 4, decision 6):
+  /// out in the field the stash is read-only. `null` = allowed.
+  String? get stashTransferBlock {
+    final s = _s;
+    if (s == null) return null;
+    if (s.mode == SessionMode.lobby && s.mission == null) return null;
+    return 'Solo en el pueblo';
+  }
+
   Future<void> _loadStash() async {
     final st = stashStore;
     if (st == null || !_persist) return;

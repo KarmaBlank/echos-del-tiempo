@@ -116,5 +116,6 @@
   "ui.characters.unclaimed.take": "TOMAR",
   "ui.characters.unclaimed.title": "OBJETOS SIN RECOGER",
   "ui.characters.tree_class": "CLASE",
-  "ui.characters.tree_ult": "ULT"
+  "ui.characters.tree_ult": "ULT",
+  "ui.characters.stash.town_only": "Solo lectura: transferí en el pueblo"
 }

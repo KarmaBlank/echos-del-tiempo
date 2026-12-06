@@ -46,6 +46,9 @@ class StashPanel extends StatelessWidget {
               StashBoard(
                   key: const ValueKey('stash-board'),
                   host: _SessionStashHost(controller, rules, p, stash),
+                  readOnly: controller.stashTransferBlock == null
+                      ? null
+                      : s.t('ui.characters.stash.town_only'),
                   title: s.t('ui.characters.common.name_class_level',
                       {'name': p.name, 'cls': cls, 'level': p.level})),
               UnclaimedBox(
