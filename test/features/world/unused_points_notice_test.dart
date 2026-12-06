@@ -245,7 +245,7 @@ void main() {
           findsOneWidget);
       if (me.points > 0) {
         expect(
-            find.byKey(ValueKey('tab-badge-${CharacterTab.attributes.index}')),
+            find.byKey(ValueKey('tab-badge-${CharacterTab.inventory.index}')),
             findsOneWidget);
       }
     });
@@ -294,7 +294,7 @@ void main() {
       await tester.pump();
       expect(c.view!.panel, isNotNull);
       var n = 0;
-      for (final t in CharacterTab.values) {
+      for (final t in CharacterTab.visible) {
         final badge = find.byKey(ValueKey('tab-badge-${t.index}'));
         if (badge.evaluate().isEmpty) continue;
         check(find.byKey(ValueKey('tab-${t.index}')), badge);

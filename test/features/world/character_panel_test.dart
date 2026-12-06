@@ -29,16 +29,16 @@ void main() {
         profile: start,
         build: (v, c) => CharacterPanel(view: v, controller: c));
     // Regla pixel: ninguna pestaña de PERSONAJE tiene redondeos.
-    for (var i = 0; i < CharacterTab.values.length; i++) {
+    for (final i in CharacterTab.visible.map((t) => t.index)) {
       await tester.ensureVisible(find.byKey(ValueKey('tab-$i')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(ValueKey('tab-$i')));
       await tester.pumpAndSettle();
       expect(roundedUi(tester), isEmpty, reason: 'pestaña $i');
     }
-    await tester.ensureVisible(find.byKey(const ValueKey('tab-0')));
+    await tester.ensureVisible(find.byKey(ValueKey('tab-${CharacterTab.inventory.index}')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('tab-0')));
+    await tester.tap(find.byKey(ValueKey('tab-${CharacterTab.inventory.index}')));
     await tester.pumpAndSettle();
     final before = progression.derivedStats(start);
     // DsStatLine sin cambio: solo `HP 100` (design_system.md § 6).
@@ -181,7 +181,7 @@ void main() {
         'No podés equiparla. Requisitos: FUE 14 DES 8');
 
     // Con el reparto pendiente cumpliría: "Confirma puntos".
-    await tapVisible(tester, find.byKey(const ValueKey('tab-0')));
+    await tapVisible(tester, find.byKey(ValueKey('tab-${CharacterTab.inventory.index}')));
     await tapVisible(tester, find.byKey(const ValueKey('inc-fue')));
     await tapVisible(tester, find.byKey(const ValueKey('inc-des')));
     await armas();
@@ -192,14 +192,14 @@ void main() {
             .entry
             .reason,
         'Confirma puntos');
-    await tapVisible(tester, find.byKey(const ValueKey('tab-0')));
+    await tapVisible(tester, find.byKey(ValueKey('tab-${CharacterTab.inventory.index}')));
     await tapVisible(tester, find.byKey(const ValueKey('confirm-points')));
     await armas();
     await tapVisible(tester, find.byKey(const ValueKey('inv-equip')));
     expect(c.view!.me!.profile.equipped, 'espada_ignea');
 
     // Cambio de clase (solo lobby).
-    await tapVisible(tester, find.byKey(const ValueKey('tab-0')));
+    await tapVisible(tester, find.byKey(ValueKey('tab-${CharacterTab.inventory.index}')));
     await tapVisible(tester, find.byKey(const ValueKey('class-maga')));
     expect(c.view!.me!.profile.classId, 'maga');
     expect(c.view!.me!.profile.equipped, 'baculo_aprendiz');

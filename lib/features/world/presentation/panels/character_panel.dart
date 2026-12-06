@@ -107,6 +107,26 @@ enum CharacterTab {
   const CharacterTab(this.label, this.hint);
   final String label;
   final String hint;
+
+  /// Subtabs that show in the bar (ux_journey.md § 2, part 6). The rest
+  /// are still reachable as `initialTab` (deep links) and fold into a
+  /// visible one: ATRIBUTOS lives in EQUIPO's right panel.
+  static List<CharacterTab> get visible => const [
+        CharacterTab.inventory,
+        CharacterTab.tree,
+        CharacterTab.oficios,
+        CharacterTab.ults,
+        CharacterTab.filter,
+        CharacterTab.build,
+        CharacterTab.bestiary,
+        CharacterTab.achievements,
+      ];
+
+  /// The visible subtab that hosts this one.
+  CharacterTab get host => switch (this) {
+        CharacterTab.attributes => CharacterTab.inventory,
+        _ => this,
+      };
 }
 
 /// Panel de personaje (`char` del prototipo, líneas 1298-1335): atributos
@@ -118,7 +138,7 @@ class CharacterPanel extends ConsumerStatefulWidget {
     super.key,
     required this.view,
     required this.controller,
-    this.initialTab = CharacterTab.attributes,
+    this.initialTab = CharacterTab.inventory,
     this.layout,
     this.layoutHooks,
   });
@@ -175,13 +195,34 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
     final left = prof.points - _allocSum;
     final cls = rules.catalog.classes[prof.classId]?.name ?? prof.classId;
     // Durante la subida de nivel se reparte primero.
-    final tab = must ? CharacterTab.attributes : _tab;
+    final tab = must ? CharacterTab.inventory : _tab.host;
+    final tabs = CharacterTab.visible;
+    final tabIndex = tabs.indexOf(tab).clamp(0, tabs.length - 1);
     final close = must ? null : c.closePanel;
 
     final Widget body = switch (tab) {
       CharacterTab.attributes => _attributes(),
-      CharacterTab.inventory =>
-        InventoryTab(shop: ShopContext(view, c), pending: Map.of(_alloc)),
+      // EQUIPO: grid + item detail, attributes in the right panel
+      // (ux_journey.md § 4, decision 2).
+      CharacterTab.inventory => LayoutBuilder(builder: (context, box) {
+          final side = RetroType.width(context, 340);
+          final inv = InventoryTab(
+              shop: ShopContext(view, c), pending: Map.of(_alloc));
+          if (box.maxWidth < side * 2.5) {
+            return must ? _attributes() : inv;
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: inv),
+              SizedBox(width: DsSpace.md),
+              SizedBox(
+                  key: const ValueKey('equip-attr-panel'),
+                  width: side,
+                  child: _attrSide()),
+            ],
+          );
+        }),
       // Por miembro: el editor arranca con el filtro de ese miembro (sin
       // la clave, al cambiar de miembro quedaba el texto del anterior y
       // GUARDAR se lo pisaba al nuevo).
@@ -225,7 +266,7 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
                 stash: stashWeapons(c.stash),
                 onTakeNode: view.session.battle == null ? c.takeNode : null,
                 onOpenAttributes: () =>
-                    setState(() => _tab = CharacterTab.attributes),
+                    setState(() => _tab = CharacterTab.inventory),
                 onOpenTree: () => setState(() => _tab = CharacterTab.tree),
                 onOpenUlt: () => setState(() => _tab = CharacterTab.ults),
                 onChanged: (p) {
@@ -269,7 +310,7 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
             reason: must ? 'Reparte tus puntos' : null, onPressed: close)
         : PanelButton('CERRAR [ESC]',
             reason: must ? 'Reparte tus puntos' : null, onPressed: close);
-    final isAttr = tab == CharacterTab.attributes;
+    final isAttr = tab == CharacterTab.inventory;
     final treePts = UnusedPoints.of(prof, rules).tree;
     final confirmReason = guards.allocate(prof, _alloc);
     // Barra de herramientas de ATRIBUTOS (design_system.md § 4) y pie del
@@ -334,15 +375,15 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
       view: view,
       controller: c,
       child: MenuTabKeys(
-        count: CharacterTab.values.length,
-        index: tab.index,
+        count: tabs.length,
+        index: tabIndex,
         enabled: !must,
-        onChanged: (i) => setState(() => _tab = CharacterTab.values[i]),
+        onChanged: (i) => setState(() => _tab = tabs[i]),
         child: PanelFrame(
           title: must
               ? '¡SUBISTE A NIVEL ${prof.level}! 1 punto de atributo (+3) y 1 de árbol'
               : 'PERSONAJE',
-          width: 1000,
+          width: 1280,
           fill: true,
           // La ayuda de la pestaña (antes una línea fija arriba del
           // contenido) vive en el "?" (design_system.md § 2.4).
@@ -391,18 +432,17 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
                   view,
                   c,
                   DsTabBar(
-                    index: tab.index,
-                    onChanged: (i) =>
-                        setState(() => _tab = CharacterTab.values[i]),
+                    index: tabIndex,
+                    onChanged: (i) => setState(() => _tab = tabs[i]),
                     // Puntos sin usar (passive_tree_v4.md § 7): insignia
                     // dentro de la pestaña, a la derecha del texto.
                     tabs: [
-                      for (final t in CharacterTab.values)
+                      for (final t in tabs)
                         DsTab(t.label,
                             key: ValueKey('tab-${t.index}'),
                             badgeKey: ValueKey('tab-badge-${t.index}'),
                             badge: switch (t) {
-                              CharacterTab.attributes when left > 0 => '$left',
+                              CharacterTab.inventory when left > 0 => '$left',
                               CharacterTab.tree when treePts > 0 => '$treePts',
                               CharacterTab.oficios
                                   when LifeTreeRules.freeTotal(prof) > 0 =>
@@ -439,14 +479,49 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
   /// vista previa a la derecha; secciones con DsSectionHeader, sin cajas
   /// anidadas ni párrafos (la explicación está en el "?").
   Widget _attributes() {
+    final left0 = _attrList();
+    // Con poco ancho la vista previa va debajo (nunca desborda).
+    return LayoutBuilder(builder: (context, box) {
+      final side = RetroType.width(context, 380);
+      if (box.maxWidth < side * 2 + DsSpace.lg) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(flex: 3, child: left0),
+            SizedBox(height: DsSpace.sm),
+            Expanded(flex: 2, child: _preview()),
+          ],
+        );
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: left0),
+          SizedBox(width: DsSpace.lg),
+          SizedBox(width: side, child: _preview()),
+        ],
+      );
+    });
+  }
+
+  /// EQUIPO's right panel: attribute rows on top, preview below.
+  Widget _attrSide() => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(flex: 3, child: _attrList()),
+          SizedBox(height: DsSpace.sm),
+          Expanded(flex: 2, child: _preview()),
+        ],
+      );
+
+  Widget _attrList() {
     final view = widget.view;
     final prof = view.actor!.profile;
     final c = widget.controller;
     final rules = c.engine.progression;
     final guards = ShopContext(view, c).guards;
     final left = prof.points - _allocSum;
-
-    final left0 = SingleChildScrollView(
+    return SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -546,28 +621,6 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
               ],
             ),
           );
-    // Con poco ancho la vista previa va debajo (nunca desborda).
-    return LayoutBuilder(builder: (context, box) {
-      final side = RetroType.width(context, 380);
-      if (box.maxWidth < side * 2 + DsSpace.lg) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(flex: 3, child: left0),
-            SizedBox(height: DsSpace.sm),
-            Expanded(flex: 2, child: _preview()),
-          ],
-        );
-      }
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(child: left0),
-          SizedBox(width: DsSpace.lg),
-          SizedBox(width: side, child: _preview()),
-        ],
-      );
-    });
   }
 
   /// `previewOf`: stats con el reparto pendiente.
