@@ -121,7 +121,7 @@ void main() {
           ]),
         ));
     expect(find.text('+3 VIT'), findsOneWidget);
-    expect(find.text('+3 → +1.5'), findsOneWidget);
+    expect(find.textContaining('+1.5', findRichText: true), findsOneWidget);
   });
 
   testWidgets('DsFold despliega y pliega', (tester) async {

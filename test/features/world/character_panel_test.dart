@@ -74,7 +74,8 @@ void main() {
     for (final k in ['stat-HP', 'stat-ATQ']) {
       expect(
           find.descendant(
-              of: find.byKey(ValueKey(k)), matching: find.text('▲')),
+              of: find.byKey(ValueKey(k)),
+              matching: find.byKey(const ValueKey('ds-icon-icon_up'))),
           findsOneWidget,
           reason: k);
     }
@@ -220,7 +221,8 @@ void main() {
     // v0.10.1: la fila es una línea, sin "tope N" ni la descripción.
     expect(find.textContaining('tope 60'), findsNothing);
     expect(find.textContaining('tope 40'), findsNothing);
-    expect(find.text('+3 VIT → +1.5'), findsOneWidget);
+    expect(find.textContaining('VIT', findRichText: true), findsWidgets);
+    expect(find.textContaining('+1.5', findRichText: true), findsOneWidget);
     expect(find.text('+3 FUE'), findsOneWidget);
     final row = find.byKey(const ValueKey('attr-row-vit'));
     final line = tester.getSize(find.byKey(const ValueKey('inc-vit'))).height;

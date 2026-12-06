@@ -183,7 +183,7 @@ void main() {
     await openForgeMore(tester);
     final text = plain(tester, 'forge-impact-spd');
     expect(text, contains('En batalla'));
-    expect(text, contains('Tu turno llega cada ${f(ib)} → ${f(ia)}'));
+    expect(text, contains('Tu turno llega cada ${f(ib)} \$ ${f(ia)}'));
     expect(text, contains('${jsRound((ib / ia - 1) * 100)}% más seguido'));
     expect(battleImpactLines(progression, b, b), isEmpty);
   });

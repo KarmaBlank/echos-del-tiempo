@@ -36,7 +36,7 @@ int _cell(PlayerProfile p, String token) =>
 
 /// `ATQ 21 → 30 +9` como lo escribe la comparación (o `ATQ 21`).
 String _statText(StatDelta s) => s.changed
-    ? '${s.label} ${s.format(s.before)} → ${s.format(s.after)} ${s.diffText}'
+    ? '${s.label} ${s.format(s.before)} \$ ${s.format(s.after)} ${s.diffText}'
     : '${s.label} ${s.format(s.before)}';
 
 Future<TestGesture> _hover(WidgetTester tester, Finder f) async {

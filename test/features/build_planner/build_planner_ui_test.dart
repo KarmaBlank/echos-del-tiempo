@@ -118,8 +118,9 @@ void main() {
         .read(buildPlanProvider.notifier)
         .save(const BuildPlan(weaponBases: ['hacha_rompe'], skills: ['sismo']));
     await tester.pump();
-    expect(row('hacha_rompe'), contains('★'));
-    expect(row('espada_bronce'), isNot(contains('★')));
+    // ★ is a sprite (ui-reform part 8): the row starts with it.
+    expect(row('hacha_rompe'), startsWith('￼ '));
+    expect(row('espada_bronce'), isNot(startsWith('￼ ')));
     await tapVisible(
         tester, find.byKey(const ValueKey('shop-row-hacha_rompe')));
     final fit = _text(tester, 'shop-build-fit');

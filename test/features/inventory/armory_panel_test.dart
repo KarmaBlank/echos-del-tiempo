@@ -127,7 +127,7 @@ void main() {
     await openForgeMore(tester);
     final up = plain(tester, 'forge-passive-up-crit');
     expect(up, contains('La pasiva sube'));
-    expect(up, contains('I → II'));
+    expect(up, contains('I \$ II'));
     final crit = plain(tester, 'forge-detail-crit');
     expect(crit, contains('Bono +0%'));
     expect(crit, contains('+2%'));

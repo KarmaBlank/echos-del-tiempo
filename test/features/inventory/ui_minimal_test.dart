@@ -146,6 +146,7 @@ void main() {
     // El detalle no repite selectores de modo ni de rareza.
     expect(_k('inv-clean-mode-pick'), findsNothing);
     expect(_k('inv-clean-rarity-comun'), findsNothing);
-    expect(find.text('LIMPIAR ▼'), findsOneWidget);
+    expect(find.textContaining(RegExp('^LIMPIAR ￼\$'), findRichText: true),
+        findsOneWidget);
   });
 }

@@ -629,14 +629,13 @@ class _MinimapPainter extends CustomPainter {
         final blink = (w.time * 1000 / 300).floor() % 2 == 1;
         // Estrella sprite (ui-reform parte 8); el texto si no cargó.
         final sz = 8 * dk;
+        if (blink && DsIconImages.of(DsIcon.star) != null) continue;
         if (DsIconImages.paint(
             canvas,
             DsIcon.star,
             Rect.fromLTWH(e.x / _ts * cell - sz / 2,
                 e.y / _ts * cell - sz / 2, sz, sz),
-            paint: Paint()
-              ..filterQuality = FilterQuality.none
-              ..color = Color.fromRGBO(0, 0, 0, blink ? 0.6 : 1))) {
+)) {
           continue;
         }
         final tp = _bossStar.putIfAbsent(

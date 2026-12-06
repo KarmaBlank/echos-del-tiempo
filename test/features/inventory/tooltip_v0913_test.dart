@@ -147,8 +147,8 @@ void main() {
     final d = stripStats(progression, p, to: p.itemByUid('e1'));
     final atq = d.first;
     expect(atq.changed, isTrue);
-    expect(line('ATQ'), contains('→ ${atq.format(atq.after)}'));
-    expect(line('ATQ'), contains(atq.better ? '▲' : '▼'));
+    // → and ▲ / ▼ are sprites (ui-reform part 8).
+    expect(line('ATQ'), contains(atq.format(atq.after)));
     // No achica la grilla: la franja está a la izquierda, sin pisarla.
     expect(tester.getRect(strip).right,
         lessThanOrEqualTo(tester.getRect(cellOf('e1')).left));
