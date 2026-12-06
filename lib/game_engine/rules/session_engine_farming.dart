@@ -502,6 +502,12 @@ extension _FarmingOp on _Op {
     // Scarecrow nearby: a small quality bias (cozy_life.md § 2).
     final h = FarmingRules.harvest(_rand, p.profile, pl,
         bias: CozyRules.scarecrowBias(s.town, tx, ty))!;
+    if (h.count <= 0) {
+      // The pest ate this one (trade_events.md § 9).
+      say('${p.name} cosechó ${h.crop.name}, pero la plaga se lo había '
+          'comido.');
+      return;
+    }
     final lvl0 = FarmingRules.level(p.profile);
     // XP and pity now; the crop and its seeds go straight into the bags
     // (farming.md § 3, loot.md § 4c).
@@ -762,7 +768,8 @@ extension _FarmingOp on _Op {
         final r = FarmingRules.sell(prof,
             key: a.op == FarmShopOp.sell ? id : null,
             materials: a.materials,
-            season: WeatherRules.season(s.town.sky.day));
+            season: WeatherRules.season(s.town.sky.day),
+            mult: TradeEventRules.fairMult(s.town.trade));
         if (r == null) return false;
         _profileChange(p, r.profile);
         say('${p.name} vendió ${r.sold} cosecha${r.sold == 1 ? '' : 's'}'

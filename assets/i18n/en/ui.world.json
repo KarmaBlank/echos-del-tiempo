@@ -497,5 +497,7 @@
   "ui.world.hud.quick.seed": "{name} seeds: pick them to plant",
   "ui.world.hud.quick.tool": "Equip this tool",
   "ui.world.hud.quick.ult": "ULT: view in CHARACTER › TREE",
-  "ui.world.hud.quick.empty": "Empty: drag another slot here"
+  "ui.world.hud.quick.empty": "Empty: drag another slot here",
+  "ui.world.ctl.fish.legend": "The legendary! Hold [E or click] and ride out its pulls: each full bar tires it",
+  "ui.world.ctl.fish.legend_won": "You landed the legendary!"
 }

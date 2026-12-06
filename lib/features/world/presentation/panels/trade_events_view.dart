@@ -9,7 +9,6 @@ import '../../../../game_engine/models/session_action.dart';
 import '../../../../game_engine/rules/trade_event_rules.dart';
 import '../session_controller.dart';
 import '../world_strings.dart';
-import 'legend_reel_meter.dart';
 import 'life_icon.dart';
 
 /// Subtabs of EVENTOS (never stacked sections).
@@ -154,21 +153,15 @@ class _TradeEventsViewState extends State<TradeEventsView> {
             lines.insert(0, (context.t('ui.town.tev.legend.${l.id}'), true));
             lines.add((context.t('ui.town.tev.raft'), true));
             lore = context.t('ui.town.tev.legend_lore.${l.id}');
-            if (widget.controller.onRaft) {
-              bar = Column(children: [
-                bar ?? const SizedBox.shrink(),
-                SizedBox(height: DsSpace.sm),
-                LegendReelMeter(
-                    onRound: (won) =>
-                        _op(won ? CozyOp.tevReel : CozyOp.tevSlip)),
-              ]);
-            }
           }
-        case TradeEventKind.vein:
-          icon = DsIcon.tradeVein;
-          action = (context.t('ui.town.tev.hit'), () => _op(CozyOp.tevMine));
-        case TradeEventKind.collapse || TradeEventKind.pest:
-          action = (context.t('ui.town.tev.clear'), () => _op(CozyOp.tevClear));
+        case TradeEventKind.vein || TradeEventKind.collapse:
+          // Status only: the vein and the rubble are mined in the world
+          // with the pick (trade_events.md § 17).
+          if (e.kind == TradeEventKind.vein) icon = DsIcon.tradeVein;
+          lines.add((context.t('ui.town.tev.mine_hint'), true));
+        case TradeEventKind.pest:
+          // Status only: the pests are hit in the farm with the hoe.
+          lines.add((context.t('ui.town.tev.pest_hint'), true));
         case TradeEventKind.giant ||
               TradeEventKind.cross ||
               TradeEventKind.offspring:

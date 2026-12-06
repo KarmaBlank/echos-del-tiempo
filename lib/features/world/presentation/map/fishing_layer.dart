@@ -279,7 +279,10 @@ class MapFishingLayer {
       if (g != null && g.phase == FishPhase.reel) {
         // La barra va por encima de nombres y carteles: se dibuja al final,
         // en drawOverlay, con la transformación del mundo guardada acá.
-        barRect = Rect.fromLTWH(px + 12, py - 38, 6, 34);
+        // The legendary (trade_events.md § 2) gets a taller bar.
+        barRect = g.legend
+            ? Rect.fromLTWH(px + 12, py - 52, 6, 48)
+            : Rect.fromLTWH(px + 12, py - 38, 6, 34);
         _overlay = (Float64List.fromList(c.getTransform()), barRect!, g);
       } else {
         barRect = null;
@@ -313,8 +316,11 @@ class MapFishingLayer {
               g.fishInside ? FishingPalette.zoneIn : FishingPalette.zoneOut);
     c.drawRect(
         Rect.fromCenter(
-            center: Offset(r.center.dx, y(g.fishPos)), width: 6, height: 2),
-        Paint()..color = FishingPalette.bobber);
+            center: Offset(r.center.dx, y(g.fishPos)),
+            width: g.legend ? 8 : 6,
+            height: g.legend ? 3 : 2),
+        // A lunging legendary flashes: it is fighting back.
+        Paint()..color = g.lunging ? FishingPalette.bang : FishingPalette.bobber);
     // Progreso, una tira al lado.
     final pr = Rect.fromLTWH(r.right + 2, r.top, 2, r.height);
     c.drawRect(pr, Paint()..color = FishingPalette.barBack);

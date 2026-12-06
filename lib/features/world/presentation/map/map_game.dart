@@ -34,6 +34,8 @@ import '../../../../game_engine/rules/waystone_rules.dart';
 import 'ambient_life_layer.dart';
 import 'cozy_layer.dart';
 import 'tile_target.dart';
+import 'trade_event_layer.dart';
+import '../../../../game_engine/models/trade_events.dart';
 import '../../../../game_engine/data/cozy_catalog.dart';
 import '../../../../game_engine/models/life_skills.dart';
 import '../../../../game_engine/rules/cozy_rules.dart';
@@ -1350,6 +1352,17 @@ class MapGame extends Game {
         fishing.drawHiddenSpot(
             c, map, place, math.max(1, s.town.sky.day), t / 1000);
         _drawRaftDocks(c, place, t);
+        // Today's raft legendary glides under the water (trade_events.md
+        // § 2): its shadow shows where to fish.
+        if (s.town.trade.of(TradeEventKind.legend) case final e?
+            when e.place == place && e.hp > 0) {
+          TradeEventLayer.drawShadow(
+              c,
+              sprites.lifeIcon(TradeEventLayer.spriteOf(e)!, 'pescado'),
+              e.x,
+              e.y,
+              reduceMotion ? 0.0 : t);
+        }
       }
       if (map.place == null && !controller.editingTown) {
         // Tier and event dressing (renown_town_growth.md § 5.2, § 6.4).
@@ -1358,6 +1371,28 @@ class MapGame extends Game {
             c, map, _dressing!, map.townOrigin, reduceMotion ? 0.0 : t / 1000,
             night: SkyRules.darkness(s.town.sky) > 0.25,
             town: s.town);
+      }
+      // Fair day: a fair stall beside the trader (trade_events.md § 10).
+      if (map.place == null &&
+          !controller.editingTown &&
+          s.town.trade.of(TradeEventKind.fair) != null) {
+        final l = TownPlan.landmarkOf(controller.town, TownSpot.trader);
+        final (ox, oy) = map.townOrigin;
+        TradeEventLayer.drawStall(c, sprites.lifeIcon('tev_fair_stall', 'herramienta'),
+            l.x + ox - 2, l.y + oy + l.h - 1);
+      }
+      // Today's pest swarm on its plot (trade_events.md § 9).
+      if (map.place == null) {
+        if (s.town.trade.of(TradeEventKind.pest) case final e?
+            when e.hp > 0 && e.id != null) {
+          TradeEventLayer.drawObject(
+              c,
+              sprites.lifeIcon(TradeEventLayer.spriteOf(e)!, 'herramienta'),
+              e,
+              e.x,
+              e.y,
+              reduceMotion ? 0.0 : t);
+        }
       }
       // Hand-drawn paths (town_editor.md § 4.6): one autotiled piece per
       // tile and material, over the base path and the tier dressing.
@@ -2076,6 +2111,14 @@ class MapGame extends Game {
               },
             null => null,
           });
+      // Mother vein / rubble of today's trade event (trade_events.md § 3, 6).
+      for (final e in s.town.trade.active) {
+        if (e.place != map.place || e.hp <= 0) continue;
+        final id = TradeEventLayer.spriteOf(e);
+        if (id == null) continue;
+        TradeEventLayer.drawObject(
+            c, sprites.lifeIcon(id, 'herramienta'), e, e.x, e.y, t);
+      }
       // Hidden veins sparkle for the Pico B perk (life_trees_v2.md § 5).
       if (p != null) {
         final radius = GearRules.detectRadius(p.profile);

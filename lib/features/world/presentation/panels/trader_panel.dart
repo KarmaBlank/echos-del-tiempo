@@ -5,6 +5,7 @@ import '../../../../core/i18n/catalog_text.dart';
 import '../../../../game_engine/rules/bait_rules.dart';
 
 import '../../../../app/design/design.dart';
+import '../../../../game_engine/rules/trade_event_rules.dart';
 import '../../../../app/theme/panel_frame.dart';
 import '../../../../game_engine/data/fishing_catalog.dart';
 import '../../../../game_engine/data/mine_catalog.dart';
@@ -105,6 +106,10 @@ class _TraderPanelState extends State<TraderPanel> {
       };
 
   SessionController get c => widget.controller;
+
+  /// Fair day (trade_events.md § 10): normal sales pay more.
+  bool get _fairDay => TradeEventRules.fairMult(c.town.trade) > 1;
+  int _fair(int n) => (n * TradeEventRules.fairMult(c.town.trade)).round();
 
   @override
   Widget build(BuildContext context) {
@@ -402,7 +407,7 @@ class _TraderPanelState extends State<TraderPanel> {
               border: fishRarityColor(f.rarity),
               search: f.text,
               count: bag[f.id],
-              caption: context.t('ui.town.trader.price_short', {'n': f.price}),
+              caption: context.t('ui.town.trader.price_short', {'n': _fair(f.price)}),
               detail: LifeItemDetail(
                 itemId: f.id,
                 name: f.text,
@@ -416,7 +421,8 @@ class _TraderPanelState extends State<TraderPanel> {
                 ],
                 lines: [
                   context.t('ui.town.trader.have', {'n': bag[f.id]}),
-                  context.t('ui.town.trader.worth_each', {'n': f.price}),
+                  context.t('ui.town.trader.worth_each', {'n': _fair(f.price)}),
+                  if (_fairDay) context.t('ui.town.trader.fair'),
                 ],
                 actions: [
                   if (f.rarity == FishRarity.legendario)
@@ -529,7 +535,7 @@ class _TraderPanelState extends State<TraderPanel> {
               search: crop.text,
               count: n,
               caption:
-                  context.t('ui.town.trader.price_short', {'n': p == null ? crop.price : FarmingRules.unitPrice(p, crop, quality, WeatherRules.season(c.town.sky.day))}),
+                  context.t('ui.town.trader.price_short', {'n': _fair(p == null ? crop.price : FarmingRules.unitPrice(p, crop, quality, WeatherRules.season(c.town.sky.day)))}),
               detail: LifeItemDetail(
                 itemId: crop.id,
                 name: crop.text,
@@ -543,7 +549,8 @@ class _TraderPanelState extends State<TraderPanel> {
                 ],
                 lines: [
                   context.t('ui.town.trader.have', {'n': n}),
-                  context.t('ui.town.trader.worth_each', {'n': p == null ? crop.price : FarmingRules.unitPrice(p, crop, quality, WeatherRules.season(c.town.sky.day))}),
+                  context.t('ui.town.trader.worth_each', {'n': _fair(p == null ? crop.price : FarmingRules.unitPrice(p, crop, quality, WeatherRules.season(c.town.sky.day)))}),
+                  if (_fairDay) context.t('ui.town.trader.fair'),
                   if (LifeTimeRules.cropSeasonal(
                       crop.id, WeatherRules.season(c.town.sky.day)))
                     context.t('ui.town.trader.in_season', {
@@ -673,7 +680,7 @@ class _TraderPanelState extends State<TraderPanel> {
                 search: name(d.id),
                 count: have(d.id),
                 caption: context.t('ui.town.trader.price_short',
-                    {'n': SmithCraftRules.sellPrice(d.id)}),
+                    {'n': _fair(SmithCraftRules.sellPrice(d.id))}),
                 detail: LifeItemDetail(
                   itemId: d.id,
                   name: name(d.id),
@@ -684,7 +691,8 @@ class _TraderPanelState extends State<TraderPanel> {
                   lines: [
                     context.t('ui.town.trader.have', {'n': have(d.id)}),
                     context.t('ui.town.trader.worth_each',
-                        {'n': SmithCraftRules.sellPrice(d.id)}),
+                        {'n': _fair(SmithCraftRules.sellPrice(d.id))}),
+                    if (_fairDay) context.t('ui.town.trader.fair'),
                   ],
                   actions: [
                     DsButton(context.t('ui.town.trader.sell'),

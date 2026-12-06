@@ -1257,10 +1257,7 @@
   "ui.town.tev.phase.1": "PHASE: CRACKED",
   "ui.town.tev.phase.2": "PHASE: CORE",
   "ui.town.tev.share": "Your share: {pct}%",
-  "ui.town.tev.raft": "Only from a raft (your own or the dock one).",
-  "ui.town.tev.pull": "REEL",
-  "ui.town.tev.hit": "MINE",
-  "ui.town.tev.clear": "CLEAR",
+  "ui.town.tev.raft": "Get on a raft, find its shadow in the lake and fish near it: the fight is longer, the zone narrower and the fish pulls back.",
   "ui.town.tev.claim": "CLAIM",
   "ui.town.tev.claimed": "CLAIMED",
   "ui.town.tev.open": "OPEN",
@@ -1303,5 +1300,11 @@
   "ui.town.tev.legend.leg_abismo_niebla": "Jelly of Tomorrow's Fog",
   "ui.town.tev.legend_lore.leg_abismo_niebla": "It glows with the light of a day already written.",
   "ui.town.tev.legend.leg_abismo_fin": "Fish of the Last Echo",
-  "ui.town.tev.legend_lore.leg_abismo_fin": "The last thing that will swim: so it always has."
+  "ui.town.tev.legend_lore.leg_abismo_fin": "The last thing that will swim: so it always has.",
+  "ui.town.tev.mine_hint": "Go to the mine and hit it with your pick (hold E or click).",
+  "ui.town.tev.mark": "MARK ON MAP",
+  "ui.town.tev.marked": "MARKED",
+  "ui.town.tev.dismiss": "CLOSE",
+  "ui.town.tev.pest_hint": "Go to the farm and hit it with the hoe: it hits harder with more Farming. If nobody clears it today, the plots around it lose 25% of their yield.",
+  "ui.town.trader.fair": "Fair day: sales pay ×1.25."
 }

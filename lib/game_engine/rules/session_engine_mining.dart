@@ -404,7 +404,10 @@ extension _MiningOp on _Op {
 
   bool _sellMine(SessionPlayer p, String? id, int n) {
     if (id == null || n < 1 || s.place != null) return false;
-    final price = SmithCraftRules.sellPrice(id);
+    // The fair pays more (trade_events.md § 10).
+    final price = (SmithCraftRules.sellPrice(id) *
+            TradeEventRules.fairMult(s.town.trade))
+        .round();
     if (price <= 0 || p.profile.life.ore(id) < n) return false;
     _profileChange(
         p,

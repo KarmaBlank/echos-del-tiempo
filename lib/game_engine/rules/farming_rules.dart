@@ -337,7 +337,15 @@ abstract final class FarmingRules {
     final extra = helper
         ? 0.0
         : toolBonus(p, hoeOf(p)).extra + LifeTreeRules.farm(p, LifeFx.extra);
-    final count = 1 + (rand() < extra ? 1 : 0);
+    var count = 1 + (rand() < extra ? 1 : 0);
+    // An uncleared pest ate part of it (trade_events.md § 9).
+    if (plot.blight > 0) {
+      var kept = 0;
+      for (var i = 0; i < count; i++) {
+        if (rand() >= plot.blight) kept++;
+      }
+      count = kept;
+    }
     final seeds = crop.rarity != FishRarity.legendario &&
             rand() < t.d('seedDropChance')
         ? 1
@@ -415,7 +423,7 @@ abstract final class FarmingRules {
 
   /// Vende [key] (todas), o con `key == null` todo menos los legendarios.
   static CropSale? sell(PlayerProfile p,
-      {String? key, bool materials = false, Season? season}) {
+      {String? key, bool materials = false, Season? season, double mult = 1}) {
     final f = p.life.farm;
     final bag = {...f.crops};
     var value = 0, sold = 0;
@@ -437,6 +445,7 @@ abstract final class FarmingRules {
       take(key, f.cropCount(key));
     }
     if (sold == 0) return null;
+    value = (value * mult).round();
     var credits = value, esq = 0;
     if (materials) {
       final v = (value * t.d('matRate')).round();

@@ -1576,19 +1576,7 @@
     "status": "draft"
   },
   "ui.town.tev.raft": {
-    "text": "只能在木筏上（自己的或码头的）。",
-    "status": "draft"
-  },
-  "ui.town.tev.pull": {
-    "text": "收线",
-    "status": "draft"
-  },
-  "ui.town.tev.hit": {
-    "text": "开采",
-    "status": "draft"
-  },
-  "ui.town.tev.clear": {
-    "text": "清理",
+    "text": "登上木筏，在湖中找到它的影子并在附近垂钓：搏斗更久，区域更窄，鱼还会反扑。",
     "status": "draft"
   },
   "ui.town.tev.claim": {
@@ -1761,6 +1749,30 @@
   },
   "ui.town.tev.legend_lore.leg_abismo_fin": {
     "text": "最后游动之物：因此它一直在游。",
+    "status": "draft"
+  },
+  "ui.town.tev.mine_hint": {
+    "text": "前往矿井，用镐敲击（按住 E 或鼠标）。",
+    "status": "draft"
+  },
+  "ui.town.tev.mark": {
+    "text": "在地图上标记",
+    "status": "draft"
+  },
+  "ui.town.tev.marked": {
+    "text": "已标记",
+    "status": "draft"
+  },
+  "ui.town.tev.dismiss": {
+    "text": "关闭",
+    "status": "draft"
+  },
+  "ui.town.tev.pest_hint": {
+    "text": "前往菜园用锄头敲打：农夫等级越高伤害越大。若今天没人清除，周围的地块会损失 25% 的收成。",
+    "status": "draft"
+  },
+  "ui.town.trader.fair": {
+    "text": "集市日：出售价格 ×1.25。",
     "status": "draft"
   }
 }

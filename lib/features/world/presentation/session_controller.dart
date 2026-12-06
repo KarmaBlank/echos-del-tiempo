@@ -19,6 +19,7 @@ import '../../../core/persistence/exit_guard.dart';
 import '../../../core/settings/game_settings.dart' show kDefaultQuickBar;
 import '../../../core/settings/settings_providers.dart';
 import '../../../game_engine/models/run_save.dart';
+import '../../../game_engine/rules/trade_event_rules.dart';
 import '../../../game_engine/models/travesia_meta.dart';
 import '../../../game_engine/rules/goods_rules.dart';
 import '../../../game_engine/rules/meta_progress_rules.dart';
@@ -2153,6 +2154,40 @@ class SessionController extends StateNotifier<SessionView?> {
     };
   }
 
+  /// Trade events already announced on this screen (`day:kind`), so a
+  /// HUD rebuild never shows the banner twice (trade_events.md § 17).
+  final Set<String> tradeAnnounced = {};
+
+  /// Trade events the player chose to mark on the map.
+  final Set<TradeEventKind> tradeMarked = {};
+
+  /// Marks [e] on the overworld map until it ends.
+  void markTradeEvent(TradeEvent e) {
+    tradeMarked.add(e.kind);
+    _emit();
+  }
+
+  /// Map marks (tiles) of the marked trade events in [biome]: the lake
+  /// spot of the legend / shoal, the mine entrance of the vein / rubble.
+  List<(int, int)> tradeMarkSpots(String biome) {
+    final lay = biomeLayout(biome);
+    if (lay == null) return const [];
+    return [
+      for (final e in town.trade.active)
+        if (tradeMarked.contains(e.kind))
+          ...switch (e.kind) {
+            TradeEventKind.legend ||
+            TradeEventKind.shoal when e.place == biome =>
+              [(e.x, e.y)],
+            TradeEventKind.vein ||
+            TradeEventKind.collapse when e.id == biome &&
+                lay.mines.isNotEmpty =>
+              [lay.mines.first],
+            _ => const <(int, int)>[],
+          },
+    ];
+  }
+
   /// Tiles marked in the current mine level: the finds, or the way there.
   Set<(int, int)> get rumorGuides => !inMine
       ? const {}
@@ -2509,6 +2544,21 @@ class SessionController extends StateNotifier<SessionView?> {
   /// the button is held; `null` = the tile in front.
   (int, int)? _mineAim;
 
+  /// Today's mother vein or rubble standing in this mine level, if any.
+  TradeEvent? get mineTradeEvent {
+    final place = _s?.place;
+    if (place == null || !inMine) return null;
+    for (final e in town.trade.active) {
+      if ((e.kind == TradeEventKind.vein ||
+              e.kind == TradeEventKind.collapse) &&
+          e.place == place &&
+          e.hp > 0) {
+        return e;
+      }
+    }
+    return null;
+  }
+
   (int, int) get mineTarget {
     final (px, py) = _myTile;
     // The held click's tile only while still in reach: walking away
@@ -2522,6 +2572,12 @@ class SessionController extends StateNotifier<SessionView?> {
     // the nearest rock / find next to the player (controls.md).
     final r = CozyRules.actionReach;
     final rocks = <ActionTarget>[];
+    // Today's mother vein / rubble is a rock too (trade_events.md § 3, 6).
+    if (mineTradeEvent case final e?) {
+      if (ActionTargeting.inReach(px, py, e.x, e.y)) {
+        rocks.add(ActionTarget(e.x, e.y, ActionTargetKind.rock));
+      }
+    }
     for (var dy = -r; dy <= r; dy++) {
       for (var dx = -r; dx <= r; dx++) {
         if (dx == 0 && dy == 0) continue;
@@ -2659,6 +2715,18 @@ class SessionController extends StateNotifier<SessionView?> {
     // Pico sub-path A: faster swings (GearRules.swingMult).
     if (st - _lastSwingT < tool.swing * GearRules.swingMult(p)) return false;
     final (x, y) = mineTarget;
+    // The pick on today's mother vein / rubble: a pooled hit, the host
+    // checks the range and deals the damage (trade_events.md § 3, 6).
+    if (mineTradeEvent case final e? when e.x == x && e.y == y) {
+      lastSwingMs = now;
+      _lastSwingT = st;
+      lastSwingTile = (x, y);
+      onMineSwing?.call(x, y, false);
+      fishSfx?.call(Sfx.hit);
+      return _apply(CozyAction(e.kind == TradeEventKind.vein
+          ? CozyOp.tevMine
+          : CozyOp.tevClear));
+    }
     final c = MiningRules.tileAt(lvl, mineState, x, y);
     if (MiningRules.cannotBreak(c, lvl.level, tool) case final why?) {
       if (c == MineTile.bedrock || MineTile.breakable.contains(c)) {
@@ -3859,6 +3927,14 @@ class SessionController extends StateNotifier<SessionView?> {
   /// E en la huerta: arar, plantar, regar o cosechar.
   bool farmWork() {
     final t = farmTile;
+    // Today's pest on this plot: the hoe hits it (trade_events.md § 9).
+    if (t != null && farmHand == FarmHand.hoe) {
+      final pest = town.trade.of(TradeEventKind.pest);
+      if (pest != null && pest.hp > 0 && pest.x == t.$1 && pest.y == t.$2) {
+        fishSfx?.call(Sfx.farmHoe);
+        return _apply(const CozyAction(CozyOp.tevClear));
+      }
+    }
     final op = farmOp;
     if (t == null || op == null) return false;
     if (op == FarmOp.clear) {
@@ -5116,6 +5192,24 @@ class SessionController extends StateNotifier<SessionView?> {
   /// filter; it also does the pick up).
   bool Function()? lootInReach;
 
+  /// Today's raft legendary can bite the local line (trade_events.md
+  /// § 2): on a raft, in its lake, in reach and in its time window.
+  bool _legendLastWon = false;
+
+  bool get legendInReach {
+    final s = _s;
+    if (s == null || !onRaft) return false;
+    final e = s.town.trade.of(TradeEventKind.legend);
+    if (e == null || e.hp <= 0 || e.place != s.place) return false;
+    final t = TradeEventRules.t;
+    final cx = (e.x + 0.5) * 16, cy = (e.y + 0.5) * 16;
+    if (WorldRules.distance(local.x, local.y, cx, cy) >
+        t.d('legendReachTiles') * 16) {
+      return false;
+    }
+    return TradeEventRules.legendBites(e, SkyRules.phase(s.town.sky));
+  }
+
   /// La pesca del jugador local en el mapa (`null` = sin caña afuera).
   MapFishing? get mapFishing => _fishing;
   bool get isFishing => _fishing != null;
@@ -5263,6 +5357,18 @@ class SessionController extends StateNotifier<SessionView?> {
 
   void _tickFishing(MapFishing f, double dt) {
     f.tick(dt);
+    if (f.game.legend && f.phase == FishPhase.reel) {
+      for (final won in f.game.legendResults) {
+        _legendLastWon = won;
+        _apply(CozyAction(won ? CozyOp.tevReel : CozyOp.tevSlip));
+        fishSfx?.call(won ? Sfx.clang : Sfx.thaw);
+      }
+      f.game.legendResults.clear();
+      // The host removes the event when the fish is caught or escapes.
+      if (town.trade.of(TradeEventKind.legend) == null) {
+        f.game.endLegend(_legendLastWon);
+      }
+    }
     // Clavado sin respuesta del anfitrión: se escapa.
     if (f.phase == FishPhase.hooking && f.game.phaseTime > 3) f.game.cancel();
     final nib = f.game.nibbling;
@@ -5287,7 +5393,14 @@ class SessionController extends StateNotifier<SessionView?> {
         case FishPhase.hooking:
           _fishSent = false;
           fishSfx?.call(Sfx.whump);
-          fishBite(f.game.power);
+          if (legendInReach) {
+            // Today's raft legendary bites (trade_events.md § 2): the
+            // fight runs in rounds the host counts; no normal fish.
+            _fishSent = true;
+            f.game.hookLegend();
+          } else {
+            fishBite(f.game.power);
+          }
         case FishPhase.reel:
           fishSfx?.call(Sfx.clang);
         case FishPhase.won:
@@ -5331,7 +5444,11 @@ class SessionController extends StateNotifier<SessionView?> {
             : strings.t('ui.world.ctl.fish.waiting'),
         FishPhase.bite => strings.t('ui.world.ctl.fish.bite'),
         FishPhase.hooking => strings.t('ui.world.ctl.fish.hooking'),
-        FishPhase.reel => strings.t('ui.world.ctl.fish.reel'),
+        FishPhase.reel => strings.t(f.game.legend
+            ? 'ui.world.ctl.fish.legend'
+            : 'ui.world.ctl.fish.reel'),
+        FishPhase.won when f.game.legend =>
+          strings.t('ui.world.ctl.fish.legend_won'),
         FishPhase.won => strings.t('ui.world.ctl.fish.won', {'fish': f.fish?.def.text ?? strings.t('ui.world.ctl.fish.a_fish')}),
         FishPhase.lost => strings.t('ui.world.ctl.fish.lost', {'reason': f.game.lostReason ?? strings.t('ui.world.ctl.fish.escaped')}),
       };

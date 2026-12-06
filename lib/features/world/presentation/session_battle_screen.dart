@@ -244,17 +244,8 @@ class _OpeningBanner extends StatelessWidget {
             opacity: alpha,
             child: Transform.scale(
               scale: pop,
-              child: Container(
-                padding: EdgeInsets.symmetric(
-                    horizontal: DsSpace.lg, vertical: DsSpace.sm),
-                // Placa oscura opaca, borde de 1 px y texto en el color
-                // del rol (ui-reform parte 7).
-                decoration: BoxDecoration(
-                  color: DsColors.background,
-                  border: Border.all(color: color, width: 1),
-                ),
-                child: Text(text, style: DsText.display(color)),
-              ),
+              child: DsAnnounceBanner(
+                  title: text, color: color, display: true),
             ),
           );
         },

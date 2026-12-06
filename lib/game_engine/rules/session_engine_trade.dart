@@ -27,6 +27,7 @@ extension _TradeOp on _Op {
     final sky = s.town.sky;
     if (!sky.started || sky.day == _tev.day || humans.isEmpty) return;
     _settleContests();
+    _spoilPests();
     final raft = <String, (int, int)>{};
     final lakes = <String, (int, int)>{};
     for (final b in _openBiomes) {
@@ -67,6 +68,10 @@ extension _TradeOp on _Op {
                 if (FarmingRules.ripe(e.value)) e.key
             ],
             hasCrops: plots.values.any((p) => p.seed != null),
+            cropPlots: [
+              for (final e in plots.entries)
+                if (e.value.seed != null) e.key
+            ],
             animals: [
               for (final b in s.town.builds)
                 for (final a in b.animals) a.species
@@ -97,6 +102,26 @@ extension _TradeOp on _Op {
       TradeEventKind.offspring => 'Nació una cría rara en la granja.',
     };
     say(text);
+  }
+
+  /// An uncleared pest at the end of its day spoils `pestLossFrac` of the
+  /// yield of the plots around it (§ 9).
+  void _spoilPests() {
+    final e = _tev.of(TradeEventKind.pest);
+    if (e == null || e.hp <= 0) return;
+    final plots = s.town.plots;
+    final hit = TradeEventRules.pestPlots(
+        e, [for (final p in plots.entries) if (p.value.planted) p.key]);
+    if (hit.isEmpty) return;
+    final loss = TradeEventRules.t.d('pestLossFrac');
+    s.town = s.town.copyWith(plots: {
+      ...plots,
+      for (final k in hit)
+        k: plots[k]!.copyWith(
+            blight: math.min(1.0, plots[k]!.blight + loss)),
+    });
+    say('La plaga no se limpió: ${hit.length} parcela(s) perdieron parte '
+        'de su cosecha.');
   }
 
   /// Fair contests (§ 13): the winners of the day that ends.
@@ -217,19 +242,19 @@ extension _TradeOp on _Op {
     final ev = _tev.of(k);
     if (ev == null || ev.hp <= 0) return false;
     final t = TradeEventRules.t;
-    if (k == TradeEventKind.pest) {
-      if (s.place != null) return false;
-    } else {
-      if (s.place != ev.place) return false;
-      final cx = (ev.x + 0.5) * 16, cy = (ev.y + 0.5) * 16;
-      if (WorldRules.distance(p.x, p.y, cx, cy) > 40) return false;
-    }
+    if (s.place != (k == TradeEventKind.pest ? null : ev.place)) return false;
+    final cx = (ev.x + 0.5) * 16, cy = (ev.y + 0.5) * 16;
+    if (WorldRules.distance(p.x, p.y, cx, cy) > 40) return false;
     if (!_rate(p, k.name)) return false;
-    final tool = MiningRules.tool(p.profile);
-    final lvl = k == TradeEventKind.pest
-        ? FarmingRules.level(p.profile)
-        : SmithRules.level(p.profile);
-    final dmg = TradeEventRules.veinDamage(10 * (tool.tier + 1), lvl);
+    // Pests: the farm tool (hoe) and Farming; vein / rubble: the pick
+    // and Smithing.
+    final dmg = k == TradeEventKind.pest
+        ? TradeEventRules.pestDamage(
+            FarmingRules.hoeOf(p.profile).rarity.index,
+            FarmingRules.level(p.profile))
+        : TradeEventRules.veinDamage(
+            10 * (MiningRules.tool(p.profile).tier + 1),
+            SmithRules.level(p.profile));
     final (next, phases) = TradeEventRules.hit(ev, p.profile.name, dmg);
     _tev = _tev.withEvent(next);
     if (k == TradeEventKind.vein) {
