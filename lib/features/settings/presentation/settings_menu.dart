@@ -1531,6 +1531,10 @@ class _ControlsTab extends StatelessWidget {
       'equipment',
       'farm_tool',
       'journal',
+      // Shortcuts kept for the new places (ux_journey.md § 4, decision 12).
+      'quick_bar',
+      'stash',
+      'party_panel',
       'flame',
       'objectives',
       'party',

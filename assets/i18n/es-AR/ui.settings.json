@@ -211,13 +211,13 @@
   "ui.settings.controls.map.character.keys": "Tab / C",
   "ui.settings.controls.map.character.action": "Personaje (abrir / cerrar)",
   "ui.settings.controls.map.equipment.keys": "I",
-  "ui.settings.controls.map.equipment.action": "Personaje en EQUIPAMIENTO",
+  "ui.settings.controls.map.equipment.action": "INVENTARIO",
   "ui.settings.controls.map.farm_tool.keys": "R / rueda (en la huerta)",
   "ui.settings.controls.map.farm_tool.action": "Cambiar de herramienta de cultivo",
   "ui.settings.controls.map.journal.keys": "J",
   "ui.settings.controls.map.journal.action": "Diario de encargos",
   "ui.settings.controls.map.flame.keys": "L",
-  "ui.settings.controls.map.flame.action": "Llama errante (alumbra más; de noche te ven de lejos)",
+  "ui.settings.controls.map.flame.action": "Llama errante (también en la barra rápida)",
   "ui.settings.controls.map.objectives.keys": "O",
   "ui.settings.controls.map.objectives.action": "Plegar / desplegar los objetivos",
   "ui.settings.controls.map.party.keys": "H / clic en una caja",
@@ -266,5 +266,11 @@
   "ui.settings.game.combat_mode.rounds": "POR RONDAS",
   "ui.settings.game.combat_mode.phases": "POR FASES",
   "ui.settings.game.general": "GENERAL",
-  "ui.settings.game.loot": "FILTRO DE BOTÍN"
+  "ui.settings.game.loot": "FILTRO DE BOTÍN",
+  "ui.settings.controls.map.quick_bar.keys": "1 - 8",
+  "ui.settings.controls.map.quick_bar.action": "Barra rápida (arrastrá una casilla sobre otra para reordenar)",
+  "ui.settings.controls.map.stash.keys": "B",
+  "ui.settings.controls.map.stash.action": "Alijo (fuera del pueblo, solo lectura)",
+  "ui.settings.controls.map.party_panel.keys": "P",
+  "ui.settings.controls.map.party_panel.action": "Party (igual que clic en la party de la izquierda)"
 }
