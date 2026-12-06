@@ -23,12 +23,6 @@ class StashPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final me = view.session.players[view.localId];
-    final stash = controller.stash;
-    final rules = controller.engine.progression;
-    final p = me?.profile;
-    final cls =
-        p == null ? '' : rules.catalog.classes[p.classId]?.name ?? p.classId;
     final s = charStrings(context);
     return PanelFrame(
       key: const ValueKey('panel-stash'),
@@ -38,29 +32,52 @@ class StashPanel extends StatelessWidget {
       help: stashHelp(s),
       actions: [
         PanelButton(s.t('ui.characters.stash.close'),
-            key: const ValueKey('stash-close'), onPressed: controller.closePanel),
+            key: const ValueKey('stash-close'),
+            onPressed: controller.closePanel),
       ],
-      child: p == null || stash == null
-          ? Text(s.t('ui.characters.stash.empty'))
-          : Column(mainAxisSize: MainAxisSize.min, children: [
-              StashBoard(
-                  key: const ValueKey('stash-board'),
-                  host: _SessionStashHost(controller, rules, p, stash),
-                  readOnly: controller.stashTransferBlock == null
-                      ? null
-                      : s.t('ui.characters.stash.town_only'),
-                  title: s.t('ui.characters.common.name_class_level',
-                      {'name': p.name, 'cls': cls, 'level': p.level})),
-              UnclaimedBox(
-                entries: stash.unclaimed,
-                nameOf: (e) =>
-                    stashEntryName(e, rules.items.displayName, strings: s),
-                busy: controller.stashBusy,
-                onTake: controller.unclaimedTake,
-                onDiscard: controller.unclaimedDiscard,
-              ),
-            ]),
+      child: StashContent(view: view, controller: controller),
     );
+  }
+}
+
+/// The account stash board (read-only outside town) and the unclaimed
+/// items box: the ALIJO panel and INVENTARIO's CUENTA filter (ux_journey.md
+/// § 4, decisions 1 and 6).
+class StashContent extends StatelessWidget {
+  const StashContent({super.key, required this.view, required this.controller});
+
+  final SessionView view;
+  final SessionController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final me = view.session.players[view.localId];
+    final stash = controller.stash;
+    final rules = controller.engine.progression;
+    final p = me?.profile;
+    final cls =
+        p == null ? '' : rules.catalog.classes[p.classId]?.name ?? p.classId;
+    final s = charStrings(context);
+    if (p == null || stash == null) {
+      return Text(s.t('ui.characters.stash.empty'));
+    }
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      StashBoard(
+          key: const ValueKey('stash-board'),
+          host: _SessionStashHost(controller, rules, p, stash),
+          readOnly: controller.stashTransferBlock == null
+              ? null
+              : s.t('ui.characters.stash.town_only'),
+          title: s.t('ui.characters.common.name_class_level',
+              {'name': p.name, 'cls': cls, 'level': p.level})),
+      UnclaimedBox(
+        entries: stash.unclaimed,
+        nameOf: (e) => stashEntryName(e, rules.items.displayName, strings: s),
+        busy: controller.stashBusy,
+        onTake: controller.unclaimedTake,
+        onDiscard: controller.unclaimedDiscard,
+      ),
+    ]);
   }
 }
 
@@ -87,8 +104,7 @@ class _SessionStashHost implements StashBoardHost {
   @override
   bool moveStash(int from, int to) => c.stashMove(from, to);
   @override
-  bool moveCharacter(int from, int to) =>
-      c.moveInventory(from, to);
+  bool moveCharacter(int from, int to) => c.moveInventory(from, to);
   @override
   void achievement(String id) => c.claimAchievement(id);
 }

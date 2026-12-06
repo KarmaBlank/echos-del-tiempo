@@ -118,6 +118,8 @@
   "ui.characters.tree_class": "CLASS",
   "ui.characters.tree_ult": "ULT",
   "ui.characters.stash.town_only": "Read-only: transfer in town",
+  "ui.characters.inv_own": "CHARACTER",
+  "ui.characters.inv_account": "ACCOUNT",
   "ui.characters.attr_toggle": "SHOW ATTRIBUTES",
   "ui.characters.attr_hide": "HIDE ATTRIBUTES"
 }

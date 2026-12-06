@@ -58,7 +58,13 @@ class InventoryTab extends ConsumerStatefulWidget {
       required this.shop,
       this.pending = const {},
       this.layout,
-      this.layoutHooks});
+      this.layoutHooks,
+      this.onAccount});
+
+  /// INVENTARIO › CUENTA (ux_journey.md § 4, decision 1): the stash button
+  /// shows the account stash in this same panel. `null` = it opens the
+  /// ALIJO panel.
+  final VoidCallback? onAccount;
 
   final ShopContext shop;
 
@@ -518,9 +524,9 @@ class _InventoryTabState extends ConsumerState<InventoryTab> {
               size: DsButtonSize.compact,
               tooltip: shop.controller.stashBlock ??
                   _s.t('ui.inventory.bag.stash_tip'),
-              onPressed: shop.controller.stashBlock == null
-                  ? shop.controller.openStash
-                  : null),
+              onPressed: shop.controller.stashBlock != null
+                  ? null
+                  : widget.onAccount ?? shop.controller.openStash),
     };
 
     // Estado de cada casilla, ya resuelto para la grilla (DsItemGrid es
