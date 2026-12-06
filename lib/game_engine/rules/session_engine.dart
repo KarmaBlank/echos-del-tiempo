@@ -2643,11 +2643,13 @@ class _Op {
     return true;
   }
 
-  /// El alijo se abre en el lobby y en el campo (nunca en batalla,
-  /// preparación ni resultado), solo para humanos, con un id de operación
-  /// razonable (characters.md § 3.2).
+  /// Guardar y sacar del alijo solo en el pueblo (lobby sin misión;
+  /// ux_journey.md § 4, decisión 6): en el campo es de solo lectura.
+  /// Solo para humanos, con un id de operación razonable
+  /// (characters.md § 3.2).
   bool _stashOpen(SessionPlayer p, String opId) =>
-      _onMap &&
+      s.mode == SessionMode.lobby &&
+      s.mission == null &&
       !p.isCompanion &&
       opId.isNotEmpty &&
       opId.length <= SessionEngine.maxStashOpId;
