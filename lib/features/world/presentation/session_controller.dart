@@ -6965,9 +6965,20 @@ class SessionController extends StateNotifier<SessionView?> {
       case 'flame':
         toggleWisp();
       case 'ult':
-        // The ULT lives in PERSONAJE › ÁRBOL (decision 3).
+        // The ULT lives in PERSONAJE › ÁRBOL › ULT (decision 3).
+        _ultOpen = true;
         openPanel(WorldPanel.character);
     }
+  }
+
+  bool _ultOpen = false;
+
+  /// Whether PERSONAJE should open straight on ÁRBOL › ULT (the quick
+  /// bar's ULT slot); read once by the panel.
+  bool takeUltOpen() {
+    final v = _ultOpen;
+    _ultOpen = false;
+    return v;
   }
 
   String? useItemBlock(BattleItem item) {

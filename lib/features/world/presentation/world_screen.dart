@@ -1434,7 +1434,10 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
         return CharacterPanel(
             key: const ValueKey('panel-character'),
             view: view,
-            controller: controller);
+            controller: controller,
+            initialTab: controller.takeUltOpen()
+                ? CharacterTab.ults
+                : CharacterTab.inventory);
       case WorldPanel.inventory:
         return CharacterPanel(
             key: const ValueKey('panel-inventory'),

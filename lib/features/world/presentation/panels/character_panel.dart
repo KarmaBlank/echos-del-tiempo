@@ -971,6 +971,9 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
         onReset: () => _resetTree(p),
         height: height,
         showHelp: false,
+        // The ULT as a special node of the tree (decision 3).
+        onOpenUlt: () => setState(() => _treeUlt = true),
+        ultBadge: p.ultNew.isNotEmpty ? 'NUEVA' : null,
       ),
     );
   }
