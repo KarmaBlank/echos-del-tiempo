@@ -483,5 +483,9 @@
   "ui.world.home.slept_night": "A good long nap. Night has fallen.",
   "ui.world.offering.offer_eco": "ECHO OFFERING",
   "ui.world.offering.eco_asks": "Echo: needs {n} (stronger boss, more loot)",
-  "ui.world.prompt.attack": "[E / click] Attack"
+  "ui.world.prompt.attack": "[E / click] Attack",
+  "ui.world.ring.edit_town": "EDIT TOWN",
+  "ui.world.ring.travel": "TRAVEL",
+  "ui.world.ring.houses": "HOUSES & RESIDENTS",
+  "ui.world.ring.tools": "TOOLS"
 }

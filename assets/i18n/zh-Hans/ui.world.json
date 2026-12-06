@@ -717,5 +717,21 @@
   "ui.world.home.slept_night": "好好睡了一觉。夜幕已降临。",
   "ui.world.offering.offer_eco": "回响供奉",
   "ui.world.offering.eco_asks": "回响：需要 {n}（首领更强，掉落更多）",
-  "ui.world.prompt.attack": "[E / 点击] 攻击"
+  "ui.world.prompt.attack": "[E / 点击] 攻击",
+  "ui.world.ring.edit_town": {
+    "text": "编辑城镇",
+    "status": "draft"
+  },
+  "ui.world.ring.travel": {
+    "text": "旅行",
+    "status": "draft"
+  },
+  "ui.world.ring.houses": {
+    "text": "房屋与居民",
+    "status": "draft"
+  },
+  "ui.world.ring.tools": {
+    "text": "工具",
+    "status": "draft"
+  }
 }

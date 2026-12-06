@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:echos_del_tiempo/app/design/design.dart';
+import 'package:echos_del_tiempo/features/world/presentation/session_controller.dart';
 import 'package:echos_del_tiempo/features/world/presentation/world_screen.dart';
 import 'package:echos_del_tiempo/game_engine/models/world_save.dart';
 
@@ -91,5 +92,21 @@ void main() {
         find.byKey(const ValueKey('fountain-hire-farmer')));
     expect(btn.onPressed, isNotNull);
     expect(btn.tooltip, isNull);
+  });
+
+  testWidgets('[E] ring: the fountain offers its other actions',
+      (tester) async {
+    final h = await FishingMapHarness.pump(tester, profile: ana());
+    final c = h.c;
+    // ignore: invalid_use_of_visible_for_testing_member
+    c.teleport(17.0 * 16, 12.4 * 16);
+    await h.frames(6);
+    expect(c.contextRing.map((e) => e.$1),
+        contains('ui.world.ring.travel'));
+    expect(find.byKey(const ValueKey('hud-ring')), findsOneWidget);
+    await tester.tap(
+        find.byKey(const ValueKey('hud-ring-ui.world.ring.travel')));
+    await h.frames(2);
+    expect(c.view!.panel, WorldPanel.travel);
   });
 }

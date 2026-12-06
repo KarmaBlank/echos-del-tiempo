@@ -1151,6 +1151,7 @@ class HudNotices extends HudPiece {
           null => null,
         };
     if (label != null) {
+      final ring = controller.contextRing;
       return [
         Padding(
           padding: EdgeInsets.only(top: DsSpace.sm),
@@ -1165,6 +1166,19 @@ class HudNotices extends HudPiece {
                           ? ProtoColors.gold
                           : ProtoColors.sky),
         ),
+        // Contextual [E] ring: the object's other actions (decision 9).
+        if (ring.isNotEmpty)
+          Padding(
+            key: const ValueKey('hud-ring'),
+            padding: EdgeInsets.only(top: DsSpace.xs),
+            child: Wrap(spacing: DsSpace.xs, children: [
+              for (final (k, run) in ring)
+                DsButton(context.t(k),
+                    key: ValueKey('hud-ring-$k'),
+                    size: DsButtonSize.compact,
+                    onPressed: run),
+            ]),
+          ),
       ];
     }
     if (s.mode == SessionMode.battle) return const [];

@@ -5527,8 +5527,9 @@ class SessionController extends StateNotifier<SessionView?> {
     }
     final out = <_Act>[];
     void add(ActionTarget t, void Function() run,
-            [(WorldPrompt?, String?) Function()? prompt]) =>
-        out.add(_Act(t, run, prompt));
+            [(WorldPrompt?, String?) Function()? prompt,
+            List<(String, void Function())> extras = const []]) =>
+        out.add(_Act(t, run, prompt, extras));
     String talk(String name) =>
         strings.t('ui.world.ctl.prompt_talk', {'name': name});
     (int, int) tileOf(double x, double y) =>
@@ -5552,7 +5553,9 @@ class SessionController extends StateNotifier<SessionView?> {
         case TownSpot.forge:
           add(at(ActionTargetKind.shop),
               () => openPanel(WorldPanel.forge),
-              () => (WorldPrompt.forge, null));
+              () => (WorldPrompt.forge, null), [
+            ('ui.world.ring.tools', () => openPanel(WorldPanel.workshop)),
+          ]);
         case TownSpot.workshop:
           add(at(ActionTargetKind.shop),
               () => openPanel(WorldPanel.workshop),
@@ -5635,7 +5638,11 @@ class SessionController extends StateNotifier<SessionView?> {
         case TownSpot.fountain:
           add(at(ActionTargetKind.fountain),
               () => openPanel(WorldPanel.fountain),
-              () => (WorldPrompt.fountain, null));
+              () => (WorldPrompt.fountain, null), [
+            ('ui.world.ring.edit_town', enterTownEdit),
+            ('ui.world.ring.travel', () => openPanel(WorldPanel.travel)),
+            ('ui.world.ring.houses', () => openPanel(WorldPanel.houses)),
+          ]);
         case TownSpot.travel:
           add(at(ActionTargetKind.travel), () => openPanel(WorldPanel.travel),
               () => (WorldPrompt.poi, strings.t('ui.world.ctl.prompt_travel')));
@@ -6123,6 +6130,12 @@ class SessionController extends StateNotifier<SessionView?> {
     _actPick = t == null ? null : list.firstWhere((a) => a.target == t);
     return _actPick;
   }
+
+  /// The contextual [E] ring (ux_journey.md § 4, decision 9): the other
+  /// 1–3 actions of the selected object, next to the [E] prompt (which is
+  /// the main one). Empty: only the prompt.
+  List<(String, void Function())> get contextRing =>
+      _selectedAct?.extras ?? const [];
 
   /// What E / the click acts on now (controls.md § Cursor de acción), or
   /// `null`: the prompt and the map's cursor / outline read this.
@@ -8183,10 +8196,13 @@ class SessionController extends StateNotifier<SessionView?> {
 /// One interactable for the action cursor: where it is, what E / the
 /// click does and what the prompt says (`null` = the default line).
 class _Act {
-  const _Act(this.target, this.run, this.prompt);
+  const _Act(this.target, this.run, this.prompt, [this.extras = const []]);
   final ActionTarget target;
   final void Function() run;
   final (WorldPrompt?, String?) Function()? prompt;
+
+  /// The contextual [E] ring's other actions: (string key, run).
+  final List<(String, void Function())> extras;
 }
 
 /// Una operación del alijo esperando confirmación.
