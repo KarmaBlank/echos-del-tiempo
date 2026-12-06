@@ -187,7 +187,10 @@ void main() {
         tester,
         repo,
         (view, c) => view.panel == WorldPanel.character
-            ? CharacterPanel(view: view, controller: c)
+            ? CharacterPanel(
+                view: view,
+                controller: c,
+                initialTab: CharacterTab.attributes)
             : const SizedBox.shrink());
     c.openPanel(WorldPanel.character);
     await tester.pump();

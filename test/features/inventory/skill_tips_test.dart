@@ -193,7 +193,8 @@ void main() {
     await pumpPanel(tester,
         profile: progression.normalize(
             PlayerProfile(name: 'Ana', classId: 'guerrero', level: 3)),
-        build: (v, c) => CharacterPanel(view: v, controller: c));
+        build: (v, c) => CharacterPanel(
+            view: v, controller: c, initialTab: CharacterTab.attributes));
     expect(_count('Tu turno llega cada'), 0);
     await _hover(tester, find.byKey(const ValueKey('attr-row-agi')));
     expect(_count('Tu turno llega cada'), greaterThan(0));

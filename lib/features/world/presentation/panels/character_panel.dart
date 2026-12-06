@@ -470,12 +470,13 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
                     ],
                   )),
           actions: [
-            // EQUIPO: open / close the attribute column (decision 2); with
-            // points to spend it is always open, so no button.
+            // EQUIPO: open / close the attribute column (decision 2);
+            // while points are being spent, or open with points left, no
+            // button (the column is where they go).
             if (tab == CharacterTab.inventory &&
                 !must &&
-                prof.points == 0 &&
-                _allocSum == 0)
+                _allocSum == 0 &&
+                !(_attrOpen && prof.points > 0))
               PanelButton(
                   ref.t(_attrOpen
                       ? 'ui.characters.attr_hide'
@@ -536,10 +537,7 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
   /// Whether EQUIPO shows the attribute column: points to spend, a
   /// pending allocation or opened by hand.
   bool _showAttr(PlayerProfile p) =>
-      _attrOpen ||
-      p.points > 0 ||
-      _allocSum > 0 ||
-      widget.view.mustAllocate;
+      _attrOpen || _allocSum > 0 || widget.view.mustAllocate;
 
   /// EQUIPO's right panel: attribute rows on top, preview below.
   Widget _attrSide() => Column(

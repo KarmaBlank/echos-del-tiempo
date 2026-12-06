@@ -95,7 +95,8 @@ void main() {
         .normalize(PlayerProfile(name: 'Ana', classId: 'guerrero', level: 3));
     await pumpPanel(tester,
         profile: start,
-        build: (v, c) => CharacterPanel(view: v, controller: c));
+        build: (v, c) => CharacterPanel(
+            view: v, controller: c, initialTab: CharacterTab.attributes));
     await _container(tester)
         .read(buildPlanProvider.notifier)
         .save(const BuildPlan(attributes: {Attribute.fue: 30}));
