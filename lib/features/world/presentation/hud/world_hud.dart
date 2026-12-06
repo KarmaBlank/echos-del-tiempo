@@ -316,6 +316,14 @@ class HudMenu extends HudPiece {
           gap,
         ],
         if (onMenu != null) PauseMenuButton(onPressed: onMenu, size: DsButtonSize.band),
+        // INVENTARIO [I]: its own MENU entry (ux_journey decision 1).
+        if (s.mode != SessionMode.battle) ...[
+          gap,
+          DsButton(context.t('ui.world.hud.inventory'),
+              key: const ValueKey('hud-inventory'),
+              size: DsButtonSize.band,
+              onPressed: controller.toggleInventory),
+        ],
         // Alijo de la cuenta, fuera de batalla (characters.md § 3.2).
         if (controller.stashBlock == null) ...[
           gap,

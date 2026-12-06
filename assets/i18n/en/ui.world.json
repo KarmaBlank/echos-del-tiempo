@@ -2,6 +2,7 @@
   "ui.world.quests.item_title": "{n} × {item}",
   "ui.world.hud.to_title": "< TITLE",
   "ui.world.hud.stash": "STASH [B]",
+  "ui.world.hud.inventory": "INVENTORY [I]",
   "ui.world.hud.journal": "JOURNAL [J]",
   "ui.world.hud.party": "PARTY ({n}) [P]",
   "ui.world.hud.room": "Room: {code}",
