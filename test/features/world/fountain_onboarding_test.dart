@@ -66,6 +66,8 @@ void main() {
     final now = FarmingRules.level(me);
     final want =
         'Necesitás subir tu oficio de Granjero a nivel 5 (ahora: nivel $now)';
+    await tester.tap(find.byKey(const ValueKey('fountain-hire')));
+    await tester.pump();
     final btn = tester.widget<DsButton>(
         find.byKey(const ValueKey('fountain-hire-farmer')));
     expect(btn.onPressed, isNull);
@@ -83,6 +85,8 @@ void main() {
     await h.frames(6);
     expect(c.handleKey(LogicalKeyboardKey.keyE), isTrue);
     await h.frames(2);
+    await tester.tap(find.byKey(const ValueKey('fountain-hire')));
+    await tester.pump();
     final btn = tester.widget<DsButton>(
         find.byKey(const ValueKey('fountain-hire-farmer')));
     expect(btn.onPressed, isNotNull);

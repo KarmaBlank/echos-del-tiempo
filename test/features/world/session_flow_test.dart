@@ -88,7 +88,9 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
     await tester.pump();
     expect(find.byKey(const ValueKey('panel-fountain')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('fountain-board')));
+    // The board is its own object now (ux_journey.md § 4, decision 8).
+    expect(find.byKey(const ValueKey('fountain-board')), findsNothing);
+    c.openPanel(WorldPanel.missionBoard);
     await tester.pump();
     expect(find.text('TABLERO DE ENCARGOS'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('propose-m1')));
