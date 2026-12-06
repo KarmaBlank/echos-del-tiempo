@@ -1372,6 +1372,15 @@ class MapGame extends Game {
             night: SkyRules.darkness(s.town.sky) > 0.25,
             town: s.town);
       }
+      // Fair day: a fair stall beside the trader (trade_events.md § 10).
+      if (map.place == null &&
+          !controller.editingTown &&
+          s.town.trade.of(TradeEventKind.fair) != null) {
+        final l = TownPlan.landmarkOf(controller.town, TownSpot.trader);
+        final (ox, oy) = map.townOrigin;
+        TradeEventLayer.drawStall(c, sprites.lifeIcon('tev_fair_stall', 'herramienta'),
+            l.x + ox - 2, l.y + oy + l.h - 1);
+      }
       // Today's pest swarm on its plot (trade_events.md § 9).
       if (map.place == null) {
         if (s.town.trade.of(TradeEventKind.pest) case final e?

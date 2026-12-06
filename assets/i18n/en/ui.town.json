@@ -1305,5 +1305,6 @@
   "ui.town.tev.mark": "MARK ON MAP",
   "ui.town.tev.marked": "MARKED",
   "ui.town.tev.dismiss": "CLOSE",
-  "ui.town.tev.pest_hint": "Go to the farm and hit it with the hoe: it hits harder with more Farming. If nobody clears it today, the plots around it lose 25% of their yield."
+  "ui.town.tev.pest_hint": "Go to the farm and hit it with the hoe: it hits harder with more Farming. If nobody clears it today, the plots around it lose 25% of their yield.",
+  "ui.town.trader.fair": "Fair day: sales pay ×1.25."
 }

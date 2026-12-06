@@ -1,4 +1,5 @@
 import 'package:echos_del_tiempo/game_engine/data/biomes_catalog.dart';
+import 'package:echos_del_tiempo/game_engine/data/fishing_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/trade_events_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/models/session_action.dart';
 import 'package:echos_del_tiempo/game_engine/models/world_save.dart';
@@ -118,5 +119,30 @@ void main() {
     expect(
         e.apply(s, 'p0', const CozyAction(CozyOp.tevReel)), isNull,
         reason: 'on foot at ${p.x},${p.y}');
+  });
+
+  test('fair day: normal sales at the trader pay ×fairSellMult', () {
+    int sale(bool fair) {
+      final e = sessionEngine(zones: true);
+      var s =
+          e.addPlayer(e.create(), 'p0', newProfile('Ana', 'guerrero'))!.state;
+      final p = s.players['p0']!;
+      final fish = kFish.values
+          .firstWhere((f) => f.price >= 40 && f.rarity != FishRarity.legendario);
+      p.profile = p.profile.copyWith(
+          credits: 0, life: p.profile.life.addFish(fish.id, 4));
+      s.town = s.town.copyWith(
+          sky: const SkyState(seed: 3, day: 5),
+          trade: TradeEventsState(day: 5, active: [
+            if (fair)
+              const TradeEvent(kind: TradeEventKind.fair, day: 5, place: '')
+          ]));
+      s = act(e, s, 'p0', SellFishAction(species: fish.id));
+      return s.players['p0']!.profile.credits;
+    }
+
+    final normal = sale(false), fair = sale(true);
+    expect(normal, greaterThan(0));
+    expect(fair, (normal * TradeEventRules.t.d('fairSellMult')).round());
   });
 }

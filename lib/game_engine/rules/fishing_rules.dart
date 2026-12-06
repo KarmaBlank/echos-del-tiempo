@@ -249,7 +249,7 @@ abstract final class FishingRules {
   /// toda la bolsa menos los legendarios ("Vender todo"). En oro o en
   /// materiales (Esquirlas; lo que no llega a una se paga en oro).
   static FishSale? sell(PlayerProfile p,
-      {String? species, int? n, bool materials = false}) {
+      {String? species, int? n, bool materials = false, double mult = 1}) {
     final bag = {...p.life.bag};
     var value = 0, sold = 0;
     void take(String id, int k) {
@@ -271,7 +271,7 @@ abstract final class FishingRules {
       take(species, k);
     }
     if (sold == 0) return null;
-    value = (value * (1 + LifeTreeRules.fish(p, LifeFx.sell))).round();
+    value = (value * (1 + LifeTreeRules.fish(p, LifeFx.sell)) * mult).round();
     var credits = value, esq = 0;
     if (materials) {
       final v = (value * t.d('matRate')).round();

@@ -768,7 +768,8 @@ extension _FarmingOp on _Op {
         final r = FarmingRules.sell(prof,
             key: a.op == FarmShopOp.sell ? id : null,
             materials: a.materials,
-            season: WeatherRules.season(s.town.sky.day));
+            season: WeatherRules.season(s.town.sky.day),
+            mult: TradeEventRules.fairMult(s.town.trade));
         if (r == null) return false;
         _profileChange(p, r.profile);
         say('${p.name} vendió ${r.sold} cosecha${r.sold == 1 ? '' : 's'}'

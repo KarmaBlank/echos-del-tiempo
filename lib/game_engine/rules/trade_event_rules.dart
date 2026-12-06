@@ -80,6 +80,11 @@ abstract final class TradeEventRules {
 
   static int _pick(int n, double u) => math.min(n - 1, (u * n).floor());
 
+  /// × on normal sales at the trader today (§ 10): `fairSellMult` while
+  /// the fair is on, else 1.
+  static double fairMult(TradeEventsState st) =>
+      st.of(TradeEventKind.fair) == null ? 1.0 : t.d('fairSellMult');
+
   static bool isFairDay(int day) {
     final every = math.max(1, t.i('fairEvery'));
     return day > 0 && day % every == 0;

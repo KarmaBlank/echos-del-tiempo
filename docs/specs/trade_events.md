@@ -175,10 +175,15 @@ XP de Pesca de la captura: `legendFishXp` (600).
 
 ## 10. Feria del pueblo
 
-- Cada `fairEvery` (7) días (día % 7 == 0). Ese día la venta de peces y
-  materiales paga ×`fairSellMult` (1.25) (versión mínima: bono de
-  créditos en la entrega de encargos de maestría) y hay **concursos**
-  (§ 13).
+- Cada `fairEvery` (7) días (día % 7 == 0). Ese día (v0.49.86) **toda
+  venta normal** en el comerciante paga ×`fairSellMult` (1.25):
+  pescado (`FishingRules.sell(mult:)`), cosechas
+  (`FarmingRules.sell(mult:)`) y materiales de mina (`_sellMine`), además
+  de los encargos de maestría. `TradeEventRules.fairMult` da el × del
+  día; el panel del comerciante muestra los precios con la feria y la
+  línea "Día de feria". Hay **concursos** (§ 13).
+- **Puesto de feria**: ese día se dibuja un puesto
+  (`vida_tev_fair_stall`, 32 × 32) al lado del comerciante.
 
 ## 11. Cruzas
 

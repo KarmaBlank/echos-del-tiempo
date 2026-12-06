@@ -165,6 +165,34 @@ RgbaImage pest() {
   return p.img;
 }
 
+/// The fair stall: a wooden counter under a striped awning with an
+/// echo-violet pennant, 32 × 32.
+RgbaImage fairStall() {
+  final p = _Pen(32, 32);
+  const wood = 0x8a5a32, woodDark = 0x5c3a20, cloth = 0xe0b860, cloth2 = 0xc0482f;
+  // Posts.
+  p.rect(4, 10, 2, 20, woodDark);
+  p.rect(26, 10, 2, 20, woodDark);
+  // Striped awning.
+  for (var x = 2; x < 30; x++) {
+    final col = (x ~/ 4).isEven ? cloth : cloth2;
+    p.rect(x, 6, 1, 6, col);
+    if (x % 4 == 1) p.px(x, 12, col);
+  }
+  // Pennant on top.
+  p.rect(15, 1, 1, 5, woodDark);
+  p.line(16, 1, 20, 3, _echo);
+  p.line(16, 2, 19, 3, _echo);
+  // Counter with goods.
+  p.rect(3, 20, 26, 9, wood);
+  p.rect(3, 20, 26, 2, woodDark);
+  p.ellipse(9, 19, 3, 2, 0x5fa04a);
+  p.ellipse(16, 19, 3, 2, 0x6aa8d8);
+  p.ellipse(23, 19, 3, 2, _echo);
+  p.outline();
+  return p.img;
+}
+
 void main() {
   final out = <String, RgbaImage>{
     'vein_0': vein(0),
@@ -173,6 +201,7 @@ void main() {
     'rubble': rubble(),
     'legend_shadow': legendShadow(),
     'pest': pest(),
+    'fair_stall': fairStall(),
   };
   for (final e in out.entries) {
     File('assets/sprites/items/vida_tev_${e.key}.png')

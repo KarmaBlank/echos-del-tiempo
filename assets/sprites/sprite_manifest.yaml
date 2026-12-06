@@ -867,6 +867,7 @@ items:
   vida_tev_rubble: { idle: items/vida_tev_rubble.png, size: [32, 32] }
   vida_tev_legend_shadow: { idle: items/vida_tev_legend_shadow.png, size: [32, 16] }
   vida_tev_pest: { idle: items/vida_tev_pest.png, size: [16, 16] }
+  vida_tev_fair_stall: { idle: items/vida_tev_fair_stall.png, size: [32, 32] }
   # Mining v2 (mining_smithing.md § 1.6): tools and supplies (placeholders).
   vida_pick_copper: { idle: items/vida_mine_pick_copper.png, size: [16, 16] }
   vida_pick_frost: { idle: items/vida_mine_pick_frost.png, size: [16, 16] }

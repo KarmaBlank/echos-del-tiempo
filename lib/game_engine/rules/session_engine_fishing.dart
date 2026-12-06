@@ -95,7 +95,9 @@ extension _FishingOp on _Op {
       case SellFishAction(:final species, :final materials):
         if (!_inTown(p)) return false;
         final r = FishingRules.sell(p.profile,
-            species: species, materials: materials);
+            species: species,
+            materials: materials,
+            mult: TradeEventRules.fairMult(s.town.trade));
         if (r == null) return false;
         _profileChange(p, r.profile);
         say('${p.name} vendió ${r.sold} pescado${r.sold == 1 ? '' : 's'}'

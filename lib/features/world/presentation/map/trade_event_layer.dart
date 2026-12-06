@@ -39,6 +39,17 @@ abstract final class TradeEventLayer {
     if (e.maxHp > 0) hpBar(c, cx, dst.top - 4, e.hp / e.maxHp);
   }
 
+  /// The fair stall (32 × 32) standing on tile ([tx], [ty]).
+  static void drawStall(Canvas c, ui.Image? img, int tx, int ty) {
+    if (img == null) return;
+    final w = img.width.toDouble(), h = img.height.toDouble();
+    c.drawImageRect(
+        img,
+        Rect.fromLTWH(0, 0, w, h),
+        Rect.fromLTWH((tx + 0.5) * _ts - w / 2, (ty + 1) * _ts - h, w, h),
+        Paint()..filterQuality = FilterQuality.none);
+  }
+
   /// A 24 × 3 HP bar centred at ([cx], [top]): opaque plate, 1 px border,
   /// fill in the key role colour.
   static void hpBar(Canvas c, double cx, double top, double frac) {

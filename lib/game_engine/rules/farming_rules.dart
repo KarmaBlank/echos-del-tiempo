@@ -423,7 +423,7 @@ abstract final class FarmingRules {
 
   /// Vende [key] (todas), o con `key == null` todo menos los legendarios.
   static CropSale? sell(PlayerProfile p,
-      {String? key, bool materials = false, Season? season}) {
+      {String? key, bool materials = false, Season? season, double mult = 1}) {
     final f = p.life.farm;
     final bag = {...f.crops};
     var value = 0, sold = 0;
@@ -445,6 +445,7 @@ abstract final class FarmingRules {
       take(key, f.cropCount(key));
     }
     if (sold == 0) return null;
+    value = (value * mult).round();
     var credits = value, esq = 0;
     if (materials) {
       final v = (value * t.d('matRate')).round();

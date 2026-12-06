@@ -1770,5 +1770,9 @@
   "ui.town.tev.pest_hint": {
     "text": "前往菜园用锄头敲打：农夫等级越高伤害越大。若今天没人清除，周围的地块会损失 25% 的收成。",
     "status": "draft"
+  },
+  "ui.town.trader.fair": {
+    "text": "集市日：出售价格 ×1.25。",
+    "status": "draft"
   }
 }

@@ -1305,5 +1305,6 @@
   "ui.town.tev.mark": "MARCAR EN EL MAPA",
   "ui.town.tev.marked": "MARCADO",
   "ui.town.tev.dismiss": "CERRAR",
-  "ui.town.tev.pest_hint": "Andá a la huerta y golpeala con la azada: pega más con más nivel de Granjero. Si nadie la limpia hoy, las parcelas de alrededor pierden un 25 % de la cosecha."
+  "ui.town.tev.pest_hint": "Andá a la huerta y golpeala con la azada: pega más con más nivel de Granjero. Si nadie la limpia hoy, las parcelas de alrededor pierden un 25 % de la cosecha.",
+  "ui.town.trader.fair": "Día de feria: las ventas pagan ×1,25."
 }
