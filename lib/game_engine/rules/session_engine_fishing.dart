@@ -528,6 +528,7 @@ extension _FishingOp on _Op {
     }
     _profileChange(p, prof, gain: true);
     events.add(FishCaughtEvent(p.id, c.species, c.sizeCm, auto: auto));
+    if (log) tradeOnCatch(p, c);
     say('${p.name} pescó ${c.def.name} (${c.sizeCm} cm, ${c.rarity.label})'
         '${auto ? ' (auto-pesca)' : ''}.');
     // Calma sub-path B (profession_gear.md § 4.3): sometimes two at once.

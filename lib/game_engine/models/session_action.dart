@@ -151,7 +151,8 @@ class ForageAction extends SessionAction {
 /// apprentices.md § 7.2): protocol 126; `aprRescue` (accompany the
 /// researching neighbour [CozyAction.id] home, § 9): protocol 128;
 /// `aprDrill` (a hit on Kael's practice dummy for the daily drill,
-/// § 10): protocol 129.
+/// § 10): protocol 129. `tev*` (trade events, trade_events.md):
+/// protocol 130.
 enum CozyOp {
   search,
   raftDeco,
@@ -161,6 +162,14 @@ enum CozyOp {
   aprGift,
   aprRescue,
   aprDrill,
+  tevReel,
+  tevSlip,
+  tevMine,
+  tevClear,
+  tevGeode,
+  tevClaim,
+  tevOrder,
+  tevBook,
 }
 
 /// `cozy` (protocol 91, cozy_life.md): search the tree at ([x], [y]) of

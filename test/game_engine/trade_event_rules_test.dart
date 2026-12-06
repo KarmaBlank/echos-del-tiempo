@@ -59,7 +59,7 @@ void main() {
       const c = TradeRollContext(
           seed: 1,
           day: 1,
-          raftLakes: const {kBosque: (1, 1)},
+          raftLakes: {kBosque: (1, 1)},
           vein: ('mine:bosque:0', kBosque, 1, 1));
       for (var d = 1; d < 500; d++) {
         final s = TradeEventRules.rollDay(
