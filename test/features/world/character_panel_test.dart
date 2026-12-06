@@ -27,7 +27,8 @@ void main() {
         name: 'Ana', classId: 'guerrero', level: 3)); // 2 pts (+3 cada uno)
     final c = await pumpPanel(tester,
         profile: start,
-        build: (v, c) => CharacterPanel(view: v, controller: c));
+        build: (v, c) => CharacterPanel(
+            view: v, controller: c, initialTab: CharacterTab.attributes));
     // Regla pixel: ninguna pestaña de PERSONAJE tiene redondeos.
     for (final i in CharacterTab.visible.map((t) => t.index)) {
       await tester.ensureVisible(find.byKey(ValueKey('tab-$i')));
@@ -110,7 +111,8 @@ void main() {
         .normalize(PlayerProfile(name: 'Ana', classId: 'guerrero', level: 3));
     final c = await pumpPanel(tester,
         profile: start,
-        build: (v, c) => CharacterPanel(view: v, controller: c));
+        build: (v, c) => CharacterPanel(
+            view: v, controller: c, initialTab: CharacterTab.attributes));
     DsButton dec() =>
         tester.widget<DsButton>(find.byKey(const ValueKey('dec-fue')));
     Color? decColor() => tester
@@ -156,7 +158,8 @@ void main() {
             classId: 'guerrero',
             level: 3,
             inventory: const ['espada_bronce', 'espada_ignea'])),
-        build: (v, c) => CharacterPanel(view: v, controller: c));
+        build: (v, c) => CharacterPanel(
+            view: v, controller: c, initialTab: CharacterTab.attributes));
     // Pestaña INVENTARIO con la Ígnea elegida en la grilla.
     Future<void> armas() async {
       await tapVisible(
@@ -211,7 +214,8 @@ void main() {
         .normalize(PlayerProfile(name: 'Ana', classId: 'guerrero', level: 20));
     p = progression.allocate(p, {Attribute.vit: 17})!; // VIT 10 + 51 = 61
     await pumpPanel(tester,
-        profile: p, build: (v, c) => CharacterPanel(view: v, controller: c));
+        profile: p, build: (v, c) => CharacterPanel(
+            view: v, controller: c, initialTab: CharacterTab.attributes));
     expect(p.attributes[Attribute.vit], 61);
     // v0.10.1: la fila es una línea, sin "tope N" ni la descripción.
     expect(find.textContaining('tope 60'), findsNothing);

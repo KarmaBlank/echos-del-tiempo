@@ -32,7 +32,11 @@ void main() {
             profile: lootWarrior(),
             textSize: t,
             build: (v, c) =>
-                CharacterPanel(key: ValueKey(t), view: v, controller: c));
+                CharacterPanel(
+                    key: ValueKey(t),
+                    view: v,
+                    controller: c,
+                    initialTab: CharacterTab.attributes));
         tester.view.physicalSize = size;
         await tester.pump();
         await tester.pump();

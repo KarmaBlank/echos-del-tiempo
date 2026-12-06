@@ -131,22 +131,22 @@ void main() {
     await pumpPanel(tester,
         profile: progression.normalize(
             PlayerProfile(name: 'Ana', classId: 'guerrero', level: 3)),
-        build: (v, c) => CharacterPanel(view: v, controller: c));
-    // Abre con el cursor en el primer `+`.
-    expect(_focusedKey(), 'inc-vit');
-    await _key(tester, LogicalKeyboardKey.enter);
+        build: (v, c) => CharacterPanel(
+            view: v, controller: c, initialTab: CharacterTab.attributes));
+    // EQUIPO opens with the grid focused; the attribute column sits on
+    // the right (ux_journey.md § 4, decision 2).
+    await tester.tap(find.byKey(const ValueKey('inc-vit')));
+    await tester.pump();
     expect(plain(tester, 'pending-points'), contains('+3 VIT'));
-    await _key(tester, LogicalKeyboardKey.arrowDown);
-    expect(_focusedKey(), 'inc-esp');
+    bool on(CharacterTab t) =>
+        tester.widget<DsTabBar>(find.byType(DsTabBar).first).index ==
+        CharacterTab.visible.indexOf(t);
     await _key(tester, LogicalKeyboardKey.keyE);
-    expect(_tab(tester, CharacterTab.oficios.index), isTrue);
+    expect(on(CharacterTab.tree), isTrue);
     await _key(tester, LogicalKeyboardKey.keyQ);
-    expect(_tab(tester, CharacterTab.attributes.index), isTrue);
+    expect(on(CharacterTab.inventory), isTrue);
     await _key(tester, LogicalKeyboardKey.digit3);
-    expect(_tab(tester, CharacterTab.inventory.index), isTrue);
-    await _key(tester, LogicalKeyboardKey.keyQ);
-    await _key(tester, LogicalKeyboardKey.keyQ);
-    expect(_tab(tester, CharacterTab.attributes.index), isTrue);
+    expect(on(CharacterTab.oficios), isTrue);
   });
 
   testWidgets(

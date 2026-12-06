@@ -117,5 +117,7 @@
   "ui.characters.unclaimed.title": "OBJETOS SIN RECOGER",
   "ui.characters.tree_class": "CLASE",
   "ui.characters.tree_ult": "ULT",
-  "ui.characters.stash.town_only": "Solo lectura: transferí en el pueblo"
+  "ui.characters.stash.town_only": "Solo lectura: transferí en el pueblo",
+  "ui.characters.attr_toggle": "VER ATRIBUTOS",
+  "ui.characters.attr_hide": "OCULTAR ATRIBUTOS"
 }

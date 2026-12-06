@@ -171,6 +171,10 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
   /// ÁRBOL filter: class tree or the ULT node (decision 3).
   late var _treeUlt = widget.initialTab == CharacterTab.ults;
 
+  /// EQUIPO's attribute column opened by hand (it is always open while
+  /// there are points to spend).
+  late var _attrOpen = widget.initialTab == CharacterTab.attributes;
+
   int get _allocSum => _alloc.values.fold(0, (a, b) => a + b);
 
   /// La ranura de la cuenta del miembro activo (`null` = el elegido): su
@@ -208,8 +212,9 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
           final side = RetroType.width(context, 340);
           final inv = InventoryTab(
               shop: ShopContext(view, c), pending: Map.of(_alloc));
+          if (!_showAttr(prof)) return inv;
           if (box.maxWidth < side * 2.5) {
-            return must ? _attributes() : inv;
+            return _attributes();
           }
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -319,7 +324,7 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
             reason: must ? 'Reparte tus puntos' : null, onPressed: close)
         : PanelButton('CERRAR [ESC]',
             reason: must ? 'Reparte tus puntos' : null, onPressed: close);
-    final isAttr = tab == CharacterTab.inventory;
+    final isAttr = tab == CharacterTab.inventory && _showAttr(prof);
     final treePts = UnusedPoints.of(prof, rules).tree;
     final confirmReason = guards.allocate(prof, _alloc);
     // Barra de herramientas de ATRIBUTOS (design_system.md § 4) y pie del
@@ -392,7 +397,7 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
           title: must
               ? '¡SUBISTE A NIVEL ${prof.level}! 1 punto de atributo (+3) y 1 de árbol'
               : 'PERSONAJE',
-          width: 1280,
+          width: 1000,
           fill: true,
           // La ayuda de la pestaña (antes una línea fija arriba del
           // contenido) vive en el "?" (design_system.md § 2.4).
@@ -464,7 +469,17 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
                             }),
                     ],
                   )),
-          actions: [host((r) => r.region('actions'))],
+          actions: [
+            // EQUIPO: open / close the attribute column (decision 2).
+            if (tab == CharacterTab.inventory && !must)
+              PanelButton(
+                  ref.t(_attrOpen
+                      ? 'ui.characters.attr_hide'
+                      : 'ui.characters.attr_toggle'),
+                  key: const ValueKey('attr-toggle'),
+                  onPressed: () => setState(() => _attrOpen = !_attrOpen)),
+            host((r) => r.region('actions')),
+          ],
           // Con muy poco alto la barra se desplaza (hasta la mitad) en vez
           // de desbordar.
           child: LayoutBuilder(
@@ -513,6 +528,11 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
       );
     });
   }
+
+  /// Whether EQUIPO shows the attribute column: points to spend, a
+  /// pending allocation or opened by hand.
+  bool _showAttr(PlayerProfile p) =>
+      _attrOpen || _allocSum > 0 || widget.view.mustAllocate;
 
   /// EQUIPO's right panel: attribute rows on top, preview below.
   Widget _attrSide() => Column(
