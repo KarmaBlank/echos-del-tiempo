@@ -1396,5 +1396,17 @@
   "ui.town.apprentice.research.go": "陪其返回小镇",
   "ui.town.apprentice.away.researching": "{neighbour}去{biome}研究技艺的回响了。这段时间由我照看其店铺和委托。",
   "ui.town.apprentice.away.lost": "{neighbour}没有回来……我会继续这门技艺：店铺和委托由我照看。",
-  "ui.town.apprentice.away.shop": "查看{neighbour}的店铺"
+  "ui.town.apprentice.away.shop": "查看{neighbour}的店铺",
+  "ui.town.journal.collection": {
+    "text": "收藏",
+    "status": "draft"
+  },
+  "ui.town.journal.bestiary": {
+    "text": "图鉴",
+    "status": "draft"
+  },
+  "ui.town.journal.deeds": {
+    "text": "功绩",
+    "status": "draft"
+  }
 }

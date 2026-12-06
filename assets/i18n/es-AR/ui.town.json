@@ -1213,5 +1213,8 @@
   "ui.town.apprentice.research.go": "Acompañar de vuelta al pueblo",
   "ui.town.apprentice.away.researching": "{neighbour} se fue a {biome} a investigar los ecos del oficio. Mientras tanto, su tienda y sus encargos los atiendo yo.",
   "ui.town.apprentice.away.lost": "{neighbour} no volvió... Sigo con su oficio: su tienda y sus encargos los atiendo yo.",
-  "ui.town.apprentice.away.shop": "Ver la tienda de {neighbour}"
+  "ui.town.apprentice.away.shop": "Ver la tienda de {neighbour}",
+  "ui.town.journal.collection": "COLECCIÓN",
+  "ui.town.journal.bestiary": "BESTIARIO",
+  "ui.town.journal.deeds": "HAZAÑAS"
 }

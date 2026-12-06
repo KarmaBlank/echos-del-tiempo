@@ -117,8 +117,6 @@ enum CharacterTab {
         CharacterTab.oficios,
         CharacterTab.filter,
         CharacterTab.build,
-        CharacterTab.bestiary,
-        CharacterTab.achievements,
       ];
 
   /// The visible subtab that hosts this one.

@@ -1,4 +1,9 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../achievements/presentation/achievements_view.dart';
+import '../../../bestiary/presentation/bestiary_view.dart';
+import '../../../combat/presentation/game_sprites.dart';
+import '../../../../game_engine/models/bestiary.dart';
 import '../../domain/quest_text.dart';
 
 import '../../../../app/design/design.dart';
@@ -35,6 +40,9 @@ class _QuestLogPanelState extends State<QuestLogPanel> {
   /// 0 tracked, 1 events, 2 tournament, then the residents.
   late int _tab = widget.controller.journalTourney ? 2 : 0;
 
+  /// COLECCIÓN filter: false = BESTIARIO, true = HAZAÑAS.
+  var _deeds = false;
+
   /// The tracked quest to open on (an objective double clicked).
   late final String? _quest = widget.controller.journalQuest;
 
@@ -60,8 +68,12 @@ class _QuestLogPanelState extends State<QuestLogPanel> {
     ];
     // Last tab: the profession journals (cozy_life.md § 4).
     final profTab = npcs.length + 3;
-    final tab = _tab.clamp(0, profTab);
+    // Last of all: COLECCIÓN (bestiary and deeds; ux_journey.md § 4,
+    // decision 4).
+    final collTab = profTab + 1;
+    final tab = _tab.clamp(0, collTab);
     final prof = tab == profTab;
+    final coll = tab == collTab;
     final events = tab == 1;
     final tourney = tab == 2;
     final tracked = p == null
@@ -70,7 +82,7 @@ class _QuestLogPanelState extends State<QuestLogPanel> {
             for (final a in QuestTrackRules.active(p, town))
               if (a.tracked) a
           ];
-    final n = tab <= 2 || prof ? null : npcs[tab - 3];
+    final n = tab <= 2 || prof || coll ? null : npcs[tab - 3];
     final r = n == null ? null : town.resident(n.id);
     return PanelFrame(
       key: const ValueKey('panel-quest-log'),
@@ -113,6 +125,8 @@ class _QuestLogPanelState extends State<QuestLogPanel> {
                 }(),
               DsTab(context.t('ui.town.journal.professions'),
                   key: const ValueKey('quest-log-tab-oficios')),
+              DsTab(context.t('ui.town.journal.collection'),
+                  key: const ValueKey('quest-log-tab-coleccion')),
             ],
             index: tab,
             onChanged: (i) => setState(() => _tab = i),
@@ -135,7 +149,44 @@ class _QuestLogPanelState extends State<QuestLogPanel> {
                 softWrap: true,
                 style: DsText.detail(DsColors.textSecondary)),
           SizedBox(height: DsSpace.xs),
-          if (tourney)
+          if (coll && p != null)
+            SizedBox(
+              height: 440,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(spacing: DsSpace.sm, children: [
+                    DsButton(context.t('ui.town.journal.bestiary'),
+                        key: const ValueKey('quest-log-coll-bestiary'),
+                        size: DsButtonSize.compact,
+                        selected: !_deeds,
+                        onPressed: () => setState(() => _deeds = false)),
+                    DsButton(context.t('ui.town.journal.deeds'),
+                        key: const ValueKey('quest-log-coll-deeds'),
+                        size: DsButtonSize.compact,
+                        selected: _deeds,
+                        onPressed: () => setState(() => _deeds = true)),
+                  ]),
+                  SizedBox(height: DsSpace.sm),
+                  Expanded(
+                    child: _deeds
+                        ? AchievementsView(
+                            key: const ValueKey('achievements-view'),
+                            progress: p.achievements)
+                        : Consumer(
+                            builder: (context, ref, _) => BestiaryView(
+                                  key: const ValueKey('bestiary-view'),
+                                  bestiary: widget.view.bestiary ??
+                                      BestiaryProgress.empty,
+                                  sprites: ref
+                                      .watch(gameSpritesProvider)
+                                      .valueOrNull,
+                                )),
+                  ),
+                ],
+              ),
+            )
+          else if (tourney)
             SizedBox(
               height: 440,
               child: TourneyView(

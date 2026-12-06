@@ -1213,5 +1213,8 @@
   "ui.town.apprentice.research.go": "Walk them back to town",
   "ui.town.apprentice.away.researching": "{neighbour} went to the {biome} to research the echoes of the craft. Meanwhile I run their shop and requests.",
   "ui.town.apprentice.away.lost": "{neighbour} never came back... I carry on with the craft: I run their shop and requests.",
-  "ui.town.apprentice.away.shop": "See {neighbour}'s shop"
+  "ui.town.apprentice.away.shop": "See {neighbour}'s shop",
+  "ui.town.journal.collection": "COLLECTION",
+  "ui.town.journal.bestiary": "BESTIARY",
+  "ui.town.journal.deeds": "DEEDS"
 }
