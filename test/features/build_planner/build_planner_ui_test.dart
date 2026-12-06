@@ -95,15 +95,16 @@ void main() {
         .normalize(PlayerProfile(name: 'Ana', classId: 'guerrero', level: 3));
     await pumpPanel(tester,
         profile: start,
-        build: (v, c) => CharacterPanel(view: v, controller: c));
+        build: (v, c) => CharacterPanel(
+            view: v, controller: c, initialTab: CharacterTab.attributes));
     await _container(tester)
         .read(buildPlanProvider.notifier)
         .save(const BuildPlan(attributes: {Attribute.fue: 30}));
     await tester.pump();
     expect(find.byKey(const ValueKey('build-attr-hint')), findsOneWidget);
-    expect(find.text('★ 12/30'), findsOneWidget);
+    expect(find.textContaining('12/30', findRichText: true), findsOneWidget);
     await tapVisible(tester, find.byKey(const ValueKey('inc-fue')));
-    expect(find.text('★ 15/30'), findsOneWidget);
+    expect(find.textContaining('15/30', findRichText: true), findsOneWidget);
   });
 
   testWidgets('COMPRAR: ★ en la fila y "Tu build" en el detalle',
@@ -118,8 +119,9 @@ void main() {
         .read(buildPlanProvider.notifier)
         .save(const BuildPlan(weaponBases: ['hacha_rompe'], skills: ['sismo']));
     await tester.pump();
-    expect(row('hacha_rompe'), contains('★'));
-    expect(row('espada_bronce'), isNot(contains('★')));
+    // ★ is a sprite (ui-reform part 8): the row starts with it.
+    expect(row('hacha_rompe'), startsWith('￼ '));
+    expect(row('espada_bronce'), isNot(startsWith('￼ ')));
     await tapVisible(
         tester, find.byKey(const ValueKey('shop-row-hacha_rompe')));
     final fit = _text(tester, 'shop-build-fit');

@@ -168,7 +168,7 @@ abstract final class UiTheme {
     // Negro / blanco; amarillo fuerte para foco y acento.
     InterfaceTheme.highContrast: [
       0xFF000000, // bg
-      0xFFF0F0F0, // ink
+      0xFFFFF2D9, // ink (body role, ui_reform.md § 2)
       0xFFFFFFFF, // title
       0xFF000000, // panel
       0xFFBDBDBD, // panelBorder
@@ -179,8 +179,8 @@ abstract final class UiTheme {
       0xFF000000, // input
       0xFFFFFFFF, // inputBorder
       0xFFFFE600, // gold
-      0xFFE0E0E0, // sky
-      0xFFC8C8C8, // dim
+      0xFF9EE6FF, // sky (subtitle role)
+      0xFFD4C4FF, // dim (detail role)
       0xFFFFFFFF, // chat
       0xFF333333, // barBg
       0xFFB8DCFF, // ice
@@ -207,7 +207,7 @@ abstract final class UiTheme {
     0xFFFF7675, // Provoca
     0xFFDCDCDC, // rareza Común
     0xFF9CFF2E, // requisito cumplido (DsColors.statusOk)
-    0xFFFF2E63, // requisito pendiente (DsColors.statusBad)
+    0xFFFF648B, // requisito pendiente (DsColors.statusBad)
   };
 
   /// Rol de un color de markup con los colores por roles

@@ -12,6 +12,7 @@ import 'ds_button.dart';
 import 'ds_focus.dart';
 import 'ds_gold.dart';
 import 'ds_tokens.dart';
+import 'ds_ui_icon.dart';
 
 // Catálogo de componentes (docs/specs/design_system.md § 6).
 
@@ -192,7 +193,18 @@ class DsToolbar extends StatelessWidget {
             child: Align(
                 alignment: Alignment.centerLeft,
                 child: center ?? const SizedBox.shrink())),
-        for (final a in actions) ...[SizedBox(width: DsSpace.xs), a],
+        // The actions wrap (16 px labels, R1) instead of overflowing.
+        if (actions.isNotEmpty) ...[
+          SizedBox(width: DsSpace.xs),
+          Flexible(
+            child: Wrap(
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: DsSpace.xs,
+                runSpacing: DsSpace.xs,
+                children: actions),
+          ),
+        ],
       ]),
     );
   }
@@ -396,6 +408,8 @@ class DsListRow extends StatelessWidget {
     this.shrinkTrailing = false,
     this.wrap = false,
     this.mark,
+    this.titleMark,
+    this.afterTitle,
   });
 
   /// Título y subtítulo completos (bajan de línea, sin "…"): listas de
@@ -427,6 +441,13 @@ class DsListRow extends StatelessWidget {
   /// Mark that never goes away: the title keeps this colour even when
   /// selected, and so does the border when it is not.
   final Color? mark;
+
+  /// Title colour that stays even when selected, without touching the
+  /// border (a ready battle action, ui-reform part 7).
+  final Color? titleMark;
+
+  /// Markers right after the title (sprite icons: instant, delay...).
+  final Widget? afterTitle;
 
   /// Foco propio (listas que se recorren con flechas).
   final FocusNode? focusNode;
@@ -481,10 +502,15 @@ class DsListRow extends StatelessWidget {
                     style: DsText.body(!enabled
                         ? DsColors.textDisabled
                         : mark ??
+                            titleMark ??
                             (selected
                                 ? DsColors.selected
                                 : titleColor ?? DsColors.textPrimary))),
               ),
+              if (afterTitle != null) ...[
+                SizedBox(width: DsSpace.xs),
+                afterTitle!,
+              ],
               if (detail != null) ...[
                 SizedBox(width: DsSpace.sm),
                 // Un dato largo se corta con "…" (nunca desborda la fila).
@@ -588,9 +614,9 @@ class DsAttributeRow extends StatelessWidget {
         SizedBox(
           width: RetroType.em(context, 2, size: RetroType.label),
           child: planned
-              ? Tooltip(
+              ? const Tooltip(
                   message: 'En el plan',
-                  child: Text('★', style: DsText.subtitle(DsColors.reward)))
+                  child: DsUiIcon(DsIcon.star))
               : null,
         ),
         const Spacer(),
@@ -665,13 +691,10 @@ class DsStatLine extends StatelessWidget {
           child: Text(label, style: DsText.detail())),
       Text(f(from), style: DsText.detail()),
       if (changed) ...[
-        Text(' → ',
-            style: RetroType.style(RetroType.glyph,
-                color: DsColors.textSecondary)),
+        const DsUiIcon(DsIcon.arrowRight),
         Text(f(to), style: DsText.body(DsColors.textPrimary)),
         SizedBox(width: DsSpace.sm),
-        Text(good ? '▲' : '▼',
-            style: RetroType.style(RetroType.glyph, color: c)),
+        DsUiIcon(good ? DsIcon.up : DsIcon.down),
         Text((diffFormat ?? f)(d.abs()), style: DsText.body(c)),
       ],
       if (suffix != null) ...[
@@ -741,22 +764,44 @@ class DsCost extends StatelessWidget {
 /// thin border of its color; the long explanation goes in [tip] (the
 /// standard fixed-size tooltip). Visual only: the caller gives text.
 class DsChip extends StatelessWidget {
-  const DsChip(this.label, {super.key, required this.color, this.tip});
+  const DsChip(this.label, {super.key, required this.color, this.tip})
+      : icon = null;
+
+  /// StatusChip (ui_reform.md § 4.1): the same chip with a mandatory
+  /// pixel icon before the text (R16: never colour alone), one line.
+  /// [tone] colours the border and the text.
+  const DsChip.status(
+      {super.key, required Widget this.icon, required String text,
+      required Color tone, this.tip})
+      : label = text,
+        color = tone;
 
   final String label;
   final Color color;
+
+  /// Icon of [DsChip.status] (`null`: plain chip).
+  final Widget? icon;
 
   /// Detail shown on hover (`null`: none).
   final String? tip;
 
   @override
   Widget build(BuildContext context) {
+    final i = icon;
+    final text = DsGoldText.auto(label,
+        maxLines: i == null ? null : 1, style: DsText.detail(color));
     final box = Container(
       padding: EdgeInsets.symmetric(horizontal: DsSpace.xs, vertical: 1),
       decoration: BoxDecoration(
           color: DsColors.surface,
           border: Border.all(color: color, width: 1)),
-      child: Text(label, softWrap: true, style: DsText.detail(color)),
+      child: i == null
+          ? text
+          : Row(mainAxisSize: MainAxisSize.min, children: [
+              i,
+              SizedBox(width: DsSpace.xs),
+              text,
+            ]),
     );
     final t = tip;
     return t == null || t.isEmpty ? box : box.tip(t);
@@ -799,7 +844,7 @@ class DsTag extends StatelessWidget {
     return Container(
       padding: EdgeInsets.symmetric(horizontal: DsSpace.xs + 2, vertical: 3),
       decoration: BoxDecoration(border: Border.all(color: color, width: 2)),
-      child: DsGoldText.hasGold(shown)
+      child: DsGoldText.hasRich(shown)
           ? DsGoldText(shown, style: DsText.subtitle(color))
           : Text(retroText(shown), style: DsText.subtitle(color)),
     );
@@ -983,7 +1028,9 @@ class DsTooltipCard extends StatelessWidget {
     final maxH = screen.height * 0.45;
     return Container(
       constraints: BoxConstraints(
-          maxWidth: DsMetrics.tooltipMaxWidth(context), maxHeight: maxH),
+          minWidth: DsMetrics.tooltipMinWidthOf(context),
+          maxWidth: DsMetrics.tooltipMaxWidth(context),
+          maxHeight: maxH),
       decoration: BoxDecoration(
         color: DsColors.background,
         border: Border.all(color: DsColors.borderControl, width: 2),
@@ -1073,6 +1120,46 @@ class DsTooltip extends StatelessWidget {
         builder: (_) => card,
         child: child,
       );
+}
+
+/// One line of text cut with "…"; only when it was cut, the full text
+/// shows in a tooltip (R12, `DsTooltip` *whenTruncated*,
+/// ui_reform.md § 4.1).
+class DsTruncatedText extends StatelessWidget {
+  const DsTruncatedText(this.text, {super.key, this.style, this.tip});
+
+  final String text;
+  final TextStyle? style;
+
+  /// Tooltip text when cut (`null`: [text]).
+  final String? tip;
+
+  /// Whether [text] in [style] overflows [maxWidth] on one line.
+  static bool cuts(BuildContext context, String text, TextStyle? style,
+      double maxWidth) {
+    if (!maxWidth.isFinite) return false;
+    final tp = TextPainter(
+        text: TextSpan(
+            text: text,
+            style: DefaultTextStyle.of(context).style.merge(style)),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1)
+      ..layout(maxWidth: maxWidth);
+    final cut = tp.didExceedMaxLines;
+    tp.dispose();
+    return cut;
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        final t = Text(text,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: style);
+        return cuts(context, text, style, c.maxWidth) ? t.tip(tip ?? text) : t;
+      });
 }
 
 /// Tooltip del sistema de diseño en una línea (game_editor.md § 7.6; `DsTooltip` +

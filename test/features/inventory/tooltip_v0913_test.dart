@@ -70,6 +70,15 @@ void main() {
     await tester.pump();
     final body = find.byKey(const ValueKey('tip-fold-body-Habilidades'));
     expect(body, findsNothing);
+    // Sin fijar, Alt no despliega nada (v0.49.84).
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.pump();
+    expect(body, findsNothing);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    // Fijada con clic, sí.
+    await mouse.down(tester.getCenter(cellOf('e1')));
+    await mouse.up();
+    await tester.pump();
     await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
     await tester.pump();
     expect(body, findsOneWidget);
@@ -138,8 +147,8 @@ void main() {
     final d = stripStats(progression, p, to: p.itemByUid('e1'));
     final atq = d.first;
     expect(atq.changed, isTrue);
-    expect(line('ATQ'), contains('→ ${atq.format(atq.after)}'));
-    expect(line('ATQ'), contains(atq.better ? '▲' : '▼'));
+    // → and ▲ / ▼ are sprites (ui-reform part 8).
+    expect(line('ATQ'), contains(atq.format(atq.after)));
     // No achica la grilla: la franja está a la izquierda, sin pisarla.
     expect(tester.getRect(strip).right,
         lessThanOrEqualTo(tester.getRect(cellOf('e1')).left));

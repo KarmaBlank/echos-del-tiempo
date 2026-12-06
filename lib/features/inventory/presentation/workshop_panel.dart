@@ -34,6 +34,58 @@ const kWorkshopOficio = <String, String>{
 String workshopHelp(BuildContext context) =>
     invStrings(context).t('ui.inventory.workshop.help');
 
+/// FORJA › HERRAMIENTAS (ux_journey.md § 4, decision 7): the old
+/// workshop catalog as filters (CRAFTEO · HERRAMIENTAS · MÁQUINAS) of one
+/// view inside the forge. The workshop NPC opens the forge here.
+class WorkshopBench extends StatefulWidget {
+  const WorkshopBench({super.key, required this.shop, this.filter = 1});
+
+  final ShopContext shop;
+
+  /// Initial filter: 0 craft, 1 tools, 2 machines.
+  final int filter;
+
+  @override
+  State<WorkshopBench> createState() => _WorkshopBenchState();
+}
+
+class _WorkshopBenchState extends State<WorkshopBench> {
+  late int _f = widget.filter;
+
+  @override
+  Widget build(BuildContext context) {
+    final shop = widget.shop;
+    final view = shop.view, controller = shop.controller;
+    final s = invStrings(context);
+    Widget chip(int i, String label, String key) => DsButton(label,
+        key: ValueKey(key),
+        size: DsButtonSize.compact,
+        selected: _f == i,
+        onPressed: () => setState(() => _f = i));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(spacing: DsSpace.sm, children: [
+          chip(0, s.t('ui.inventory.workshop.tab.craft'), 'workshop-tab-craft'),
+          chip(1, s.t('ui.inventory.workshop.tab.tools'), 'workshop-tab-tools'),
+          chip(2, s.t('ui.town.ranch.machine.tab'), 'workshop-tab-machines'),
+        ]),
+        SizedBox(height: DsSpace.xs),
+        Expanded(
+          child: KeyedSubtree(
+            key: ValueKey('${view.actorId}-$_f'),
+            child: switch (_f) {
+              0 => WorkshopGrid(shop: shop),
+              1 => ToolShopGrid(view: view, controller: controller),
+              _ => MachineGrid(profile: shop.profile, controller: controller),
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// TALLER DE OFICIOS del pueblo, la casa de los oficios (town_loop.md
 /// § 2.1, v0.48.5): subpestañas CRAFTEO (materiales de oficio) y
 /// HERRAMIENTAS (cañas, azadas, regaderas, picos; el agropecuario ya no

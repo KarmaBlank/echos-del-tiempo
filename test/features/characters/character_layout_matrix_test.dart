@@ -45,7 +45,12 @@ void main() {
           .move(CharacterLayout.attrActions, 'actions', 0)
           .move(CharacterLayout.confirm, 'toolbar', 0),
       (v, c, doc, hooks, key) => CharacterPanel(
-          key: key, view: v, controller: c, layout: doc, layoutHooks: hooks),
+          key: key,
+          view: v,
+          controller: c,
+          layout: doc,
+          layoutHooks: hooks,
+          initialTab: CharacterTab.attributes),
       const ['respec', 'undo-points', 'confirm-points', 'attr-points'],
     ),
   };

@@ -46,7 +46,15 @@ class ChatBox extends StatefulWidget {
     this.localName,
     this.noticeDuration = toastDuration,
     this.dismissSignal,
+    this.band = false,
+    this.bandLines = 2,
   });
+
+  /// In the bottom band of the world frame (ui_reform.md § 4.2): the
+  /// last [bandLines] lines, one line each, and the field only while
+  /// writing (it takes the place of the oldest line). No toasts.
+  final bool band;
+  final int bandLines;
 
   final List<ChatLine> lines;
 
@@ -218,6 +226,67 @@ class _ChatBoxState extends State<ChatBox> {
       ? '<span class="sys">» ${protoEsc(l.text)}</span>'
       : '<b>${protoEsc(l.from ?? '')}:</b> ${protoEsc(l.text)}';
 
+  /// The unread counter of the pill (null with nothing new).
+  Widget? _unreadBadge() => _unread > 0
+      ? DsBadge('+$_unread', key: const ValueKey('chat-unread'))
+      : null;
+
+  /// The chat of the bottom band ([ChatBox.band]).
+  Widget _band(BuildContext context, Widget field) {
+    // SIEMPRE VISIBLE: the field stays on screen.
+    final focused = widget.focusNode.hasFocus || !widget.collapsible;
+    final n = focused ? widget.bandLines - 1 : widget.bandLines;
+    final lines = widget.lines;
+    final shown = lines.length > n ? lines.sublist(lines.length - n) : lines;
+    final lineStyle = TextStyle(color: ProtoColors.chat, height: RetroType.lineTight);
+    // Always there (offstage): Enter on the map focuses it.
+    final hidden = Offstage(
+        key: const ValueKey('chat-panel'), offstage: !focused, child: field);
+    if (!_open) {
+      return Stack(key: const ValueKey('chat-band'), children: [
+        hidden,
+        Positioned.fill(
+          child: Align(
+            alignment: Alignment.bottomLeft,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.bottomLeft,
+              child: ExcludeFocus(
+                child: DsButton(
+                  context.t('ui.world.chat.open'),
+                  key: const ValueKey('chat-pill'),
+                  size: DsButtonSize.compact,
+                  onPressed: widget.focusNode.requestFocus,
+                  trailing: _unreadBadge(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ]);
+    }
+    // The newest lines at the bottom; what does not fit is cut at the top.
+    return ClipRect(
+      key: const ValueKey('chat-band'),
+      child: OverflowBox(
+        alignment: Alignment.bottomLeft,
+        maxHeight: double.infinity,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final l in shown)
+              ProtoText(_markup(l),
+                  style: lineStyle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis),
+            hidden,
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final lines = widget.lines;
@@ -226,6 +295,36 @@ class _ChatBoxState extends State<ChatBox> {
         : lines;
     final lineStyle =
         TextStyle(color: ProtoColors.chat, height: RetroType.line);
+    final Widget field = TextField(
+      key: const ValueKey('chat-input'),
+      controller: _text,
+      focusNode: widget.focusNode,
+      maxLength: ChatAction.maxLength,
+      maxLengthEnforcement: MaxLengthEnforcement.enforced,
+      textInputAction: TextInputAction.send,
+      onSubmitted: _submit,
+      style: TextStyle(
+          fontFamily: RetroType.bodyFamily,
+          letterSpacing: RetroType.letterSpacing,
+          fontFamilyFallback: RetroType.bodyFallback,
+          fontSize: RetroType.small,
+          color: ProtoColors.white),
+      cursorColor: ProtoColors.gold,
+      decoration: InputDecoration(
+        isDense: true,
+        counterText: '',
+        hintText: context.t('ui.world.chat.hint'),
+        hintStyle: TextStyle(
+            fontFamily: RetroType.bodyFamily,
+            letterSpacing: RetroType.letterSpacing,
+            fontFamilyFallback: RetroType.bodyFallback,
+            fontSize: RetroType.small,
+            color: ProtoColors.dim),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      ),
+    );
+    if (widget.band) return _band(context, field);
     final panel = RetroPanel(
       padding: const EdgeInsets.all(8),
       child: Column(
@@ -252,35 +351,7 @@ class _ChatBoxState extends State<ChatBox> {
             ),
           ),
           // Sin alto fijo: el campo crece con el tamaño del texto.
-          TextField(
-            key: const ValueKey('chat-input'),
-            controller: _text,
-            focusNode: widget.focusNode,
-            maxLength: ChatAction.maxLength,
-            maxLengthEnforcement: MaxLengthEnforcement.enforced,
-            textInputAction: TextInputAction.send,
-            onSubmitted: _submit,
-            style: TextStyle(
-                fontFamily: RetroType.bodyFamily,
-                letterSpacing: RetroType.letterSpacing,
-                fontFamilyFallback: RetroType.bodyFallback,
-                fontSize: RetroType.small,
-                color: ProtoColors.white),
-            cursorColor: ProtoColors.gold,
-            decoration: InputDecoration(
-              isDense: true,
-              counterText: '',
-              hintText: context.t('ui.world.chat.hint'),
-              hintStyle: TextStyle(
-                  fontFamily: RetroType.bodyFamily,
-                  letterSpacing: RetroType.letterSpacing,
-                  fontFamilyFallback: RetroType.bodyFallback,
-                  fontSize: RetroType.small,
-                  color: ProtoColors.dim),
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            ),
-          ),
+          field,
         ],
       ),
     );
@@ -311,9 +382,7 @@ class _ChatBoxState extends State<ChatBox> {
               key: const ValueKey('chat-pill'),
               size: DsButtonSize.compact,
               onPressed: widget.focusNode.requestFocus,
-              trailing: _unread > 0
-                  ? DsBadge('+$_unread', key: const ValueKey('chat-unread'))
-                  : null,
+              trailing: _unreadBadge(),
             ),
 
           ),

@@ -69,8 +69,10 @@ void main() {
                       const SizedBox(width: 12),
                       box(quests.reversed.toList()),
                       const SizedBox(width: 12),
-                      TrackedQuestsHud(
-                          profile: p, town: town, onOpen: () {}),
+                      SizedBox(
+                          width: 220,
+                          child: TrackedQuestsHud(
+                              profile: p, town: town, onOpen: (_) {})),
                     ],
                   );
                 }),

@@ -327,6 +327,9 @@ class RetroTextScaler extends TextScaler {
 
   bool get _titlesInReading => readingTitles && !classicReading;
 
+  /// Tamaño buscado de [RetroType.label] y [RetroType.glyph].
+  static const labelTarget = 14.0;
+
   /// Desde este tamaño el texto es un título: crece menos.
   static const titleFrom = RetroType.title;
 
@@ -340,8 +343,10 @@ class RetroTextScaler extends TextScaler {
 
   /// Tamaño buscado de Press Start 2P (antes de la grilla).
   double target(double fontSize) {
+    // Etiquetas y glifos apuntan a [labelTarget]: ≥ 16 px a 720p con la
+    // grilla de 8 (R1, ui_visual_rules.md).
     final f = fontSize == RetroType.label || fontSize == RetroType.glyph
-        ? RetroType.small
+        ? labelTarget
         : fontSize;
     return f < titleFrom ? f * factor : f + titleFrom * (factor - 1) / 2;
   }

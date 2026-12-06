@@ -36,6 +36,10 @@ import '../../../inventory/presentation/inventory_tab.dart';
 import '../../../inventory/presentation/shop_sections.dart';
 import '../../../world/presentation/session_controller.dart';
 import '../../../world/presentation/session_view.dart';
+import '../../../world/presentation/hud/world_hud_layout.dart';
+import '../../../../app/design/design.dart' show PartyRow, QuickSlot, DsButton, DsButtonSize, DsChip, DsColors, DsText, DsSpace;
+import '../../../../app/theme/proto_colors.dart' show ProtoColors;
+import '../../../../app/theme/retro_bar.dart' show RetroBar;
 import '../../../characters/presentation/stash_board.dart';
 import '../../../characters/presentation/stash_layout.dart';
 
@@ -73,10 +77,88 @@ List<LayoutPreview> layoutPreviews() => [
       const LayoutPreview('build', 'BUILD'),
       const LayoutPreview('title', 'TÍTULO'),
       const LayoutPreview('lobby', 'SALA'),
-      const LayoutPreview('world_hud', 'HUD DEL MAPA'),
+      LayoutPreview(WorldHudLayout.screen, 'HUD DEL MAPA',
+          spec: WorldHudLayout.spec, build: _worldHud),
       LayoutPreview(BattleBarLayout.screen, 'BATALLA',
           spec: BattleBarLayout.spec, build: _battle),
     ];
+
+// ------------------------------------------------------------ HUD DEL MAPA
+
+/// The world frame with sample pieces (the real molecules, no session):
+/// 8 party rows, a minimap box, objectives, chat, the quick bar and the
+/// own bars, with the layout and knobs being edited.
+Widget _worldHud(LayoutDoc doc, DsLayoutHooks? hooks) =>
+    Builder(builder: (context) {
+      final size = MediaQuery.sizeOf(context);
+      double knob(String k) => WorldHudLayout.param(doc, k);
+      Widget line(String t) => Text(t,
+          maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.detail());
+      return SizedBox(
+        width: size.width,
+        height: math.max(360, size.height - 48),
+        child: WorldHudFrame(
+          doc: doc,
+          hooks: hooks,
+          map: const ColoredBox(color: DsColors.surfaceSunken),
+          slots: {
+            WorldHudLayout.menu: (_) => DsButton('MENÚ [ESC]',
+                size: DsButtonSize.compact, onPressed: () {}),
+            WorldHudLayout.statusChips: (_) =>
+                const DsChip('₵ 1250', color: DsColors.reward),
+            WorldHudLayout.clock: (_) => line('Día 3 · 08:40'),
+            WorldHudLayout.party: (_) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < knob(WorldHudLayout.partyRows); i++)
+                      PartyRow(
+                          name: 'Jugador ${i + 1}',
+                          level: 'Nv ${10 + i}',
+                          hp: 1 - i / 10,
+                          local: i == 0),
+                  ],
+                ),
+            WorldHudLayout.minimap: (_) => SizedBox(
+                height: knob(WorldHudLayout.minimapSize),
+                child: const ColoredBox(color: DsColors.surface)),
+            WorldHudLayout.objectives: (_) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var i = 0; i < knob(WorldHudLayout.objectiveLines); i++)
+                      line('Objetivo ${i + 1}: derrotá 3/5 enemigos'),
+                  ],
+                ),
+            WorldHudLayout.chat: (_) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    for (var i = 0; i < knob(WorldHudLayout.chatLines); i++)
+                      line('» Mensaje ${i + 1}'),
+                  ],
+                ),
+            WorldHudLayout.quickbar: (_) => Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 1; i <= 8; i++)
+                      Padding(
+                        padding: EdgeInsets.only(left: DsSpace.xs),
+                        child: QuickSlot(
+                            keyLabel: '$i', onPressed: i < 4 ? () {} : null),
+                      ),
+                  ],
+                ),
+            WorldHudLayout.selfBars: (_) => const SizedBox(
+                  width: 200,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    RetroBar(value: 8, max: 10, color: ProtoColors.hp),
+                    RetroBar(value: 5, max: 10, color: ProtoColors.mp),
+                  ]),
+                ),
+          },
+        ),
+      );
+    });
 
 // ------------------------------------------------------------ BATALLA
 
@@ -329,5 +411,9 @@ Widget _character(LayoutDoc doc, DsLayoutHooks? hooks) => SizedBox(
       width: 1000,
       height: 620,
       child: _SessionPreview((v, c) => CharacterPanel(
-          view: v, controller: c, layout: doc, layoutHooks: hooks)),
+          view: v,
+          controller: c,
+          layout: doc,
+          layoutHooks: hooks,
+          initialTab: CharacterTab.attributes)),
     );

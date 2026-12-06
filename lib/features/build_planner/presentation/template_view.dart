@@ -217,7 +217,7 @@ class _TemplateBrowserState extends State<TemplateBrowser> {
               DsListRow(
                 key: ValueKey('tpl-${t.id}'),
                 leading: t.id == widget.plan.templateId
-                    ? Text('★', style: DsText.body(DsColors.reward))
+                    ? const DsUiIcon(DsIcon.star)
                     : null,
                 // Nombre completo en su línea; dificultad y marcas abajo.
                 wrap: true,

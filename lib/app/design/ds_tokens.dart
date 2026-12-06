@@ -8,6 +8,10 @@ import '../theme/ui_theme.dart';
 
 /// Escala de espaciado del sistema de diseño (docs/specs/design_system.md
 /// § 3.1). Pasa por [UiTheme.space]: ×1.5 en ESPACIADO AMPLIO.
+/// Density of a container (ui_reform.md § 4.1): `compact` is the thin
+/// frame of the world bands.
+enum DsDensity { regular, compact }
+
 abstract final class DsSpace {
   static double get xs => UiTheme.space(4);
   static double get sm => UiTheme.space(8);
@@ -53,7 +57,15 @@ abstract final class DsColors {
 
   /// Muted / meta text (stats, flavour, who / when).
   static const textMuted = textSecondary;
-  static Color get textDisabled => textSecondary.withValues(alpha: 0.55);
+  /// Disabled text: a fixed grey per theme, never an alpha (ui_reform.md
+  /// § 2.5). ≥ 3:1 on a blue button; 7.46:1 on black in high contrast
+  /// (R6 exception: disabled text asks 4.5:1).
+  static Color get textDisabled => Color(disabledHex[UiTheme.kind]!);
+  static const disabledHex = <InterfaceTheme, int>{
+    InterfaceTheme.blue: 0xFF707A9D,
+    InterfaceTheme.dark: 0xFF707A9D,
+    InterfaceTheme.highContrast: 0xFF9A9A9A,
+  };
 
   /// Acción principal: misma caja que el resto, borde y texto dorados.
   static const actionPrimary = ProtoColors.gold;
@@ -66,7 +78,7 @@ abstract final class DsColors {
   /// and burn orange included); the icon (check / cross) carries the
   /// meaning too, so colour-blind players don't rely on hue.
   static const statusOk = Color(0xFF9CFF2E);
-  static const statusBad = Color(0xFFFF2E63);
+  static const statusBad = Color(0xFFFF648B);
 
   static const danger = ProtoColors.red;
   static const success = ProtoColors.green;
@@ -153,12 +165,14 @@ class DsTextColor extends Color {
       0xFFA0A8C8,
       0xFFFF70C8
     ],
+    // Approved high-contrast roles (ui_reform.md § 2): cream body,
+    // cyan subtitle, lavender detail, pink key; all ≥ 7:1 on black.
     InterfaceTheme.highContrast: [
       0xFFFFFFFF,
-      0xFFB0BEE8,
-      0xFFFFFFFF,
-      0xFFB4B4D8,
-      0xFFFF8AD8
+      0xFF9EE6FF,
+      0xFFFFF2D9,
+      0xFFD4C4FF,
+      0xFFFF9AD5
     ],
   };
 
@@ -258,7 +272,21 @@ abstract final class DsMetrics {
   static const focusGap = 2.0;
   static const minHeight = 40.0;
   static const minHeightCompact = 32.0;
-  static const tooltipWidth = 360.0;
+  /// Ancho de la caja de un tooltip a 720p (ui_reform.md, tooltips):
+  /// de [tooltipMinWidth] a [tooltipWidth] px lógicos, × el factor de
+  /// texto ([RetroType.width]).
+  static const tooltipMinWidth = 280.0;
+  static const tooltipWidth = 440.0;
+
+  /// Padding + borde de la caja: el texto mide la caja menos esto.
+  static const tooltipInset = 26.0;
+
+  /// Ancho del motivo escrito al lado de un botón deshabilitado
+  /// (`PanelButton.reason`).
+  static const reasonWidth = 220.0;
+
+  /// Líneas de contenido como máximo; el resto, en "Más detalle".
+  static const tooltipMaxLines = 7;
 
   /// Tope del ancho de todo tooltip: [tooltipWidth] × factor de texto,
   /// nunca más del 45 % del ancho de la ventana (regla global, v0.20.1).
@@ -266,6 +294,14 @@ abstract final class DsMetrics {
     final w = RetroType.width(context, tooltipWidth);
     final cap = MediaQuery.sizeOf(context).width * 0.45;
     return w < cap ? w : cap;
+  }
+
+  /// Piso del ancho de todo tooltip: [tooltipMinWidth] × factor de
+  /// texto, nunca más que [tooltipMaxWidth].
+  static double tooltipMinWidthOf(BuildContext context) {
+    final w = RetroType.width(context, tooltipMinWidth);
+    final max = tooltipMaxWidth(context);
+    return w < max ? w : max;
   }
 }
 

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/design/design.dart';
+import '../../../../app/theme/panel_frame.dart';
 import '../../../../app/theme/retro_text.dart';
 import '../../../../app/theme/retro_type.dart';
 import '../../../../game_engine/data/classes_catalog.dart';
@@ -44,10 +45,18 @@ bool tourneyBadge(SessionController c, SessionView view) {
 /// DIARIO > TORNEO (docs/specs/tournament.md § 9): STATUS, BRACKET and
 /// PRIZES as subtabs. The world owner can also open a test one (§ 4.2).
 class TourneyView extends StatefulWidget {
-  const TourneyView({super.key, required this.view, required this.controller});
+  const TourneyView(
+      {super.key,
+      required this.view,
+      required this.controller,
+      this.statusOnly = false});
 
   final SessionView view;
   final SessionController controller;
+
+  /// DIARIO: only the status, no actions; signing up, the bracket and
+  /// the prizes are at the Coliseum NPC (decision 11).
+  final bool statusOnly;
 
   @override
   State<TourneyView> createState() => _TourneyViewState();
@@ -78,6 +87,18 @@ class _TourneyViewState extends State<TourneyView> {
   Widget build(BuildContext context) {
     final test = _showTest;
     final s = test ? c.town.tournamentTest : c.town.tournament;
+    if (widget.statusOnly) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(context.t('ui.coliseum.manage_at_npc'),
+              key: const ValueKey('tourney-status-hint'),
+              style: DsText.detail()),
+          SizedBox(height: DsSpace.xs),
+          Expanded(child: _status(context, s, test)),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -243,7 +264,7 @@ class _TourneyViewState extends State<TourneyView> {
                 softWrap: true, style: DsText.description()),
           ],
         ),
-        actions: _actions(context, s, test),
+        actions: widget.statusOnly ? null : _actions(context, s, test),
       ),
     );
   }
@@ -632,4 +653,33 @@ class _TourneyViewState extends State<TourneyView> {
 
   static String classNameOf(String? id) =>
       id == null ? '' : kClasses[id]?.tr ?? id;
+}
+
+/// The Coliseum at its NPC (ux_journey.md § 4, decision 11): sign up,
+/// bracket and prizes, the full [TourneyView] in its own frame.
+class TourneyPanel extends StatelessWidget {
+  const TourneyPanel({super.key, required this.view, required this.controller});
+
+  final SessionView view;
+  final SessionController controller;
+
+  @override
+  Widget build(BuildContext context) => PanelFrame(
+        key: const ValueKey('panel-tourney'),
+        title: context.t('ui.coliseum.tab.title'),
+        width: 960,
+        onClose: controller.closePanel,
+        actions: [
+          PanelButton(context.t('ui.town.journal.close'),
+              key: const ValueKey('tourney-close'),
+              onPressed: controller.closePanel),
+        ],
+        child: SizedBox(
+          height: 480,
+          child: TourneyView(
+              key: const ValueKey('tourney-manage-view'),
+              view: view,
+              controller: controller),
+        ),
+      );
 }

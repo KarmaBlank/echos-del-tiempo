@@ -112,11 +112,11 @@ class _RowState extends State<InventoryActionRow> {
     return KeyedSubtree(
       key: ValueKey(on ? 'menu-row-on' : 'menu-row-off'),
       child: DsListRow(
-        title: DsGoldText.hasGold(e.label) ? e.label : retroText(e.label),
+        title: DsGoldText.hasRich(e.label) ? e.label : retroText(e.label),
         titleColor: e.color,
         detail: tail == null
             ? null
-            : DsGoldText.hasGold(tail)
+            : DsGoldText.hasRich(tail)
                 ? tail
                 : retroText(tail),
         enabled: on,

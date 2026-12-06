@@ -80,7 +80,10 @@ void main() {
         await mouse.moveTo(tester.getCenter(tips.at(i)));
         await tester.pumpAndSettle();
 
-        final text = find.textContaining(retroText(tip.message), findRichText: true);
+        // Up to the first sprite symbol (ui-reform part 8).
+        final text = find.textContaining(
+            retroText(tip.message).split(RegExp('[★▲▼→←♥♦▶◀▸▾]')).first,
+            findRichText: true);
         expect(text, findsOneWidget, reason: tip.message);
         final para = tester.renderObject<RenderParagraph>(text).text;
         final cs = <Color>[if (para.style?.color != null) para.style!.color!];

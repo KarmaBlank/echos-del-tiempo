@@ -142,14 +142,15 @@ void main() {
       final t = protoPlain(tester
           .widget<ProtoText>(find.byKey(const ValueKey('cmp-weight')))
           .markup);
-      expect(t, contains('Peso: Ligera → Pesada'));
+      expect(t, contains('Peso: Ligera ￼ Pesada'));
       expect(
           t,
           contains(protoPlain(
               turnIntervalLine(progression, cmp.before, cmp.after.speed))));
       expect(t, contains('% más lento'));
-      // ▼ en VEL y en Peso.
-      expect(find.textContaining('▼'), findsAtLeastNWidgets(2));
+      // ▼ en VEL y en Peso (sprite, ui-reform parte 8).
+      expect(find.byKey(const ValueKey('ds-icon-icon_down')),
+          findsAtLeastNWidgets(2));
     });
   });
 

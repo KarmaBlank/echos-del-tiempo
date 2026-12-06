@@ -17,6 +17,7 @@ import 'package:echos_del_tiempo/game_engine/models/player_profile.dart';
 import 'package:echos_del_tiempo/game_engine/models/profile_store.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:echos_del_tiempo/features/world/presentation/hud/world_hud_layout.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -140,6 +141,9 @@ void main() {
   testWidgets('minimap fits the smaller window at every zoom',
       (tester) async {
     final c = await _biome(tester);
+    // The minimap window: the width of its slot in the side band and
+    // the height of the layout knob (ui_reform.md § 7).
+    final win = _minimapWindow(tester);
     expect(c.view, isNotNull);
     for (final zoom in const [3, 2, 1]) {
       final container =
@@ -148,31 +152,32 @@ void main() {
       container.read(biomeMinimapZoomProvider.notifier).state = zoom;
       await tester.pump();
       final size = tester.getSize(find.byKey(const ValueKey('hud-minimap')));
-      expect(size.width, lessThanOrEqualTo(kMinimapWindow.width + 0.01),
+      expect(size.width, lessThanOrEqualTo(win.width + 0.01),
           reason: 'zoom $zoom');
-      expect(size.height, lessThanOrEqualTo(kMinimapWindow.height + 0.01),
+      expect(size.height, lessThanOrEqualTo(win.height + 0.01),
           reason: 'zoom $zoom');
     }
-    expect(kMinimapWindow.width, lessThan(200));
-    expect(kMinimapWindow.height, lessThan(140));
   });
 
   testWidgets('biome minimap opens framed on arrival + goals; zoom kept',
       (tester) async {
     final c = await _biome(tester);
+    // The minimap window: the width of its slot in the side band and
+    // the height of the layout knob (ui_reform.md § 7).
+    final win = _minimapWindow(tester);
     final container =
         ProviderScope.containerOf(tester.element(find.byType(WorldScreen)));
     container.read(biomeMinimapZoomProvider.notifier).state = null;
     await tester.pump();
     final lay = biomeLayout(c.place)!;
     final mm = tester.widget<Minimap>(find.byKey(const ValueKey('hud-minimap')));
-    final def = biomeMinimapCell(lay);
+    final def = biomeMinimapCell(lay, window: win);
     expect(mm.cell, closeTo(def, 1e-6));
     // Not the whole biome: closer than the fit-everything zoom.
     final fit = [
       Minimap.baseCell,
-      kMinimapWindow.width / BiomeLayout.width,
-      kMinimapWindow.height / BiomeLayout.height,
+      win.width / BiomeLayout.width,
+      win.height / BiomeLayout.height,
     ].reduce((a, b) => a < b ? a : b);
     expect(def, greaterThan(fit));
     // The framed box (arrival + portals + margin) fits the window.
@@ -183,11 +188,11 @@ void main() {
     final bh = ys.reduce((a, b) => a > b ? a : b) -
         ys.reduce((a, b) => a < b ? a : b) + 7;
     if (def < Minimap.baseCell * 3 - 1e-6) {
-      expect(bw * def, lessThanOrEqualTo(kMinimapWindow.width + 0.01));
-      expect(bh * def, lessThanOrEqualTo(kMinimapWindow.height + 0.01));
+      expect(bw * def, lessThanOrEqualTo(win.width + 0.01));
+      expect(bh * def, lessThanOrEqualTo(win.height + 0.01));
     }
     // Discovering more does not change the default.
-    expect(biomeMinimapCell(lay), def);
+    expect(biomeMinimapCell(lay, window: win), def);
     // The player's choice sticks across rebuilds.
     await tester.tap(find.byKey(const ValueKey('minimap-zoom-out')));
     await tester.pump();
@@ -225,3 +230,7 @@ void main() {
     });
   });
 }
+
+Size _minimapWindow(WidgetTester tester) => Size(
+    tester.getSize(find.byKey(const ValueKey('world-slot-world.minimap'))).width,
+    WorldHudLayout.param(WorldHudLayout.doc(), WorldHudLayout.minimapSize));

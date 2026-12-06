@@ -8,7 +8,7 @@
   "lib/features/admin/presentation/editor/animations_page.dart": 92,
   "lib/features/admin/presentation/editor/events_page.dart": 26,
   "lib/features/admin/presentation/editor/layout_page.dart": 20,
-  "lib/features/admin/presentation/editor/layout_previews.dart": 7,
+  "lib/features/admin/presentation/editor/layout_previews.dart": 9,
   "lib/features/admin/presentation/editor/npc_editor_controller.dart": 5,
   "lib/features/admin/presentation/editor/npcs_page.dart": 46,
   "lib/features/admin/presentation/editor/renown_page.dart": 30,
@@ -66,6 +66,7 @@
   "lib/features/world/presentation/hud/unused_points_notice.dart": 1,
   "lib/features/world/presentation/hud/update_notice.dart": 1,
   "lib/features/world/presentation/hud/world_hud.dart": 8,
+  "lib/features/world/presentation/hud/world_hud_layout.dart": 22,
   "lib/features/world/presentation/panels/biome_npc_panel.dart": 3,
   "lib/features/world/presentation/panels/character_layout.dart": 10,
   "lib/features/world/presentation/panels/character_panel.dart": 25,
@@ -100,6 +101,6 @@
   "lib/game_engine/data/uniques_catalog.dart": 29,
   "lib/game_engine/data/weapon_passives.dart": 50,
   "lib/game_engine/data/weapons_catalog.dart": 103,
-  "lib/game_engine/data/zones_catalog.dart": 20,
-  "lib/game_engine/data/zone_bosses_catalog.dart": 7
+  "lib/game_engine/data/zone_bosses_catalog.dart": 7,
+  "lib/game_engine/data/zones_catalog.dart": 20
 }

@@ -1,14 +1,12 @@
 import 'package:echos_del_tiempo/app/design/ds_components.dart';
 import 'package:echos_del_tiempo/app/design/ds_tokens.dart';
-import 'package:echos_del_tiempo/app/theme/retro_hover_card.dart';
-import 'package:echos_del_tiempo/app/theme/retro_type.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Regla global (v0.20.1): todo tooltip respeta el ancho y la letra del
-/// estándar del inventario ([RetroHoverCard.textWidth] × factor), tope
-/// 45 % de la ventana, y nunca escala dos veces.
+/// estándar ([DsMetrics.tooltipWidth] × factor), tope 45 % de la
+/// ventana, y nunca escala dos veces.
 void main() {
   for (final f in [1.0, 2.0]) {
     testWidgets('DsTooltip con tope del inventario (factor $f)', (t) async {
@@ -23,7 +21,7 @@ void main() {
             child: child!),
         home: Scaffold(
           body: Center(child: Builder(builder: (c) {
-            std = RetroType.width(c, RetroHoverCard.textWidth);
+            std = DsMetrics.tooltipMaxWidth(c);
             titleSize =
                 MediaQuery.textScalerOf(c).scale(DsText.body().fontSize!);
             return DsTooltip(

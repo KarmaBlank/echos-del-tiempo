@@ -134,7 +134,7 @@ Ocultar # Mágicos de nivel bajo
         Rarity.comun => const FilterColor(220, 220, 220),
         Rarity.magico => const FilterColor(120, 150, 255),
         Rarity.raro => const FilterColor(255, 210, 60),
-        Rarity.epico => const FilterColor(190, 110, 255),
+        Rarity.epico => const FilterColor(195, 120, 255),
         Rarity.legendario => const FilterColor(255, 140, 40),
       };
 

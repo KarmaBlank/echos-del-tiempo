@@ -150,12 +150,17 @@ class PanelDetail extends StatelessWidget {
           ),
           if (footer.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Wrap(
-              alignment: WrapAlignment.end,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
-              children: footer,
+            // With big labels (R1) the footer may not fit: it scrolls.
+            Flexible(
+              child: SingleChildScrollView(
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: footer,
+                ),
+              ),
             ),
           ],
         ],
@@ -256,7 +261,8 @@ class StatChange extends StatelessWidget {
               style: TextStyle(
                   color: better ? ProtoColors.green : ProtoColors.red),
               children: symbolSpans(
-                  retroText(' → ${f(after)} ${better ? '▲' : '▼'}'))),
+                  retroText(' → ${f(after)} ${better ? '▲' : '▼'}'),
+                  DefaultTextStyle.of(context).style)),
         if (suffix != null)
           TextSpan(
               text: retroText(' $suffix'),

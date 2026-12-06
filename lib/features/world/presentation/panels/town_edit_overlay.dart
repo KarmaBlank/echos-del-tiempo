@@ -153,7 +153,9 @@ class TownEditOverlay extends StatelessWidget {
           key: const ValueKey('town-edit-modes'),
           color: DsColors.background,
           padding: EdgeInsets.fromLTRB(DsSpace.md, 0, DsSpace.md, DsSpace.xs),
-          child: Row(children: [
+          // Wrap: with 16 px labels (R1) the modes take two lines
+          // instead of overflowing.
+          child: Wrap(spacing: 0, runSpacing: DsSpace.xs, children: [
             for (final m in TownEditMode.values) ...[
               DsButton(s.t('ui.town.mode.${m.name}', {'key': m.hotkey}),
                   key: ValueKey('town-edit-mode-${m.name}'),

@@ -1,4 +1,5 @@
 import 'smith_bench.dart';
+import 'workshop_panel.dart' show WorkshopBench;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import '../domain/item_names.dart';
@@ -165,7 +166,10 @@ enum ForgeHallTab implements ShopTabDef {
   fuse,
 
   /// HERRERÍA (mining_smithing.md): smelt, forge, Brann.
-  smith;
+  smith,
+
+  /// HERRAMIENTAS: the old workshop catalog (decision 7).
+  tools;
 
   @override
   String label(Strings s) => s.t('ui.inventory.shop.forge_tab.$name.label');
@@ -178,6 +182,7 @@ enum ForgeHallTab implements ShopTabDef {
         ForgeHallTab.condense => CondensePanel(shop: shop),
         ForgeHallTab.fuse => CraftBench(shop: shop),
         ForgeHallTab.smith => SmithBench(shop: shop),
+        ForgeHallTab.tools => WorkshopBench(shop: shop),
       };
 
   PanelTabSpec spec(ShopContext Function() shop, [Strings? strings]) {

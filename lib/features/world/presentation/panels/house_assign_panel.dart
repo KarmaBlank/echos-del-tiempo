@@ -9,6 +9,7 @@ import '../session_view.dart';
 import '../world_strings.dart';
 import 'life_icon.dart';
 import 'life_item_grid.dart';
+import 'residents_panel.dart';
 
 /// One free house cell (purely visual data).
 class HouseCellData {
@@ -148,9 +149,14 @@ class _HouseAssignViewState extends State<HouseAssignView> {
 
 /// The panel opened from the rune fountain: maps the town to
 /// [HouseAssignView] and sends the existing assign op.
-class HouseAssignPanel extends StatelessWidget {
-  const HouseAssignPanel({super.key, required this.controller});
+class HouseAssignPanel extends StatefulWidget {
+  const HouseAssignPanel(
+      {super.key, required this.controller, this.residents = false});
   final SessionController controller;
+
+  /// Opens on the HABITANTES subtab (decision 8: one CASAS Y HABITANTES
+  /// panel with CASAS · HABITANTES subtabs).
+  final bool residents;
 
   /// Free houses and homeless residents of [town] as view data.
   static (List<HouseCellData>, List<HouseCandidateData>) dataOf(
@@ -174,27 +180,49 @@ class HouseAssignPanel extends StatelessWidget {
   }
 
   @override
+  State<HouseAssignPanel> createState() => _HouseAssignPanelState();
+}
+
+class _HouseAssignPanelState extends State<HouseAssignPanel> {
+  late var _residents = widget.residents;
+
+  @override
   Widget build(BuildContext context) {
-    final c = controller;
-    final (houses, people) = dataOf(context, c.town);
+    final c = widget.controller;
+    final (houses, people) = HouseAssignPanel.dataOf(context, c.town);
+    void back() => c.openPanel(WorldPanel.fountain);
     return PanelFrame(
       key: const ValueKey('panel-houses'),
-      title: context.t('ui.town.houses.title'),
+      title: context.t('ui.world.ring.houses'),
       width: 1000,
-      onClose: () => c.openPanel(WorldPanel.fountain),
+      onClose: back,
+      header: DsTabBar(
+        index: _residents ? 1 : 0,
+        onChanged: (i) => setState(() => _residents = i == 1),
+        tabs: [
+          DsTab(context.t('ui.town.houses.tab_houses'),
+              key: const ValueKey('houses-tab-houses')),
+          DsTab(context.t('ui.town.residents.title'),
+              key: const ValueKey('houses-tab-residents')),
+        ],
+      ),
       actions: [
         PanelButton(context.t('ui.town.fountain.close'),
-            key: const ValueKey('houses-close'),
-            onPressed: () => c.openPanel(WorldPanel.fountain)),
+            key: const ValueKey('houses-close'), onPressed: back),
       ],
       child: SizedBox(
         height: 420,
-        child: HouseAssignView(
-          houses: houses,
-          candidates: people,
-          blockedWhy: c.cannotEditTown,
-          onAssign: c.assignHouse,
-        ),
+        child: _residents
+            ? KeyedSubtree(
+                key: const ValueKey('panel-residents'),
+                child: ResidentsPanel.grid(context, c,
+                    onHouses: () => setState(() => _residents = false)))
+            : HouseAssignView(
+                houses: houses,
+                candidates: people,
+                blockedWhy: c.cannotEditTown,
+                onAssign: c.assignHouse,
+              ),
       ),
     );
   }

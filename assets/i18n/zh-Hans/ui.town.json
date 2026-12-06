@@ -622,8 +622,14 @@
   "ui.town.cook.give": "送给 {name}",
   "ui.town.cook.feast": "盛宴 {q}",
   "ui.town.cook.feast_line": "盛宴：食材 ×{n}，让镇上全队都吃上",
-  "ui.town.fountain.houses": "分配房屋",
-  "ui.town.fountain.houses_line": "选择一栋空房和入住的人。",
+  "ui.town.fountain.houses": {
+    "text": "房屋与居民",
+    "status": "draft"
+  },
+  "ui.town.fountain.houses_line": {
+    "text": "空房、居住者以及可以入住的人。",
+    "status": "draft"
+  },
   "ui.town.residents.title": "居民",
   "ui.town.residents.line": "查看镇上的居民、他们的住所和带来的加成。",
   "ui.town.residents.none": "镇上还没有居民。",
@@ -632,6 +638,10 @@
   "ui.town.residents.role": "职业：{role}",
   "ui.town.residents.friendship": "好感度：{n}",
   "ui.town.residents.needs_house": "有了住所后，其加成才会生效。",
+  "ui.town.houses.tab_houses": {
+    "text": "房屋",
+    "status": "draft"
+  },
   "ui.town.houses.title": "分配房屋",
   "ui.town.houses.empty": "没有可分配的人",
   "ui.town.houses.no_houses": "没有空房",
@@ -1396,5 +1406,33 @@
   "ui.town.apprentice.research.go": "陪其返回小镇",
   "ui.town.apprentice.away.researching": "{neighbour}去{biome}研究技艺的回响了。这段时间由我照看其店铺和委托。",
   "ui.town.apprentice.away.lost": "{neighbour}没有回来……我会继续这门技艺：店铺和委托由我照看。",
-  "ui.town.apprentice.away.shop": "查看{neighbour}的店铺"
+  "ui.town.apprentice.away.shop": "查看{neighbour}的店铺",
+  "ui.town.journal.collection": {
+    "text": "收藏",
+    "status": "draft"
+  },
+  "ui.town.journal.bestiary": {
+    "text": "图鉴",
+    "status": "draft"
+  },
+  "ui.town.journal.deeds": {
+    "text": "功绩",
+    "status": "draft"
+  },
+  "ui.town.fountain.hire": {
+    "text": "雇佣",
+    "status": "draft"
+  },
+  "ui.town.fountain.hire_line": {
+    "text": "农夫、渔夫或牧场主：选择工作地点。",
+    "status": "draft"
+  },
+  "ui.town.fountain.back": {
+    "text": "< 返回",
+    "status": "draft"
+  },
+  "ui.town.fountain.back_line": {
+    "text": "返回泉水操作。",
+    "status": "draft"
+  }
 }

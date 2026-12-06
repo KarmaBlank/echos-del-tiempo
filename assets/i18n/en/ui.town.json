@@ -610,8 +610,8 @@
   "ui.town.cook.give": "GIVE TO {name}",
   "ui.town.cook.feast": "FEAST {q}",
   "ui.town.cook.feast_line": "Feast: ingredients ×{n}, feeds the whole party in town",
-  "ui.town.fountain.houses": "ASSIGN HOUSES",
-  "ui.town.fountain.houses_line": "Pick a free house and who will live there.",
+  "ui.town.fountain.houses": "HOUSES & RESIDENTS",
+  "ui.town.fountain.houses_line": "Free houses, who lives where and who can move in.",
   "ui.town.residents.title": "RESIDENTS",
   "ui.town.residents.line": "Who lives in town, their house and what they bring.",
   "ui.town.residents.none": "Nobody lives in town yet.",
@@ -620,6 +620,7 @@
   "ui.town.residents.role": "Trade: {role}",
   "ui.town.residents.friendship": "Friendship: {n}",
   "ui.town.residents.needs_house": "Their benefit starts once they have a house.",
+  "ui.town.houses.tab_houses": "HOUSES",
   "ui.town.houses.title": "ASSIGN HOUSES",
   "ui.town.houses.empty": "There is nobody to assign",
   "ui.town.houses.no_houses": "There are no free houses",
@@ -1213,5 +1214,12 @@
   "ui.town.apprentice.research.go": "Walk them back to town",
   "ui.town.apprentice.away.researching": "{neighbour} went to the {biome} to research the echoes of the craft. Meanwhile I run their shop and requests.",
   "ui.town.apprentice.away.lost": "{neighbour} never came back... I carry on with the craft: I run their shop and requests.",
-  "ui.town.apprentice.away.shop": "See {neighbour}'s shop"
+  "ui.town.apprentice.away.shop": "See {neighbour}'s shop",
+  "ui.town.journal.collection": "COLLECTION",
+  "ui.town.journal.bestiary": "BESTIARY",
+  "ui.town.journal.deeds": "DEEDS",
+  "ui.town.fountain.hire": "HIRE",
+  "ui.town.fountain.hire_line": "Farmer, fisher or rancher: choose where they work.",
+  "ui.town.fountain.back": "< BACK",
+  "ui.town.fountain.back_line": "Back to the fountain actions."
 }

@@ -11,7 +11,7 @@ import '../../game_engine/session_test_helpers.dart';
 /// controladores (el host primero) y un "frame" de red.
 Future<(List<SessionController>, Future<void> Function([double]))> bigRoom(
     int n,
-    {int max = 12}) async {
+    {int max = 12, bool town = false}) async {
   const classes = ['guerrero', 'maga', 'tirador', 'paladin'];
   const names = ['Ana', 'Leo', 'Mia', 'Cid', 'Bea', 'Tomás', 'Uma', 'Rocío',
       'Iván', 'Sol', 'Noa', 'Eli'];
@@ -49,6 +49,8 @@ Future<(List<SessionController>, Future<void> Function([double]))> bigRoom(
   }
 
   await net();
+  // [town]: the room stays in town (screen previews).
+  if (town) return (all, net);
   host.proposeMission('m1');
   await net();
   for (final c in all) {

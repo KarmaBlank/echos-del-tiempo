@@ -112,7 +112,56 @@ class LayoutScreenSpec {
     required List<LayoutSlotSpec> slots,
     required this.defaults,
     this.params = const [],
+    this.version = 1,
+    this.renames = const {},
   }) : slots = {for (final s in slots) s.id: s};
+
+  /// Version of the screen's layout files: an older file is migrated
+  /// ([migrate]) before it is validated (ui_reform.md § 6.5).
+  final int version;
+
+  /// Old slot id → current one, for [migrate].
+  final Map<String, String> renames;
+
+  /// [doc] of an older [version] brought to this one: ids renamed with
+  /// [renames], slots that no longer exist dropped and the missing ones
+  /// taken from [defaults]. What was dropped goes to [dropped]. A doc
+  /// already at [version] comes back as is.
+  LayoutDoc migrate(LayoutDoc doc, {List<String>? dropped}) {
+    if (doc.version >= version) return doc;
+    String id(String old) => renames[old] ?? old;
+    bool known(String x) => slots.containsKey(x) || containers.contains(x);
+    final kept = <SlotPlacement>[];
+    for (final p in doc.slots) {
+      final n = id(p.id);
+      final region = id(p.region);
+      if (!slots.containsKey(n) || !known(region)) {
+        dropped?.add(p.id);
+        continue;
+      }
+      kept.add(SlotPlacement(n, region, p.order, rule: p.rule));
+    }
+    final have = {for (final p in kept) p.id};
+    for (final p in defaults.slots) {
+      if (!have.contains(p.id)) kept.add(p);
+    }
+    return LayoutDoc(
+      screen: doc.screen,
+      version: version,
+      slots: kept,
+      breakpoints: {
+        for (final MapEntry(key: bp, value: rules) in doc.breakpoints.entries)
+          bp: {
+            for (final MapEntry(key: k, value: r) in rules.entries)
+              if (slots.containsKey(id(k))) id(k): r,
+          },
+      },
+      params: {
+        for (final MapEntry(:key, :value) in doc.params.entries)
+          if (paramSpec(key) != null) key: value,
+      },
+    );
+  }
 
   /// Perillas numéricas de la pantalla (editor_layout.md § 2.8).
   final List<LayoutParamSpec> params;

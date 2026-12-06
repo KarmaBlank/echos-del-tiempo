@@ -92,7 +92,7 @@ void main() {
     expect(c.handleKey(LogicalKeyboardKey.keyE), isTrue);
     await h.frames(2);
     expect(find.byKey(const ValueKey('panel-fountain')), findsOneWidget);
-    expect(find.byKey(const ValueKey('fountain-board')), findsOneWidget);
+    expect(find.byKey(const ValueKey('fountain-board')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('fountain-edit-btn')));
     await h.frames(3);
     expect(c.editingTown, isTrue);
@@ -165,6 +165,8 @@ void main() {
     expect(c.handleKey(LogicalKeyboardKey.keyE), isTrue);
     await h.frames(2);
     expect(find.byKey(const ValueKey('fountain-exp-count')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('fountain-hire')));
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('fountain-hire-fisher')));
     await h.frames(3);
     expect(c.editingTown, isTrue);

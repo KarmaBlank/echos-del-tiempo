@@ -245,7 +245,7 @@ void main() {
           findsOneWidget);
       if (me.points > 0) {
         expect(
-            find.byKey(ValueKey('tab-badge-${CharacterTab.attributes.index}')),
+            find.byKey(ValueKey('tab-badge-${CharacterTab.inventory.index}')),
             findsOneWidget);
       }
     });
@@ -280,11 +280,12 @@ void main() {
             find.descendant(of: button, matching: find.byType(Text)).first);
         expect(b.overlaps(label), isFalse, reason: '$badge $size');
         expect(b.left, greaterThanOrEqualTo(label.right));
-        // Dentro del botón, con su padding.
-        expect(btn.left <= b.left && b.right <= btn.right - 7.5, isTrue,
-            reason: '$b en $btn');
+        // Dentro del botón (la banda: 4 px + borde; con texto ENORME el
+        // redondeo deja 3 px).
+        expect(btn.left <= b.left && b.right <= btn.right - 2.5, isTrue,
+            reason: '$button $b en $btn');
         expect(btn.top <= b.top && b.bottom <= btn.bottom, isTrue,
-            reason: '$b en $btn');
+            reason: '$button $b en $btn');
       }
 
       check(find.byKey(const ValueKey('hud-points-button')),
@@ -294,7 +295,7 @@ void main() {
       await tester.pump();
       expect(c.view!.panel, isNotNull);
       var n = 0;
-      for (final t in CharacterTab.values) {
+      for (final t in CharacterTab.visible) {
         final badge = find.byKey(ValueKey('tab-badge-${t.index}'));
         if (badge.evaluate().isEmpty) continue;
         check(find.byKey(ValueKey('tab-${t.index}')), badge);

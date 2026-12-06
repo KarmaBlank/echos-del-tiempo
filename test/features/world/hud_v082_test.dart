@@ -1,5 +1,6 @@
-import 'package:echos_del_tiempo/app/theme/party_box.dart';
-import 'package:echos_del_tiempo/app/theme/retro_panel.dart';
+import 'dart:async';
+
+import 'package:echos_del_tiempo/app/design/design.dart';
 import 'package:echos_del_tiempo/app/theme/retro_theme.dart';
 import 'package:echos_del_tiempo/core/settings/game_settings.dart';
 import 'package:echos_del_tiempo/features/characters/domain/xp_text.dart';
@@ -79,6 +80,10 @@ Future<(SessionController, GameSettingsController)> _pumpHud(
       sessionClockProvider
           .overrideWithValue(const SessionClock(autoStart: false)),
       gameSettingsProvider.overrideWith((ref) => g),
+      // No sprite load in the fake zone (it would block the real one of
+      // the last test).
+      gameSpritesProvider
+          .overrideWith((ref) => Completer<GameSprites>().future),
     ],
     child: MaterialApp(
       theme: RetroTheme.build(),
@@ -114,64 +119,39 @@ void main() {
     });
   });
 
-  testWidgets('compactas por defecto: una fila fina, 4 miembros',
+  // Since the world frame (ui_reform.md § 7) the group is one PartyRow
+  // per member in the side band; "expanded" only adds the mana bar.
+  List<double?> manaOf(WidgetTester tester) => [
+        for (final r in tester.widgetList<PartyRow>(find.byType(PartyRow))) r.mp
+      ];
+
+  testWidgets('compactas por defecto: una fila por miembro, sin maná',
       (tester) async {
     final (c, _) = await _pumpHud(tester);
-    final boxes = find.byType(CompactPlayerBox);
-    expect(boxes, findsNWidgets(4));
-    expect(find.byType(PartyBox), findsNWidgets(4));
-    // Sin arma ni pociones en la compacta.
-    expect(find.textContaining('Pociones'), findsNothing);
-    final area = tester.getRect(find.byKey(const ValueKey('hud-party-boxes')));
-    // Una franja fina: menos de 1/10 del alto (antes ~1/3).
-    expect(area.height, lessThanOrEqualTo(60), reason: '$area');
+    expect(find.byType(PartyRow), findsNWidgets(4));
+    expect(manaOf(tester).every((m) => m == null), isTrue);
     final local = c.view!.localId;
     expect(find.byKey(ValueKey('hud-hp-$local')), findsOneWidget);
-    expect(find.byKey(ValueKey('hud-mp-$local')), findsOneWidget);
-    // Puntos sin usar: chip dorado.
+    // Puntos sin usar: insignia dorada.
     expect(
         tester
-            .widget<Text>(find.byKey(ValueKey('hud-level-$local')))
-            .textSpan!
-            .toPlainText(),
-        contains('+3'));
+            .widget<PartyRow>(find.byKey(ValueKey('hud-party-$local')))
+            .badge
+            ?.$1,
+        '+3');
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('clic despliega (y se guarda); otro clic compacta',
-      (tester) async {
-    final (c, g) = await _pumpHud(tester);
-    final local = c.view!.localId;
-    await tester.tap(find.byKey(ValueKey('hud-party-$local')));
-    await tester.pump();
-    expect(g.state.partyExpanded, isTrue);
-    expect((g.store as InMemoryGameSettingsStore).saved?.partyExpanded, isTrue);
-    expect(find.byType(CompactPlayerBox), findsNothing);
-    expect(find.byType(PartyBox), findsNWidgets(4));
-    expect(find.textContaining('Pociones'), findsNWidgets(4));
-    await tester.tap(find.byKey(ValueKey('hud-party-$local')));
-    await tester.pump();
-    expect(g.state.partyExpanded, isFalse);
-    expect(find.byType(CompactPlayerBox), findsNWidgets(4));
-  });
-
-  testWidgets('XP para subir: barra en la compacta; "faltan N" desplegada',
+  testWidgets('XP para subir: barra fina, el detalle en el tooltip',
       (tester) async {
     final (c, _) = await _pumpHud(tester);
     final local = c.view!.localId;
     final me = c.view!.session.players[local]!.profile;
     final need = ProgressionRules.xpNeed(me.level);
-    expect(find.byKey(ValueKey('hud-compact-xp-$local')), findsOneWidget);
-    expect(find.byType(CompactPlayerBox), findsNWidgets(4));
-    expect(xpProgressText(me),
-        'XP ${me.xp}/$need · faltan ${need - me.xp}');
+    expect(find.byKey(ValueKey('hud-xp-bar-$local')), findsOneWidget);
+    expect(xpProgressText(me), 'XP ${me.xp}/$need · faltan ${need - me.xp}');
     expect(xpProgressText(me, next: true),
         endsWith('para el nivel ${me.level + 1}'));
-    await tester.tap(find.byKey(ValueKey('hud-party-$local')));
-    await tester.pump();
-    expect(find.byKey(ValueKey('hud-xp-bar-$local')), findsOneWidget);
-    expect(tester.widget<Text>(find.byKey(ValueKey('hud-xp-$local'))).data,
-        contains('faltan ${need - me.xp}'));
     expect(tester.takeException(), isNull);
   });
 
@@ -184,30 +164,26 @@ void main() {
     expect(xpProgress(done), isNull);
   });
 
-  testWidgets('guardado desplegado: arranca desplegado', (tester) async {
+  testWidgets('guardado desplegado: con barra de maná', (tester) async {
     await _pumpHud(tester, initial: const GameSettings(partyExpanded: true));
-    expect(find.byType(CompactPlayerBox), findsNothing);
-    expect(find.textContaining('Pociones'), findsNWidgets(4));
+    expect(manaOf(tester).every((m) => m != null), isTrue);
   });
 
   for (final text in [TextSize.normal, TextSize.huge, TextSize.enormous]) {
-    testWidgets(
-        'compactas: no pisan chat, objetivos ni minimapa (${text.name})',
+    testWidgets('filas: no pisan chat, objetivos ni minimapa (${text.name})',
         (tester) async {
       final (_, _) = await _pumpHud(tester, text: text);
       final party = [
-        for (final e in find.byType(CompactPlayerBox).evaluate())
+        for (final e in find.byType(PartyRow).evaluate())
           tester.getRect(find.byWidget(e.widget)),
       ];
       expect(party, hasLength(4));
       final others = <String, Rect>{
-        'chat': tester.getRect(find.byKey(const ValueKey('chat-pill'))),
+        'chat':
+            tester.getRect(find.byKey(const ValueKey('world-slot-world.chat'))),
         'objetivos':
             tester.getRect(find.byKey(const ValueKey('hud-objectives'))),
-        'minimapa': tester.getRect(find
-            .ancestor(
-                of: find.byType(Minimap), matching: find.byType(RetroPanel))
-            .first),
+        'minimapa': tester.getRect(find.byType(Minimap)),
       };
       for (final r in party) {
         expect(r.right, lessThanOrEqualTo(1280));
@@ -242,14 +218,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     final container =
         ProviderScope.containerOf(tester.element(find.byType(WorldScreen)));
-    expect(find.byType(CompactPlayerBox), findsOneWidget);
+    expect(manaOf(tester).single, isNull);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyH);
     await tester.pump();
     expect(container.read(gameSettingsProvider).partyExpanded, isTrue);
-    expect(find.byType(CompactPlayerBox), findsNothing);
+    expect(manaOf(tester).single, isNotNull);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyH);
     await tester.pump();
     expect(container.read(gameSettingsProvider).partyExpanded, isFalse);
-    expect(find.byType(CompactPlayerBox), findsOneWidget);
+    expect(manaOf(tester).single, isNull);
   });
 }

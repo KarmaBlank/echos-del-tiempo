@@ -104,6 +104,7 @@ import '../../../../game_engine/rules/fishing_minigame.dart';
 import '../../../inventory/domain/eco_text.dart';
 import '../../../../game_engine/rules/town_dressing_rules.dart';
 import 'town_dressing_layer.dart';
+import '../../../../app/design/ds_ui_icon.dart';
 
 /// Lee la entrada de movimiento (-1..1 en cada eje). Por defecto, el
 /// estado del teclado físico (WASD / flechas).
@@ -1878,7 +1879,15 @@ class MapGame extends Game {
               t: t,
               elite: e.elite);
           if (e.elite) {
-            actors.text(c, '★ÉLITE', d.x, d.y - 34, const Color(0xFFFFD166), 6);
+            // Estrella sprite + ÉLITE (ui-reform parte 8).
+            if (DsIconImages.paint(c, DsIcon.star,
+                Rect.fromLTWH(d.x - 17, d.y - 40, 8, 8))) {
+              actors.text(c, 'ÉLITE', d.x + 4, d.y - 34,
+                  const Color(0xFFFFD166), 6);
+            } else {
+              actors.text(
+                  c, '★ÉLITE', d.x, d.y - 34, const Color(0xFFFFD166), 6);
+            }
           }
           if (e.aggro) {
             actors.text(c, '!', d.x, d.y - 22 + math.sin(t / 90) * 1.5,

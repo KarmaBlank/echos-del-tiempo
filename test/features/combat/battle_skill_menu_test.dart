@@ -139,10 +139,11 @@ void main() {
     menu.selectCategory(BattleCategory.weapon);
     await tester.pump();
     expect(find.byKey(ValueKey('battle-sep-skill-$instant')), findsNothing);
+    // Marca Instante: sprite después del nombre (ui-reform parte 7).
     expect(
         find.descendant(
             of: row(instant),
-            matching: find.textContaining('INSTANTE', findRichText: true)),
+            matching: find.byKey(ValueKey('battle-instant-skill-$instant'))),
         findsOneWidget);
     // Atacar 1, Defender 2, la Instante 3.
     menu.handleKey(LogicalKeyboardKey.digit3);
@@ -180,7 +181,7 @@ void main() {
           find.descendant(
               of: note, matching: find.textContaining('una vez por turno')),
           findsOneWidget);
-      expect(find.descendant(of: note, matching: find.byType(DsTag)),
+      expect(find.descendant(of: note, matching: find.byType(DsUiIcon)),
           findsOneWidget);
       menu.handleKey(LogicalKeyboardKey.arrowUp);
       await tester.pump();

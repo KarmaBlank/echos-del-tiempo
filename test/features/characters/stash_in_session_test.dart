@@ -275,7 +275,7 @@ void main() {
           isTrue);
     });
 
-    test('misión: poner un Eco (va a ECOS); en batalla no se abre', () async {
+    test('misión: el alijo es de solo lectura (el host rechaza); en batalla no se abre', () async {
       final (host, me, repo) = await setup();
       expect(host.proposeMission('m1'), isTrue);
       await tick(host, [host, me]);
@@ -287,11 +287,15 @@ void main() {
       await tick(host, [host, me], 0.1);
       await tick(host, [host, me], 0.1);
       expect(me.session!.mode, SessionMode.field);
-      expect(me.stashPut([me.view!.me!.profile.ecos.first.uid]), isNull);
-      await settle(host, me);
+      // Decision 6: the client blocks it and the host rejects it too.
+      expect(me.stashTransferBlock, isNotNull);
+      final eco = me.view!.me!.profile.ecos.first.uid;
+      expect(
+          host.engine.apply(host.session!, me.localId,
+              StashPutAction('x1', [StashPutItem(eco)])),
+          isNull);
       final a = await repo.load();
-      final at = a.stash.cells.indexWhere((c) => c?.eco != null);
-      expect(at ~/ Stash.perTab, Stash.ecoTab);
+      expect(a.stash.cells.any((c) => c?.eco != null), isFalse);
       // Batalla: el panel no se abre.
       await tick(host, [host, me], host.session!.graceLeft + 0.1);
       for (var i = 0; i < 400 && host.session!.mode != SessionMode.battle; i++) {

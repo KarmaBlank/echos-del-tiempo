@@ -183,7 +183,7 @@ void main() {
     await openForgeMore(tester);
     final text = plain(tester, 'forge-impact-spd');
     expect(text, contains('En batalla'));
-    expect(text, contains('Tu turno llega cada ${f(ib)} → ${f(ia)}'));
+    expect(text, contains('Tu turno llega cada ${f(ib)} \$ ${f(ia)}'));
     expect(text, contains('${jsRound((ib / ia - 1) * 100)}% más seguido'));
     expect(battleImpactLines(progression, b, b), isEmpty);
   });
@@ -193,7 +193,8 @@ void main() {
     await pumpPanel(tester,
         profile: progression.normalize(
             PlayerProfile(name: 'Ana', classId: 'guerrero', level: 3)),
-        build: (v, c) => CharacterPanel(view: v, controller: c));
+        build: (v, c) => CharacterPanel(
+            view: v, controller: c, initialTab: CharacterTab.attributes));
     expect(_count('Tu turno llega cada'), 0);
     await _hover(tester, find.byKey(const ValueKey('attr-row-agi')));
     expect(_count('Tu turno llega cada'), greaterThan(0));

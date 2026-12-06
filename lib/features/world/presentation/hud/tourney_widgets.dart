@@ -165,7 +165,7 @@ Widget? tourneyCallCard(
           kind: me.ready ? DsButtonKind.secondary : DsButtonKind.primary,
           onPressed: () => c.tourneyAct(TourneyReadyAction(s.id, !me.ready))),
       DsButton(context.t('ui.coliseum.act.bracket'),
-          key: const ValueKey('tourney-open'), onPressed: c.openTourney),
+          key: const ValueKey('tourney-open'), onPressed: c.openTourneyStatus),
     ],
   );
 }

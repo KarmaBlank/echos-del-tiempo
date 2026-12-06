@@ -118,5 +118,6 @@
   "ui.coliseum.format.hint": "Solo sign-ups are shared out into even teams; NPCs fill the gaps.",
   "ui.coliseum.side.a": "SIDE A ({n}/{max})",
   "ui.coliseum.side.b": "SIDE B ({n}/{max})",
-  "ui.coliseum.format.free": "FREE {a} vs {b}"
+  "ui.coliseum.format.free": "FREE {a} vs {b}",
+  "ui.coliseum.manage_at_npc": "Sign-up, bracket and prizes: at the Coliseum NPC."
 }

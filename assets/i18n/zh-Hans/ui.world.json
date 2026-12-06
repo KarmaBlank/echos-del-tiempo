@@ -2,6 +2,7 @@
   "ui.world.quests.item_title": "{n} × {item}",
   "ui.world.hud.to_title": "",
   "ui.world.hud.stash": "",
+  "ui.world.hud.inventory": "背包 [I]",
   "ui.world.hud.journal": "",
   "ui.world.hud.party": "",
   "ui.world.hud.room": "",
@@ -17,8 +18,7 @@
   "ui.world.hud.pick_up": "",
   "ui.world.hud.stairs_open": "",
   "ui.world.hud.barrier_open": "",
-  "ui.world.hud.party_compact": "",
-  "ui.world.hud.party_expand": "",
+  "ui.world.hud.party_more": "",
   "ui.world.hud.potions": "",
   "ui.world.hud.level_up": "",
   "ui.world.hud.waiting": "",
@@ -717,5 +717,61 @@
   "ui.world.home.slept_night": "好好睡了一觉。夜幕已降临。",
   "ui.world.offering.offer_eco": "回响供奉",
   "ui.world.offering.eco_asks": "回响：需要 {n}（首领更强，掉落更多）",
-  "ui.world.prompt.attack": "[E / 点击] 攻击"
+  "ui.world.prompt.attack": "[E / 点击] 攻击",
+  "ui.world.ring.edit_town": {
+    "text": "编辑城镇",
+    "status": "draft"
+  },
+  "ui.world.ring.travel": {
+    "text": "旅行",
+    "status": "draft"
+  },
+  "ui.world.ring.houses": {
+    "text": "房屋与居民",
+    "status": "draft"
+  },
+  "ui.world.ring.stash": {
+    "text": "仓库",
+    "status": "draft"
+  },
+  "ui.world.ring.kitchen": {
+    "text": "厨房",
+    "status": "draft"
+  },
+  "ui.world.ring.forge": {
+    "text": "锻造",
+    "status": "draft"
+  },
+  "ui.world.ring.journal": {
+    "text": "日志",
+    "status": "draft"
+  },
+  "ui.world.ring.character": {
+    "text": "角色",
+    "status": "draft"
+  },
+  "ui.world.ring.inventory": {
+    "text": "背包",
+    "status": "draft"
+  },
+  "ui.world.ring.tools": {
+    "text": "工具",
+    "status": "draft"
+  },
+  "ui.world.hud.quick.seed": {
+    "text": "{name}种子：选中以种植",
+    "status": "draft"
+  },
+  "ui.world.hud.quick.tool": {
+    "text": "装备此工具",
+    "status": "draft"
+  },
+  "ui.world.hud.quick.ult": {
+    "text": "终极技：在角色 › 天赋树中查看",
+    "status": "draft"
+  },
+  "ui.world.hud.quick.empty": {
+    "text": "空：将其他栏位拖到这里",
+    "status": "draft"
+  }
 }

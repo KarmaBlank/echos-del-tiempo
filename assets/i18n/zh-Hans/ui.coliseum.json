@@ -118,5 +118,6 @@
   "ui.coliseum.format.hint": "单独报名者会被分成实力相当的队伍；空位由 NPC 补上。",
   "ui.coliseum.side.a": "A 方 ({n}/{max})",
   "ui.coliseum.side.b": "B 方 ({n}/{max})",
-  "ui.coliseum.format.free": "自由 {a} 对 {b}"
+  "ui.coliseum.format.free": "自由 {a} 对 {b}",
+  "ui.coliseum.manage_at_npc": "报名、对阵和奖励：请找竞技场 NPC。"
 }

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../design/ds_gold.dart';
+import '../design/ds_ui_icon.dart';
 import '../design/ds_tokens.dart' show DsColors, DsTextColor, DsTextRole;
 import 'proto_colors.dart';
 import 'retro_text.dart';
@@ -26,6 +27,7 @@ final _lead = RegExp(r'[\s•·]');
 
 final _tag = RegExp(r'<(/?)([a-zA-Z]+)([^>]*)>');
 final _colorAttr = RegExp(r'color:\s*(#[0-9a-fA-F]{3,8})');
+final _idAttr = RegExp(r'''id=["']([a-z_]+)["']''');
 final _classAttr = RegExp('class=["\']([^"\']*)["\']');
 
 /// El subconjunto de HTML que arma el prototipo → [TextSpan]. Ver
@@ -135,7 +137,7 @@ TextSpan _parseProtoSpan(String markup,
     final parts = t.split('₵');
     for (var k = 0; k < parts.length; k++) {
       if (k > 0) children.add(DsGoldText.coinSpan(style));
-      if (parts[k].isNotEmpty) children.addAll(symbolSpans(retroText(parts[k])));
+      if (parts[k].isNotEmpty) children.addAll(symbolSpans(retroText(parts[k]), style));
     }
     buf.clear();
     final nl = t.lastIndexOf('\n');
@@ -161,6 +163,19 @@ TextSpan _parseProtoSpan(String markup,
     final attrs = m.group(3) ?? '';
     if (name == 'br') {
       buf.write('\n');
+      continue;
+    }
+    // Inline sprite (ui-reform part 8): `<icon id="star">`.
+    if (name == 'icon') {
+      if (!closing) {
+        final id = _idAttr.firstMatch(attrs)?.group(1);
+        final icon = id == null ? null : DsIcon.byKey(id);
+        if (icon != null) {
+          flush();
+          children.add(DsUiIcon.span(icon, style));
+          lineStart = false;
+        }
+      }
       continue;
     }
     if (!_tags.contains(name)) {
@@ -220,22 +235,42 @@ TextSpan _parseProtoSpan(String markup,
   return TextSpan(style: style, children: root);
 }
 
+/// Symbols that are icons, not text (ui-reform part 8): each one is
+/// drawn as its own pixel sprite ([DsUiIcon]), never as a font glyph.
+const kSymbolIcons = {
+  '★': DsIcon.star,
+  '♥': DsIcon.heart,
+  '♦': DsIcon.diamond,
+  '▶': DsIcon.caretRight,
+  '◀': DsIcon.back,
+  '▲': DsIcon.up,
+  '▼': DsIcon.down,
+  '▸': DsIcon.chevronRight,
+  '▾': DsIcon.chevronDown,
+  '→': DsIcon.arrowRight,
+  '←': DsIcon.arrowLeft,
+};
+
 /// Símbolos que VT323 (texto de lectura) no tiene y salen de Press
-/// Start 2P: van en su tamaño chico ([RetroType.label]) para no salir
-/// enormes al lado del texto.
+/// Start 2P: van en su tamaño chico ([RetroType.label]); los de
+/// [kSymbolIcons] van como sprite.
 final _symbols = RegExp('[←→★♥▶▲▼½♦◀▸▾]');
 
 const _symbolStyle = TextStyle(
     fontFamily: RetroType.pixelFamily, fontSize: RetroType.glyph, height: 1);
 
-/// [text] en trozos: los símbolos de [_symbols] con su estilo propio.
-List<InlineSpan> symbolSpans(String text) {
+/// [text] en trozos: los íconos como sprite y los demás símbolos de
+/// [_symbols] con su estilo propio.
+List<InlineSpan> symbolSpans(String text, [TextStyle? style]) {
   if (!_symbols.hasMatch(text)) return [TextSpan(text: text)];
   final out = <InlineSpan>[];
   var i = 0;
   for (final m in _symbols.allMatches(text)) {
     if (m.start > i) out.add(TextSpan(text: text.substring(i, m.start)));
-    out.add(TextSpan(text: m.group(0), style: _symbolStyle));
+    final icon = kSymbolIcons[m.group(0)];
+    out.add(icon != null
+        ? DsUiIcon.span(icon, style)
+        : TextSpan(text: m.group(0), style: _symbolStyle));
     i = m.end;
   }
   if (i < text.length) out.add(TextSpan(text: text.substring(i)));

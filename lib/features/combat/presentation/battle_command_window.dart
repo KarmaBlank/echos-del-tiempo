@@ -9,7 +9,6 @@ import '../../../app/theme/proto_colors.dart';
 import '../../../app/theme/proto_markup.dart';
 import '../../../app/theme/retro_text.dart';
 import '../../../app/theme/retro_theme.dart';
-import '../../../core/i18n/catalog_text.dart';
 import '../domain/skill_text.dart' show SkillReach;
 
 /// Ventana de comandos de la batalla (docs/specs/battle_presentation.md
@@ -65,6 +64,8 @@ class BattleAction {
     this.count,
     this.summary,
     this.conditionReady = false,
+    this.readyReason,
+    this.delayed = false,
   });
 
   final String id;
@@ -132,8 +133,32 @@ class BattleAction {
   /// Resumen de una línea arriba del detalle (markup).
   final String? summary;
 
-  /// Tiene una condición especial y se está cumpliendo: borde azul.
+  /// Tiene una condición especial y se está cumpliendo.
   final bool conditionReady;
+
+  /// Por qué está lista ("objetivo Fisurado"...): línea "Lista: …" del
+  /// detalle (ui-reform parte 7).
+  final String? readyReason;
+
+  /// Retrasa al enemigo: sprite `icon_delay` después del nombre.
+  final bool delayed;
+
+  /// Lista para usar: condición cumplida o golpe que quiebra. El nombre
+  /// va en verde y la fila sube al principio de su lista.
+  bool get ready => (conditionReady || breakReady) && onSelect != null;
+}
+
+/// Color del nombre de una acción lista (ui-reform parte 7).
+const kBattleReadyColor = DsColors.statusOk;
+
+/// [actions] con las listas ([BattleAction.ready]) primero, en orden
+/// estable. Un separador queda en la primera fila de su grupo.
+List<BattleAction> battleReadyFirst(List<BattleAction> actions) {
+  if (!actions.any((a) => a.ready)) return actions;
+  return [
+    ...actions.where((a) => a.ready),
+    ...actions.where((a) => !a.ready),
+  ];
 }
 
 /// Una categoría con sus acciones (vacía = no se muestra).
@@ -141,6 +166,9 @@ class BattleCategoryEntry {
   const BattleCategoryEntry(this.category, this.actions, {this.badge});
   final BattleCategory category;
   final List<BattleAction> actions;
+
+  /// Alguna acción está lista: punto verde en la categoría.
+  bool get hasReady => actions.any((a) => a.ready);
 
   /// Markup a la derecha del nombre (`45%`, `x3`).
   final String? badge;
@@ -273,9 +301,18 @@ class _Categories extends StatelessWidget {
               enabled: c.actions.any((a) => a.onSelect != null),
               onTap: () => onCategory(c.category),
               compact: true,
-              trailing: c.badge == null
+              trailing: c.badge == null && !c.hasReady
                   ? null
-                  : ProtoText(c.badge!, maxLines: 1, style: DsText.detail()),
+                  : Row(mainAxisSize: MainAxisSize.min, children: [
+                      if (c.hasReady)
+                        DsUiIcon(DsIcon.readyDot,
+                            key: ValueKey('battle-ready-${c.category.name}')),
+                      if (c.hasReady && c.badge != null)
+                        SizedBox(width: DsSpace.xs),
+                      if (c.badge != null)
+                        ProtoText(c.badge!,
+                            maxLines: 1, style: DsText.detail()),
+                    ]),
             ),
         ],
       ),
@@ -311,25 +348,6 @@ class _Actions extends StatelessWidget {
 
   Widget? _trailing(BattleAction a, double width) {
     final tags = <Widget>[
-      if (a.instant) const DsTag.instant(),
-      if (a.breaker)
-        DsTooltip(
-          key: ValueKey('battle-break-${a.id}'),
-          card: DsTooltipCard(
-              title: CatalogText.of('ui.combat.tag.can_break', 'PUEDE QUEBRAR'),
-              children: [
-                Text(
-                    a.breakReady
-                        ? CatalogText.of('ui.combat.tag.break_ready',
-                            'El objetivo está Fisurado: este golpe lo quiebra.')
-                        : CatalogText.of('ui.combat.tag.break_need',
-                            'Para quebrar, el objetivo tiene que estar Fisurado.'),
-                    style: DsText.detail()),
-              ]),
-          child: DsTag(
-              CatalogText.of('ui.combat.tag.can_break', 'PUEDE QUEBRAR'),
-              color: a.breakReady ? DsColors.warning : DsColors.textDisabled),
-        ),
       if (a.reach case final r?)
         DsTag(r.tr.toUpperCase(),
             color: ProtoColors.parse(r.hex) ?? DsColors.textSecondary),
@@ -381,6 +399,18 @@ class _Actions extends StatelessWidget {
     );
   }
 
+  /// Marcas después del nombre (sprites): ULT / dúo, Instante y retraso.
+  static Widget? _markers(BattleAction a) {
+    if (!a.instant && !a.delayed && !a.dual) return null;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      if (a.dual) DsUiIcon(DsIcon.star, key: ValueKey('battle-star-${a.id}')),
+      if (a.instant)
+        DsUiIcon(DsIcon.instant, key: ValueKey('battle-instant-${a.id}')),
+      if (a.delayed)
+        DsUiIcon(DsIcon.delay, key: ValueKey('battle-delay-${a.id}')),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -425,8 +455,10 @@ class _Actions extends StatelessWidget {
                     ? retroText(protoPlain(a.value!))
                     : null,
                 titleColor: a.dual ? DsColors.warning : null,
+                // Lista: solo el nombre en verde (ui-reform parte 7).
+                titleMark: a.ready ? kBattleReadyColor : null,
+                afterTitle: _markers(a),
                 selected: i == selected,
-                highlighted: a.conditionReady || a.breakReady,
                 enabled: a.onSelect != null,
                 onTap: a.onSelect,
                 compact: true,
@@ -511,7 +543,7 @@ class _Description extends StatelessWidget {
                       runSpacing: 2,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        const DsTag.instant(),
+                        const DsUiIcon(DsIcon.instant),
                         Text(retroText(combatStrings(context).t('ui.combat.instant.note')),
                             style: DsText.body(DsColors.instant)),
                       ],
@@ -529,6 +561,13 @@ class _Description extends StatelessWidget {
                 Text(retroText(l),
                     key: ValueKey('battle-reason-$i'),
                     style: DsText.body(DsColors.danger)),
+            // Por qué está lista, en el mismo verde del nombre.
+            if (a != null && a.ready && a.readyReason != null)
+              Text(
+                  retroText(combatStrings(context)
+                      .t('ui.combat.ready', {'why': a.readyReason!})),
+                  key: const ValueKey('battle-ready-reason'),
+                  style: DsText.body(kBattleReadyColor)),
             if (a != null)
               Column(
                 key: ValueKey('battle-desc-${a.id}'),

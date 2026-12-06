@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../design/ds_tokens.dart';
 import 'proto_colors.dart';
 import 'retro_type.dart';
 import 'ui_theme.dart';
@@ -33,6 +34,17 @@ abstract final class RetroTheme {
   static const thinBorderWidth = 2.0;
 
   static const _square = RoundedRectangleBorder();
+
+  /// Shape of a button: dashed border when disabled in high contrast
+  /// (ui_reform.md, disabled buttons), square otherwise.
+  static OutlinedBorder buttonShape(Set<WidgetState> s) =>
+      s.contains(WidgetState.disabled) &&
+              UiTheme.kind == InterfaceTheme.highContrast
+          ? const DashedRectBorder()
+          : _square;
+
+  /// Disabled grey of the active theme (fixed, not an alpha).
+  static Color get disabledGrey => DsColors.textDisabled;
 
   /// Aire mínimo entre el borde de un botón y su texto (ui_style.md §
   /// "Padding de botones", v0.9.7): 8 px **libres**, sin contar el borde.
@@ -80,7 +92,7 @@ abstract final class RetroTheme {
       // Sin transiciones: el feedback es el cambio instantáneo.
       animationDuration: Duration.zero,
       elevation: const WidgetStatePropertyAll(0),
-      shape: const WidgetStatePropertyAll(_square),
+      shape: WidgetStateProperty.resolveWith<OutlinedBorder>(buttonShape),
       padding: WidgetStatePropertyAll(buttonPadding(14)),
       // Ídem botón compacto: sin densidad compacta de escritorio.
       visualDensity: VisualDensity.standard,
@@ -103,15 +115,20 @@ abstract final class RetroTheme {
       ),
       foregroundColor: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.disabled)
-            ? ProtoColors.dim
+            ? (UiTheme.kind == InterfaceTheme.highContrast
+                ? disabledGrey
+                : ProtoColors.dim)
             : ProtoColors.white,
       ),
       side: WidgetStateProperty.resolveWith(
         (s) => BorderSide(
           // 3 px en ALTO CONTRASTE (accessibility.md § 8.1).
           width: UiTheme.buttonBorderWidth,
+          // Desactivado: sin borde; en ALTO CONTRASTE, gris punteado.
           color: s.contains(WidgetState.disabled)
-              ? Colors.transparent
+              ? (UiTheme.kind == InterfaceTheme.highContrast
+                  ? disabledGrey
+                  : Colors.transparent)
               // Foco de teclado: el mismo dorado del aro de los menús
               // (`FocusRing`, lib/app/widgets/menu_focus.dart).
               : s.contains(WidgetState.focused)
@@ -245,4 +262,67 @@ abstract final class RetroTheme {
           bodySmall: body(t.bodySmall), labelSmall: body(t.labelSmall)),
     );
   }
+}
+
+/// Square border drawn in dashes: the disabled-button variant of the
+/// button atom in high contrast (ui_reform.md; mockup
+/// `docs/preview/ui_reform/ui_deshabilitado_alto_contraste.html`).
+class DashedRectBorder extends OutlinedBorder {
+  const DashedRectBorder({super.side, this.dash = 4, this.gap = 3});
+
+  final double dash;
+  final double gap;
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.all(side.strokeInset);
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      Path()..addRect(rect.deflate(side.strokeInset));
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
+      Path()..addRect(rect);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    if (side.style == BorderStyle.none || side.width <= 0) return;
+    final r = rect.deflate(side.width / 2);
+    final p = Paint()
+      ..color = side.color
+      ..strokeWidth = side.width
+      ..style = PaintingStyle.stroke;
+    void line(Offset a, Offset b) {
+      final len = (b - a).distance;
+      if (len <= 0) return;
+      final dir = (b - a) / len;
+      for (var t = 0.0; t < len; t += dash + gap) {
+        final end = t + dash < len ? t + dash : len;
+        canvas.drawLine(a + dir * t, a + dir * end, p);
+      }
+    }
+
+    line(r.topLeft, r.topRight);
+    line(r.topRight, r.bottomRight);
+    line(r.bottomRight, r.bottomLeft);
+    line(r.bottomLeft, r.topLeft);
+  }
+
+  @override
+  ShapeBorder scale(double t) =>
+      DashedRectBorder(side: side.scale(t), dash: dash * t, gap: gap * t);
+
+  @override
+  DashedRectBorder copyWith({BorderSide? side}) =>
+      DashedRectBorder(side: side ?? this.side, dash: dash, gap: gap);
+
+  @override
+  bool operator ==(Object other) =>
+      other is DashedRectBorder &&
+      other.side == side &&
+      other.dash == dash &&
+      other.gap == gap;
+
+  @override
+  int get hashCode => Object.hash(side, dash, gap);
 }

@@ -610,8 +610,8 @@
   "ui.town.cook.give": "DAR A {name}",
   "ui.town.cook.feast": "FESTÍN {q}",
   "ui.town.cook.feast_line": "Festín: ingredientes ×{n}, alimenta a todo el grupo en el pueblo",
-  "ui.town.fountain.houses": "ASIGNAR CASAS",
-  "ui.town.fountain.houses_line": "Elegí una casa libre y quién va a vivir ahí.",
+  "ui.town.fountain.houses": "CASAS Y HABITANTES",
+  "ui.town.fountain.houses_line": "Casas libres, quién vive en cada una y quién puede mudarse.",
   "ui.town.residents.title": "HABITANTES",
   "ui.town.residents.line": "Quién vive en el pueblo, su casa y qué aporta.",
   "ui.town.residents.none": "Nadie vive en el pueblo todavía.",
@@ -620,6 +620,7 @@
   "ui.town.residents.role": "Oficio: {role}",
   "ui.town.residents.friendship": "Relación: {n}",
   "ui.town.residents.needs_house": "Su beneficio empieza cuando tenga casa.",
+  "ui.town.houses.tab_houses": "CASAS",
   "ui.town.houses.title": "ASIGNAR CASAS",
   "ui.town.houses.empty": "No hay nadie para asignar",
   "ui.town.houses.no_houses": "No hay casas libres",
@@ -1213,5 +1214,12 @@
   "ui.town.apprentice.research.go": "Acompañar de vuelta al pueblo",
   "ui.town.apprentice.away.researching": "{neighbour} se fue a {biome} a investigar los ecos del oficio. Mientras tanto, su tienda y sus encargos los atiendo yo.",
   "ui.town.apprentice.away.lost": "{neighbour} no volvió... Sigo con su oficio: su tienda y sus encargos los atiendo yo.",
-  "ui.town.apprentice.away.shop": "Ver la tienda de {neighbour}"
+  "ui.town.apprentice.away.shop": "Ver la tienda de {neighbour}",
+  "ui.town.journal.collection": "COLECCIÓN",
+  "ui.town.journal.bestiary": "BESTIARIO",
+  "ui.town.journal.deeds": "HAZAÑAS",
+  "ui.town.fountain.hire": "CONTRATAR",
+  "ui.town.fountain.hire_line": "Granjero, pescador o ranchero: elegí dónde trabaja.",
+  "ui.town.fountain.back": "< VOLVER",
+  "ui.town.fountain.back_line": "A las acciones de la fuente."
 }

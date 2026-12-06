@@ -42,7 +42,8 @@ void main() {
         .normalize(PlayerProfile(name: 'Ana', classId: 'guerrero', level: 3));
     final c = await pumpPanel(tester,
         profile: start,
-        build: (v, c) => CharacterPanel(view: v, controller: c));
+        build: (v, c) => CharacterPanel(
+            view: v, controller: c, initialTab: CharacterTab.attributes));
     final advice = AttributeAdvisor(c.engine.progression).recommend(start);
     final add = AttributeAdvisor.allocation(advice);
     expect(find.byKey(const ValueKey('attr-advice')), findsOneWidget);
@@ -110,7 +111,10 @@ void main() {
             if (view == null || view.panel != WorldPanel.character) {
               return const SizedBox.shrink();
             }
-            return CharacterPanel(view: view, controller: c);
+            return CharacterPanel(
+                view: view,
+                controller: c,
+                initialTab: CharacterTab.attributes);
           }),
         ),
       ),

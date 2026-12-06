@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -8,19 +7,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/design/design.dart';
 import '../../../../app/theme/action_box.dart';
-import '../../../../game_engine/rules/cooking_rules.dart' show MealBuff, MealDef;
-import '../../../inventory/domain/item_names.dart' show MealDefText;
-import '../panels/cooking_view.dart' show activeMealLines;
 import 'tourney_widgets.dart';
-import '../../../../app/theme/panel_frame.dart' show RetroTooltip;
-import '../../../../app/theme/party_box.dart';
 import '../../../../app/theme/proto_colors.dart';
-import '../../../../app/theme/proto_markup.dart';
 import '../../../../app/theme/retro_bar.dart';
-import '../../../../app/theme/retro_panel.dart';
 import '../../../../app/theme/retro_text.dart';
 import '../../../../app/theme/retro_theme.dart';
-import '../../../../app/widgets/memo.dart';
+import '../../../../app/widgets/pixel_icon.dart';
+import '../../../../core/layout/layout_doc.dart';
+import '../../../../game_engine/models/battle_command.dart' show BattleItem;
+import '../../../../game_engine/rules/quest_track_rules.dart';
 import '../../../../game_engine/data/biomes_catalog.dart' show biomeLayout, kBiomes;
 import '../../../../game_engine/rules/biome_regions.dart' show BiomeLayout;
 import '../../../../game_engine/rules/map_discovery_rules.dart';
@@ -29,13 +24,11 @@ import '../../../../game_engine/rules/home_interior_rules.dart';
 import '../../../../game_engine/models/game_map.dart';
 import '../../../../game_engine/models/game_session.dart';
 import '../../../../game_engine/models/loot_filter.dart';
-import '../../../../game_engine/models/player_profile.dart';
 import '../../../../game_engine/rules/progression_rules.dart';
 import '../../../../game_engine/rules/world_rules.dart';
 import '../../../../game_engine/data/trials_catalog.dart';
 import '../../../ascension/domain/ascension_text.dart';
 import '../../../build_planner/presentation/build_feed.dart';
-import '../../../endgame/domain/endgame_text.dart';
 import '../../../missions/domain/mission_text.dart';
 import '../session_controller.dart';
 import '../session_view.dart';
@@ -54,7 +47,6 @@ import 'full_map.dart';
 import 'loot_feed.dart';
 import 'minimap.dart';
 import 'potion_shortcuts.dart';
-import 'save_indicator.dart';
 import 'day_clock.dart';
 import 'tool_hud.dart';
 import 'tracked_quests_hud.dart';
@@ -62,6 +54,8 @@ import 'update_notice.dart';
 import 'unused_points_notice.dart';
 import '../world_strings.dart';
 import 'tutorial_invite.dart';
+import '../../../combat/presentation/game_sprites.dart';
+import 'world_hud_layout.dart';
 
 /// `m:ss` con minutos de dos dígitos (`mm:ss` del HUD del prototipo).
 String clockText(double seconds) {
@@ -70,25 +64,28 @@ String clockText(double seconds) {
       '${(s % 60).toString().padLeft(2, '0')}';
 }
 
-/// HUD del mapa como overlays Flutter (`hud()`, `drawObjectives`,
-/// `drawMinimap` y los avisos de `render`). Ver
-/// docs/specs/exploration.md § "HUD".
-/// Ancho fijo de la fila de atajos (pociones y faroles) sobre el grupo:
-/// entran en un renglón y no cambia con el tamaño del grupo (v0.49.21).
-const kQuickSlotsWidth = 440.0;
-
+/// HUD del mapa (docs/specs/exploration.md § "HUD", ui_reform.md § 4.2):
+/// el marco del mundo con sus tres bandas alrededor del mapa
+/// ([WorldHudFrame], que arma [WorldHudLayout]) y, encima del mapa, solo
+/// avisos breves y tooltips (R9).
+///
+/// Cada pieza se arma sola cuando cambia lo que muestra ([HudPiece]):
+/// el HUD entero no se rearma por tick.
 class WorldHud extends StatelessWidget {
   const WorldHud({
     super.key,
-    required this.view,
+    this.view,
     required this.controller,
     this.onExit,
     this.onMenu,
     this.chatFocus,
     this.onChatDone,
+    this.layout,
   });
 
-  final SessionView view;
+  /// La vista inicial (tests sin controlador conectado); el resto sale
+  /// de [controller].
+  final SessionView? view;
   final SessionController controller;
 
   /// Volver al título (solo en el lobby).
@@ -103,825 +100,1125 @@ class WorldHud extends StatelessWidget {
   /// Se terminó de escribir: el foco vuelve al juego.
   final VoidCallback? onChatDone;
 
-  static const _gap = 16.0;
+  /// Layout fijo (Editor); `null` = el del catálogo.
+  final LayoutDoc? layout;
 
-  /// Filas de cajas desplegadas que se permiten antes de pasar a
-  /// compactas (v0.13).
-  static const maxPartyRows = 2;
+  /// Lo que ve el HUD ahora.
+  SessionView? get current => controller.view ?? view;
 
-  /// Smallest scale of the party row when many members do not fit
-  /// (v0.49.22): below this the text is no longer readable.
-  static const minPartyScale = 0.8;
+  @override
+  Widget build(BuildContext context) => DefaultTextStyle.merge(
+        style: Theme.of(context).textTheme.bodySmall!,
+        child: WorldHudFrame(
+          doc: layout,
+          slots: {
+            WorldHudLayout.menu: (_) => HudMenu(hud: this),
+            WorldHudLayout.statusChips: (_) => HudStatus(hud: this),
+            WorldHudLayout.clock: (_) => HudClock(hud: this),
+            WorldHudLayout.party: (_) => HudParty(hud: this),
+            WorldHudLayout.minimap: (_) => HudMinimap(hud: this),
+            WorldHudLayout.objectives: (_) => HudObjectives(hud: this),
+            WorldHudLayout.chat: (_) => HudChat(hud: this),
+            WorldHudLayout.quickbar: (_) => HudQuickbar(hud: this),
+            WorldHudLayout.selfBars: (_) => HudSelfBars(hud: this),
+          },
+          overlay: HudNotices(hud: this),
+        ),
+      );
+
+  /// Knob [key] of the layout in use.
+  double knob(String key) =>
+      WorldHudLayout.param(layout ?? WorldHudLayout.doc(), key);
+}
+
+/// Key compared element by element (lists inside records are not).
+@immutable
+class _K {
+  const _K(this.v);
+  final List<Object?> v;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _K && other.v.length == v.length && _eq(other.v);
+
+  bool _eq(List<Object?> o) {
+    for (var i = 0; i < v.length; i++) {
+      if (o[i] != v[i]) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hashAll(v);
+}
+
+/// A piece of the HUD (organism of a band slot): it listens to the
+/// controller and rebuilds only when [keyOf] changes (ui_reform.md §
+/// "Rendimiento": the bands do not rebuild per tick).
+abstract class HudPiece extends StatefulWidget {
+  const HudPiece({super.key, required this.hud});
+
+  final WorldHud hud;
+  SessionController get controller => hud.controller;
+
+  /// Everything the piece shows; equal keys → no rebuild.
+  Object? keyOf(SessionView v);
+
+  Widget buildPiece(BuildContext context, SessionView v);
+
+  @override
+  State<HudPiece> createState() => _HudPieceState();
+}
+
+class _HudPieceState extends State<HudPiece> {
+  Object? _key;
+  void Function()? _remove;
+
+  void _listen() {
+    _remove?.call();
+    final c = widget.controller;
+    _remove = c.mounted
+        ? c.addListener((_) {
+            final v = widget.hud.current;
+            if (!mounted || v == null) return;
+            final k = widget.keyOf(v);
+            if (k != _key) setState(() => _fresh = true);
+          }, fireImmediately: false)
+        : null;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _listen();
+  }
+
+  @override
+  void didUpdateWidget(HudPiece old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.controller, widget.controller)) _listen();
+    if (!identical(old.hud, widget.hud)) _fresh = true;
+  }
+
+  @override
+  void dispose() {
+    _remove?.call();
+    super.dispose();
+  }
+
+  // The last build: reused when the parent rebuilds with the same HUD
+  // and nothing the piece shows changed (no work below it).
+  Widget? _built;
+  bool _fresh = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _fresh = true;
+  }
 
   @override
   Widget build(BuildContext context) {
+    final v = widget.hud.current;
+    if (v == null) return const SizedBox.shrink();
+    final k = widget.keyOf(v);
+    final reuse = !_fresh && _built != null && k == _key;
+    _key = k;
+    _fresh = false;
+    return reuse ? _built! : (_built = widget.buildPiece(context, v));
+  }
+}
+
+/// [UnusedPoints] comparable.
+(int, int, int, int) _unusedKey(UnusedPoints u) =>
+    (u.attributes, u.tree, u.ascension, u.companionTotal);
+
+/// Puntos sin usar del jugador local (atributos, árbol, ascensión).
+/// Con party jugando solo, más los de cada compañero (solo_party.md
+/// § 6.3).
+UnusedPoints hudUnused(SessionView view, SessionController controller) {
+  final s = view.session;
+  final me = s.players[view.localId];
+  if (me == null) return UnusedPoints.none;
+  final rules = controller.engine.progression;
+  final own = UnusedPoints.of(me.profile, rules);
+  if (view.companions.isEmpty) return own;
+  return own.withCompanions([
+    for (final id in view.companions)
+      if (s.players[id] case final p?)
+        (p.name, UnusedPoints.of(p.profile, rules).total),
+  ]);
+}
+
+/// Nombre de la misión en curso: la zona si es de zona.
+String missionNameOf(SessionController controller, GameSession s, Strings str) {
+  final m = s.mission;
+  if (m == null) return '';
+  final cat = controller.engine.catalog;
+  // Eco: `Eco T7 · Grieta Ígnea` (docs/specs/ecos_atlas.md § 4).
+  final eco = s.eco;
+  if (eco != null && m.missionId == 'eco') {
+    final z = cat.zone(eco.zone);
+    return str.t('ui.missions.hud.eco_name', {
+      'tier': eco.tier,
+      'zone': z == null ? '' : zoneNameText(str, z),
+    });
+  }
+  // Prueba del Tiempo (docs/specs/ascension.md § 1).
+  final trial = trialDef(s.trial);
+  if (trial != null && m.missionId == 'trial') {
+    return str.t('ui.missions.hud.trial_name', {'roman': trial.roman});
+  }
+  final z = cat.zone(m.zone);
+  if (z != null) return zoneNameText(str, z);
+  final md = cat.mission(m.missionId);
+  return md == null ? m.missionId : missionNameText(str, md);
+}
+
+// ------------------------------------------------------------ top band
+
+/// `≡ MENÚ` and the screens (`< TITULO` in the lobby, ALIJO, DIARIO,
+/// EDITAR CASA, PARTY, PERSONAJE `+N`) and SALIR DE LA MAZMORRA. Fixed
+/// slot: the pause and the settings are always reachable.
+class HudMenu extends HudPiece {
+  const HudMenu({super.key, required super.hud});
+
+  @override
+  Object? keyOf(SessionView v) {
+    final s = v.session;
+    return _K([
+      s.mode,
+      controller.canEditParty,
+      HomeInteriorRules.isHome(s.place),
+      controller.cannotEditHome,
+      controller.stashBlock == null,
+      controller.isRun,
+      controller.canLeaveDungeon,
+      v.companions.length,
+      _unusedKey(hudUnused(v, controller)),
+    ]);
+  }
+
+  @override
+  Widget buildPiece(BuildContext context, SessionView view) {
+    final s = view.session;
+    final onExit = hud.onExit, onMenu = hud.onMenu;
+    final gap = SizedBox(width: DsSpace.xs);
+    return Row(
+      key: const ValueKey('hud-menu'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (s.mode == SessionMode.lobby && onExit != null) ...[
+          DsButton(context.t('ui.world.hud.to_title'),
+              key: const ValueKey('hud-exit'),
+              size: DsButtonSize.band,
+              onPressed: onExit),
+          gap,
+        ],
+        if (onMenu != null) PauseMenuButton(onPressed: onMenu, size: DsButtonSize.band),
+        // INVENTARIO [I]: its own MENU entry (ux_journey decision 1).
+        if (s.mode != SessionMode.battle) ...[
+          gap,
+          DsButton(context.t('ui.world.hud.inventory'),
+              key: const ValueKey('hud-inventory'),
+              size: DsButtonSize.band,
+              onPressed: controller.toggleInventory),
+        ],
+        // Alijo de la cuenta, fuera de batalla (characters.md § 3.2).
+        if (controller.stashBlock == null) ...[
+          gap,
+          DsButton(context.t('ui.world.hud.stash'),
+              key: const ValueKey('hud-stash'),
+              size: DsButtonSize.band,
+              onPressed: controller.toggleStash),
+        ],
+        // DIARIO de encargos (roles.md § 8.1), fuera de la Travesía.
+        if (!controller.isRun && s.mode != SessionMode.battle) ...[
+          gap,
+          DsButton(context.t('ui.world.hud.journal'),
+              key: const ValueKey('hud-journal'),
+              size: DsButtonSize.band,
+              onPressed: controller.toggleJournal),
+        ],
+        // EDITAR CASA, always inside the player house (player_house.md
+        // § 8.3); grey with the reason.
+        if (HomeInteriorRules.isHome(s.place)) ...[
+          gap,
+          DsButton(context.t('ui.town.home.edit.button'),
+              key: const ValueKey('hud-edit-home'),
+              size: DsButtonSize.band,
+              kind: DsButtonKind.primary,
+              tooltip: controller.cannotEditHome,
+              onPressed: controller.cannotEditHome == null
+                  ? controller.enterHomeEdit
+                  : null),
+        ],
+        // Party jugando solo, en el pueblo (solo_party.md § 2.3).
+        if (controller.canEditParty) ...[
+          gap,
+          DsButton(
+              context.t('ui.world.hud.party', {'n': view.companions.length + 1}),
+              key: const ValueKey('hud-party'),
+              size: DsButtonSize.band,
+              onPressed: controller.toggleParty),
+        ],
+        // `PERSONAJE [TAB]` siempre; con `+N` si hay puntos sin usar
+        // (passive_tree_v4.md § 7, v0.49.20).
+        gap,
+        Consumer(
+          builder: (context, ref, _) => UnusedPointsButton(
+            points: hudUnused(view, controller),
+            reduceMotion: ref.watch(
+                gameSettingsProvider.select((g) => g.reduceMotion)),
+            onPressed: controller.toggleCharacter,
+            size: DsButtonSize.band,
+          ),
+        ),
+        // Arriba queda SALIR DE LA MAZMORRA (exploration.md § "HUD").
+        if (controller.canLeaveDungeon) ...[
+          gap,
+          DsButton(context.t('ui.world.hud.leave_dungeon'),
+              key: const ValueKey('hud-leave-dungeon'),
+              size: DsButtonSize.band,
+              onPressed: controller.leaveDungeon),
+        ],
+      ],
+    );
+  }
+}
+
+/// `Preparación` del lobby (la línea de misión de antes): solo en la
+/// preparación; en misión, zona, piso y objetivos van en la banda del
+/// costado.
+String? missionBarText(SessionView view, Strings str) =>
+    view.session.mode == SessionMode.prep ? str.t('ui.missions.hud.prep') : null;
+
+/// StatusChips (ui_reform.md § 4.1): gold, the mission time, the
+/// preparation, the room's turn timer and the room code.
+class HudStatus extends HudPiece {
+  const HudStatus({super.key, required super.hud});
+
+  @override
+  Object? keyOf(SessionView v) {
+    final s = v.session;
+    return (
+      v.roomCode,
+      s.mode,
+      turnTimerNote(v),
+      s.mode == SessionMode.field && s.mission != null
+          ? s.mission!.elapsed.floor()
+          : null,
+      s.players[v.localId]?.profile.credits,
+    );
+  }
+
+  @override
+  Widget buildPiece(BuildContext context, SessionView view) {
+    final s = view.session;
+    final gap = SizedBox(width: DsSpace.xs);
+    final mission = missionBarText(view, worldStrings(context));
+    final turns = turnTimerNote(view);
+    final iconSize = RetroType.width(context, 8);
+    Widget icon(PixelIconKind k, Color c) =>
+        PixelIcon(k, size: iconSize, color: c);
+    return Row(
+      key: const ValueKey('hud-status'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (s.players[view.localId]?.profile.credits case final gold?) ...[
+          DsChip.status(
+              key: const ValueKey('hud-gold'),
+              icon: icon(PixelIconKind.coin, DsColors.reward),
+              text: '$gold',
+              tone: DsColors.reward),
+          gap,
+        ],
+        if (s.mode == SessionMode.field && s.mission != null) ...[
+          DsChip.status(
+              key: const ValueKey('hud-mission-time'),
+              icon: icon(PixelIconKind.clock, DsColors.textPrimary),
+              text: clockText(s.mission!.elapsed),
+              tone: DsColors.textPrimary),
+          gap,
+        ],
+        if (mission != null || turns != null) ...[
+          KeyedSubtree(
+            key: const ValueKey('hud-mission-bar'),
+            child: DsChip.status(
+                key: turns == null ? null : const ValueKey('hud-turn-timer'),
+                icon: icon(PixelIconKind.flag, DsColors.textPrimary),
+                text: retroText([
+                  if (mission != null) mission,
+                  if (turns != null) turns,
+                ].join(' · ')),
+                tone: DsColors.textPrimary),
+          ),
+          gap,
+        ],
+        // `Sala: CODIGO [Copiar]` del prototipo (HTML línea 87).
+        if (view.roomCode case final code?) ...[
+          DsChip.status(
+              key: const ValueKey('hud-room-code'),
+              icon: icon(PixelIconKind.link, DsColors.textTitle),
+              text: context.t('ui.world.hud.room', {'code': code}),
+              tone: DsColors.textTitle),
+          gap,
+          DsButton(context.t('ui.world.hud.copy'),
+              key: const ValueKey('hud-room-copy'),
+              size: DsButtonSize.band,
+              tooltip: context.t('ui.world.hud.copy_tip'),
+              onPressed: () => Clipboard.setData(ClipboardData(text: code))),
+        ],
+      ],
+    );
+  }
+}
+
+/// Reloj del día (day_night_weather.md § 1.1), en el pueblo y afuera.
+class HudClock extends HudPiece {
+  const HudClock({super.key, required super.hud});
+
+  @override
+  Object? keyOf(SessionView v) {
+    final s = v.session;
+    return s.mode == SessionMode.lobby && s.town.sky.started
+        ? (s.town.sky, s.place)
+        : null;
+  }
+
+  @override
+  Widget buildPiece(BuildContext context, SessionView view) {
+    final s = view.session;
+    if (s.mode != SessionMode.lobby || !s.town.sky.started) {
+      return const SizedBox.shrink();
+    }
+    return RepaintBoundary(child: DayClock(sky: s.town.sky, place: s.place));
+  }
+}
+
+// ------------------------------------------------------------ side band
+
+/// The group as [PartyRow]s (free_movement.md § 4): the ones here and
+/// the ones somewhere else (dimmed, with where and JOIN). Up to
+/// `party_rows`; the rest in one `+N` row with their names.
+class HudParty extends HudPiece {
+  const HudParty({super.key, required super.hud});
+
+  @override
+  Object? keyOf(SessionView v) {
+    final s = v.session;
+    return _K([
+      v.localId,
+      for (final p in s.playerList)
+        (
+          p.id,
+          p.name,
+          p.alive,
+          p.hp.ceil(),
+          p.maxHp,
+          p.mp.floor(),
+          p.maxMp,
+          p.profile.level,
+          p.profile.points,
+          p.profile.classId,
+          p.profile.ascension.id,
+        ),
+      for (final a in s.away)
+        (a.id, a.name, a.where, controller.canJoinPlayer(a),
+            controller.joinPlayerBlock(a)),
+    ]);
+  }
+
+  @override
+  Widget buildPiece(BuildContext context, SessionView view) {
+    // H (or the setting) adds the mana bar to every row.
+    return Consumer(builder: (context, ref, _) {
+      final mana =
+          ref.watch(gameSettingsProvider.select((g) => g.partyExpanded));
+      final sprites = ref.watch(gameSpritesProvider).valueOrNull;
+      return _rows(context, view, mana, sprites);
+    });
+  }
+
+  Widget _rows(BuildContext context, SessionView view, bool mana,
+      GameSprites? sprites) {
+    final s = view.session;
+    final rows = hud.knob(WorldHudLayout.partyRows).round();
+    final progression = controller.engine.progression;
+    final av = RetroType.width(context, 16);
+    final all = <Widget>[
+      for (final p in s.playerList)
+        PartyRow(
+          key: ValueKey('hud-party-${p.id}'),
+          name: heroTitle(p.name, p.profile.classId, p.profile.ascension.id),
+          level: context.t('ui.world.hud.level', {'n': p.profile.level}),
+          hp: p.maxHp <= 0 ? 0 : p.hp / p.maxHp,
+          mp: mana ? (p.maxMp <= 0 ? 0 : p.mp / p.maxMp) : null,
+          avatar: DsSpriteIcon(
+              sprites?.heroFor(p.profile.classId, p.profile.ascension.id),
+              size: av),
+          local: p.id == view.localId,
+          knockedOut: !p.alive,
+          badge: !p.alive
+              ? ('K.O.', DsColors.danger)
+              : p.profile.points > 0
+                  ? ('+${p.profile.points}', DsColors.reward)
+                  : null,
+          detail: _detail(context, p, progression),
+          nameKey: ValueKey('hud-name-${p.id}'),
+          levelKey: ValueKey('hud-level-${p.id}'),
+          hpKey: ValueKey('hud-hp-${p.id}'),
+        ),
+      for (final a in s.away)
+        PartyRow(
+          key: ValueKey('hud-away-${a.id}'),
+          name: a.name,
+          level: '',
+          away: true,
+          detail: a.where,
+          action: DsButton(context.t('ui.world.hud.join', {'name': a.name}),
+              key: ValueKey('hud-join-${a.id}'),
+              size: DsButtonSize.compact,
+              tooltip: controller.canJoinPlayer(a)
+                  ? null
+                  : controller.joinPlayerBlock(a),
+              onPressed: controller.canJoinPlayer(a)
+                  ? () => controller.joinPlayer(a)
+                  : null),
+        ),
+    ];
+    final shown = all.length <= rows ? all : all.sublist(0, rows - 1);
+    final rest = all.length - shown.length;
+    return Column(
+      key: const ValueKey('hud-party-boxes'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ...shown,
+        if (rest > 0)
+          SizedBox(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(context.t('ui.world.hud.party_more', {'n': rest}),
+                      key: const ValueKey('hud-party-more'),
+                      style: DsText.detail())
+                  .tip([
+                for (final p in s.playerList.skip(shown.length)) p.name,
+                for (final a in s.away) a.name,
+              ].take(rest).join(', ')),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Tooltip of a row: class, weapon, life, mana, XP and gold.
+  static String _detail(
+      BuildContext context, SessionPlayer p, ProgressionRules progression) {
+    final prof = p.profile;
+    final cls = progression.catalog.classes[prof.classId]?.name ?? prof.classId;
+    final asc = ascensionFor(prof.classId, prof.ascension.id);
+    final weapon = prof.equipped == null
+        ? '—'
+        : progression.weaponDisplayName(prof, prof.equipped!);
+    return [
+      '${p.name}${asc == null ? '' : ', ${asc.name}'} · $cls '
+          '${context.t('ui.world.hud.level', {'n': prof.level})}',
+      weapon,
+      '${context.t('ui.world.hud.hp_value', {'hp': p.hp.ceil(), 'max': p.maxHp})}'
+          ' · ${context.t('ui.world.hud.mp_value', {'mp': p.mp.floor(), 'max': p.maxMp})}',
+      if (xpProgress(prof) != null) xpProgressText(prof, next: true),
+      '₵${prof.credits}',
+    ].map(retroText).join('\n');
+  }
+}
+
+/// Minimapa con zoom (rueda o `-` `+`, se recuerda) y `MAPA [M]`
+/// (v0.8.1); su alto es la perilla `minimap_size` y su ancho, el de la
+/// banda. Se arma por tick (sigue al jugador).
+class HudMinimap extends HudPiece {
+  const HudMinimap({super.key, required super.hud});
+
+  /// It follows the player: every tick.
+  @override
+  Object? keyOf(SessionView v) => Object();
+
+  /// Whether the minimap shows in [view].
+  static bool shown(SessionView view) {
     final s = view.session;
     final field = s.mode == SessionMode.field;
     final world = s.mode == SessionMode.lobby && view.map.entrances.isNotEmpty;
     // Mines show it too: the discovered veins (mining_smithing.md § 1.11).
-    final showMinimap = world ||
+    return world ||
         (view.map.lobby && MiningRules.isMine(view.map.place)) ||
         ((field || s.mode == SessionMode.levelUp) &&
             !view.map.lobby &&
             s.mission != null);
-    final small = Theme.of(context).textTheme.bodySmall!;
-    final players = s.playerList;
-    // Cajas del grupo compactas por defecto; H o clic las despliega
-    // (v0.8.2, exploration.md § "HUD").
-    return Consumer(builder: (context, ref, _) {
-      final expanded =
-          ref.watch(gameSettingsProvider.select((g) => g.partyExpanded));
-      return _layout(context, s, players, expanded, small, field,
-          showMinimap: showMinimap);
-    });
   }
 
-  Widget _layout(
-      BuildContext context,
-      GameSession s,
-      Iterable<SessionPlayer> players,
-      bool expandedPref,
-      TextStyle small,
-      bool field,
-      {required bool showMinimap}) {
+  @override
+  Widget buildPiece(BuildContext context, SessionView view) {
+    if (!shown(view)) return const SizedBox.shrink();
+    final h = RetroType.width(context, hud.knob(WorldHudLayout.minimapSize));
     return LayoutBuilder(builder: (context, box) {
-      // Con texto grande las cajas del grupo pasan a dos filas antes que
-      // pisar el chat (mínimo 240 px de chat).
-      // Compactas (v0.8.2): el chat cede un poco más (es una píldora por
-      // defecto), así con texto ENORME entran dos cajas por fila.
-      // Una sola fila (v0.49.21): presentes + los que están en otro lugar,
-      // misma caja para todos; si no entra, la fila entera se achica.
-      final n = players.length + s.away.length;
-      // Compact cards as wide as the longest first line (v0.49.22): the
-      // text keeps its size; same width for every card.
-      var compactW = PartyBox.compactWidthOf(context);
-      for (final p in players) {
-        final w = CompactPlayerBox.naturalWidthOf(
-            context, p, controller.engine.progression);
-        if (w > compactW) compactW = w;
-      }
-      double rowWidth(bool exp) {
-        final w = exp ? PartyBox.widthOf(context) : compactW;
-        return (n == 0 ? 1 : n) * (w + 6);
-      }
-
-      double roomFor(bool exp) =>
-          (box.maxWidth - RetroType.width(context, exp ? 240 : 200) - _gap * 3)
-              .clamp(PartyBox.compactWidthOf(context), double.infinity);
-      // Desplegadas solo si la fila entra entera.
-      final expanded = expandedPref && rowWidth(true) <= roomFor(true);
-      final boxW = expanded ? PartyBox.widthOf(context) : compactW;
-      final chatMin = RetroType.width(context, expanded ? 240 : 200);
-      final natural = rowWidth(expanded);
-      final room = roomFor(expanded);
-      // Only a row wider than its room shrinks, down to [minPartyScale]
-      // (still readable) by taking chat room; never past the screen.
-      final partyWidth = natural <= room
-          ? natural
-          : math.min(math.max(room, natural * minPartyScale),
-              math.max(room, box.maxWidth - _gap * 2));
-      final cardH = expanded ? null : PartyBox.compactHeightOf(context);
-      // Con una herramienta en la mano el chat cede lugar a la barra de
-      // abajo al centro (v0.24.4).
-      // A la derecha, lo más ancho entre el grupo y las pociones.
-      final quickW = RetroType.width(context, kQuickSlotsWidth)
-          .clamp(0.0, room > partyWidth ? room : partyWidth);
-      final rightWidth = partyWidth < quickW
-          ? quickW
-          : partyWidth;
-      final toolRoom =
-          controller.activeTool == null ? 0.0 : ToolHud.width + _gap;
-      var chatWidth = (box.maxWidth - rightWidth - _gap * 3 - toolRoom)
-          .clamp(chatMin, RetroType.width(context, 520));
-      // Con herramienta, el chat termina antes de la barra centrada.
-      if (toolRoom > 0) {
-        final free = (box.maxWidth - ToolHud.width) / 2 - _gap * 2;
-        if (free < chatWidth) chatWidth = free < chatMin ? chatMin : free;
-      }
-      return DefaultTextStyle.merge(
-        style: small,
-        child: Stack(
+      final w = box.maxWidth.isFinite ? box.maxWidth : h * 1.2;
+      final window = Size(w, h);
+      return Consumer(builder: (context, ref, _) {
+        // Biome exteriors open close, framed on the way from the arrival
+        // to the portals; the player's own zoom is kept for the session
+        // (biome_exploration.md § 11.3).
+        final biome = biomeExteriorOf(view);
+        final picked = ref.watch(biomeMinimapZoomProvider);
+        final saved =
+            ref.watch(gameSettingsProvider.select((g) => g.minimapZoom));
+        final double? biomeCell = biome == null
+            ? null
+            : picked == null
+                ? biomeMinimapCell(biome, window: window)
+                : hudMinimapCell(view, picked, window: window);
+        final zoom = biome == null
+            ? saved
+            : picked ?? biomeMinimapLevel(view, biomeCell!, window: window);
+        // From the framed default `-` steps to the level just below it.
+        final cur = biomeCell ?? hudMinimapCell(view, zoom, window: window);
+        final down = biomeCell != null &&
+                cur > hudMinimapCell(view, zoom, window: window) + 1e-6
+            ? zoom
+            : zoom - 1;
+        void setZoom(int z) => biome == null
+            ? setMinimapZoom(ref, z)
+            : ref.read(biomeMinimapZoomProvider.notifier).state =
+                z.clamp(1, GameSettings.minimapZooms);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            // Fila de arriba (v0.10.1): botones a la izquierda, la línea
-            // de misión en el medio y sala / minimapa a la derecha, sin
-            // superponerse nunca (`_TopRowLayout`).
-            Positioned.fill(
-              child: CustomMultiChildLayout(
-                delegate: _TopRowLayout(
-                    gap: _gap,
-                    minimapTop: _gap + 48,
-                    objectivesTop: _gap + RetroType.width(context, 48)),
-                children: [
-                  LayoutId(
-                    id: _TopSlot.bar,
-                    // Sin banner de misión en la mazmorra (exploration.md § "HUD"): el
-                    // resumen de objetivos ya lo dice. Arriba al centro queda
-                    // `SALIR DE LA MAZMORRA`, sin pisar nada.
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (controller.canLeaveDungeon)
-                          DsButton(context.t('ui.world.hud.leave_dungeon'),
-                              key: const ValueKey('hud-leave-dungeon'),
-                              onPressed: controller.leaveDungeon),
-                        Memo(
-                          deps: [
-                            _MissionBar.textFor(view, worldStrings(context)),
-                            turnTimerNote(view),
-                          ],
-                          builder: (_) => _MissionBar(view: view),
-                        ),
-                      ],
-                    ),
-                  ),
-                  // `< TITULO` (solo en el lobby) y `≡ MENÚ` (siempre): la pausa
-                  // con sonido, pantalla, juego, controles y salidas.
-                  LayoutId(
-                    id: _TopSlot.left,
-                    child: Memo(
-                      deps: [
-                        s.mode == SessionMode.lobby,
-                        onExit != null,
-                        onMenu != null,
-                        controller.canEditParty,
-                        HomeInteriorRules.isHome(s.place),
-                        controller.cannotEditHome,
-                        controller.stashBlock == null,
-                        controller.isRun,
-                        s.mode == SessionMode.battle,
-                        view.companions.length,
-                        _unusedKey(_unused(s)),
-                      ],
-                      builder: (_) => Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (s.mode == SessionMode.lobby &&
-                                  onExit != null) ...[
-                                DsButton(context.t('ui.world.hud.to_title'),
-                                    key: const ValueKey('hud-exit'),
-                                    size: DsButtonSize.compact,
-                                    onPressed: onExit),
-                                const SizedBox(width: 8),
-                              ],
-                              if (onMenu != null)
-                                PauseMenuButton(onPressed: onMenu!),
-                              // Alijo de la cuenta, fuera de batalla (characters.md
-                              // § 3.2).
-                              if (controller.stashBlock == null) ...[
-                                const SizedBox(width: 8),
-                                ElevatedButton(
-                                  key: const ValueKey('hud-stash'),
-                                  style: RetroTheme.compactButton(),
-                                  onPressed: controller.toggleStash,
-                                  child: Text(context.t('ui.world.hud.stash')),
-                                ),
-                              ],
-                              // DIARIO de encargos (roles.md § 8.1), fuera de la
-                              // Travesía.
-                              if (!controller.isRun &&
-                                  s.mode != SessionMode.battle) ...[
-                                const SizedBox(width: 8),
-                                ElevatedButton(
-                                  key: const ValueKey('hud-journal'),
-                                  style: RetroTheme.compactButton(),
-                                  onPressed: controller.toggleJournal,
-                                  child:
-                                      Text(context.t('ui.world.hud.journal')),
-                                ),
-                              ],
-                              // EDITAR CASA, always inside the player house
-                              // (player_house.md § 8.3); grey with the reason.
-                              if (HomeInteriorRules.isHome(s.place)) ...[
-                                const SizedBox(width: 8),
-                                DsButton(context.t('ui.town.home.edit.button'),
-                                    key: const ValueKey('hud-edit-home'),
-                                    size: DsButtonSize.compact,
-                                    kind: DsButtonKind.primary,
-                                    tooltip: controller.cannotEditHome,
-                                    onPressed: controller.cannotEditHome == null
-                                        ? controller.enterHomeEdit
-                                        : null),
-                              ],
-                              // Party jugando solo, en el pueblo (solo_party.md § 2.3).
-                              if (controller.canEditParty) ...[
-                                const SizedBox(width: 8),
-                                DsButton(
-                                    context.t('ui.world.hud.party',
-                                        {'n': view.companions.length + 1}),
-                                    key: const ValueKey('hud-party'),
-                                    size: DsButtonSize.compact,
-                                    onPressed: controller.toggleParty),
-                              ],
-                              // `PERSONAJE [TAB]` siempre; con `+N` si hay puntos
-                              // sin usar (passive_tree_v4.md § 7, v0.49.20).
-                              ...[
-                                const SizedBox(width: 8),
-                                Consumer(
-                                  builder: (context, ref, _) =>
-                                      UnusedPointsButton(
-                                    points: _unused(s),
-                                    reduceMotion: ref.watch(gameSettingsProvider
-                                        .select((g) => g.reduceMotion)),
-                                    onPressed: controller.toggleCharacter,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          // Hay versión nueva (update_notice.md).
-                          const UpdateNotice(),
-                        ],
-                      ),
-                    ),
-                  ),
-                  // `Sala: CODIGO [Copiar]` del prototipo (HTML línea 87).
-                  if (view.roomCode case final code?)
-                    LayoutId(
-                      id: _TopSlot.room,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(context.t('ui.world.hud.room', {'code': code}),
-                              key: const ValueKey('hud-room-code'),
-                              style: DsText.body(DsColors.textTitle)),
-                          SizedBox(width: DsSpace.sm),
-                          DsButton(context.t('ui.world.hud.copy'),
-                              key: const ValueKey('hud-room-copy'),
-                              size: DsButtonSize.compact,
-                              tooltip: context.t('ui.world.hud.copy_tip'),
-                              onPressed: () =>
-                                  Clipboard.setData(ClipboardData(text: code))),
-                        ],
-                      ),
-                    ),
-                  // Minimapa con zoom (rueda o `-` `+`, se recuerda) y
-                  // `MAPA [M]` (v0.8.1).
-                  if (showMinimap || s.mode == SessionMode.lobby)
-                    LayoutId(
-                      id: _TopSlot.minimap,
-                      child: Consumer(builder: (context, ref, _) {
-                        // Biome exteriors open close, framed on the way from
-                        // the arrival to the portals; the player's own zoom
-                        // is kept for the session (biome_exploration.md §
-                        // 11.3).
-                        final biome = biomeExteriorOf(view);
-                        final picked = ref.watch(biomeMinimapZoomProvider);
-                        final saved = ref.watch(
-                            gameSettingsProvider.select((g) => g.minimapZoom));
-                        final double? biomeCell = biome == null
-                            ? null
-                            : picked == null
-                                ? biomeMinimapCell(biome)
-                                : hudMinimapCell(view, picked);
-                        final zoom = biome == null
-                            ? saved
-                            : picked ?? biomeMinimapLevel(view, biomeCell!);
-                        // From the framed default `-` steps to the level just
-                        // below it (which may share the level number).
-                        final cur = biomeCell ?? hudMinimapCell(view, zoom);
-                        final down = biomeCell != null &&
-                                cur > hudMinimapCell(view, zoom) + 1e-6
-                            ? zoom
-                            : zoom - 1;
-                        void setZoom(int z) => biome == null
-                            ? setMinimapZoom(ref, z)
-                            : ref.read(biomeMinimapZoomProvider.notifier).state =
-                                z.clamp(1, GameSettings.minimapZooms);
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // Town has no minimap but still shows the clock (v0.48.4).
-                            if (showMinimap) ...[
-                            RetroPanel(
-                              padding: const EdgeInsets.all(4),
-                              child: Listener(
-                                onPointerSignal: (e) {
-                                  if (e is PointerScrollEvent) {
-                                    setZoom(
-                                        zoom + (e.scrollDelta.dy < 0 ? 1 : -1));
-                                  }
-                                },
-                                // Own layer: the map and the rest of the
-                                // HUD repaint without it.
-                                child: RepaintBoundary(
-                                  child: hudMinimap(view, controller,
-                                      zoom: zoom, cell: biomeCell),
-                                ),
-                              ),
-                            ),
-                            // Tiempo en la mazmorra bajo el minimapa
-                            // (exploration.md § "HUD").
-                            if (field && s.mission != null) ...[
-                              const SizedBox(height: 4),
-                              Text(retroText(clockText(s.mission!.elapsed)),
-                                  key: const ValueKey('hud-mission-time'),
-                                  style: DsText.body(DsColors.textPrimary)),
-                            ],
-                            const SizedBox(height: 4),
-                            // Los botones no toman el foco (el teclado sigue en
-                            // el juego).
-                            Memo(
-                              deps: [zoom, down],
-                              builder: (_) => ExcludeFocus(
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    DsButton.icon(const Text('-'),
-                                        key: const ValueKey('minimap-zoom-out'),
-                                        tooltip: context
-                                            .t('ui.world.hud.minimap_out'),
-                                        size: DsButtonSize.compact,
-                                        onPressed: down >= 1
-                                            ? () => setZoom(down)
-                                            : null),
-                                    SizedBox(width: DsSpace.xs),
-                                    DsButton.icon(const Text('+'),
-                                        key: const ValueKey('minimap-zoom-in'),
-                                        tooltip: context
-                                            .t('ui.world.hud.minimap_in'),
-                                        size: DsButtonSize.compact,
-                                        onPressed: zoom <
-                                                GameSettings.minimapZooms
-                                            ? () =>
-                                                setZoom(zoom + 1)
-                                            : null),
-                                    SizedBox(width: DsSpace.xs),
-                                    DsButton(context.t('ui.world.hud.map'),
-                                        key: const ValueKey('minimap-open-map'),
-                                        size: DsButtonSize.compact,
-                                        onPressed: controller.toggleMap),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            ],
-                            // Reloj del día (day_night_weather.md § 1.1):
-                            // arriba, lejos de la barra de herramientas.
-                            if (s.mode == SessionMode.lobby &&
-                                s.town.sky.started) ...[
-                              const SizedBox(height: 4),
-                              RepaintBoundary(
-                                  child: DayClock(
-                                      sky: s.town.sky, place: s.place)),
-                            ],
-                            // Herramienta en la mano (v0.49.21): columna
-                            // fija bajo el reloj; el aviso sigue abajo.
-                            if (controller.activeTool != null ||
-                                controller.axeHere)
-                              if (view.me?.profile case final prof?) ...[
-                                const SizedBox(height: 4),
-                                RepaintBoundary(
-                                    child: ToolHud(
-                                        controller: controller, profile: prof)),
-                              ],
-                            // Encargos seguidos (roles.md § 8.2).
-                            if (s.mode == SessionMode.lobby &&
-                                view.me?.profile != null) ...[
-                              const SizedBox(height: 4),
-                              TrackedQuestsHud(
-                                  profile: view.me!.profile,
-                                  town: s.town,
-                                  onOpen: controller.toggleJournal),
-                            ],
-                          ],
-                        );
-                      }),
-                    ),
-                  // Objetivos plegables (J o clic en la cabecera; el estado
-                  // se guarda), debajo de los botones y de la línea de
-                  // misión si le queda encima.
-                  if (field && s.mission != null)
-                    LayoutId(
-                      id: _TopSlot.objectives,
-                      child: Consumer(
-                        builder: (context, ref, _) => _Objectives(
-                            mission: s.mission!,
-                            zoneName: _missionName(s, worldStrings(context)),
-                            floorLevel: MapGame.currentFloor(view)?.level,
-                            floor: MapGame.currentFloor(view),
-                            time: s.time,
-                            collapsed: ref.watch(gameSettingsProvider
-                                .select((g) => g.objectivesCollapsed)),
-                            onToggle: () => toggleObjectives(ref)),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            // In bed waiting for the others (player_house.md § 4).
-            if (controller.sleepWaitText case final wait?)
-              Positioned(
-                top: _gap + 96,
-                left: 0,
-                right: 0,
+            Listener(
+              onPointerSignal: (e) {
+                if (e is PointerScrollEvent) {
+                  setZoom(zoom + (e.scrollDelta.dy < 0 ? 1 : -1));
+                }
+              },
+              // Own layer: the map and the rest of the HUD repaint
+              // without it.
+              child: SizedBox(
+                height: h,
                 child: Center(
-                  child: DsToast(wait,
-                      key: const ValueKey('home-sleep-wait'),
-                      closeFocusable: false),
-                ),
-              ),
-            if (_voteBox(s) case final vote?)
-              Positioned(
-                top: _gap + 48,
-                left: 0,
-                right: 0,
-                child: Center(child: vote),
-              ),
-            // Tutorial invite (combat_tutorial.md § 1.1): never blocks input.
-            if (_inviteBox(context, s) case final invite?)
-              Positioned(
-                top: _gap + 48,
-                left: 0,
-                right: 0,
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                        maxWidth: RetroType.width(context, 360)),
-                    child: invite,
+                  child: RepaintBoundary(
+                    child: hudMinimap(view, controller,
+                        zoom: zoom, cell: biomeCell, window: window),
                   ),
                 ),
               ),
-            // Chat, tool prompt, party and the notices in the middle: they
-            // never take each other's place (mining_smithing.md § 1.7).
-            Positioned.fill(
-              child: CustomMultiChildLayout(
-                delegate: _BottomLayout(gap: _gap, chatWidth: chatWidth),
+            ),
+            // Los botones no toman el foco (el teclado sigue en el juego).
+            FittedBox(
+             fit: BoxFit.scaleDown,
+             child: ExcludeFocus(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  LayoutId(
-                    id: _BottomSlot.chat,
-                    child: Memo(
-                      deps: [
-                        view.chat,
-                        view.messages,
-                        chatFocus,
-                        _localNameOf(s),
-                        view.saving,
-                      ],
-                      builder: (_) => Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // Registro de loot (`Ana encontró: ...`) encima del chat.
-                          Consumer(
-                            builder: (context, ref, _) =>
-                                LootLog(feed: ref.watch(lootFeedProvider)),
-                          ),
-                          const SizedBox(height: 6),
-                          chatFocus == null
-                              ? _MessageLog(messages: view.messages)
-                              // CHAT: OCULTO / SIEMPRE VISIBLE (v0.8.1).
-                              : RepaintBoundary(
-                                  child: Consumer(builder: (context, ref, _) {
-                                  final (chat, notices, duration) = ref.watch(
-                                      gameSettingsProvider.select((g) =>
-                                          (g.chat, g.chatNotices, g.noticeDuration)));
-                                  final me = s.players[view.localId];
-                                  return ChatBox(
-                                    lines: view.chat,
-                                    focusNode: chatFocus!,
-                                    onSend: controller.sendChat,
-                                    onDone: onChatDone ?? () {},
-                                    collapsible: chat == ChatVisibility.hidden,
-                                    notices: notices,
-                                    // DURACIÓN DE LOS AVISOS (accessibility.md § 9.5).
-                                    noticeDuration:
-                                        duration.scale(ChatBox.toastDuration),
-                                    dismissSignal: ref.watch(noticeDismissProvider),
-                                    localName: me == null
-                                        ? null
-                                        : heroTitle(me.name, me.profile.classId,
-                                            me.profile.ascension.id,
-                                            champion: me.profile.champion),
-                                  );
-                                })),
-                          // Aviso de guardado bajo el chat (save_indicator.md § 2).
-                          if (view.saving) ...[
-                            const SizedBox(height: 4),
-                            const SaveIndicator(),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                  // `#party`: UNA fila fija de cajas del mismo tamaño
-                  // (free_movement.md § 4): no salta de alto ni de ancho cuando
-                  // alguien cambia de lugar.
-                  LayoutId(
-                    id: _BottomSlot.side,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // Pociones fuera de batalla (loot.md § 17.5).
-                        if (s.mode != SessionMode.battle)
-                          if (s.players[view.localId] case final me?)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 6),
-                              child: SizedBox(
-                                  key: const ValueKey('hud-quick-slots'),
-                                  width: quickW,
-                                  child: PotionShortcuts(
-                                      controller: controller, player: me)),
-                            ),
-                        SizedBox(
-                          key: const ValueKey('hud-party-boxes'),
-                          width: partyWidth,
-                          height: cardH == null
-                              ? null
-                              : cardH * (partyWidth / natural).clamp(0.0, 1.0),
-                          // Own layer: the cards repaint only when one
-                          // of them changes.
-                          child: RepaintBoundary(
-                           child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.bottomRight,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                for (final c in [
-                                  // Los que están en otro lugar: misma caja,
-                                  // atenuada, con dónde y UNIRSE (§ 2.5).
-                                  for (final a in s.away)
-                                    _AwayBox(
-                                        key: ValueKey('hud-away-${a.id}'),
-                                        player: a,
-                                        width: boxW,
-                                        height: cardH,
-                                        onJoin: controller.canJoinPlayer(a)
-                                            ? () => controller.joinPlayer(a)
-                                            : null,
-                                        blocked: controller.joinPlayerBlock(a)),
-                                  // Cada caja se arma solo si cambió lo que muestra.
-                                  for (final p in players)
-                                    Memo(
-                                      key: ValueKey('hud-party-memo-${p.id}'),
-                                      deps: [_boxKey(p, expanded), boxW],
-                                      builder: (_) => Consumer(
-                                        builder: (context, ref, _) => _Toggle(
-                                          key: ValueKey('hud-party-${p.id}'),
-                                          expanded: expanded,
-                                          onTap: () => togglePartyBoxes(ref),
-                                          child: SizedBox(
-                                            height: cardH,
-                                            child: expanded
-                                                ? _PlayerBox(
-                                                    player: p,
-                                                    local: p.id == view.localId,
-                                                    progression:
-                                                        controller.engine.progression,
-                                                  )
-                                                : CompactPlayerBox(
-                                                    player: p,
-                                                    local: p.id == view.localId,
-                                                    progression:
-                                                        controller.engine.progression,
-                                                    width: boxW,
-                                                  ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                ])
-                                  Padding(
-                                      padding: const EdgeInsets.only(left: 6),
-                                      child: c),
-                              ],
-                            ),
-                          ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  // What the held tool does and the answer to the last action.
-                  LayoutId(
-                    id: _BottomSlot.tool,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Consumer(
-                            builder: (context, ref, _) => ActionNotice(
-                              notice: controller.actionNotice,
-                              duration: ref
-                                  .watch(gameSettingsProvider
-                                      .select((g) => g.noticeDuration))
-                                  .scale(ActionNotice.shown),
-                              dismissSignal: ref.watch(noticeDismissProvider),
-                            ),
-                          ),
-                          if (s.players[view.localId] case final me?
-                              when controller.activeTool != null)
-                            ToolPrompt(
-                                key: ValueKey('hud-tool-prompt-${me.id}'),
-                                controller: controller),
-                        ],
-                      ),
-                    ),
-                  ),
-                  LayoutId(
-                    id: _BottomSlot.middle,
-                    child: Center(
-                      heightFactor: 1,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // Avances del plan de build (build_planner.md § 5).
-                          Memo(
-                            deps: const [],
-                            builder: (_) => Consumer(
-                              builder: (context, ref, _) =>
-                                  BuildToasts(feed: ref.watch(buildFeedProvider)),
-                            ),
-                          ),
-                          Memo(
-                            deps: const [],
-                            builder: (_) => Consumer(
-                              builder: (context, ref, _) =>
-                                  LootToasts(feed: ref.watch(lootFeedProvider)),
-                            ),
-                          ),
-                          // Aviso al subir de nivel con puntos de árbol sin usar.
-                          Memo(
-                            deps: [
-                              _unusedKey(_unused(s)),
-                              s.players[view.localId]?.profile.treeLevel,
-                              s.players[view.localId]?.profile.ascension.earned,
-                              s.mode == SessionMode.levelUp || view.panel != null,
-                            ],
-                            builder: (_) => Consumer(
-                              builder: (context, ref, _) => UnusedPointsToast(
-                                points: _unused(s),
-                                treeLevel:
-                                    s.players[view.localId]?.profile.treeLevel ?? 0,
-                                ascensionEarned: s.players[view.localId]?.profile
-                                        .ascension.earned ??
-                                    0,
-                                blocked: s.mode == SessionMode.levelUp ||
-                                    view.panel != null,
-                                reduceMotion: ref.watch(gameSettingsProvider
-                                    .select((g) => g.reduceMotion)),
-                                duration: ref
-                                    .watch(gameSettingsProvider
-                                        .select((g) => g.noticeDuration))
-                                    .scale(UnusedPointsToast.shown),
-                                dismissSignal: ref.watch(noticeDismissProvider),
-                              ),
-                            ),
-                          ),
-                          for (final line in _banners(context, s))
-                            Padding(
-                              padding: const EdgeInsets.only(top: 8),
-                              child: DsToast(retroText(line),
-                                  key: const ValueKey('hud-banner'),
-                                  kind: DsToastKind.reward),
-                            ),
-                          // `[E] ...`: caja `#000a` y texto dorado (sello violeta).
-                          // Pesca y huerta: el aviso va en el HUD de herramienta.
-                          // Ayudante con la barra de herramienta abierta: ya lo
-                          // dice la barra (no repetirlo).
-                          if (view.prompt == WorldPrompt.fishing ||
-                              view.prompt == WorldPrompt.farm ||
-                              (view.prompt == WorldPrompt.helper &&
-                                  controller.toolPrompt != null))
-                            const SizedBox.shrink()
-                          else if (view.prompt == WorldPrompt.spent
-                              ? _pickPrompt(context, s)
-                              : null
-                              case final text?)
-                            _pickLabel(text)
-                          else if ((view.promptText ??
-                                  switch (view.prompt) {
-                                    final p? => context.t(p.key),
-                                    null => null,
-                                  })
-                              case final label?)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 8),
-                              child: _CanvasLabel(label,
-                                  key: const ValueKey('hud-prompt'),
-                                  fontSize: label.startsWith('[E')
-                                      ? RetroType.title
-                                      : RetroType.small,
-                                  color: view.prompt == WorldPrompt.seal
-                                      ? ProtoColors.violet
-                                      : view.prompt == WorldPrompt.spent
-                                          ? ProtoColors.dim
-                                          : label.startsWith('[E')
-                                              ? ProtoColors.gold
-                                              : ProtoColors.sky),
-                            )
-                          else if (_pickPrompt(context, s) case final text?)
-                            _pickLabel(text),
-                        ],
-                      ),
-                    ),
-                  ),
+                  DsButton.icon(const PixelIcon(PixelIconKind.minus, size: 8),
+                      key: const ValueKey('minimap-zoom-out'),
+                      tooltip: context.t('ui.world.hud.minimap_out'),
+                      size: DsButtonSize.compact,
+                      onPressed: down >= 1 ? () => setZoom(down) : null),
+                  SizedBox(width: DsSpace.xs),
+                  DsButton.icon(const PixelIcon(PixelIconKind.plus, size: 8),
+                      key: const ValueKey('minimap-zoom-in'),
+                      tooltip: context.t('ui.world.hud.minimap_in'),
+                      size: DsButtonSize.compact,
+                      onPressed: zoom < GameSettings.minimapZooms
+                          ? () => setZoom(zoom + 1)
+                          : null),
+                  SizedBox(width: DsSpace.xs),
+                  DsButton(context.t('ui.world.hud.map'),
+                      key: const ValueKey('minimap-open-map'),
+                      size: DsButtonSize.compact,
+                      onPressed: controller.toggleMap),
                 ],
               ),
+             ),
             ),
-            if (s.mode == SessionMode.levelUp) _LevelUpBanner(session: s),
           ],
-        ),
-      );
+        );
+      });
     });
   }
+}
 
-  /// [UnusedPoints] comparable (para [Memo]).
-  static (int, int, int, int) _unusedKey(UnusedPoints u) =>
-      (u.attributes, u.tree, u.ascension, u.companionTotal);
+/// Objetivos (`drawObjectives`): los de la misión en el campo y los
+/// encargos seguidos en el pueblo (roles.md § 8.2). Hasta
+/// `objective_lines` líneas de una línea cada una (cortada: el texto
+/// entero en su tooltip); doble clic abre el DIARIO en ese encargo.
+class HudObjectives extends HudPiece {
+  const HudObjectives({super.key, required super.hud});
 
-  /// Lo que el chat muestra del jugador local (su nombre en las burbujas).
-  (String, String, String?)? _localNameOf(GameSession s) {
-    final me = s.players[view.localId];
-    return me == null
-        ? null
-        : (me.name, me.profile.classId, me.profile.ascension.id);
+  @override
+  Object? keyOf(SessionView v) {
+    final s = v.session;
+    final m = s.mission;
+    if (s.mode == SessionMode.field && m != null) {
+      final f = MapGame.currentFloor(v);
+      return (
+        objectivesSummaryText(m, f),
+        f?.level,
+        m.floor,
+        m.windUntil > s.time ? (m.windUntil - s.time).ceil() : 0,
+        m.blessing,
+        m.questsDone.length,
+        m.questsFailed.length,
+        missionNameOf(controller, s, worldFallbackStrings()),
+      );
+    }
+    if (s.mode == SessionMode.lobby) {
+      if (v.me?.profile case final p?) {
+        return _K([
+          for (final a in QuestTrackRules.active(p, s.town))
+            if (a.tracked) (a.key, a.have, a.need, a.ready),
+        ]);
+      }
+    }
+    return null;
   }
 
-  /// Todo lo que muestra la caja de [p] (compacta o desplegada): si no
-  /// cambió, la caja no se reconstruye.
-  Object _boxKey(SessionPlayer p, bool expanded) {
-    final prof = p.profile;
+  @override
+  Widget buildPiece(BuildContext context, SessionView view) {
+    final s = view.session;
+    final lines = hud.knob(WorldHudLayout.objectiveLines).round();
+    if (s.mode == SessionMode.field && s.mission != null) {
+      return Consumer(
+        builder: (context, ref, _) => _Objectives(
+            mission: s.mission!,
+            zoneName: missionNameOf(controller, s, worldStrings(context)),
+            floorLevel: MapGame.currentFloor(view)?.level,
+            floor: MapGame.currentFloor(view),
+            time: s.time,
+            maxLines: lines,
+            collapsed: ref.watch(
+                gameSettingsProvider.select((g) => g.objectivesCollapsed)),
+            onToggle: () => toggleObjectives(ref),
+            onOpen: () => controller.openQuest(null)),
+      );
+    }
+    if (s.mode == SessionMode.lobby && view.me?.profile != null) {
+      return TrackedQuestsHud(
+          profile: view.me!.profile,
+          town: s.town,
+          maxLines: lines,
+          onOpen: controller.openQuest);
+    }
+    return const SizedBox.shrink();
+  }
+}
+
+// ------------------------------------------------------------ bottom band
+
+/// Chat de 2 líneas (o 3, perilla `chat_lines`); el registro de
+/// mensajes si no hay campo de chat.
+class HudChat extends HudPiece {
+  const HudChat({super.key, required super.hud});
+
+  @override
+  Object? keyOf(SessionView v) {
+    final me = v.session.players[v.localId];
     return (
-      p.id,
-      p.id == view.localId,
-      p.name,
-      p.alive,
-      p.hp,
-      p.maxHp,
-      p.mp,
-      p.maxMp,
-      prof.classId,
-      prof.ascension.id,
-      prof.level,
-      prof.points,
-      expanded
-          ? (
-              prof.equipped == null
-                  ? null
-                  : controller.engine.progression
-                      .weaponDisplayName(prof, prof.equipped!),
-              prof.xp,
-              prof.credits,
-              prof.potions,
-              prof.ethers,
-              prof.mastery,
-            )
-          : null,
+      v.chat,
+      v.messages,
+      me == null
+          ? null
+          : (me.name, me.profile.classId, me.profile.ascension.id,
+              me.profile.champion),
     );
   }
 
-  /// Puntos sin usar del jugador local (atributos, árbol, ascensión).
-  /// Con party jugando solo, más los de cada compañero (solo_party.md
-  /// § 6.3).
-  UnusedPoints _unused(GameSession s) {
-    final me = s.players[view.localId];
-    if (me == null) return UnusedPoints.none;
-    final rules = controller.engine.progression;
-    final own = UnusedPoints.of(me.profile, rules);
-    if (view.companions.isEmpty) return own;
-    return own.withCompanions([
-      for (final id in view.companions)
-        if (s.players[id] case final p?)
-          (p.name, UnusedPoints.of(p.profile, rules).total),
+  @override
+  Widget buildPiece(BuildContext context, SessionView view) {
+    final lines = hud.knob(WorldHudLayout.chatLines).round();
+    final focus = hud.chatFocus;
+    if (focus == null) {
+      return _MessageLog(messages: view.messages, lines: lines);
+    }
+    final s = view.session;
+    return RepaintBoundary(
+      child: Consumer(builder: (context, ref, _) {
+        final chat = ref.watch(gameSettingsProvider.select((g) => g.chat));
+        final me = s.players[view.localId];
+        return ChatBox(
+          band: true,
+          bandLines: lines,
+          lines: view.chat,
+          focusNode: focus,
+          onSend: controller.sendChat,
+          onDone: hud.onChatDone ?? () {},
+          collapsible: chat == ChatVisibility.hidden,
+          notices: false,
+          localName: me == null
+              ? null
+              : heroTitle(me.name, me.profile.classId, me.profile.ascension.id,
+                  champion: me.profile.champion),
+        );
+      }),
+    );
+  }
+}
+
+/// Barra rápida 1–8 ([QuickSlot]): pociones 1 y 2 y la Llama errante
+/// (L) fuera de batalla; con una herramienta en la mano, sus manos (pico,
+/// antorcha, bomba, aceite; azada, semilla, regadera, abono; caña y
+/// cebo) y el hacha (R) afuera.
+class HudQuickbar extends HudPiece {
+  const HudQuickbar({super.key, required super.hud});
+
+  @override
+  Object? keyOf(SessionView v) {
+    final me = v.session.players[v.localId];
+    final prof = me?.profile;
+    return _K([
+      v.session.mode,
+      v.panel,
+      prof?.potions,
+      prof?.ethers,
+      controller.useItemBlock(BattleItem.potion),
+      controller.useItemBlock(BattleItem.ether),
+      controller.wispOn,
+      controller.wispBlock(),
+      controller.activeTool,
+      controller.axeHere,
+      controller.axeOut,
+      if (controller.activeTool != null && prof != null) ...[
+        controller.mineHand,
+        controller.farmHand,
+        controller.farmFert,
+        controller.activeBait,
+        controller.boostLeft,
+        prof.life,
+      ],
     ]);
   }
 
-  /// Nombre de la misión en curso: la zona si es de zona.
-  String _missionName(GameSession s, Strings str) {
-    final m = s.mission;
-    if (m == null) return '';
-    final cat = controller.engine.catalog;
-    // Eco: `Eco T7 · Grieta Ígnea` (docs/specs/ecos_atlas.md § 4).
-    final eco = s.eco;
-    if (eco != null && m.missionId == 'eco') {
-      final z = cat.zone(eco.zone);
-      return str.t('ui.missions.hud.eco_name', {
-        'tier': eco.tier,
-        'zone': z == null ? '' : zoneNameText(str, z),
-      });
+  @override
+  Widget buildPiece(BuildContext context, SessionView view) {
+    final me = view.session.players[view.localId];
+    if (me == null || view.session.mode == SessionMode.battle) {
+      return const SizedBox.shrink();
     }
-    // Prueba del Tiempo (docs/specs/ascension.md § 1).
-    final trial = trialDef(s.trial);
-    if (trial != null && m.missionId == 'trial') {
-      return str.t('ui.missions.hud.trial_name', {'roman': trial.roman});
-    }
-    final z = cat.zone(m.zone);
-    if (z != null) return zoneNameText(str, z);
-    final md = cat.mission(m.missionId);
-    return md == null ? m.missionId : missionNameText(str, md);
+    return Row(
+      key: const ValueKey('hud-quick-slots'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        PotionShortcuts(controller: controller, player: me),
+        if (controller.activeTool != null || controller.axeHere) ...[
+          SizedBox(width: DsSpace.sm),
+          ToolHud(controller: controller, profile: me.profile),
+        ],
+      ],
+    );
+  }
+}
+
+/// Tus barras: vida, maná y una línea de XP de 2 px, con los números.
+class HudSelfBars extends HudPiece {
+  const HudSelfBars({super.key, required super.hud});
+
+  /// Base width (text 100 %, 720p).
+  static const width = 220.0;
+
+  @override
+  Object? keyOf(SessionView v) {
+    final p = v.session.players[v.localId];
+    if (p == null) return null;
+    final x = xpProgress(p.profile);
+    return (p.hp.ceil(), p.maxHp, p.mp.floor(), p.maxMp, x?.value, x?.max,
+        x?.mastery);
   }
 
+  @override
+  Widget buildPiece(BuildContext context, SessionView view) {
+    final p = view.session.players[view.localId];
+    if (p == null) return const SizedBox.shrink();
+    final x = xpProgress(p.profile);
+    final w = RetroType.width(context, width);
+    Widget bar(Widget b, String value, Key key) => Row(children: [
+          Expanded(child: b),
+          SizedBox(width: DsSpace.xs),
+          Text(value,
+              key: key,
+              maxLines: 1,
+              style: DsText.detail(DsColors.textPrimary)
+                  .copyWith(height: RetroType.lineTight)),
+        ]);
+    return SizedBox(
+      key: const ValueKey('hud-self-bars'),
+      width: w,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          bar(RetroBar(value: p.hp, max: p.maxHp, height: 6, color: ProtoColors.hp),
+              '${p.hp.ceil()}/${p.maxHp}', const ValueKey('hud-self-hp')),
+          bar(RetroBar(value: p.mp, max: p.maxMp, height: 6, color: ProtoColors.mp),
+              '${p.mp.floor()}/${p.maxMp}', const ValueKey('hud-self-mp')),
+          // XP: línea fina; el detalle (cuánto falta) al pasar el mouse.
+          if (x != null)
+            RetroBar(
+                    key: x.mastery
+                        ? const ValueKey('hud-mastery-bar')
+                        : ValueKey('hud-xp-bar-${p.id}'),
+                    value: x.value,
+                    max: x.max,
+                    height: 2,
+                    color: x.mastery ? ProtoColors.violet : DsColors.reward)
+                .tip(retroText(xpProgressText(p.profile, next: true))),
+        ],
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------ over the map
+
+/// Lo único encima del mapa (R9): avisos breves (≤ 4 s, `DsToast`), el
+/// cartel `[E] ...`, la votación y la invitación (esperan respuesta) y la
+/// franja de subida de nivel. Se arma por tick (los avisos dependen de
+/// la posición).
+/// The loot log (const: its feed rebuilds it, never the tick).
+class _HudLootLog extends ConsumerWidget {
+  const _HudLootLog();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) =>
+      LootLog(feed: ref.watch(lootFeedProvider));
+}
+
+/// Build-plan and loot toasts (const: only their feeds rebuild them).
+class _HudFeedToasts extends ConsumerWidget {
+  const _HudFeedToasts();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) =>
+      Column(mainAxisSize: MainAxisSize.min, children: [
+        BuildToasts(feed: ref.watch(buildFeedProvider)),
+        LootToasts(feed: ref.watch(lootFeedProvider)),
+      ]);
+}
+
+/// The unused-points notice: rebuilt only when what it shows changes.
+class HudPointsToast extends HudPiece {
+  const HudPointsToast({super.key, required super.hud});
+
+  @override
+  Object? keyOf(SessionView v) {
+    final me = v.session.players[v.localId];
+    return (
+      hudUnused(v, controller),
+      me?.profile.treeLevel,
+      me?.profile.ascension.earned,
+      v.session.mode == SessionMode.levelUp || v.panel != null,
+    );
+  }
+
+  @override
+  Widget buildPiece(BuildContext context, SessionView view) {
+    final s = view.session;
+    final me = s.players[view.localId];
+    return Consumer(
+      builder: (context, ref, _) => UnusedPointsToast(
+        points: hudUnused(view, controller),
+        treeLevel: me?.profile.treeLevel ?? 0,
+        ascensionEarned: me?.profile.ascension.earned ?? 0,
+        blocked: s.mode == SessionMode.levelUp || view.panel != null,
+        reduceMotion:
+            ref.watch(gameSettingsProvider.select((g) => g.reduceMotion)),
+        duration: ref
+            .watch(gameSettingsProvider.select((g) => g.noticeDuration))
+            .scale(UnusedPointsToast.shown),
+        dismissSignal: ref.watch(noticeDismissProvider),
+      ),
+    );
+  }
+}
+
+class HudNotices extends HudPiece {
+  const HudNotices({super.key, required super.hud});
+
+  @override
+  Object? keyOf(SessionView v) => Object();
+
+  @override
+  Widget buildPiece(BuildContext context, SessionView view) {
+    final s = view.session;
+    final me = s.players[view.localId];
+    return Stack(
+      children: [
+        // Arriba al centro: lo que espera respuesta.
+        Positioned(
+          top: DsSpace.sm,
+          left: 0,
+          right: 0,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Hay versión nueva (update_notice.md).
+              const UpdateNotice(),
+              // In bed waiting for the others (player_house.md § 4).
+              if (controller.sleepWaitText case final wait?)
+                DsToast(wait,
+                    key: const ValueKey('home-sleep-wait'),
+                    closeFocusable: false),
+              if (_voteBox(view) case final vote?) vote,
+              // Tutorial invite (combat_tutorial.md § 1.1): never blocks
+              // input.
+              if (_inviteBox(context, view) case final invite?)
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                      maxWidth: RetroType.width(context, 360)),
+                  child: invite,
+                ),
+            ],
+          ),
+        ),
+        // Abajo a la izquierda: el registro de loot (`Ana encontró: ...`).
+        Positioned(
+          left: DsSpace.sm,
+          bottom: DsSpace.sm,
+          child: const _HudLootLog(),
+        ),
+        // Abajo al centro: avisos y el cartel de la acción.
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: DsSpace.sm,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.bottomCenter,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Avances del plan de build (build_planner.md § 5) y loot.
+                const _HudFeedToasts(),
+                // Aviso al subir de nivel con puntos de árbol sin usar.
+                HudPointsToast(hud: hud),
+                for (final line in _banners(context, view))
+                  Padding(
+                    padding: EdgeInsets.only(top: DsSpace.sm),
+                    child: DsToast(retroText(line),
+                        key: const ValueKey('hud-banner'),
+                        kind: DsToastKind.reward),
+                  ),
+                ..._prompt(context, view),
+                // What the held tool does and the answer to the last
+                // action.
+                Consumer(
+                  builder: (context, ref, _) => ActionNotice(
+                    notice: controller.actionNotice,
+                    duration: ref
+                        .watch(gameSettingsProvider
+                            .select((g) => g.noticeDuration))
+                        .scale(ActionNotice.shown),
+                    dismissSignal: ref.watch(noticeDismissProvider),
+                  ),
+                ),
+                if (me != null && controller.activeTool != null)
+                  ToolPrompt(
+                      key: ValueKey('hud-tool-prompt-${me.id}'),
+                      controller: controller),
+              ],
+            ),
+          ),
+        ),
+        if (s.mode == SessionMode.levelUp) _LevelUpBanner(session: s),
+      ],
+    );
+  }
+
+  /// `[E] ...`: caja `#000a` y texto dorado (sello violeta). Pesca y
+  /// huerta: el aviso va en el HUD de herramienta. Ayudante con la barra
+  /// de herramienta abierta: ya lo dice la barra (no repetirlo).
+  List<Widget> _prompt(BuildContext context, SessionView view) {
+    final s = view.session;
+    if (view.prompt == WorldPrompt.fishing ||
+        view.prompt == WorldPrompt.farm ||
+        (view.prompt == WorldPrompt.helper && controller.toolPrompt != null)) {
+      return const [];
+    }
+    if (view.prompt == WorldPrompt.spent) {
+      if (_pickPrompt(context, view) case final text?) {
+        return [_pickLabel(text)];
+      }
+    }
+    final label = view.promptText ??
+        switch (view.prompt) {
+          final p? => context.t(p.key),
+          null => null,
+        };
+    if (label != null) {
+      final ring = controller.contextRing;
+      final prompt = _CanvasLabel(label,
+          key: const ValueKey('hud-prompt'),
+          fontSize: label.startsWith('[E') ? RetroType.title : RetroType.small,
+          color: view.prompt == WorldPrompt.seal
+              ? ProtoColors.violet
+              : view.prompt == WorldPrompt.spent
+                  ? ProtoColors.dim
+                  : label.startsWith('[E')
+                      ? ProtoColors.gold
+                      : ProtoColors.sky);
+      if (ring.isEmpty) {
+        return [
+          Padding(padding: EdgeInsets.only(top: DsSpace.sm), child: prompt)
+        ];
+      }
+      // Contextual [E] ring (decision 9): the object's other 1–4 actions
+      // grouped around the prompt, half on each side.
+      Widget side(Iterable<(String, void Function())> acts) =>
+          IntrinsicWidth(
+              child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (k, run) in acts)
+                Padding(
+                  padding: EdgeInsets.symmetric(vertical: DsSpace.xs / 2),
+                  child: DsButton(context.t(k),
+                      key: ValueKey('hud-ring-$k'),
+                      size: DsButtonSize.compact,
+                      onPressed: run),
+                ),
+            ],
+          ));
+      final half = (ring.length + 1) ~/ 2;
+      return [
+        Padding(
+          key: const ValueKey('hud-ring'),
+          padding: EdgeInsets.only(top: DsSpace.sm),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              side(ring.take(half)),
+              SizedBox(width: DsSpace.sm),
+              Flexible(child: prompt),
+              SizedBox(width: DsSpace.sm),
+              if (ring.length > half) side(ring.skip(half)),
+            ],
+          ),
+        ),
+      ];
+    }
+    if (s.mode == SessionMode.battle) return const [];
+    if (_pickPrompt(context, view) case final text?) return [_pickLabel(text)];
+    return const [];
+  }
+
+  Widget _pickLabel(String text) => Padding(
+        padding: EdgeInsets.only(top: DsSpace.sm),
+        child: _CanvasLabel(text,
+            key: const ValueKey('hud-pickup-prompt'),
+            fontSize: RetroType.title,
+            color: ProtoColors.gold),
+      );
+
   /// Lo que el jugador local ve del piso (con Alt, también lo oculto).
-  List<LootOnFloor> _floor(GameSession s) {
+  List<LootOnFloor> _floor(SessionView view) {
+    final s = view.session;
     final me = s.players[view.localId];
     if (me == null ||
         (s.mode != SessionMode.field && s.mode != SessionMode.lobby)) {
@@ -935,27 +1232,20 @@ class WorldHud extends StatelessWidget {
         showAll: MapGame.altHeld());
   }
 
-  Widget _pickLabel(String text) => Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: _CanvasLabel(text,
-            key: const ValueKey('hud-pickup-prompt'),
-            fontSize: RetroType.title,
-            color: ProtoColors.gold),
-      );
-
   /// `[E] Recoger <objeto>` a <= 24 px de algo dibujado (sin otra
   /// interacción a mano; ver `MapGame.tryPickUp`).
-  String? _pickPrompt(BuildContext context, GameSession s) {
+  String? _pickPrompt(BuildContext context, SessionView view) {
     if (view.panel != null) return null;
     final l =
-        nearestPickable(_floor(s), controller.local.x, controller.local.y);
+        nearestPickable(_floor(view), controller.local.x, controller.local.y);
     if (l == null) return null;
     return context.t('ui.world.hud.pick_up',
         {'item': MapGame.lootName(controller, l.ground.drop)});
   }
 
   /// Votación en curso (`renderVote`), solo en el lobby.
-  Widget? _voteBox(GameSession s) {
+  Widget? _voteBox(SessionView view) {
+    final s = view.session;
     final v = s.vote;
     if (s.mode != SessionMode.lobby || v == null) return null;
     final m = controller.engine.missionOf(s, v.missionId);
@@ -973,15 +1263,18 @@ class WorldHud extends StatelessWidget {
   }
 
   /// Out of missions, and hidden once declined (the board still has it).
-  Widget? _inviteBox(BuildContext context, GameSession s) =>
-      s.mode != SessionMode.lobby || s.vote != null
-          ? null
-          : s.tutorialInvite?.no.contains(view.localId) ?? true
-              ? tourneyCallCard(context, controller, view)
-              : tutorialInviteCard(controller, view);
+  Widget? _inviteBox(BuildContext context, SessionView view) {
+    final s = view.session;
+    return s.mode != SessionMode.lobby || s.vote != null
+        ? null
+        : s.tutorialInvite?.no.contains(view.localId) ?? true
+            ? tourneyCallCard(context, controller, view)
+            : tutorialInviteCard(controller, view);
+  }
 
   /// Avisos de una línea: barrera abierta (escalera o jefe).
-  List<String> _banners(BuildContext context, GameSession s) {
+  List<String> _banners(BuildContext context, SessionView view) {
+    final s = view.session;
     final out = <String>[];
     final m = s.mission;
     final f = MapGame.currentFloor(view);
@@ -1021,199 +1314,6 @@ String? turnTimerNote(SessionView view) {
   return 'Turnos: ${s.turnTimer.label}$host';
 }
 
-enum _BottomSlot { chat, side, tool, middle }
-
-/// Bottom of the HUD (mining_smithing.md § 1.7): chat on the left, party
-/// on the right and the tool prompt centred, never shrunk by them: where
-/// it would touch one it goes above it. The middle notices stay above.
-class _BottomLayout extends MultiChildLayoutDelegate {
-  _BottomLayout({required this.gap, required this.chatWidth});
-
-  final double gap, chatWidth;
-
-  /// Lowest place of the middle notices, from the bottom.
-  static const middleBottom = 200.0;
-
-  @override
-  void performLayout(Size size) {
-    final floor = size.height - gap;
-    final chat = layoutChild(
-        _BottomSlot.chat,
-        BoxConstraints(
-            minWidth: chatWidth, maxWidth: chatWidth, maxHeight: size.height));
-    final chatRect = Offset(gap, floor - chat.height) & chat;
-    positionChild(_BottomSlot.chat, chatRect.topLeft);
-    final side = layoutChild(_BottomSlot.side, BoxConstraints.loose(size));
-    final sideRect =
-        Offset(size.width - gap - side.width, floor - side.height) & side;
-    positionChild(_BottomSlot.side, sideRect.topLeft);
-    final tool = layoutChild(_BottomSlot.tool,
-        BoxConstraints.loose(Size(size.width - gap * 2, size.height)));
-    final x = (size.width - tool.width) / 2;
-    var bottom = floor;
-    for (final r in [chatRect, sideRect]) {
-      if (!r.isEmpty && r.left < x + tool.width + gap && x - gap < r.right) {
-        bottom = math.min(bottom, r.top - gap / 2);
-      }
-    }
-    final top = math.max(0.0, bottom - tool.height);
-    positionChild(_BottomSlot.tool, Offset(x, top));
-    final middle = layoutChild(
-        _BottomSlot.middle,
-        BoxConstraints(
-            minWidth: size.width,
-            maxWidth: size.width,
-            maxHeight: size.height));
-    var end = size.height - middleBottom;
-    if (!tool.isEmpty) end = math.min(end, top - gap / 2);
-    positionChild(_BottomSlot.middle, Offset(0, end - middle.height));
-  }
-
-  @override
-  bool shouldRelayout(_BottomLayout old) =>
-      old.gap != gap || old.chatWidth != chatWidth;
-}
-
-enum _TopSlot { left, bar, room, minimap, objectives }
-
-/// Fila de arriba del HUD (v0.10.1, exploration.md § "HUD"): los botones
-/// arriba a la izquierda, la sala arriba a la derecha y el minimapa
-/// debajo de ella; la línea de misión centrada en el hueco del medio
-/// (más angosta si hace falta). Si el hueco es muy chico, va debajo de
-/// los botones. Nunca se superponen.
-class _TopRowLayout extends MultiChildLayoutDelegate {
-  _TopRowLayout(
-      {required this.gap,
-      required this.minimapTop,
-      required this.objectivesTop});
-
-  final double gap;
-  final double minimapTop;
-
-  /// Alto mínimo de la caja de objetivos (debajo de los botones).
-  final double objectivesTop;
-
-  /// Hueco mínimo del medio para la línea de misión (más chico: va
-  /// debajo de los botones).
-  static const minBar = 120.0;
-
-  @override
-  void performLayout(Size size) {
-    final loose = BoxConstraints.loose(size);
-    var leftRect = Rect.fromLTWH(gap, gap, 0, 0);
-    if (hasChild(_TopSlot.left)) {
-      final l = layoutChild(_TopSlot.left, loose);
-      positionChild(_TopSlot.left, Offset(gap, gap));
-      leftRect = Offset(gap, gap) & l;
-    }
-    var right = size.width - gap;
-    var roomBottom = gap;
-    if (hasChild(_TopSlot.room)) {
-      final r = layoutChild(_TopSlot.room, loose);
-      final o = Offset(size.width - gap - r.width, gap);
-      positionChild(_TopSlot.room, o);
-      right = o.dx;
-      roomBottom = gap + r.height;
-    }
-    if (hasChild(_TopSlot.minimap)) {
-      final m = layoutChild(_TopSlot.minimap, loose);
-      final top = minimapTop > roomBottom + 4 ? minimapTop : roomBottom + 4;
-      final o = Offset(size.width - gap - m.width, top);
-      positionChild(_TopSlot.minimap, o);
-      if (o.dx < right) right = o.dx;
-    }
-    Rect? barRect;
-    if (hasChild(_TopSlot.bar)) {
-      final from = leftRect.right + 8;
-      final to = right - 8;
-      if (to - from >= minBar) {
-        final b = layoutChild(_TopSlot.bar,
-            BoxConstraints(maxWidth: to - from, maxHeight: size.height));
-        // Centrada en la pantalla si entra; si no, en el hueco.
-        final x = ((size.width - b.width) / 2).clamp(from, to - b.width);
-        positionChild(_TopSlot.bar, Offset(x, gap));
-        barRect = Offset(x, gap) & b;
-      } else {
-        final w = (right - 8 - gap).clamp(0.0, size.width);
-        final b = layoutChild(
-            _TopSlot.bar, BoxConstraints(maxWidth: w, maxHeight: size.height));
-        final o = Offset(gap, leftRect.bottom + 4);
-        positionChild(_TopSlot.bar, o);
-        barRect = o & b;
-      }
-    }
-    if (hasChild(_TopSlot.objectives)) {
-      final o = layoutChild(_TopSlot.objectives, loose);
-      var top = objectivesTop;
-      if (leftRect.bottom + 4 > top) top = leftRect.bottom + 4;
-      final bar = barRect;
-      if (bar != null &&
-          !bar.isEmpty &&
-          bar.left < gap + o.width &&
-          bar.bottom + 4 > top) {
-        top = bar.bottom + 4;
-      }
-      positionChild(_TopSlot.objectives, Offset(gap, top));
-    }
-  }
-
-  @override
-  bool shouldRelayout(_TopRowLayout old) =>
-      old.gap != gap ||
-      old.minimapTop != minimapTop ||
-      old.objectivesTop != objectivesTop;
-}
-
-class _MissionBar extends StatelessWidget {
-  const _MissionBar({required this.view});
-
-  final SessionView view;
-
-  /// El texto de la barra (también es la clave de su [Memo]): solo la
-  /// preparación. En misión no hay banner (exploration.md § "HUD": zona, piso y
-  /// objetivos van en el resumen de la izquierda; el tiempo, bajo el
-  /// minimapa).
-  static String? textFor(SessionView view, Strings str) =>
-      view.session.mode == SessionMode.prep
-          ? str.t('ui.missions.hud.prep')
-          : null;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = textFor(view, worldStrings(context));
-    // Tiempo de turno de la sala si no es el normal (en co-op lo fija el
-    // anfitrión; accessibility.md § 7).
-    final turns = turnTimerNote(view);
-    if (text == null && turns == null) return const SizedBox.shrink();
-    // `#mission`: verde `#7bed9f`. Una línea; si no entra en el hueco
-    // entre los botones y el minimapa, se achica (v0.10.1: nunca se
-    // superpone ni empuja los objetivos hacia abajo).
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      // Superficie sin borde (design_system.md § 2, principio 0): la
-      // misión en Cuerpo, el tiempo de turno en Detalle.
-      child: Container(
-        key: const ValueKey('hud-mission-bar'),
-        color: DsColors.surface,
-        padding:
-            EdgeInsets.symmetric(horizontal: DsSpace.md, vertical: DsSpace.sm),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (text != null)
-              Text(retroText(text),
-                  maxLines: 1, style: DsText.body(DsColors.textPrimary)),
-            if (turns != null)
-              Text(retroText(turns),
-                  key: const ValueKey('hud-turn-timer'),
-                  maxLines: 1,
-                  style: DsText.detail()),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 /// Texto dibujado en el canvas del prototipo sobre una caja `#000a`.
 class _CanvasLabel extends StatelessWidget {
@@ -1241,9 +1341,10 @@ void setMinimapZoom(WidgetRef ref, int zoom) {
       .update(s.copyWith(minimapZoom: zoom)));
 }
 
-/// Tamaño (px) de la ventana del minimapa: a zoom 3 son ~22×16 tiles
-/// alrededor del jugador; con zoom 1 el piso entero se encoge para caber
-/// (biome_exploration.md § 11.3). Para ver más está el mapa grande (M).
+/// Tamaño (px) por defecto de la ventana del minimapa (en la banda del
+/// costado manda su ancho y la perilla `minimap_size`): con zoom 1 el
+/// piso entero se encoge para caber (biome_exploration.md § 11.3). Para
+/// ver más está el mapa grande (M).
 const kMinimapWindow = Size(168, 118);
 
 /// The overworld map layer (biome_exploration.md § 11) when the party is
@@ -1300,14 +1401,15 @@ BiomeLayout? biomeExteriorOf(SessionView view) {
 }
 
 /// Cell (px per tile) of zoom level [zoom] on [view]'s map.
-double hudMinimapCell(SessionView view, int zoom) {
+double hudMinimapCell(SessionView view, int zoom,
+    {Size window = kMinimapWindow}) {
   final area = MapGame.currentFloor(view)?.bounds ??
       TileRect(0, 0, view.map.width, view.map.height);
   return zoom <= 1
       ? [
           Minimap.baseCell,
-          kMinimapWindow.width / area.w,
-          kMinimapWindow.height / area.h,
+          window.width / area.w,
+          window.height / area.h,
         ].reduce((a, b) => a < b ? a : b)
       : Minimap.baseCell * zoom;
 }
@@ -1316,7 +1418,8 @@ double hudMinimapCell(SessionView view, int zoom) {
 /// the zone portals (plus a margin) fills the window, clamped between
 /// the whole-biome fit and the closest level. It does not change as
 /// more is discovered.
-double biomeMinimapCell(BiomeLayout lay, {int margin = 3}) {
+double biomeMinimapCell(BiomeLayout lay,
+    {int margin = 3, Size window = kMinimapWindow}) {
   final pts = <(int, int)>[
     (lay.mainPath.first.$1, BiomeLayout.height - 3),
     for (final (_, x, y) in lay.entrances) (x, y),
@@ -1330,21 +1433,22 @@ double biomeMinimapCell(BiomeLayout lay, {int margin = 3}) {
   }
   final bw = (x1 - x0 + 1 + 2 * margin).toDouble();
   final bh = (y1 - y0 + 1 + 2 * margin).toDouble();
-  final need = [kMinimapWindow.width / bw, kMinimapWindow.height / bh]
+  final need = [window.width / bw, window.height / bh]
       .reduce((a, b) => a < b ? a : b);
   final fit = [
     Minimap.baseCell,
-    kMinimapWindow.width / BiomeLayout.width,
-    kMinimapWindow.height / BiomeLayout.height,
+    window.width / BiomeLayout.width,
+    window.height / BiomeLayout.height,
   ].reduce((a, b) => a < b ? a : b);
   return need.clamp(fit, Minimap.baseCell * GameSettings.minimapZooms);
 }
 
 /// The zoom level a [cell] is closest to (for the `-` / `+` buttons).
-int biomeMinimapLevel(SessionView view, double cell) {
+int biomeMinimapLevel(SessionView view, double cell,
+    {Size window = kMinimapWindow}) {
   var best = 1;
   for (var z = 1; z <= GameSettings.minimapZooms; z++) {
-    if (hudMinimapCell(view, z) <= cell + 1e-6) best = z;
+    if (hudMinimapCell(view, z, window: window) <= cell + 1e-6) best = z;
   }
   return best;
 }
@@ -1353,10 +1457,11 @@ int biomeMinimapLevel(SessionView view, double cell) {
 /// ventana de [kMinimapWindow] centrada en el jugador (exploration.md §
 /// "HUD").
 Minimap hudMinimap(SessionView view, SessionController controller,
-    {int zoom = 1, double? cell}) {
-  // Zoom 1: the whole floor, shrunk to fit the window (§ 11.3).
-  final fit = hudMinimapCell(view, 1);
-  cell ??= hudMinimapCell(view, zoom);
+    {int zoom = 1, double? cell, Size window = kMinimapWindow}) {
+  // Zoom 1: the whole floor, shrunk to fit the window (§ 11.3); the
+  // window is the side band's (ui_reform.md § 4.1).
+  final fit = hudMinimapCell(view, 1, window: window);
+  cell ??= hudMinimapCell(view, zoom, window: window);
   return Minimap(
     key: const ValueKey('hud-minimap'),
     map: view.map,
@@ -1379,7 +1484,7 @@ Minimap hudMinimap(SessionView view, SessionController controller,
     cell: cell,
     view: cell <= fit + 1e-6
         ? null
-        : Size(kMinimapWindow.width / cell, kMinimapWindow.height / cell),
+        : Size(window.width / cell, window.height / cell),
   );
 }
 
@@ -1416,7 +1521,7 @@ Widget fullMapPanel(SessionView view, SessionController controller,
   final m = s.mission;
   final str = strings ?? worldFallbackStrings();
   final name =
-      WorldHud(view: view, controller: controller)._missionName(s, str);
+      missionNameOf(controller, s, str);
   final overworld = overworldOverlayFor(view, controller);
   final biome = overworld == null
       ? null
@@ -1491,244 +1596,6 @@ void togglePartyBoxes(WidgetRef ref) {
       .update(s.copyWith(partyExpanded: !s.partyExpanded)));
 }
 
-/// Una caja del grupo que se puede tocar para desplegar / compactar.
-class _Toggle extends StatelessWidget {
-  const _Toggle(
-      {super.key,
-      required this.expanded,
-      required this.onTap,
-      required this.child});
-
-  final bool expanded;
-  final VoidCallback onTap;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        label: expanded
-            ? context.t('ui.world.hud.party_compact')
-            : context.t('ui.world.hud.party_expand'),
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onTap,
-            child: child,
-          ),
-        ),
-      );
-}
-
-/// Caja compacta de un miembro del grupo (v0.8.2): `Nombre Clase LvN`
-/// con chips (K.O., `+N` puntos sin usar) y `[+]`, y debajo las barras
-/// finas de HP y MP con sus números. Dos líneas de alto.
-class CompactPlayerBox extends StatelessWidget {
-  const CompactPlayerBox({
-    super.key,
-    required this.player,
-    required this.local,
-    required this.progression,
-    this.width,
-  });
-
-  final SessionPlayer player;
-  final bool local;
-  final ProgressionRules progression;
-
-  /// Fixed width; `null` = [PartyBox.compactWidthOf].
-  final double? width;
-
-  /// Text of the first line as laid out by the box (tight line height).
-  static TextStyle _lineStyle() => TextStyle(
-      fontFamily: RetroType.bodyFamily,
-      letterSpacing: RetroType.letterSpacing,
-      fontFamilyFallback: RetroType.bodyFallback,
-      fontSize: RetroType.small,
-      height: RetroType.lineTight);
-
-  /// Name, ascension and class.
-  static TextSpan _nameSpan(SessionPlayer p, ProgressionRules progression) {
-    final prof = p.profile;
-    final cls = progression.catalog.classes[prof.classId]?.name ?? prof.classId;
-    final asc = ascensionFor(prof.classId, prof.ascension.id);
-    return TextSpan(children: [
-      TextSpan(
-          text: retroText(p.name),
-          style: const TextStyle(color: DsColors.textTitle)),
-      if (asc != null)
-        TextSpan(
-            text: retroText(', ${asc.name}'),
-            style: TextStyle(color: Color(asc.color))),
-      TextSpan(
-          text: retroText(' $cls'),
-          style: const TextStyle(color: DsColors.textSecondary)),
-    ]);
-  }
-
-  /// Level, status chips and `[+]`.
-  static TextSpan _levelSpan(BuildContext context, SessionPlayer p) {
-    final prof = p.profile;
-    return TextSpan(children: [
-      TextSpan(
-          text: ' ${context.t('ui.world.hud.level', {'n': prof.level})}',
-          style: const TextStyle(color: DsColors.textPrimary)),
-      // Chips de estado: texto de color (sin caja: no agranda la línea).
-      if (!p.alive)
-        const TextSpan(
-            text: ' K.O.', style: TextStyle(color: DsColors.danger)),
-      if (prof.points > 0)
-        TextSpan(
-            text: ' +${prof.points}',
-            style: const TextStyle(color: DsColors.reward)),
-      const TextSpan(
-          text: ' [+]', style: TextStyle(color: DsColors.textSecondary)),
-    ]);
-  }
-
-  /// Measured first-line pieces, by span, text scale and line style.
-  static final _widths = <(TextSpan, TextScaler, TextStyle), double>{};
-
-  /// Text layouts done by [naturalWidthOf] (cache misses), for the perf
-  /// tests.
-  static int debugMeasureCount = 0;
-
-  /// Width the box needs so its first line fits at full size (v0.49.22):
-  /// never less than [PartyBox.compactWidthOf], at most twice it.
-  static double naturalWidthOf(BuildContext context, SessionPlayer p,
-      ProgressionRules progression) {
-    final scaler = MediaQuery.textScalerOf(context);
-    final style = _lineStyle();
-    // Measured once per (text, styles, text scale, font): the HUD asks
-    // for every card on every tick.
-    double measure(TextSpan span) {
-      final key = (span, scaler, style);
-      if (_widths[key] case final w?) return w;
-      debugMeasureCount++;
-      final tp = TextPainter(
-          text: TextSpan(style: style, children: [span]),
-          textDirection: TextDirection.ltr,
-          textScaler: scaler,
-          maxLines: 1)
-        ..layout();
-      final w = tp.width;
-      tp.dispose();
-      if (_widths.length >= 512) _widths.clear();
-      return _widths[key] = w;
-    }
-
-    // 6 + 6 of padding, 2 + 2 of border and air for the spacing the
-    // laid-out line adds over a bare measure.
-    final need = measure(_nameSpan(p, progression)) +
-        measure(_levelSpan(context, p)) +
-        40;
-    final min = PartyBox.compactWidthOf(context);
-    return need.clamp(min, min * 2);
-  }
-
-  /// Barra fina + `n/max` a la derecha; el número toma a lo sumo el 65 %
-  /// (cifras grandes o texto ENORME: se recorta antes que desbordar).
-  Widget _barWithValue(Widget bar, String value, Key key) => LayoutBuilder(
-        builder: (context, c) => Row(
-          children: [
-            Expanded(child: bar),
-            const SizedBox(width: 3),
-            ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: c.maxWidth * 0.65),
-              child: Text(value,
-                  key: key,
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.clip),
-            ),
-          ],
-        ),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final p = player;
-    final prof = p.profile;
-    final tight = TextStyle(height: RetroType.lineTight);
-    return PartyBox(
-      key: ValueKey('hud-compact-${p.id}'),
-      local: local,
-      knockedOut: !p.alive,
-      width: width ?? PartyBox.compactWidthOf(context),
-      padding: const EdgeInsets.fromLTRB(6, 3, 6, 3),
-      children: [
-        DefaultTextStyle.merge(
-          style: tight,
-          child: LayoutBuilder(builder: (context, c) {
-            final w = c.maxWidth;
-            return Row(
-              children: [
-                // Nombre (y ascensión) entero: se achica antes que cortarse.
-                Expanded(
-                  child: KeyedSubtree(
-                    key: ValueKey('hud-name-${p.id}'),
-                    child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text.rich(
-                      _nameSpan(p, progression),
-                      maxLines: 1,
-                      softWrap: false,
-                    ),
-                    ),
-                  ),
-                ),
-                // Nivel, chips y `[+]`: a lo sumo el 60 % (se recorta antes
-                // que desbordar con cifras o texto enormes).
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: w * 0.6),
-                  child: Text.rich(
-                    _levelSpan(context, p),
-                    key: ValueKey('hud-level-${p.id}'),
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.clip,
-                  ),
-                ),
-              ],
-            );
-          }),
-        ),
-        DefaultTextStyle.merge(
-          style: tight,
-          child: Row(
-            children: [
-              Expanded(
-                  child: _barWithValue(hpBar(p.hp, p.maxHp),
-                      '${p.hp.ceil()}/${p.maxHp}', ValueKey('hud-hp-${p.id}'))),
-              const SizedBox(width: 6),
-              Expanded(
-                  child: _barWithValue(
-                      mpBar(p.mp, p.maxMp),
-                      '${p.mp.floor()}/${p.maxMp}',
-                      ValueKey('hud-mp-${p.id}'))),
-            ],
-          ),
-        ),
-        // XP: barra fina; el detalle (cuánto falta) al pasar el mouse.
-        if (xpProgress(prof) case final x?)
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: RetroTooltip(
-              message: retroText(xpProgressText(prof, next: true)),
-              child: RetroBar(
-                  key: ValueKey('hud-compact-xp-${p.id}'),
-                  value: x.value,
-                  max: x.max,
-                  height: 2,
-                  color: x.mastery ? ProtoColors.violet : DsColors.reward),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
 /// Pliega / despliega la caja de objetivos y lo guarda (tecla O o clic en
 /// la cabecera; docs/specs/exploration.md § "HUD").
 void toggleObjectives(WidgetRef ref) {
@@ -1764,7 +1631,10 @@ String objectivesSummaryText(MissionRun m, MapFloor? floor, [Strings? str]) {
   return parts.join(' · ');
 }
 
-/// Caja de objetivos (`drawObjectives`), plegable y compacta (v0.8.1).
+/// Caja de objetivos (`drawObjectives`) en la banda del costado: la
+/// cabecera (zona · piso, plegable con J o clic) y hasta [maxLines]
+/// líneas de una línea (cortadas: el texto entero en su tooltip). Doble
+/// clic abre el DIARIO.
 class _Objectives extends StatelessWidget {
   const _Objectives({
     required this.mission,
@@ -1773,7 +1643,9 @@ class _Objectives extends StatelessWidget {
     this.floor,
     this.time = 0,
     this.collapsed = false,
+    this.maxLines = 4,
     this.onToggle,
+    this.onOpen,
   });
 
   final MissionRun mission;
@@ -1790,13 +1662,13 @@ class _Objectives extends StatelessWidget {
 
   /// Plegada: una sola fila con el resumen y `[+]`.
   final bool collapsed;
+
+  /// Lines shown (the `objective_lines` knob).
+  final int maxLines;
   final VoidCallback? onToggle;
 
-  /// Ancho máximo (base, crece con el tamaño del texto).
-  static const maxWidth = 380.0;
-
-  /// Plegada: más ancha, para que el resumen entre en una línea.
-  static const collapsedMaxWidth = 520.0;
+  /// Double click: the quest panel.
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -1816,22 +1688,21 @@ class _Objectives extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.only(bottom: kObjectiveLineGap),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Plegada, la cabecera ES el resumen (el nombre ya está en
-            // la barra de misión).
-            Flexible(
+            // Plegada, la cabecera ES el resumen.
+            Expanded(
               child: collapsed
-                  ? Text(retroText(objectivesSummaryText(mission, floor, str)),
+                  ? DsTruncatedText(
+                      retroText(objectivesSummaryText(mission, floor, str)),
                       key: const ValueKey('hud-objectives-summary'),
                       style: const TextStyle(color: DsColors.textPrimary))
-                  : Text(retroText(title),
+                  : DsTruncatedText(retroText(title),
                       key: ValueKey(
                           floors ? 'hud-floor' : 'hud-objectives-title'),
                       style: const TextStyle(color: DsColors.textTitle)),
             ),
-            SizedBox(width: DsSpace.sm),
+            SizedBox(width: DsSpace.xs),
             Text(collapsed ? '[+]' : '[-]',
                 key: const ValueKey('hud-objectives-toggle'),
                 style: const TextStyle(color: DsColors.textSecondary)),
@@ -1839,62 +1710,64 @@ class _Objectives extends StatelessWidget {
         ),
       ),
     );
-    // `drawObjectives`: caja `#000a` con borde `#5b74c9`.
-    return Container(
-      key: const ValueKey('hud-objectives'),
-      constraints: BoxConstraints(
-          maxWidth: RetroType.width(
-              context, collapsed ? collapsedMaxWidth : maxWidth)),
-      padding: EdgeInsets.fromLTRB(DsSpace.sm, 6, DsSpace.sm, 4),
-      // Superficie sin borde (design_system.md § 2, principio 0).
-      color: DsColors.surface,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          header,
-          if (!collapsed) ...[
-            if (floors) ...[
-              if (mission.isLastFloor)
-                objectiveLine(str.t('ui.missions.hud.boss_floor'),
-                    mark: '',
-                    color: ProtoColors.crimson,
-                    key: const ValueKey('hud-boss-floor')),
-              objectiveLine(
-                  str.t('ui.missions.hud.floor_groups',
-                      {'n': '${mission.floorKills(f).clamp(0, goal)}/$goal'}),
-                  done: floorDone),
-              if (!mission.isLastFloor)
-                mission.floorOpen(f)
-                    ? objectiveLine(str.t('ui.missions.hud.stairs_open'),
-                        mark: '>', color: ProtoColors.green)
-                    : objectiveLine(str.t('ui.missions.hud.stairs_closed')),
-            ],
-            for (final o in mission.objectives)
-              if (!floors || o.kind != ObjectiveKind.kills)
-                objectiveLine(
-                    '${objectiveLongText(str, o.kind)} '
-                    '${o.count.clamp(0, o.goal)}/${o.goal}',
-                    done: o.done),
-            if (!floors || mission.isLastFloor)
-              mission.open
-                  ? objectiveLine(str.t('ui.missions.hud.go_boss'),
-                      mark: '★', color: ProtoColors.gold)
-                  : objectiveLine(str.t('ui.missions.hud.boss_locked')),
-            ...explorationLines(mission, floor, time),
+    final lines = <Widget>[
+      if (floors) ...[
+        if (mission.isLastFloor)
+          objectiveLine(str.t('ui.missions.hud.boss_floor'),
+              mark: '',
+              color: ProtoColors.crimson,
+              key: const ValueKey('hud-boss-floor')),
+        objectiveLine(
+            str.t('ui.missions.hud.floor_groups',
+                {'n': '${mission.floorKills(f).clamp(0, goal)}/$goal'}),
+            done: floorDone),
+        if (!mission.isLastFloor)
+          mission.floorOpen(f)
+              ? objectiveLine(str.t('ui.missions.hud.stairs_open'),
+                  mark: '>', color: ProtoColors.green)
+              : objectiveLine(str.t('ui.missions.hud.stairs_closed')),
+      ],
+      for (final o in mission.objectives)
+        if (!floors || o.kind != ObjectiveKind.kills)
+          objectiveLine(
+              '${objectiveLongText(str, o.kind)} '
+              '${o.count.clamp(0, o.goal)}/${o.goal}',
+              done: o.done),
+      if (!floors || mission.isLastFloor)
+        mission.open
+            ? objectiveLine(str.t('ui.missions.hud.go_boss'),
+                mark: '★', color: ProtoColors.gold)
+            : objectiveLine(str.t('ui.missions.hud.boss_locked')),
+      ...explorationLines(mission, floor, time),
+    ];
+    return GestureDetector(
+      onDoubleTap: onOpen,
+      // Lines that do not fit are cut (never overflow): the full text is
+      // in each line's tooltip and in the quest panel.
+      child: ClipRect(
+        key: const ValueKey('hud-objectives'),
+        child: OverflowBox(
+          alignment: Alignment.topCenter,
+          maxHeight: double.infinity,
+          child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            header,
+            if (!collapsed) ...lines.take(maxLines),
           ],
-        ],
+        ),
+        ),
       ),
     );
   }
 }
 
 class _MessageLog extends StatelessWidget {
-  const _MessageLog({required this.messages});
+  const _MessageLog({required this.messages, this.lines = 2});
 
   final List<String> messages;
-
-  static const lines = 5;
+  final int lines;
 
   @override
   Widget build(BuildContext context) {
@@ -1902,126 +1775,18 @@ class _MessageLog extends StatelessWidget {
     final last = messages.length > lines
         ? messages.sublist(messages.length - lines)
         : messages;
-    return Container(
-      color: DsColors.surface,
-      padding: EdgeInsets.all(DsSpace.sm),
+    return ClipRect(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.end,
         children: [
           for (final m in last)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Text(retroText('» $m'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: DsColors.textSubtitle)),
-            ),
+            Text(retroText('» $m'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: DsColors.textSubtitle)),
         ],
       ),
-    );
-  }
-}
-
-/// Caja de un jugador (`.pbox` del prototipo, fuera de batalla; `hud()`
-/// línea 1195): nombre, `Clase LvN` en `#9fb4ff`, arma en `#ff9f43` con
-/// `+N pts` dorado, barras HP/MP, `XP · ₵` y pociones (`♥` verde, `✦`
-/// celeste).
-class _PlayerBox extends StatelessWidget {
-  const _PlayerBox({
-    required this.player,
-    required this.local,
-    required this.progression,
-  });
-
-  final SessionPlayer player;
-  final bool local;
-  final ProgressionRules progression;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = player;
-    final prof = p.profile;
-    final cls = progression.catalog.classes[prof.classId]?.name ?? prof.classId;
-    final weapon = prof.equipped == null
-        ? '—'
-        : progression.weaponDisplayName(prof, prof.equipped!);
-    return PartyBox(
-      local: local,
-      knockedOut: !p.alive,
-      children: [
-        ProtoText(
-            key: ValueKey('hud-name-${p.id}'),
-            '${protoEsc(p.name)}'
-            '${switch (ascensionFor(prof.classId, prof.ascension.id)) {
-              final a? => ', ${protoColor(Color(a.color), protoEsc(a.name))}',
-              null => '',
-            }} '
-            '<span class="k">$cls ${context.t('ui.world.hud.level', {
-                  'n': prof.level
-                })}</span>'),
-        ProtoText(protoColor(
-            ProtoColors.orange,
-            '⚔ ${protoEsc(weapon)}'
-            '${prof.points > 0 ? ' ${protoColor(ProtoColors.gold, context.t('ui.world.hud.points', {
-                      'n': prof.points
-                    }))}' : ''}')),
-        hpBar(p.hp, p.maxHp),
-        Text(context
-            .t('ui.world.hud.hp_value', {'hp': p.hp.ceil(), 'max': p.maxHp})),
-        mpBar(p.mp, p.maxMp),
-        Text(context
-            .t('ui.world.hud.mp_value', {'mp': p.mp.floor(), 'max': p.maxMp})),
-        // Con nivel 50 la XP llena la Maestría (ecos_atlas.md § 6).
-        if (prof.level >= ProgressionRules.maxLevel) ...[
-          RetroBar(
-              key: const ValueKey('hud-mastery-bar'),
-              value: prof.mastery >= PlayerProfile.maxMastery ? 1 : prof.xp,
-              max: prof.mastery >= PlayerProfile.maxMastery
-                  ? 1
-                  : ProgressionRules.masteryNeed(prof.mastery),
-              height: 4,
-              color: ProtoColors.violet),
-          DsGoldText(
-            key: const ValueKey('hud-mastery'),
-            (prof.mastery >= PlayerProfile.maxMastery
-                ? '${masteryText(prof)} · ₵${prof.credits}'
-                : '${masteryText(prof)} · XP ${prof.xp}/'
-                    '${ProgressionRules.masteryNeed(prof.mastery)} · '
-                    '₵${prof.credits}'),
-            style: const TextStyle(color: DsColors.textMuted),
-          ),
-        ] else ...[
-          RetroBar(
-              key: ValueKey('hud-xp-bar-${p.id}'),
-              value: xpProgress(prof)!.value,
-              max: xpProgress(prof)!.max,
-              height: 4,
-              color: ProtoColors.gold),
-          Text(
-            key: ValueKey('hud-xp-${p.id}'),
-            retroText('${xpProgressText(prof)} · ₵${prof.credits}'),
-            style: const TextStyle(color: DsColors.textSecondary),
-          ),
-        ],
-        ProtoText(
-          '${protoEsc(context.t('ui.world.hud.potions'))} ${protoColor(ProtoColors.green, '♥${prof.potions}')} '
-          '${protoColor(ProtoColors.ice, '✦${prof.ethers}')}',
-          style: const TextStyle(color: DsColors.textSecondary),
-        ),
-        // Comida activa (farming.md § 17).
-        if (prof.life.farm.meal case final MealBuff b?)
-          if (b.def case final MealDef d?)
-            RetroTooltip(
-              message: activeMealLines(context, b).map(retroText).join('<br>'),
-              child: Text(
-                key: ValueKey('hud-meal-${p.id}'),
-                retroText(context.t('ui.world.hud.meal',
-                    {'meal': d.text, 'n': b.left})),
-                style: const TextStyle(color: DsColors.reward),
-              ),
-            ),
-      ],
     );
   }
 }
@@ -2041,14 +1806,21 @@ class _LevelUpBanner extends StatelessWidget {
       left: 0,
       right: 0,
       top: 96,
-      // Franja `#000c` a todo el ancho, como el canvas del prototipo.
-      child: Container(
-        color: ProtoColors.scrim(0.8),
-        padding: const EdgeInsets.symmetric(vertical: 12),
+      // Placa oscura opaca, borde de 1 px y texto en el color del rol
+      // Título (ui-reform parte 7).
+      child: Center(
+       child: Container(
+        decoration: BoxDecoration(
+          color: DsColors.background,
+          border: Border.all(color: DsColors.textTitle, width: 1),
+        ),
+        padding: EdgeInsets.symmetric(
+            vertical: DsSpace.sm, horizontal: DsSpace.lg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(context.t('ui.world.hud.level_up'), style: DsText.title()),
+            Text(context.t('ui.world.hud.level_up'),
+                style: DsText.title(DsColors.textTitle)),
             SizedBox(height: DsSpace.sm),
             Text(
                 retroText(
@@ -2056,78 +1828,8 @@ class _LevelUpBanner extends StatelessWidget {
                 style: DsText.body(DsColors.textPrimary)),
           ],
         ),
+       ),
       ),
     );
   }
-}
-
-/// Caja de un jugador que está en otro lugar (free_movement.md § 4):
-/// atenuada, con su nombre, dónde está e IR CON (gris si no se puede).
-class _AwayBox extends StatelessWidget {
-  const _AwayBox(
-      {super.key,
-      required this.player,
-      required this.width,
-      this.height,
-      this.onJoin,
-      this.blocked});
-
-  final AwayPlayer player;
-  final double width;
-
-  /// Alto fijo de la fila compacta (`null` = desplegadas).
-  final double? height;
-  final VoidCallback? onJoin;
-
-  /// Why UNIRSE is off (grey button + tooltip), or `null`.
-  final String? blocked;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        width: width,
-        height: height,
-        child: Opacity(
-          opacity: 0.6,
-          child: Container(
-            color: DsColors.surface,
-            padding: const EdgeInsets.fromLTRB(6, 3, 6, 3),
-            child: Row(
-              children: [
-                // Nombre y lugar enteros: se achican antes que cortarse.
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(retroText(player.name),
-                            maxLines: 1,
-                            softWrap: false,
-                            style: DsText.body(DsColors.textPrimary)),
-                        Text(retroText(player.where),
-                            key: ValueKey('hud-away-where-${player.id}'),
-                            maxLines: 1,
-                            softWrap: false,
-                            style: DsText.detail()),
-                      ],
-                    ),
-                  ),
-                ),
-                SizedBox(width: DsSpace.xs),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: DsButton(
-                      context.t('ui.world.hud.join', {'name': player.name}),
-                      key: ValueKey('hud-join-${player.id}'),
-                      size: DsButtonSize.compact,
-                      tooltip: onJoin == null ? blocked : null,
-                      onPressed: onJoin),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
 }

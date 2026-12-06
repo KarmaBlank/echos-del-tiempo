@@ -36,6 +36,7 @@ import 'summon_sprite.dart';
 import 'ult_cinematic.dart';
 import 'ult_fx.dart';
 import '../combat_strings.dart';
+import '../../../../app/design/ds_ui_icon.dart';
 
 /// Primitivas de dibujo en el lienzo virtual (sin antialias, texto con
 /// sombra como `txt` del prototipo).
@@ -2049,7 +2050,11 @@ class BattleScenePainter extends CustomPainter {
           _pen.rect(c, const Color(0xFFFFD166), x + 11, y - 1, 2, 3);
         } else {
           _pen.rect(c, const Color(0xE6000000), x + 1, y + 1, 11, 11);
-          _pen.text(c, '★', x + 6.5, y + 10.5, const Color(0xFFFFD166), 8);
+          // Estrella sprite (ui-reform parte 8); texto si no cargó.
+          if (!DsIconImages.paint(
+              c, DsIcon.star, Rect.fromLTWH(x + 2.5, y + 2.5, 8, 8))) {
+            _pen.text(c, '★', x + 6.5, y + 10.5, const Color(0xFFFFD166), 8);
+          }
         }
       }
       // Letra de repetidos, en la esquina de abajo a la derecha.

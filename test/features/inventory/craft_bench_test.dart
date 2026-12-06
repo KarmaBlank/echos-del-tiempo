@@ -206,7 +206,7 @@ void main() {
 
     await _choose(tester, 'r1', CraftOp.upgradeRarity);
     expect(_confirm(tester).reason, 'Falta Prisma Roto');
-    expect(plain(tester, 'craft-outcomes'), contains('Raro → '));
+    expect(plain(tester, 'craft-outcomes'), contains('Raro \$ '));
     await _choose(tester, 'e1', CraftOp.upgradeRarity);
     expect(_confirm(tester).reason,
         'Ya está en la rareza máxima');

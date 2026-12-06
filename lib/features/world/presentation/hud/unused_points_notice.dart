@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../app/design/design.dart';
 import '../../../../app/theme/panel_frame.dart';
 import '../../../../app/theme/retro_text.dart';
-import '../../../../app/theme/retro_theme.dart';
 
 import '../../../../app/widgets/points_badge.dart';
 import '../../../characters/domain/unused_points.dart';
@@ -20,11 +19,13 @@ class UnusedPointsButton extends StatelessWidget {
     required this.points,
     required this.onPressed,
     this.reduceMotion = false,
+    this.size = DsButtonSize.compact,
   });
 
   final UnusedPoints points;
   final VoidCallback onPressed;
   final bool reduceMotion;
+  final DsButtonSize size;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +34,7 @@ class UnusedPointsButton extends StatelessWidget {
     final button = DsButton(
         context.t('ui.world.hud.character'),
         key: const ValueKey('hud-points-button'),
-        size: DsButtonSize.compact,
+        size: size,
         onPressed: onPressed,
         trailing: points.characterTotal > 0
             ? PointsBadge(
@@ -177,9 +178,7 @@ class _UnusedPointsToastState extends State<UnusedPointsToast> {
               child: DsToast(
                 retroText(text),
                 kind: DsToastKind.reward,
-                leading: Text('▲',
-                    style: RetroType.style(RetroType.glyph,
-                        color: DsColors.reward)),
+                leading: const DsUiIcon(DsIcon.up),
                 closeKey: const ValueKey('hud-points-toast-close'),
                 closeFocusable: false,
                 onClose: widget.duration == null ? _close : null,

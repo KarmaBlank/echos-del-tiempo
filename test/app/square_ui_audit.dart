@@ -1,3 +1,4 @@
+import 'package:echos_del_tiempo/app/theme/retro_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -62,6 +63,8 @@ bool _shape(ShapeBorder? s) => switch (s) {
       BeveledRectangleBorder() => false,
       LinearBorder() => false,
       Border() => false,
+      // The dashed border of disabled controls: square.
+      DashedRectBorder() => false,
       _ => true, // CircleBorder, StadiumBorder, ContinuousRectangleBorder…
     };
 

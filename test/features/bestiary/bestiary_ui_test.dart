@@ -1,9 +1,9 @@
+import 'package:echos_del_tiempo/features/world/presentation/panels/quest_log_panel.dart';
 import 'package:echos_del_tiempo/app/theme/retro_theme.dart';
 import 'package:echos_del_tiempo/features/bestiary/domain/bestiary_text.dart';
 import 'package:echos_del_tiempo/features/bestiary/presentation/bestiary_view.dart';
 import 'package:echos_del_tiempo/features/combat/presentation/battle_screen.dart';
 import 'package:echos_del_tiempo/features/combat/presentation/scene/battle_layout.dart';
-import 'package:echos_del_tiempo/features/world/presentation/panels/character_panel.dart';
 import 'package:echos_del_tiempo/game_engine/data/classes_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/enemies_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/passive_tree_catalog.dart';
@@ -203,11 +203,15 @@ void main() {
       expect(find.byKey(const ValueKey('bestiary-detail-bat')), findsOneWidget);
     });
 
-    testWidgets('pestaña del panel de personaje', (tester) async {
+    testWidgets('filtro COLECCIÓN del DIARIO', (tester) async {
       await pumpPanel(tester,
           profile: newProfile('Ana', 'guerrero'),
-          build: (v, c) => CharacterPanel(
-              view: v, controller: c, initialTab: CharacterTab.bestiary));
+          build: (v, c) => QuestLogPanel(view: v, controller: c));
+      await tester.ensureVisible(
+          find.byKey(const ValueKey('quest-log-tab-coleccion')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('quest-log-tab-coleccion')));
+      await tester.pump();
       expect(find.byKey(const ValueKey('bestiary-view')), findsOneWidget);
       expect(_text('BESTIARIO'), findsWidgets);
       expect(_text('Descubiertos 0/'), findsOneWidget);

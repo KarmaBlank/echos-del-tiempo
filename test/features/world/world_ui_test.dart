@@ -69,6 +69,8 @@ void _nearStairsDown(SessionController c) {
   c.advance(0.05);
 }
 
+late GameSprites _sprites;
+
 void main() {
   group('tiles', () {
     Set<String> chars(GameMap m) => {for (final r in m.rows) ...r.split('')};
@@ -166,6 +168,10 @@ void main() {
 
   group('pisos', () {
     late SessionController c;
+    setUpAll(() async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      _sprites = await GameSprites.load(await SpriteCatalog.load());
+    });
     tearDown(() {
       if (c.mounted) c.dispose();
     });
@@ -240,10 +246,9 @@ void main() {
 
     testWidgets('mapa: fundido al cambiar de piso y cámara dentro del piso',
         (tester) async {
-      late GameSprites sprites;
-      await tester.runAsync(() async {
-        sprites = await GameSprites.load(await SpriteCatalog.load());
-      });
+      // Loaded outside the fake clock (setUpAll): inside runAsync it
+      // hung after the HUD test left image work in the fake zone.
+      final sprites = _sprites;
       c = await _controller();
       _startZone1(c);
       final game = MapGame(

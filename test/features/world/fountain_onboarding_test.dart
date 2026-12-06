@@ -66,6 +66,8 @@ void main() {
     final now = FarmingRules.level(me);
     final want =
         'Necesitás subir tu oficio de Granjero a nivel 5 (ahora: nivel $now)';
+    await tester.tap(find.byKey(const ValueKey('fountain-hire')));
+    await tester.pump();
     final btn = tester.widget<DsButton>(
         find.byKey(const ValueKey('fountain-hire-farmer')));
     expect(btn.onPressed, isNull);
@@ -83,9 +85,27 @@ void main() {
     await h.frames(6);
     expect(c.handleKey(LogicalKeyboardKey.keyE), isTrue);
     await h.frames(2);
+    await tester.tap(find.byKey(const ValueKey('fountain-hire')));
+    await tester.pump();
     final btn = tester.widget<DsButton>(
         find.byKey(const ValueKey('fountain-hire-farmer')));
     expect(btn.onPressed, isNotNull);
     expect(btn.tooltip, isNull);
+  });
+
+  testWidgets('[E] ring: the fountain offers its other actions',
+      (tester) async {
+    final h = await FishingMapHarness.pump(tester, profile: ana());
+    final c = h.c;
+    // ignore: invalid_use_of_visible_for_testing_member
+    c.teleport(17.0 * 16, 12.4 * 16);
+    await h.frames(6);
+    expect(c.contextRing.map((e) => e.$1),
+        contains('ui.world.ring.travel'));
+    expect(find.byKey(const ValueKey('hud-ring')), findsOneWidget);
+    await tester.tap(
+        find.byKey(const ValueKey('hud-ring-ui.world.ring.travel')));
+    await h.frames(2);
+    expect(c.view!.panel, WorldPanel.travel);
   });
 }

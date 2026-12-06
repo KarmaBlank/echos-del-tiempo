@@ -114,5 +114,12 @@
   "ui.characters.ult.upgrade_header": "AL MEJORAR: NIVEL {levels}",
   "ui.characters.unclaimed.discard": "DESCARTAR",
   "ui.characters.unclaimed.take": "TOMAR",
-  "ui.characters.unclaimed.title": "OBJETOS SIN RECOGER"
+  "ui.characters.unclaimed.title": "OBJETOS SIN RECOGER",
+  "ui.characters.tree_class": "CLASE",
+  "ui.characters.tree_ult": "ULT",
+  "ui.characters.stash.town_only": "Solo lectura: transferí en el pueblo",
+  "ui.characters.inv_own": "PERSONAJE",
+  "ui.characters.inv_account": "CUENTA",
+  "ui.characters.attr_toggle": "VER ATRIBUTOS",
+  "ui.characters.attr_hide": "OCULTAR ATRIBUTOS"
 }

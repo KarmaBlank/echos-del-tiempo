@@ -32,7 +32,7 @@ class MineStonePanel extends StatelessWidget {
       return LifeItemCellData(
         id: 'mine-stone-$stone',
         icon: Center(
-            child: Text(on ? '$level${shaft ? '▼' : '▲'}' : '???',
+            child: DsGoldText.auto(on ? '$level${shaft ? '▼' : '▲'}' : '???',
                 style: DsText.body(color))),
         border: on ? DsColors.selected : DsColors.border,
         search: name,

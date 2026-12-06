@@ -692,7 +692,7 @@ class BattleViewState extends State<BattleView>
         : '${protoEsc(cur.weaponType ?? '?')} + ${protoEsc(q.weaponType ?? '?')}';
     return BattleAction(
       id: w == null ? 'duo-${q.id}' : 'duo-${q.id}-$id',
-      name: '★ ${du.name} (+${protoEsc(q.name)})',
+      name: '${du.name} (+${protoEsc(q.name)})',
       value: '${hexSpan(w == null ? '#9fb4ff' : '#ffd166', '[$pair]')} '
           '${_est(cur, sum, all: true, crit: false)} ${_stTag(du.status)}',
       // Mismo camino que HABILIDADES: DsCost, alcance y resumen.
@@ -763,7 +763,9 @@ class BattleViewState extends State<BattleView>
     return BattleAction(
       disabledHint: special.isEmpty ? null : special.join('\n'),
       id: 'skill-${sk.id}',
-      name: '${sk.tr}${sk.delay > 0 ? ' ⏳' : ''}',
+      name: sk.tr,
+      // Retrasa: sprite `icon_delay` después del nombre (ui-reform parte 7).
+      delayed: sk.delay > 0,
       // Fila: etiquetas (INSTANTE, alcance) y costos del sistema de
       // diseño; la cifra va en el resumen del detalle.
       value: _skillInfo(sk, cur, crit: false).trim(),
@@ -781,6 +783,12 @@ class BattleViewState extends State<BattleView>
       separatorBefore: separatorBefore,
       // Precondición (objetivo Fisurado, stacks, vida baja…) cumplida.
       conditionReady: ok && sk.requires.isNotEmpty,
+      // "Lista: …" del detalle: la precondición, o el Fisurado que quiebra.
+      readyReason: sk.requires.isNotEmpty
+          ? sk.requires.map((r) => r.tr).join(', ')
+          : sk.breaks
+              ? const SkillReq.targetFissured().tr
+              : null,
       onSelect: !ok
           ? null
           : isTargetableHeal(sk)
@@ -967,7 +975,7 @@ class BattleViewState extends State<BattleView>
           [
             BattleAction(
               id: 'ult',
-              name: '★ ${ult.tr}',
+              name: ult.tr,
               value: ult.dealsDamage
                   ? _est(
                       cur,
@@ -1126,6 +1134,7 @@ class BattleViewState extends State<BattleView>
                     value: a.value,
                     cost: a.cost,
                     instant: a.instant,
+                    delayed: a.delayed,
                     reach: a.reach,
                     mpCost: a.mpCost,
                     pulseCost: a.pulseCost,
@@ -1225,7 +1234,10 @@ class BattleViewState extends State<BattleView>
         orElse: () => entries.first);
     // Más de 9 en una categoría: se pagina (las teclas llegan a 9).
     return battleMenuPage(
-        const <BattleAction>[], entry.actions, const [], _page,
+        // Las listas arriba (ui-reform parte 7): el índice del cursor y
+        // las teclas 1-9 siguen este mismo orden.
+        const <BattleAction>[], battleReadyFirst(entry.actions), const [],
+        _page,
         more: (n) => BattleAction(
               id: 'more',
               name: _s.t('ui.combat.menu.more'),
@@ -1408,8 +1420,14 @@ class BattleViewState extends State<BattleView>
     // texto grande) y la escena gana ese alto.
     final base = compact ? (f <= 1 ? 0.30 : 0.34) : 0.42;
     return math
-        .min(h * (base + 0.08 * (f - 1) + (big ? 0.09 : 0)),
-            h * (big ? 0.68 : 0.62))
+        // Desde MUY GRANDE las etiquetas de 16 px (R1) piden más alto en
+        // las tarjetas.
+        .min(h * (base +
+                0.08 * (f - 1) +
+                (f >= 1.45 ? 0.01 : 0) +
+                0.2 * math.max(0.0, f - 1.5) +
+                (big ? 0.09 : 0)),
+            h * (big ? 0.72 : 0.66))
         .clamp(math.min(260.0, h * 0.6), double.infinity);
   }
 
@@ -1849,7 +1867,10 @@ class _LogBand extends StatelessWidget {
             : (cur.name.length > 6 ? cur.name.substring(0, 6) : cur.name);
     // La banda tiene el alto de la escena (16 px virtuales): su texto no
     // crece con el ajuste (sigue nítido); el log completo está en la
-    // ventana de comandos y el detalle en las tarjetas.
+    // ventana de comandos y el detalle en las tarjetas. Nunca baja de
+    // Cuerpo (R1, ui-reform parte 7): ni el anuncio ni el reloj.
+    final body = DsText.body();
+    final bodyPx = MediaQuery.textScalerOf(context).scale(body.fontSize ?? 16);
     return MediaQuery(
       data: MediaQuery.of(context)
           .copyWith(textScaler: RetroType.fixedScaler(context)),
@@ -1860,7 +1881,8 @@ class _LogBand extends StatelessWidget {
         // si cabe en una línea, el log).
         final bandPx =
             math.max(8.0, ((box.maxHeight - 2) / 1.25 / 8).floor() * 8.0);
-        final timerPx = math.max(RetroType.em(context, 1), bandPx);
+        final timerPx =
+            math.max(bodyPx, math.max(RetroType.em(context, 1), bandPx));
         final timerW = math.max(82 * scale, 7 * timerPx + 8);
         final labelW = showTimer ? timerW + 2 * scale : 0.0;
         // Press Start al múltiplo de 8 más grande que entra en el alto de
@@ -1872,7 +1894,8 @@ class _LogBand extends StatelessWidget {
         while (px >= 16 && px * log.length > room) {
           px -= 8;
         }
-        final big = px >= 16 && log.length <= 52;
+        // Press Start solo si no queda más chico que Cuerpo (R1).
+        final big = px >= 16 && px >= bodyPx && log.length <= 52;
         return Row(
           children: [
             Expanded(
@@ -1889,25 +1912,15 @@ class _LogBand extends StatelessWidget {
                     textScaler: TextScaler.noScaling,
                     // Los glifos de respaldo (→) no agrandan la línea.
                     strutStyle: StrutStyle(
-                        fontSize: big
-                            ? px
-                            : math.min(
-                                RetroType.fixedScaler(context)
-                                    .scale(RetroType.small),
-                                (box.maxHeight - 2) / 1.25),
+                        fontSize: big ? px : bodyPx,
                         height: 1.25,
                         forceStrutHeight: true),
                     style: TextStyle(
                         fontFamilyFallback: RetroType.bodyFallback,
                         fontFamily: big
                             ? RetroType.pixelFamily
-                            : RetroType.familyFor(RetroType.small),
-                        fontSize: big
-                            ? px
-                            : math.min(
-                                RetroType.fixedScaler(context)
-                                    .scale(RetroType.small),
-                                (box.maxHeight - 2) / 1.25),
+                            : body.fontFamily,
+                        fontSize: big ? px : bodyPx,
                         height: 1.25,
                         color: DsColors.textPrimary),
                   ),
@@ -2022,7 +2035,8 @@ class BattleQueueEntry {
   final String id;
   final String name;
 
-  /// Small action mark (attack, skill, item...).
+  /// Small action mark (attack, skill, item...): an inline sprite tag
+  /// (`<icon id="attack">`, ui-reform part 8).
   final String glyph;
 
   /// Controlled by this device: it can be withdrawn.
@@ -2031,13 +2045,13 @@ class BattleQueueEntry {
 
 /// Action mark of a command for the queue row.
 String battleQueueGlyph(BattleCommand c) => switch (c) {
-      AttackCommand() => '⚔',
-      SkillCommand() => '✦',
-      UltimateCommand() => '★',
-      DualCommand() => '⇄',
-      ItemCommand() => '✚',
-      DefendCommand() => '⛨',
-      PassCommand() || EndTurnCommand() || WaitCommand() => '»',
+      AttackCommand() => '<icon id="attack">',
+      SkillCommand() => '<icon id="skill">',
+      UltimateCommand() => '<icon id="star">',
+      DualCommand() => '<icon id="dual">',
+      ItemCommand() => '<icon id="item">',
+      DefendCommand() => '<icon id="defend">',
+      PassCommand() || EndTurnCommand() || WaitCommand() => '<icon id="caret_right">',
     };
 
 /// The action queue row (turn_modes.md § 3.1): "Queued" + each entry in
@@ -2072,7 +2086,7 @@ class BattleQueueRow extends StatelessWidget {
   /// (agreed, needed) humans of the block.
   final (int, int)? agreed;
 
-  static String _agreedText(int ok, int need) => '✓ $ok/$need';
+  static String _agreedText(int ok, int need) => '<icon id="check"> $ok/$need';
   static String _bracket(String s) => '[$s]';
 
   @override
@@ -2098,7 +2112,7 @@ class BattleQueueRow extends StatelessWidget {
                     onTap: () => onMove!(entries[i].id, i - 1),
                     child: const Padding(
                       padding: EdgeInsets.only(right: 3),
-                      child: ProtoText('◀'),
+                      child: DsUiIcon(DsIcon.back),
                     ),
                   ),
                 ),
@@ -2112,7 +2126,7 @@ class BattleQueueRow extends StatelessWidget {
                     onTap: () => onCancel!(entries[i].id),
                     child: const Padding(
                       padding: EdgeInsets.only(left: 3),
-                      child: ProtoText('✕'),
+                      child: DsUiIcon(DsIcon.close),
                     ),
                   ),
                 ),

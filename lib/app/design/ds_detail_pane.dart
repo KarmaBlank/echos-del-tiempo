@@ -90,8 +90,15 @@ class _DsDetailPaneState extends State<DsDetailPane> {
             ),
             if (actions != null) ...[
               Divider(height: DsSpace.md, color: DsColors.border),
-              KeyedSubtree(
-                  key: const ValueKey('ds-detail-actions'), child: actions),
+              // With big labels (R1) the actions may not fit: they scroll
+              // instead of overflowing.
+              Flexible(
+                child: SingleChildScrollView(
+                  child: KeyedSubtree(
+                      key: const ValueKey('ds-detail-actions'),
+                      child: actions),
+                ),
+              ),
             ],
           ],
         );

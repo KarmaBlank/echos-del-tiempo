@@ -114,5 +114,12 @@
   "ui.characters.ult.upgrade_header": "",
   "ui.characters.unclaimed.discard": "",
   "ui.characters.unclaimed.take": "",
-  "ui.characters.unclaimed.title": ""
+  "ui.characters.unclaimed.title": "",
+  "ui.characters.tree_class": "职业",
+  "ui.characters.tree_ult": "终极技",
+  "ui.characters.stash.town_only": "只读：请在城镇中转移",
+  "ui.characters.inv_own": "角色",
+  "ui.characters.inv_account": "账号",
+  "ui.characters.attr_toggle": "查看属性",
+  "ui.characters.attr_hide": "隐藏属性"
 }

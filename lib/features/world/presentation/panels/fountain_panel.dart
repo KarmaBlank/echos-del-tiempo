@@ -14,53 +14,63 @@ import '../world_strings.dart';
 /// GRANJERO / PESCADOR (elegir la huerta o el lago en el mapa) y el
 /// TABLERO DE ENCARGOS. Bloqueada = gris con el motivo en su línea y en
 /// el tooltip (oficio y nivel actual al contratar, § 1.6).
-class FountainPanel extends StatelessWidget {
+class FountainPanel extends StatefulWidget {
   const FountainPanel({super.key, required this.view, required this.controller});
 
   final SessionView view;
   final SessionController controller;
 
   @override
+  State<FountainPanel> createState() => _FountainPanelState();
+}
+
+/// Four actions in a 2×2 grid (ux_journey.md § 4, decision 8): EDITAR
+/// PUEBLO · CASAS Y HABITANTES · CONTRATAR · VIAJE. TABLÓN (its own
+/// object) and ENCARGOS (= DIARIO) left. CONTRATAR swaps the grid for the
+/// three hires.
+class _FountainPanelState extends State<FountainPanel> {
+  var _hire = false;
+
+  @override
   Widget build(BuildContext context) {
-    final c = controller;
+    final c = widget.controller;
     final editWhy = c.cannotEditTown;
     final farmWhy = c.cannotPickHire(BuildKind.huerta);
     final fishWhy = c.cannotPickHire(BuildKind.lago);
     final ranchWhy = c.cannotPickHire(BuildKind.gallinero);
-    final actions = [
-      ('fountain-edit-btn', context.t('ui.town.fountain.edit'),
-          context.t('ui.town.fountain.edit_line'), editWhy,
-          c.enterTownEdit),
-      ('fountain-hire-farmer', context.t('ui.town.fountain.hire_farmer'),
-          context.t('ui.town.fountain.hire_farmer_line'), farmWhy,
-          () => c.enterHirePick(BuildKind.huerta)),
-      ('fountain-hire-fisher', context.t('ui.town.fountain.hire_fisher'),
-          context.t('ui.town.fountain.hire_fisher_line'),
-          fishWhy, () => c.enterHirePick(BuildKind.lago)),
-      // Ranch helper (animals.md § 6).
-      ('fountain-hire-rancher', context.t('ui.town.fountain.hire_rancher'),
-          context.t('ui.town.fountain.hire_rancher_line'),
-          ranchWhy, () => c.enterHirePick(BuildKind.gallinero)),
-      ('fountain-board', context.t('ui.town.fountain.board'),
-          context.t('ui.town.fountain.board_line'), null,
-          () => c.openPanel(WorldPanel.missionBoard)),
-      // Mapa de viaje (overworld_biomes.md § 1).
-      ('fountain-travel', context.t('ui.town.fountain.travel'),
-          context.t('ui.town.fountain.travel_line'), null,
-          () => c.openPanel(WorldPanel.travel)),
-      // Who lives in town (town_editor.md § 1.2).
-      ('fountain-residents', context.t('ui.town.residents.title'),
-          context.t('ui.town.residents.line'), null,
-          () => c.openPanel(WorldPanel.residents)),
-      // Free houses and who can move in (town_editor.md § 1.1).
-      ('fountain-houses', context.t('ui.town.fountain.houses'),
-          context.t('ui.town.fountain.houses_line'), null,
-          () => c.openPanel(WorldPanel.houses)),
-      // Registro de encargos de los habitantes (overworld_biomes.md § 10.2).
-      ('fountain-quests', context.t('ui.town.fountain.quests'),
-          context.t('ui.town.fountain.quests_line'), null,
-          () => c.openPanel(WorldPanel.questLog)),
-    ];
+    final actions = _hire
+        ? [
+            ('fountain-hire-farmer', context.t('ui.town.fountain.hire_farmer'),
+                context.t('ui.town.fountain.hire_farmer_line'), farmWhy,
+                () => c.enterHirePick(BuildKind.huerta)),
+            ('fountain-hire-fisher', context.t('ui.town.fountain.hire_fisher'),
+                context.t('ui.town.fountain.hire_fisher_line'), fishWhy,
+                () => c.enterHirePick(BuildKind.lago)),
+            // Ranch helper (animals.md § 6).
+            ('fountain-hire-rancher',
+                context.t('ui.town.fountain.hire_rancher'),
+                context.t('ui.town.fountain.hire_rancher_line'), ranchWhy,
+                () => c.enterHirePick(BuildKind.gallinero)),
+            ('fountain-hire-back', context.t('ui.town.fountain.back'),
+                context.t('ui.town.fountain.back_line'), null,
+                () => setState(() => _hire = false)),
+          ]
+        : [
+            ('fountain-edit-btn', context.t('ui.town.fountain.edit'),
+                context.t('ui.town.fountain.edit_line'), editWhy,
+                c.enterTownEdit),
+            // Houses and who lives in them (town_editor.md § 1.1–1.2).
+            ('fountain-houses', context.t('ui.town.fountain.houses'),
+                context.t('ui.town.fountain.houses_line'), null,
+                () => c.openPanel(WorldPanel.houses)),
+            ('fountain-hire', context.t('ui.town.fountain.hire'),
+                context.t('ui.town.fountain.hire_line'), null,
+                () => setState(() => _hire = true)),
+            // Mapa de viaje (overworld_biomes.md § 1).
+            ('fountain-travel', context.t('ui.town.fountain.travel'),
+                context.t('ui.town.fountain.travel_line'), null,
+                () => c.openPanel(WorldPanel.travel)),
+          ];
     final town = c.town;
     return PanelFrame(
       key: const ValueKey('panel-fountain'),
@@ -72,7 +82,7 @@ class FountainPanel extends StatelessWidget {
             key: const ValueKey('fountain-close'), onPressed: c.closePanel),
       ],
       child: LayoutBuilder(builder: (context, box) {
-        final w = (box.maxWidth - DsSpace.sm * 2) / 3;
+        final w = (box.maxWidth - DsSpace.sm) / 2;
         return Wrap(
           spacing: DsSpace.sm,
           runSpacing: DsSpace.sm,

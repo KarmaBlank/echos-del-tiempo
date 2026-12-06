@@ -16,6 +16,7 @@ import '../../../app/feature_flags.dart';
 import '../../../core/di/service_locator.dart';
 import '../../../core/persistence/ecos_log.dart';
 import '../../../core/persistence/exit_guard.dart';
+import '../../../core/settings/game_settings.dart' show kDefaultQuickBar;
 import '../../../core/settings/settings_providers.dart';
 import '../../../game_engine/models/run_save.dart';
 import '../../../game_engine/models/travesia_meta.dart';
@@ -1946,7 +1947,12 @@ class SessionController extends StateNotifier<SessionView?> {
   /// The journal opens on its tournament tab.
   bool journalTourney = false;
 
-  void openTourney() {
+  /// Opens the Coliseum management (sign up, bracket, prizes); the
+  /// DIARIO only shows its status (decision 11).
+  void openTourney() => openPanel(WorldPanel.tourney);
+
+  /// The DIARIO on its tournament status tab.
+  void openTourneyStatus() {
     journalTourney = true;
     openPanel(WorldPanel.questLog);
   }
@@ -5527,8 +5533,9 @@ class SessionController extends StateNotifier<SessionView?> {
     }
     final out = <_Act>[];
     void add(ActionTarget t, void Function() run,
-            [(WorldPrompt?, String?) Function()? prompt]) =>
-        out.add(_Act(t, run, prompt));
+            [(WorldPrompt?, String?) Function()? prompt,
+            List<(String, void Function())> extras = const []]) =>
+        out.add(_Act(t, run, prompt, extras));
     String talk(String name) =>
         strings.t('ui.world.ctl.prompt_talk', {'name': name});
     (int, int) tileOf(double x, double y) =>
@@ -5544,26 +5551,39 @@ class SessionController extends StateNotifier<SessionView?> {
         case TownSpot.board:
           add(at(ActionTargetKind.shop),
               () => openPanel(WorldPanel.missionBoard),
-              () => (WorldPrompt.missionBoard, null));
+              () => (WorldPrompt.missionBoard, null), [
+            ('ui.world.ring.journal', toggleJournal),
+          ]);
         case TownSpot.armory:
           add(at(ActionTargetKind.shop),
               () => openPanel(WorldPanel.armory),
-              () => (WorldPrompt.armory, null));
+              () => (WorldPrompt.armory, null), [
+            ('ui.world.ring.forge', () => openPanel(WorldPanel.forge)),
+            ('ui.world.ring.stash', openStash),
+          ]);
         case TownSpot.forge:
           add(at(ActionTargetKind.shop),
               () => openPanel(WorldPanel.forge),
-              () => (WorldPrompt.forge, null));
+              () => (WorldPrompt.forge, null), [
+            ('ui.world.ring.tools', () => openPanel(WorldPanel.workshop)),
+            ('ui.world.ring.stash', openStash),
+          ]);
         case TownSpot.workshop:
           add(at(ActionTargetKind.shop),
               () => openPanel(WorldPanel.workshop),
-              () => (WorldPrompt.workshop, null));
+              () => (WorldPrompt.workshop, null), [
+            ('ui.world.ring.forge', () => openPanel(WorldPanel.forge)),
+            ('ui.world.ring.stash', openStash),
+          ]);
         case TownSpot.portal:
           add(at(ActionTargetKind.portal),
               () => openPanel(WorldPanel.ecoPortal),
               () => (WorldPrompt.ecoPortal, null));
         case TownSpot.statue:
           add(at(ActionTargetKind.shop), () => openPanel(WorldPanel.ascension),
-              () => (WorldPrompt.statue, null));
+              () => (WorldPrompt.statue, null), [
+            ('ui.world.ring.character', toggleCharacter),
+          ]);
         case TownSpot.lostLoot:
           add(at(ActionTargetKind.shop), () => openPanel(WorldPanel.lostLoot),
               () => (WorldPrompt.lostLoot, null));
@@ -5618,24 +5638,45 @@ class SessionController extends StateNotifier<SessionView?> {
                       ? 'ui.world.home.prompt_sleep_morning'
                       : 'ui.world.home.prompt_sleep_night')
             );
-          });
+          }, [
+            ('ui.world.ring.stash', openStash),
+            ('ui.world.ring.kitchen', openKitchen),
+          ]);
         case TownSpot.homeStash:
           add(at(ActionTargetKind.shop), () => openStash(),
-              () => (WorldPrompt.poi, strings.t('ui.town.home.prompt_stash')));
+              () => (WorldPrompt.poi, strings.t('ui.town.home.prompt_stash')),
+              [
+                ('ui.world.ring.inventory', toggleInventory),
+                ('ui.world.ring.kitchen', openKitchen),
+              ]);
         case TownSpot.homeKitchen:
           // Same cooking screen as the COCINA building (farming.md § 17).
           add(at(ActionTargetKind.shop), openKitchen,
-              () => (WorldPrompt.poi, strings.t('ui.town.home.prompt_kitchen')));
+              () => (WorldPrompt.poi, strings.t('ui.town.home.prompt_kitchen')),
+              [
+                ('ui.world.ring.stash', openStash),
+              ]);
         case TownSpot.homeRack:
           add(at(ActionTargetKind.shop), () => openHomeRack(),
-              () => (WorldPrompt.poi, strings.t('ui.town.home.prompt_rack')));
+              () => (WorldPrompt.poi, strings.t('ui.town.home.prompt_rack')),
+              [
+                ('ui.world.ring.stash', openStash),
+                ('ui.world.ring.inventory', toggleInventory),
+              ]);
         case TownSpot.trader:
           add(at(ActionTargetKind.shop), () => openPanel(WorldPanel.trader),
-              () => (WorldPrompt.trader, null));
+              () => (WorldPrompt.trader, null), [
+            ('ui.world.ring.kitchen', openKitchen),
+            ('ui.world.ring.stash', openStash),
+          ]);
         case TownSpot.fountain:
           add(at(ActionTargetKind.fountain),
               () => openPanel(WorldPanel.fountain),
-              () => (WorldPrompt.fountain, null));
+              () => (WorldPrompt.fountain, null), [
+            ('ui.world.ring.edit_town', enterTownEdit),
+            ('ui.world.ring.travel', () => openPanel(WorldPanel.travel)),
+            ('ui.world.ring.houses', () => openPanel(WorldPanel.houses)),
+          ]);
         case TownSpot.travel:
           add(at(ActionTargetKind.travel), () => openPanel(WorldPanel.travel),
               () => (WorldPrompt.poi, strings.t('ui.world.ctl.prompt_travel')));
@@ -5684,7 +5725,10 @@ class SessionController extends StateNotifier<SessionView?> {
           ActionTarget(tx, ty, ActionTargetKind.npc,
               key: 'custom:${n.def.id}'),
           () => openCustomNpc(n.def.id),
-          () => (WorldPrompt.poi, talk(n.def.name.text)));
+          () => (WorldPrompt.poi, talk(n.def.name.text)),
+          [
+            ('ui.world.ring.journal', toggleJournal),
+          ]);
     }
     // World event actors (visitors, wanderers, elites, rift portals).
     for (final a in s.town.events.at(s.place ?? kPueblo)) {
@@ -5723,7 +5767,9 @@ class SessionController extends StateNotifier<SessionView?> {
     }
     // Biome NPC / town residents.
     for (final (t, n) in _npcTargets()) {
-      add(t, () => openResident(n), () => (WorldPrompt.poi, talk(n.name)));
+      add(t, () => openResident(n), () => (WorldPrompt.poi, talk(n.name)), [
+        ('ui.world.ring.journal', toggleJournal),
+      ]);
     }
     // Neighbours' apprentices walking in town (apprentices.md § 2).
     if (lay == null && s.place == null && !editingTown && !isRun) {
@@ -5738,7 +5784,10 @@ class SessionController extends StateNotifier<SessionView?> {
             ActionTarget(tx, ty, ActionTargetKind.npc,
                 key: 'npc:${ApprenticeRules.walkId(a.npc)}'),
             () => talkApprentice(a.npc),
-            () => (WorldPrompt.poi, talk(a.name)));
+            () => (WorldPrompt.poi, talk(a.name)),
+            [
+              ('ui.world.ring.houses', () => openPanel(WorldPanel.houses)),
+            ]);
       }
       // Kael's practice dummy (apprentices.md § 8.4).
       if (dummyAt case final d?
@@ -5760,7 +5809,10 @@ class SessionController extends StateNotifier<SessionView?> {
               ActionTarget(tx, ty, ActionTargetKind.npc,
                   key: 'fisher:${lay.id}'),
               () => openPanel(WorldPanel.biomeFisher),
-              () => (WorldPrompt.poi, talk(f.name)));
+              () => (WorldPrompt.poi, talk(f.name)),
+              [
+                ('ui.world.ring.journal', toggleJournal),
+              ]);
         }
       }
       // Mine mouths.
@@ -5808,7 +5860,10 @@ class SessionController extends StateNotifier<SessionView?> {
                         : shrine
                             ? 'ui.world.wild.prompt_shrine'
                             : 'ui.world.wild.prompt_chest')
-                  ));
+                  ),
+              [
+                ('ui.world.ring.inventory', toggleInventory),
+              ]);
         }
       }
       // Raft dock.
@@ -5874,7 +5929,10 @@ class SessionController extends StateNotifier<SessionView?> {
             () => (
                   WorldPrompt.poi,
                   talk(strings.t('ui.world.mine.npc.$id.name'))
-                ));
+                ),
+            [
+              ('ui.world.ring.journal', toggleJournal),
+            ]);
       }
       if (inMine) {
         for (final r in _mineCandidates()) {
@@ -5899,7 +5957,11 @@ class SessionController extends StateNotifier<SessionView?> {
                       ? strings.t('ui.world.ctl.chest_empty')
                       : strings.t(
                           'ui.world.ctl.chest_collect', {'n': b.chestTotal})
-                ));
+                ),
+            [
+              ('ui.world.ring.stash', openStash),
+              ('ui.world.ring.inventory', toggleInventory),
+            ]);
       }
       final (px, py) = _myTile;
       for (final b in town.builds) {
@@ -5950,7 +6012,9 @@ class SessionController extends StateNotifier<SessionView?> {
         final tx = (px - ox).clamp(r.x, r.x + r.w - 1) + ox;
         final ty = (py - oy).clamp(r.y, r.y + r.h - 1) + oy;
         add(ActionTarget(tx, ty, ActionTargetKind.shop, key: 'kitchen:${b.id}'),
-            openKitchen, () => (WorldPrompt.kitchen, null));
+            openKitchen, () => (WorldPrompt.kitchen, null), [
+          ('ui.world.ring.stash', openStash),
+        ]);
       }
       if (nearRanchHouse case final b?) {
         final (ox, oy) = town.origin;
@@ -5966,7 +6030,10 @@ class SessionController extends StateNotifier<SessionView?> {
                   WorldPrompt.poi,
                   strings.t('ui.town.ranch.prompt_house',
                       {'name': strings.t('ui.town.ranch.${b.kind.name}.name')})
-                ));
+                ),
+            [
+              ('ui.world.ring.kitchen', openKitchen),
+            ]);
       }
     }
     // Mission entrances (zone arches).
@@ -6123,6 +6190,12 @@ class SessionController extends StateNotifier<SessionView?> {
     _actPick = t == null ? null : list.firstWhere((a) => a.target == t);
     return _actPick;
   }
+
+  /// The contextual [E] ring (ux_journey.md § 4, decision 9): the other
+  /// 1–3 actions of the selected object, next to the [E] prompt (which is
+  /// the main one). Empty: only the prompt.
+  List<(String, void Function())> get contextRing =>
+      _selectedAct?.extras ?? const [];
 
   /// What E / the click acts on now (controls.md § Cursor de acción), or
   /// `null`: the prompt and the map's cursor / outline read this.
@@ -6524,15 +6597,14 @@ class SessionController extends StateNotifier<SessionView?> {
       toggleStash();
       return true;
     }
-    // Atajos de pociones fuera de batalla (exploration.md): 1 vida, 2 maná.
-    if (s.mode != SessionMode.battle &&
-        _panel == null &&
-        (key == LogicalKeyboardKey.digit1 ||
-            key == LogicalKeyboardKey.digit2)) {
-      useItem(key == LogicalKeyboardKey.digit1
-          ? BattleItem.potion
-          : BattleItem.ether);
-      return true;
+    // Quick bar 1–8 outside battle (decision 10; 1 and 2 are the potions
+    // by default).
+    if (s.mode != SessionMode.battle && _panel == null) {
+      final i = _quickDigits.indexOf(key);
+      if (i >= 0 && quickBar[i].isNotEmpty) {
+        runQuick(i);
+        return true;
+      }
     }
     if (key == LogicalKeyboardKey.keyP && canEditParty) {
       toggleParty();
@@ -6860,6 +6932,63 @@ class SessionController extends StateNotifier<SessionView?> {
     _apply(WispAction(!wispOn));
   }
 
+  static const _quickDigits = [
+    LogicalKeyboardKey.digit1,
+    LogicalKeyboardKey.digit2,
+    LogicalKeyboardKey.digit3,
+    LogicalKeyboardKey.digit4,
+    LogicalKeyboardKey.digit5,
+    LogicalKeyboardKey.digit6,
+    LogicalKeyboardKey.digit7,
+    LogicalKeyboardKey.digit8,
+  ];
+
+  /// The quick bar 1–8 (ux_journey.md § 4, decision 10), as saved in the
+  /// settings; the HUD keeps it in sync.
+  List<String> quickBar = kDefaultQuickBar;
+
+  /// Why slot [i] can't run now (`null` = it can).
+  String? quickBlock(int i) => switch (quickBar[i]) {
+        'potion' => useItemBlock(BattleItem.potion),
+        'ether' => useItemBlock(BattleItem.ether),
+        'aether' => useItemBlock(BattleItem.aether),
+        'flame' => wispBlock() == null ? null : strings.t(wispBlock()!),
+        _ => null,
+      };
+
+  /// Runs quick bar slot [i].
+  void runQuick(int i) {
+    switch (quickBar[i]) {
+      case 'potion':
+        useItem(BattleItem.potion);
+      case 'ether':
+        useItem(BattleItem.ether);
+      case 'aether':
+        useItem(BattleItem.aether);
+      case final id when id.startsWith('seed:'):
+        selectSeed(id.substring(5));
+      case final id when id.startsWith('tool:'):
+        final t = id.substring(5);
+        kRods.containsKey(t) ? equipRod(t) : equipFarmTool(t);
+      case 'flame':
+        toggleWisp();
+      case 'ult':
+        // The ULT lives in PERSONAJE › ÁRBOL › ULT (decision 3).
+        _ultOpen = true;
+        openPanel(WorldPanel.character);
+    }
+  }
+
+  bool _ultOpen = false;
+
+  /// Whether PERSONAJE should open straight on ÁRBOL › ULT (the quick
+  /// bar's ULT slot); read once by the panel.
+  bool takeUltOpen() {
+    final v = _ultOpen;
+    _ultOpen = false;
+    return v;
+  }
+
   String? useItemBlock(BattleItem item) {
     final s = _s;
     final p = s?.players[actingId];
@@ -7114,6 +7243,15 @@ class SessionController extends StateNotifier<SessionView?> {
     return null;
   }
 
+  /// Transfers only happen in town (ux_journey.md § 4, decision 6):
+  /// out in the field the stash is read-only. `null` = allowed.
+  String? get stashTransferBlock {
+    final s = _s;
+    if (s == null) return null;
+    if (s.mode == SessionMode.lobby && s.mission == null) return null;
+    return 'Solo en el pueblo';
+  }
+
   Future<void> _loadStash() async {
     final st = stashStore;
     if (st == null || !_persist) return;
@@ -7132,6 +7270,16 @@ class SessionController extends StateNotifier<SessionView?> {
     } else {
       openPanel(WorldPanel.questLog);
     }
+  }
+
+  /// Tracked quest the DIARIO opens on (`null`: the first one).
+  String? journalQuest;
+
+  /// Double click on an objective of the side band (ui_reform.md § 6.2):
+  /// the DIARIO on that quest ([key] = `ActiveQuest.key`, or `null`).
+  void openQuest(String? key) {
+    journalQuest = key == null ? null : 'tracked-$key';
+    openPanel(WorldPanel.questLog);
   }
 
   /// SEGUIR / dejar de seguir un encargo (`QuestTrackRules.trackKey`).
@@ -8035,6 +8183,7 @@ class SessionController extends StateNotifier<SessionView?> {
             _panel == WorldPanel.travel ||
             _panel == WorldPanel.biomeNpc ||
             _panel == WorldPanel.questLog ||
+            _panel == WorldPanel.tourney ||
             _panel == WorldPanel.helper) &&
         mode != SessionMode.lobby &&
         !((_panel == WorldPanel.armory || _panel == WorldPanel.forge) &&
@@ -8164,10 +8313,13 @@ class SessionController extends StateNotifier<SessionView?> {
 /// One interactable for the action cursor: where it is, what E / the
 /// click does and what the prompt says (`null` = the default line).
 class _Act {
-  const _Act(this.target, this.run, this.prompt);
+  const _Act(this.target, this.run, this.prompt, [this.extras = const []]);
   final ActionTarget target;
   final void Function() run;
   final (WorldPrompt?, String?) Function()? prompt;
+
+  /// The contextual [E] ring's other actions: (string key, run).
+  final List<(String, void Function())> extras;
 }
 
 /// Una operación del alijo esperando confirmación.

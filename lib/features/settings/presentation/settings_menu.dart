@@ -58,6 +58,7 @@ class SettingsMenu extends ConsumerStatefulWidget {
     this.multiplayer = false,
     this.groupPaused = false,
     this.onGroupPause,
+    this.lootFilter,
     this.inMission = false,
     this.onExitToTitle,
     this.onQuitGame,
@@ -85,6 +86,10 @@ class SettingsMenu extends ConsumerStatefulWidget {
   final VoidCallback? onQuitGame;
   final SettingsTab initialTab;
 
+  /// The loot FILTER editor, shown as the LOOT filter of JUEGO when the
+  /// game has a session (ux_journey.md § 4, decision 5); `null` = none.
+  final WidgetBuilder? lootFilter;
+
   @override
   ConsumerState<SettingsMenu> createState() => _SettingsMenuState();
 }
@@ -92,6 +97,9 @@ class SettingsMenu extends ConsumerStatefulWidget {
 class _SettingsMenuState extends ConsumerState<SettingsMenu> {
   late SettingsTab _tab = widget.initialTab;
   _Exit? _confirm;
+
+  /// JUEGO filter: GENERAL or LOOT (decision 5).
+  var _loot = false;
 
   /// Un contexto dentro del marco: para tomar el foco del teclado al
   /// abrir (sobre el mapa la pantalla tiene el foco y el `autofocus` del
@@ -209,7 +217,31 @@ class _SettingsMenuState extends ConsumerState<SettingsMenu> {
               SettingsTab.sound => const _SoundTab(),
               SettingsTab.display => const _DisplayTab(),
               SettingsTab.accessibility => const _AccessibilityTab(),
-              SettingsTab.game => const _GameTab(),
+              SettingsTab.game => widget.lootFilter == null
+                  ? const _GameTab()
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Wrap(spacing: DsSpace.sm, children: [
+                          DsButton(s.t('ui.settings.game.general'),
+                              key: const ValueKey('settings-game-general'),
+                              size: DsButtonSize.compact,
+                              selected: !_loot,
+                              onPressed: () => setState(() => _loot = false)),
+                          DsButton(s.t('ui.settings.game.loot'),
+                              key: const ValueKey('settings-game-loot'),
+                              size: DsButtonSize.compact,
+                              selected: _loot,
+                              onPressed: () => setState(() => _loot = true)),
+                        ]),
+                        SizedBox(height: DsSpace.sm),
+                        _loot
+                            ? SizedBox(
+                                height: 480, child: widget.lootFilter!(ctx))
+                            : const _GameTab(),
+                      ],
+                    ),
               SettingsTab.controls => const _ControlsTab(),
             };
           }),
@@ -313,15 +345,17 @@ Future<bool> showQuitGameDialog(BuildContext context) async =>
 
 /// Botón `≡ MENÚ [ESC]` (HUD del mapa y batalla) que abre la pausa.
 class PauseMenuButton extends StatelessWidget {
-  const PauseMenuButton({super.key, required this.onPressed});
+  const PauseMenuButton(
+      {super.key, required this.onPressed, this.size = DsButtonSize.compact});
 
   final VoidCallback onPressed;
+  final DsButtonSize size;
 
   @override
   Widget build(BuildContext context) =>
       DsButton(settingsStrings(context).t('ui.settings.menu_button'),
           key: const ValueKey('pause-open'),
-          size: DsButtonSize.compact,
+          size: size,
           leading: const _MenuGlyph(),
           onPressed: onPressed);
 }
@@ -1497,6 +1531,10 @@ class _ControlsTab extends StatelessWidget {
       'equipment',
       'farm_tool',
       'journal',
+      // Shortcuts kept for the new places (ux_journey.md § 4, decision 12).
+      'quick_bar',
+      'stash',
+      'party_panel',
       'flame',
       'objectives',
       'party',

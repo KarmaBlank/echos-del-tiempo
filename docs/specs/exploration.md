@@ -519,6 +519,17 @@ lobby, campo y subida de nivel (`map/loot_painter.dart`):
 
 ## HUD (overlays Flutter sobre el `GameWidget`)
 
+**Desde v0.49.84 manda el marco del mundo (ui_reform.md § 4.2 y § 7).**
+El mapa va en su rectángulo y el HUD en tres bandas alrededor (arriba:
+MENÚ y accesos, estado y reloj; costado: grupo, minimapa y objetivos;
+abajo: chat, barra rápida y tus barras). Lo que sigue describe el
+contenido de cada pieza; donde habla de posiciones (fila de arriba,
+`_TopRowLayout`, `_BottomLayout`, cajas del grupo abajo a la derecha,
+filas desplegadas, minimapa arriba a la derecha) quedó reemplazado por
+las bandas: el grupo son filas `PartyRow` (H agrega la barra de maná),
+el tiempo de la misión es un chip de la banda de arriba y los objetivos
+son líneas de una línea con tooltip si se cortan.
+
 Todo con `RetroPanel` (padding 8) y texto de 8 px (`bodySmall`).
 
 Grupos grandes (v0.13): las cajas del grupo se acomodan en filas desde

@@ -158,7 +158,7 @@ void main() {
       for (final e in heads.evaluate().toList()) {
         // Un plegable abierto rearma los de abajo.
         if (!e.mounted) continue;
-        final f = find.byWidget(e.widget);
+        final f = find.byKey(e.widget.key!);
         if (f.evaluate().isEmpty) continue;
         await tester.ensureVisible(f);
         await tester.pump();

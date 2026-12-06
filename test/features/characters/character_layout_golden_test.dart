@@ -27,7 +27,8 @@ void main() {
       await pumpPanel(tester,
           profile: lootWarrior().copyWith(points: 2),
           textSize: text,
-          build: (v, c) => CharacterPanel(view: v, controller: c));
+          build: (v, c) => CharacterPanel(
+              view: v, controller: c, initialTab: CharacterTab.attributes));
       tester.view.physicalSize = size;
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('inc-fue')));

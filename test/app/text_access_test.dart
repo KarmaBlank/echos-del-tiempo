@@ -166,7 +166,7 @@ void main() {
       const sc = RetroTextScaler(2);
       expect(sc.scale(RetroType.small), 40);
       expect(sc.scale(RetroType.title), 24);
-      expect(sc.scale(RetroType.label), 24);
+      expect(sc.scale(RetroType.label), 32); // 14 × 2 → grilla
     });
 
     test('títulos con la fuente de lectura: familia y tamaños', () {
@@ -183,16 +183,16 @@ void main() {
 
       const vt = RetroTextScaler(1, readingTitles: true);
       expect(vt.scale(RetroType.title), 24); // 16 × 1.5
-      expect(vt.scale(RetroType.label), 16); // 10 × 1.6
-      expect(vt.scale(RetroType.glyph), 8); // Press Start
+      expect(vt.scale(RetroType.label), 22); // 14 × 1.6
+      expect(vt.scale(RetroType.glyph), 16); // Press Start, 14 → grilla
       const at =
           RetroTextScaler(1, readingTitles: true, font: ReadingFont.atkinson);
       expect(at.scale(RetroType.title), 20);
-      expect(at.scale(RetroType.label), 13);
+      expect(at.scale(RetroType.label), 18); // 14 × 1.3
       // Sin la opción, la grilla de siempre.
       const off = RetroTextScaler(1, font: ReadingFont.atkinson);
       expect(off.scale(RetroType.title), 16);
-      expect(off.scale(RetroType.label), 8);
+      expect(off.scale(RetroType.label), 16); // 14 → grilla de 8
       // CLÁSICA ignora la opción.
       const cl =
           RetroTextScaler(1, readingTitles: true, font: ReadingFont.classic);

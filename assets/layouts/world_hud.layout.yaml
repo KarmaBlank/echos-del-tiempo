@@ -1,0 +1,14 @@
+# HUD DEL MAPA (docs/specs/ui_reform.md § 6.2): el marco del mundo.
+# Generado por Editor -> LAYOUT.
+screen: world_hud
+version: 2
+slots:
+  - {id: world.menu, region: top, order: 0}
+  - {id: world.status_chips, region: top, order: 1}
+  - {id: world.clock, region: top, order: 2}
+  - {id: world.party, region: side, order: 0}
+  - {id: world.minimap, region: side, order: 1}
+  - {id: world.objectives, region: side, order: 2}
+  - {id: world.chat, region: bottom, order: 0}
+  - {id: world.quickbar, region: bottom, order: 1}
+  - {id: world.self_bars, region: bottom, order: 2}

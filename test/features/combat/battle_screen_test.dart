@@ -425,7 +425,7 @@ void main() {
     expect(
         find.descendant(
             of: find.byKey(const ValueKey('ally-row-guerrero')),
-            matching: find.textContaining('▶', findRichText: true)),
+            matching: find.byKey(const ValueKey('ds-icon-icon_caret_right'))),
         findsOneWidget);
   });
 

@@ -5,6 +5,7 @@
   "ui.combat.cat.ultimate": "ULTIMATE",
   "ui.combat.cat.items": "OBJETOS",
   "ui.combat.cat.pass": "PASAR",
+  "ui.combat.ready": "Lista: {why}",
   "ui.combat.instant.note": "· no termina tu turno",
   "ui.combat.instant.rule": "Se usa sin gastar el turno, una vez por turno: después te queda una acción más. Si en ese mismo turno volvés a usar una Instante, cuenta como acción normal y termina el turno.",
   "ui.combat.turns": "{n, plural, one{# turno} other{# turnos}}",

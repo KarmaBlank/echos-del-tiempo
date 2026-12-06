@@ -33,8 +33,8 @@ class ToolPrompt extends StatelessWidget {
       width: ToolHud.width,
       child: Center(
         child: DsCard(
-          padding:
-              EdgeInsets.symmetric(horizontal: DsSpace.sm, vertical: DsSpace.xs),
+          padding: EdgeInsets.symmetric(
+              horizontal: DsSpace.sm, vertical: DsSpace.xs),
           // Never truncated: the box wraps to fit (₵N = gold coin).
           child: DsGoldText(prompt,
               key: const ValueKey('hud-tool-prompt'),
@@ -121,10 +121,9 @@ class _ActionNoticeState extends State<ActionNotice> {
 }
 
 /// HUD de la herramienta en la mano (farming.md § 2.5, fishing.md § 4):
-/// desde v0.49.21 una columna en el margen derecho, bajo el reloj del día,
-/// una herramienta por fila (ícono + rótulo corto + cantidad), la elegida
-/// con borde dorado. Ancho [columnWidth] y alto de fila [rowHeight] fijos:
-/// no corre nada del HUD. Solo en el pueblo; nunca en misiones (el
+/// sus manos como [QuickSlot] en la barra rápida de la banda de abajo
+/// (ui_reform.md § 4.2), la elegida con borde dorado; el rótulo y lo que
+/// hace, en el tooltip. Solo en el pueblo; nunca en misiones (el
 /// controlador devuelve `activeTool == null`).
 class ToolHud extends StatelessWidget {
   const ToolHud({super.key, required this.controller, required this.profile});
@@ -135,9 +134,6 @@ class ToolHud extends StatelessWidget {
   /// Ancho del aviso de abajo al centro ([ToolPrompt]).
   static const width = 480.0;
 
-  /// Ancho de la columna y alto de cada fila.
-  static const columnWidth = 200.0, rowHeight = 34.0;
-
   /// Íconos: herramientas y semilla en uso; vecinas del carrusel.
   static const iconSize = 24.0, neighborSize = 14.0;
 
@@ -145,14 +141,13 @@ class ToolHud extends StatelessWidget {
   Widget build(BuildContext context) {
     final tool = controller.activeTool;
     if (tool == null && controller.axeHere) {
-      return SizedBox(
+      return KeyedSubtree(
         key: const ValueKey('hud-tool'),
-        width: columnWidth,
         child: _row(
             key: 'hud-tool-axe',
             icon: _icon('hacha', LifeIconKind.herramienta),
             label: context.t('ui.world.tools.axe'),
-            count: '[R]',
+            keyLabel: 'R',
             selected: controller.axeOut,
             onTap: controller.toggleAxe,
             tip: context.t(controller.axeOut
@@ -161,9 +156,8 @@ class ToolHud extends StatelessWidget {
       );
     }
     if (tool == null) return const SizedBox.shrink();
-    return SizedBox(
+    return KeyedSubtree(
       key: const ValueKey('hud-tool'),
-      width: columnWidth,
       child: switch (tool) {
         ActiveTool.rod => _rod(context),
         ActiveTool.mine => _mine(context),
@@ -172,57 +166,36 @@ class ToolHud extends StatelessWidget {
     );
   }
 
-  /// Una fila: ícono, rótulo (se achica antes que cortarse) y cantidad.
+  /// One [QuickSlot] of the quick bar: icon, key and count; the label
+  /// and what it does in the tooltip.
   Widget _row(
       {required String key,
       required Widget icon,
       required String label,
       String? count,
+      String keyLabel = '',
       bool selected = false,
-      bool dim = false,
+      int span = 1,
       VoidCallback? onTap,
       String? tip}) {
-    final color = dim ? DsColors.textSecondary : DsColors.text;
-    final card = DsCard(
-      key: ValueKey(key),
-      selected: selected,
-      padding: EdgeInsets.symmetric(horizontal: DsSpace.xs),
-      onTap: onTap,
-      child: Row(children: [
-        // [dim] greys the text; a dim icon comes faded already (an alpha
-        // paint, no layer per row).
-        icon,
-        SizedBox(width: DsSpace.xs),
-        Expanded(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(label,
-                maxLines: 1, softWrap: false, style: DsText.subtitle(color)),
-          ),
-        ),
-        if (count != null) ...[
-          SizedBox(width: DsSpace.xs),
-          Text(count, maxLines: 1, softWrap: false, style: DsText.body(color)),
-        ],
-      ]),
-    );
-    return Padding(
-      padding: EdgeInsets.only(top: DsSpace.xs),
-      child: SizedBox(
-          width: columnWidth,
-          height: rowHeight,
-          child: tip == null ? card : card.tip(tip)),
-    );
+    return QuickSlot(
+        key: ValueKey(key),
+        keyLabel: keyLabel,
+        icon: icon,
+        count: count,
+        span: span,
+        selected: selected,
+        // Not clickable is not disabled: it just does nothing.
+        onPressed: onTap ?? () {},
+        tip: tip == null || tip == label ? label : [label, tip].join('\n'));
   }
 
-  Widget _icon(String id, LifeIconKind kind,
-          {Key? key, double opacity = 1}) =>
+  Widget _icon(String id, LifeIconKind kind, {Key? key, double opacity = 1}) =>
       SizedBox(
           width: iconSize,
           height: iconSize,
-          child: LifeIcon(id, kind,
-              key: key, size: iconSize, opacity: opacity));
+          child:
+              LifeIcon(id, kind, key: key, size: iconSize, opacity: opacity));
 
   static const _noIcon = SizedBox(width: iconSize, height: iconSize);
 
@@ -233,22 +206,22 @@ class ToolHud extends StatelessWidget {
     final life = profile.life;
     final tool = MiningRules.tool(profile);
     final hand = controller.mineHand;
-    Widget slot(MineHand h, String key, String icon, String name,
-        String? count, String tip) {
+    Widget slot(MineHand h, String key, String icon, String name, String? count,
+        String tip) {
       return _row(
           key: key,
+          keyLabel: '${MineHand.values.indexOf(h) + 1}',
           icon: _icon(icon, LifeIconKind.herramienta,
               opacity: count == '×0' ? 0.4 : 1),
           label: name,
           count: count,
-          dim: count == '×0',
           selected: hand == h,
           onTap: () => controller.selectMineHand(h),
           tip: tip);
     }
 
     final boost = controller.boostLeft;
-    return Column(
+    return Row(
       key: const ValueKey('hud-mine-bar'),
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -256,19 +229,26 @@ class ToolHud extends StatelessWidget {
             MineHand.pick,
             'hud-mine-pick',
             tool.id,
-            context.t(tool.drill
-                ? 'ui.world.tools.drill'
-                : 'ui.world.tools.pick'),
+            context
+                .t(tool.drill ? 'ui.world.tools.drill' : 'ui.world.tools.pick'),
             null,
             context.t('ui.world.tools.pick_tip', {
               'name': context.t('data.materials.smith.${tool.id}.name'),
               'tier': tool.tier,
             })),
-        slot(MineHand.torch, 'hud-mine-torch', kMineTorch,
-            context.t('ui.world.tools.torch'), '×${life.ore(kMineTorch)}',
+        slot(
+            MineHand.torch,
+            'hud-mine-torch',
+            kMineTorch,
+            context.t('ui.world.tools.torch'),
+            '×${life.ore(kMineTorch)}',
             context.t('ui.world.tools.torch_tip')),
-        slot(MineHand.bomb, 'hud-mine-bomb', kMineBomb,
-            context.t('ui.world.tools.bomb'), '×${life.ore(kMineBomb)}',
+        slot(
+            MineHand.bomb,
+            'hud-mine-bomb',
+            kMineBomb,
+            context.t('ui.world.tools.bomb'),
+            '×${life.ore(kMineBomb)}',
             context.t('ui.world.tools.bomb_tip')),
         slot(
             MineHand.oil,
@@ -285,7 +265,7 @@ class ToolHud extends StatelessWidget {
     final life = profile.life;
     final rod = kRods[life.rod];
     final many = life.rods.length > 1;
-    return Column(
+    return Row(
         key: const ValueKey('hud-rod-bar'),
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -323,6 +303,7 @@ class ToolHud extends StatelessWidget {
         onTap: controller.ownedBaits.length > 1 ? controller.cycleBait : null,
         tip: tip);
   }
+
   /// Sprite id of a plantable (crop seed, weapon seed or a living weapon
   /// to replant, profession_gear.md § 3.5).
   String? _seedIcon(String? id) {
@@ -371,7 +352,7 @@ class ToolHud extends StatelessWidget {
       return GestureDetector(onTap: onTap, child: box);
     }
 
-    return Column(
+    return Row(
       key: const ValueKey('hud-farm-bar'),
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -381,20 +362,25 @@ class ToolHud extends StatelessWidget {
             label: context.t('ui.world.tools.hoe'),
             selected: hand == FarmHand.hoe,
             onTap: () => controller.selectFarmHand(FarmHand.hoe),
-            tip: context.t('ui.world.tools.hoe_tip', {'name': hoe?.name ?? f.hoe})),
+            tip: context
+                .t('ui.world.tools.hoe_tip', {'name': hoe?.name ?? f.hoe})),
         _row(
             key: 'hud-tool-seed',
-            icon: Row(
-              key: const ValueKey('hud-seed-carousel'),
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                chip(many ? prev : null, neighborSize, 'hud-seed-prev',
-                    controller.prevSeedPick),
-                chip(active, iconSize, 'hud-seed-current', null),
-                chip(many ? next : null, neighborSize, 'hud-seed-next',
-                    controller.cycleSeed),
-              ],
-            ),
+            span: 2,
+            // Scales down in a short band (never overflows).
+            icon: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  key: const ValueKey('hud-seed-carousel'),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    chip(many ? prev : null, neighborSize, 'hud-seed-prev',
+                        controller.prevSeedPick),
+                    chip(active, iconSize, 'hud-seed-current', null),
+                    chip(many ? next : null, neighborSize, 'hud-seed-next',
+                        controller.cycleSeed),
+                  ],
+                )),
             label: active == null
                 ? context.t('ui.world.tools.no_seeds')
                 : _seedName(active),
@@ -403,14 +389,16 @@ class ToolHud extends StatelessWidget {
             onTap: () => controller.selectFarmHand(FarmHand.seed),
             tip: active == null
                 ? context.t('ui.world.tools.no_seeds_tip')
-                : context.t('ui.world.tools.seed_tip', {'name': _seedName(active)})),
+                : context
+                    .t('ui.world.tools.seed_tip', {'name': _seedName(active)})),
         _row(
             key: 'hud-tool-can',
             icon: _icon(f.can, LifeIconKind.herramienta),
             label: context.t('ui.world.tools.can'),
             selected: hand == FarmHand.can,
             onTap: () => controller.selectFarmHand(FarmHand.can),
-            tip: context.t('ui.world.tools.can_tip', {'name': can?.name ?? f.can})),
+            tip: context
+                .t('ui.world.tools.can_tip', {'name': can?.name ?? f.can})),
         // ABONO (v0.24.4): E con esta fila abona; F también, con cualquier
         // herramienta. Clic en el ícono elige otro abono.
         _row(
@@ -428,7 +416,8 @@ class ToolHud extends StatelessWidget {
             tip: fert == null
                 ? context.t('ui.world.tools.no_fert_tip')
                 : controller.ownedFerts.length > 1
-                    ? context.t('ui.world.tools.fert_tip_more', {'name': fert.name})
+                    ? context
+                        .t('ui.world.tools.fert_tip_more', {'name': fert.name})
                     : fert.name),
       ],
     );

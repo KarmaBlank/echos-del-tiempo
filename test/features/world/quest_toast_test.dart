@@ -40,7 +40,7 @@ void main() {
                   town: has
                       ? const TownState().withResident(order)
                       : const TownState(),
-                  onOpen: () {});
+                  onOpen: (_) {});
             }));
     return (int have, {bool tracked = true, bool order = true}) async {
       state.value = (have, tracked, order);

@@ -267,6 +267,7 @@ class GameSettings {
     this.mapLabelBackdrop = MapLabelBackdrop.none,
     this.battleLog = BattleLogMode.normal,
     this.ultBrowse = const UltBrowsePrefs(),
+    this.quickBar = kDefaultQuickBar,
     this.textDetail = TextDetail.summary,
     this.locale = '',
   });
@@ -402,6 +403,10 @@ class GameSettings {
   /// equipo.
   final UltBrowsePrefs ultBrowse;
 
+  /// Quick bar 1–8 (ux_journey.md § 4, decision 10): one action id per
+  /// slot (`potion`, `ether`, `flame`, `ult`; '' = empty), dragged freely.
+  final List<String> quickBar;
+
   /// TEXTOS (ui_minimal.md § 8, settings.md § 3.10): RESUMIDO (por
   /// defecto, también para quien ya tenía `game.json`) o DETALLADO.
   final TextDetail textDetail;
@@ -458,6 +463,7 @@ class GameSettings {
     MapLabelBackdrop? mapLabelBackdrop,
     BattleLogMode? battleLog,
     UltBrowsePrefs? ultBrowse,
+    List<String>? quickBar,
     TextDetail? textDetail,
     String? locale,
   }) =>
@@ -499,6 +505,7 @@ class GameSettings {
         mapLabelBackdrop: mapLabelBackdrop ?? this.mapLabelBackdrop,
         battleLog: battleLog ?? this.battleLog,
         ultBrowse: ultBrowse ?? this.ultBrowse,
+        quickBar: quickBar ?? this.quickBar,
         textDetail: textDetail ?? this.textDetail,
         locale: locale ?? this.locale,
       );
@@ -548,6 +555,7 @@ class GameSettings {
         'mapLabelBackdrop': mapLabelBackdrop.name,
         'battleLog': battleLog.name,
         'ultBrowse': ultBrowse.toJson(),
+        'quickBar': quickBar,
         'textDetail': textDetail.name,
         'locale': locale,
       };
@@ -617,6 +625,7 @@ class GameSettings {
           json['mapLabelBackdrop'], d.mapLabelBackdrop),
       battleLog: BattleLogMode.fromName(json['battleLog'], d.battleLog),
       ultBrowse: UltBrowsePrefs.fromJson(json['ultBrowse']),
+      quickBar: quickBarFromJson(json['quickBar']),
       textDetail: TextDetail.fromName(json['textDetail'], d.textDetail),
       locale: json['locale'] is String ? json['locale'] as String : d.locale,
     );
@@ -661,6 +670,7 @@ class GameSettings {
       other.mapLabelBackdrop == mapLabelBackdrop &&
       other.battleLog == battleLog &&
       other.ultBrowse == ultBrowse &&
+      _sameList(other.quickBar, quickBar) &&
       other.textDetail == textDetail &&
       other.locale == locale;
 
@@ -688,7 +698,7 @@ class GameSettings {
           objectivesCollapsed, minimapZoom),
       Object.hash(readingTitles, letterSpacing, noticeDuration,
           mapLabelBackdrop, battleLog, partyExpanded, ultBrowse, textDetail,
-          darkness, locale, worldZoom));
+          darkness, locale, worldZoom, Object.hashAll(quickBar)));
 
   @override
   String toString() => 'GameSettings(${toJson()})';
@@ -794,4 +804,66 @@ class GameSettingsController extends StateNotifier<GameSettings> {
       // Sin disco: se usa igual en esta ejecución.
     }
   }
+}
+
+/// Slots of the quick bar.
+const kQuickBarSlots = 8;
+
+/// Default quick bar: potions on 1 and 2, the wandering flame on 3, the
+/// ULT on 4 (decisions 3 and 10).
+const kDefaultQuickBar = ['potion', 'ether', 'flame', 'ult', '', '', '', ''];
+
+/// Action ids the quick bar knows.
+const kQuickBarActions = {'potion', 'ether', 'aether', 'flame', 'ult'};
+
+/// Prefixed quick bar ids dragged from the inventory (decision 10):
+/// `seed:<id>` (picks that seed to plant) and `tool:<id>` (equips that
+/// rod / hoe / can).
+const kQuickBarPrefixes = ['seed:', 'tool:'];
+
+/// Whether [id] is a quick bar slot id the game knows.
+bool isQuickBarId(String id) =>
+    kQuickBarActions.contains(id) ||
+    kQuickBarPrefixes.any((p) => id.startsWith(p) && id.length > p.length);
+
+/// Drag payload of an inventory cell: the quick bar slot id it becomes
+/// when dropped on the bar ([isQuickBarId]; empty = it can't go there)
+/// and, inside the INVENTARIO grid, the [cell] it moves from.
+class QuickBarDrag {
+  const QuickBarDrag(this.id, {this.cell});
+  final String id;
+  final int? cell;
+}
+
+/// The quick bar id of an inventory token / trade cell id, or `null` if
+/// it can't go on the bar: potions (`pot`, `eter`, `eterV`), seeds
+/// (`life-seed-<id>`) and tools (`life-tool-<id>`).
+String? quickBarIdOf(String token) => switch (token) {
+      'pot' => 'potion',
+      'eter' => 'ether',
+      'eterV' => 'aether',
+      _ when token.startsWith('life-seed-') =>
+        'seed:${token.substring('life-seed-'.length)}',
+      _ when token.startsWith('life-tool-') =>
+        'tool:${token.substring('life-tool-'.length)}',
+      _ => null,
+    };
+
+/// Reads a saved quick bar: always [kQuickBarSlots] slots, unknown ids empty.
+List<String> quickBarFromJson(Object? raw) {
+  if (raw is! List) return kDefaultQuickBar;
+  return List.unmodifiable([
+    for (var i = 0; i < kQuickBarSlots; i++)
+      i < raw.length && raw[i] is String && isQuickBarId(raw[i] as String)
+          ? raw[i] as String
+          : '',
+  ]);
+}
+
+bool _sameList(List<String> a, List<String> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }

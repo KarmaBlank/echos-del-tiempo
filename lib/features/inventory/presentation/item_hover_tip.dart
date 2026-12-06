@@ -43,7 +43,7 @@ Widget itemHoverTip({
       placement: RetroTipPlacement.below,
       gap: 4,
       interactive: true,
-      pinOnClick: true,
+      beside: true,
       hint: itemTipHint(context),
       keyboardFocus: focused,
       builder: (ctx) => RetroTipFolds(
@@ -75,7 +75,7 @@ Widget itemHoverTip({
   return Builder(
     builder: (context) => RetroHoverCard(
       interactive: true,
-      pinOnClick: true,
+      beside: true,
       hint: itemTipHint(context),
       keyboardFocus: focused,
       builder: (_) => card,

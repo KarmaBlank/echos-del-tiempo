@@ -5,6 +5,7 @@
   "ui.combat.cat.ultimate": "ULTIMATE",
   "ui.combat.cat.items": "ITEMS",
   "ui.combat.cat.pass": "PASS",
+  "ui.combat.ready": "Ready: {why}",
   "ui.combat.instant.note": "· doesn't end your turn",
   "ui.combat.instant.rule": "Used without spending your turn, once per turn: you still get one more action. Using another Instant that same turn counts as a normal action and ends your turn.",
   "ui.combat.turns": "{n, plural, one{# turn} other{# turns}}",

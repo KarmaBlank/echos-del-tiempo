@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/proto_markup.dart';
 import '../theme/retro_text.dart';
+import '../theme/retro_theme.dart';
 import '../theme/ui_theme.dart';
 import 'ds_focus.dart';
 import 'ds_gold.dart';
@@ -11,7 +12,9 @@ import 'ds_tokens.dart';
 enum DsButtonKind { primary, secondary, ghost, icon }
 
 /// Tamaño de [DsButton].
-enum DsButtonSize { normal, compact }
+/// `band`: the buttons of the world bands (ui_reform.md § 4.2), one
+/// text line tall with 4 × 1 px of air: the 24 px top band.
+enum DsButtonSize { normal, compact, band }
 
 /// Botón del sistema de diseño, sobre `FilledButton` (principal),
 /// `OutlinedButton` (secundario), `TextButton` (fantasma) e `IconButton`
@@ -79,7 +82,7 @@ class DsButton extends StatelessWidget {
   /// en Detalle secundario (jerarquía por color, design_system.md § 6).
   final List<String> details;
 
-  bool get _compact => size == DsButtonSize.compact;
+  bool get _compact => size != DsButtonSize.normal;
 
   /// Padding real: aire libre + borde (Material pinta el borde encima).
   EdgeInsets padding() {
@@ -87,6 +90,9 @@ class DsButton extends StatelessWidget {
     // Regla (design_system.md § 6): ≥ 8 libres en todos los lados y
     // horizontal mayor que vertical: normal 16 × 8, compacto 12 × 8,
     // ícono 8 (cuadrado).
+    if (size == DsButtonSize.band) {
+      return EdgeInsets.symmetric(horizontal: UiTheme.space(4) + b, vertical: 1);
+    }
     final v = DsMetrics.inset + b;
     if (kind == DsButtonKind.icon) return EdgeInsets.all(v);
     final h = UiTheme.space(_compact ? 12 : 16) + b;
@@ -114,7 +120,12 @@ class DsButton extends StatelessWidget {
     BorderSide side(Set<WidgetState> s) {
       final w = DsMetrics.controlBorder;
       if (s.contains(WidgetState.disabled)) {
-        return BorderSide(color: DsColors.border, width: w);
+        // ALTO CONTRASTE: borde gris punteado ([RetroTheme.buttonShape]).
+        return BorderSide(
+            color: UiTheme.kind == InterfaceTheme.highContrast
+                ? DsColors.textDisabled
+                : DsColors.border,
+            width: w);
       }
       final hot = s.contains(WidgetState.hovered);
       final Color c;
@@ -133,14 +144,17 @@ class DsButton extends StatelessWidget {
     return ButtonStyle(
       animationDuration: Duration.zero,
       elevation: const WidgetStatePropertyAll(0),
-      shape: const WidgetStatePropertyAll(RoundedRectangleBorder()),
+      // Disabled variant: dashed in high contrast.
+      shape: WidgetStateProperty.resolveWith<OutlinedBorder>(RetroTheme.buttonShape),
       padding: WidgetStatePropertyAll(padding()),
       minimumSize: const WidgetStatePropertyAll(Size.zero),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       visualDensity: VisualDensity.standard,
       splashFactory: NoSplash.splashFactory,
       overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-      textStyle: WidgetStatePropertyAll(DsText.subtitle()),
+      textStyle: WidgetStatePropertyAll(size == DsButtonSize.band
+          ? DsText.subtitle().copyWith(height: 1)
+          : DsText.subtitle()),
       backgroundColor: WidgetStateProperty.resolveWith(bg),
       foregroundColor: WidgetStateProperty.resolveWith(fg),
       iconColor: WidgetStateProperty.resolveWith(fg),
@@ -159,7 +173,7 @@ class DsButton extends StatelessWidget {
         : style(context).copyWith(alignment: Alignment.centerLeft);
     final ps = previewStates;
     final sc = ps == null ? null : WidgetStatesController(ps);
-    final Widget labelText = DsGoldText.hasGold(label)
+    final Widget labelText = DsGoldText.hasRich(label)
         ? DsGoldText(label)
         : Text(retroText(label));
     final Widget text = details.isEmpty
@@ -228,7 +242,7 @@ class DsButton extends StatelessWidget {
     // Disabled: the reason is KEY INFO (design_system.md § 3.4); a gold
     // amount in the reason draws the coin, never "\$".
     final disabled = onPressed == null;
-    if (DsGoldText.hasGold(tip)) {
+    if (DsGoldText.hasRich(tip)) {
       return Tooltip(
           richMessage: TextSpan(
               children: DsGoldText.spans(tip, disabled ? DsText.key() : null)),

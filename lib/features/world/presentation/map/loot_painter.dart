@@ -196,6 +196,14 @@ class LootPainter {
   /// ±8 px), with margin.
   static const _iconBounds = Rect.fromLTRB(-16, -16, 16, 16);
 
+  /// Capa del contorno: todo lo que se dibuja sale negro.
+  static final _outline = Paint()
+    ..colorFilter = const ColorFilter.mode(Color(0xFF0A0810), BlendMode.srcIn);
+
+  /// Halo de rareza (desenfocado, sin salir de [_iconBounds]).
+  static final _glow = Paint()
+    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2);
+
   void drawItem(Canvas c, LootOnFloor l, double t) {
     final g = l.ground;
     final d = g.drop;
@@ -213,6 +221,12 @@ class LootPainter {
       Rarity.epico => 0.4,
       Rarity.legendario => 0.5,
     };
+    // Halo de rareza bien visible (ui-reform parte 8): un resplandor
+    // detrás del ícono, dentro de [_iconBounds] (radio 8 + desenfoque 2).
+    if (rarity != null && rarity != Rarity.comun) {
+      _glow.color = col.withValues(alpha: (strength + 0.2 * k) * alpha);
+      c.drawCircle(Offset(x, y - 2), 8, _glow);
+    }
     _fill.color = col.withValues(alpha: (strength + 0.12 * k) * alpha);
     c.drawOval(
         Rect.fromCenter(center: Offset(x, y + 1), width: 16, height: 6), _fill);
@@ -224,18 +238,36 @@ class LootPainter {
     // Faded as one piece (the icon's pixels overlap), but in a layer
     // the size of the icon, not of the whole map.
     if (alpha < 1) {
-      c.saveLayer(
-          _iconBounds, Paint()..color = Color.fromRGBO(0, 0, 0, alpha));
+      c.saveLayer(_iconBounds, Paint()..color = Color.fromRGBO(0, 0, 0, alpha));
     }
-    if (d.item case final it?) {
-      _weaponIcon(c, weaponTypeOf(it.baseId));
-    } else if (d.eco != null) {
-      _ecoIcon(c, t);
-    } else if (d.goods case final g?) {
-      _goodsIcon(c, GoodsRules.split(g).$1);
-    } else {
-      _stackIcon(c, d.stack!);
+    void icon() {
+      if (d.item case final it?) {
+        _weaponIcon(c, weaponTypeOf(it.baseId));
+      } else if (d.eco != null) {
+        _ecoIcon(c, t);
+      } else if (d.goods case final g?) {
+        _goodsIcon(c, GoodsRules.split(g).$1);
+      } else {
+        _stackIcon(c, d.stack!);
+      }
     }
+
+    // Contorno oscuro de 1 px (ui-reform parte 8): el ícono en negro
+    // corrido a los 4 lados, en una sola capa del tamaño del ícono.
+    c.saveLayer(_iconBounds, _outline);
+    for (final (dx, dy) in const [
+      (-1.0, 0.0),
+      (1.0, 0.0),
+      (0.0, -1.0),
+      (0.0, 1.0)
+    ]) {
+      c.save();
+      c.translate(dx, dy);
+      icon();
+      c.restore();
+    }
+    c.restore();
+    icon();
     // Destellos de Épicos y Legendarios.
     if ((rarity?.index ?? 0) >= Rarity.epico.index &&
         (t / 300 + g.id).floor() % 3 == 0) {

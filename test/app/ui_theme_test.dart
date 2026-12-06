@@ -234,7 +234,7 @@ void main() {
         '• <span style="color:#9fc4ff">+12% crítico</span><br>'
         '<span style="color:#7bed9f">▲ mejor</span> '
         '<span style="color:#ff6b81">Necesita un nodo</span><br>'
-        '<b style="color:#be6eff">Hoja Larga</b> '
+        '<b style="color:#c378ff">Hoja Larga</b> '
         '<span style="color:#ff7b29">Quemadura</span> '
         '<span style="color:#e84393">ULT: Juicio</span> '
         '<small>pie</small>';
@@ -261,7 +261,8 @@ void main() {
       expect(c['ULT: Juicio'], ProtoColors.ink);
       expect(c['pie'], ProtoColors.dim);
       // Mejora / empeora, rarezas y estados no cambian.
-      expect(c['▲'], ProtoColors.green);
+      // `▲` is the `icon_up` sprite now (ui-reform part 8), not text.
+      expect(c['▲'], isNull);
       expect(c['Necesita un nodo'], ProtoColors.red);
       expect(c['Hoja Larga']!.toARGB32(),
           const VisionColor(VisionSlot.epic).toARGB32());
