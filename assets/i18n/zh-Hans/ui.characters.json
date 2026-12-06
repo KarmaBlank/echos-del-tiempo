@@ -114,5 +114,7 @@
   "ui.characters.ult.upgrade_header": "",
   "ui.characters.unclaimed.discard": "",
   "ui.characters.unclaimed.take": "",
-  "ui.characters.unclaimed.title": ""
+  "ui.characters.unclaimed.title": "",
+  "ui.characters.tree_class": "职业",
+  "ui.characters.tree_ult": "终极技"
 }

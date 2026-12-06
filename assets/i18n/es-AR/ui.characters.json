@@ -114,5 +114,7 @@
   "ui.characters.ult.upgrade_header": "AL MEJORAR: NIVEL {levels}",
   "ui.characters.unclaimed.discard": "DESCARTAR",
   "ui.characters.unclaimed.take": "TOMAR",
-  "ui.characters.unclaimed.title": "OBJETOS SIN RECOGER"
+  "ui.characters.unclaimed.title": "OBJETOS SIN RECOGER",
+  "ui.characters.tree_class": "CLASE",
+  "ui.characters.tree_ult": "ULT"
 }

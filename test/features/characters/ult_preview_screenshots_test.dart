@@ -40,8 +40,10 @@ void main() {
         sprites: sprites,
         build: (v, c) => RepaintBoundary(
             key: key, child: CharacterPanel(view: v, controller: c)));
-    final tab = CharacterTab.values.indexOf(CharacterTab.ults);
+    final tab = CharacterTab.values.indexOf(CharacterTab.tree);
     await tester.tap(find.byKey(ValueKey('tab-$tab')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('tree-filter-ult')));
     await tester.pump();
     final picks = [
       kUltV2List.firstWhere((u) =>

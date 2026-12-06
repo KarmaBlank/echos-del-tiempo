@@ -115,7 +115,6 @@ enum CharacterTab {
         CharacterTab.inventory,
         CharacterTab.tree,
         CharacterTab.oficios,
-        CharacterTab.ults,
         CharacterTab.filter,
         CharacterTab.build,
         CharacterTab.bestiary,
@@ -125,6 +124,7 @@ enum CharacterTab {
   /// The visible subtab that hosts this one.
   CharacterTab get host => switch (this) {
         CharacterTab.attributes => CharacterTab.inventory,
+        CharacterTab.ults => CharacterTab.tree,
         _ => this,
       };
 }
@@ -170,6 +170,9 @@ class CharacterPanel extends ConsumerStatefulWidget {
 class _CharacterPanelState extends ConsumerState<CharacterPanel> {
   final _alloc = <Attribute, int>{};
   late var _tab = widget.initialTab;
+
+  /// ÁRBOL filter: class tree or the ULT node (decision 3).
+  late var _treeUlt = widget.initialTab == CharacterTab.ults;
 
   int get _allocSum => _alloc.values.fold(0, (a, b) => a + b);
 
@@ -226,24 +229,7 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
       // Por miembro: el editor arranca con el filtro de ese miembro (sin
       // la clave, al cambiar de miembro quedaba el texto del anterior y
       // GUARDAR se lo pisaba al nuevo).
-      CharacterTab.ults => Consumer(
-          builder: (context, ref, _) => UltRepertoireView(
-              key: ValueKey('ults-${view.actorId}'),
-              profile: prof,
-              weapon: rules.equippedWeapon(prof),
-              item: rules.equippedItem(prof),
-              editable: view.session.battle == null,
-              onSelect: c.selectUlt,
-              onUpgrade: c.upgradeUlt,
-              onSeen: c.markSeen,
-              // Filtros y orden, por equipo (ultimates_v2.md § 2.1.1).
-              prefs: ref.read(gameSettingsProvider).ultBrowse,
-              onPrefs: (p) => ref.read(gameSettingsProvider.notifier).update(
-                  ref.read(gameSettingsProvider).copyWith(ultBrowse: p)),
-              // Vista previa (ultimates_v2.md § 2.5).
-              stats: rules.derivedStats(prof),
-              sprites: ref.watch(gameSpritesProvider).valueOrNull,
-              sfx: ref.read(sfxServiceProvider))),
+      CharacterTab.ults => _ults(),
       CharacterTab.oficios => OficiosView(
           key: ValueKey('oficios-${view.actorId}'),
           profile: prof,
@@ -268,7 +254,10 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
                 onOpenAttributes: () =>
                     setState(() => _tab = CharacterTab.inventory),
                 onOpenTree: () => setState(() => _tab = CharacterTab.tree),
-                onOpenUlt: () => setState(() => _tab = CharacterTab.ults),
+                onOpenUlt: () => setState(() {
+                  _tab = CharacterTab.tree;
+                  _treeUlt = true;
+                }),
                 onChanged: (p) {
                   final slot = _slot;
                   ref
@@ -287,10 +276,33 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
       // El visor del árbol ocupa todo el alto que queda debajo de su fila
       // de arriba (puntos, reinicio, buscador y zoom); con muy poco alto,
       // un visor mínimo que se desplaza.
-      CharacterTab.tree => LayoutBuilder(
-          builder: (context, box) => box.maxHeight >= 330
-              ? _tree(null)
-              : SingleChildScrollView(child: _tree(240))),
+      // ÁRBOL: class tree plus the special ULT node as a filter
+      // (ux_journey.md § 4, decision 3).
+      CharacterTab.tree => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(spacing: DsSpace.sm, children: [
+              DsButton(ref.t('ui.characters.tree_class'),
+                  key: const ValueKey('tree-filter-class'),
+                  size: DsButtonSize.compact,
+                  selected: !_treeUlt,
+                  onPressed: () => setState(() => _treeUlt = false)),
+              DsButton(ref.t('ui.characters.tree_ult'),
+                  key: const ValueKey('tree-filter-ult'),
+                  size: DsButtonSize.compact,
+                  selected: _treeUlt,
+                  onPressed: () => setState(() => _treeUlt = true)),
+            ]),
+            SizedBox(height: DsSpace.sm),
+            Expanded(
+                child: _treeUlt
+                    ? _ults()
+                    : LayoutBuilder(
+                        builder: (context, box) => box.maxHeight >= 330
+                            ? _tree(null)
+                            : SingleChildScrollView(child: _tree(240)))),
+          ],
+        ),
       // Bestiario de la cuenta (docs/specs/bestiary.md § 4).
       CharacterTab.bestiary => Consumer(
           builder: (context, ref, _) => BestiaryView(
@@ -389,7 +401,8 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
           // contenido) vive en el "?" (design_system.md § 2.4).
           help: '${switch (tab) {
             CharacterTab.filter => filterHelp(ref.strings),
-            CharacterTab.ults => UltRepertoireView.helpOf(ref.strings),
+            CharacterTab.tree when _treeUlt =>
+              UltRepertoireView.helpOf(ref.strings),
             CharacterTab.build => BuildPlannerView.helpOf(ref.strings),
             CharacterTab.bestiary => ref.t('ui.bestiary.help'),
             CharacterTab.achievements => ref.t('ui.achievements.help'),
@@ -448,7 +461,7 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
                                   when LifeTreeRules.freeTotal(prof) > 0 =>
                                 '${LifeTreeRules.freeTotal(prof)}',
                               // ULT aprendidas sin mirar (ultimates_v2.md § 2.1).
-                              CharacterTab.ults when prof.ultNew.isNotEmpty =>
+                              CharacterTab.tree when prof.ultNew.isNotEmpty =>
                                 'NUEVA',
                               _ => null,
                             }),
@@ -875,6 +888,31 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
   }
 
   // ---------------- árbol ----------------
+
+  Widget _ults() {
+    final view = widget.view;
+    final c = widget.controller;
+    final prof = view.actor!.profile;
+    final rules = c.engine.progression;
+    return Consumer(
+          builder: (context, ref, _) => UltRepertoireView(
+              key: ValueKey('ults-${view.actorId}'),
+              profile: prof,
+              weapon: rules.equippedWeapon(prof),
+              item: rules.equippedItem(prof),
+              editable: view.session.battle == null,
+              onSelect: c.selectUlt,
+              onUpgrade: c.upgradeUlt,
+              onSeen: c.markSeen,
+              // Filtros y orden, por equipo (ultimates_v2.md § 2.1.1).
+              prefs: ref.read(gameSettingsProvider).ultBrowse,
+              onPrefs: (p) => ref.read(gameSettingsProvider.notifier).update(
+                  ref.read(gameSettingsProvider).copyWith(ultBrowse: p)),
+              // Vista previa (ultimates_v2.md § 2.5).
+              stats: rules.derivedStats(prof),
+              sprites: ref.watch(gameSpritesProvider).valueOrNull,
+              sfx: ref.read(sfxServiceProvider)));
+  }
 
   Widget _tree(double? height) {
     final view = widget.view;

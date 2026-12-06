@@ -20,7 +20,7 @@ import '../panel_test_harness.dart';
 
 /// Vista previa de ULT (docs/specs/ultimates_v2.md § 2.5).
 void main() {
-  final ultTab = CharacterTab.values.indexOf(CharacterTab.ults);
+  final ultTab = CharacterTab.values.indexOf(CharacterTab.tree);
 
   void paintAll() {
     for (final u in kUltV2List) {
@@ -105,6 +105,8 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(ValueKey('tab-$ultTab')));
     await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('tree-filter-ult')));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 16));
     expect(find.byKey(const ValueKey('ult-preview')), findsOneWidget);
     expect(roundedUi(tester), isEmpty);
@@ -142,7 +144,7 @@ void main() {
     expect(painter().sim.paints, away);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     // Cambiar de pestaña con la vista previa corriendo.
-    await tester.tap(find.byKey(const ValueKey('tab-0')));
+    await tester.tap(find.byKey(ValueKey('tab-${CharacterTab.inventory.index}')));
     await tester.pump();
     // La barra de pestañas se desliza hasta la elegida (v0.23.0: más
     // pestañas que el ancho).
@@ -160,6 +162,8 @@ void main() {
       await tester.ensureVisible(find.byKey(ValueKey('tab-$ultTab')));
       await tester.pump();
       await tester.tap(find.byKey(ValueKey('tab-$ultTab')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('tree-filter-ult')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('ult-preview')), findsOneWidget);
       expect(tester.takeException(), isNull);

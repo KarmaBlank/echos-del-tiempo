@@ -26,10 +26,12 @@ void main() {
           build: (v, c) => CharacterPanel(view: v, controller: c));
       tester.view.physicalSize = size;
       await tester.pump();
-      final tab = CharacterTab.values.indexOf(CharacterTab.ults);
+      final tab = CharacterTab.values.indexOf(CharacterTab.tree);
       await tester.ensureVisible(find.byKey(ValueKey('tab-$tab')));
       await tester.pump();
       await tester.tap(find.byKey(ValueKey('tab-$tab')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('tree-filter-ult')));
       await tester.pump(const Duration(milliseconds: 600));
       // Pausada: la imagen no depende del momento de la animación.
       await tester.tap(find.byKey(const ValueKey('ult-preview-play')));
