@@ -771,5 +771,13 @@
   "ui.inventory.smith.why.noForja": "点亮一个锻造分支节点才能锻造（布兰照常锻造）",
   "ui.inventory.smith.parts.why.noForja": "点亮一个锻造分支节点才能锻造（布兰照常锻造）",
   "ui.inventory.smith.forged": "锻造完成：{name}！{r} · 物品等级 {il}，已放入背包。",
-  "ui.inventory.smith.forging": "锻造中…"
+  "ui.inventory.smith.forging": "锻造中…",
+  "ui.inventory.shop.forge_tab.tools.label": {
+    "text": "工具",
+    "status": "draft"
+  },
+  "ui.inventory.shop.forge_tab.tools.hint": {
+    "text": "原工坊的职业材料、工具和机器。",
+    "status": "draft"
+  }
 }

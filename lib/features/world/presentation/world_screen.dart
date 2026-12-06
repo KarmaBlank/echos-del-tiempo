@@ -37,7 +37,6 @@ import '../../endgame/presentation/eco_portal_panel.dart';
 import '../../endgame/presentation/eco_zone_portal_panel.dart';
 import '../../inventory/domain/item_text.dart';
 import '../../inventory/presentation/armory_panel.dart';
-import '../../inventory/presentation/workshop_panel.dart';
 import '../../inventory/presentation/item_grid.dart';
 import '../../inventory/presentation/item_widgets.dart';
 import '../../inventory/presentation/shop_sections.dart';
@@ -1341,8 +1340,12 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
         return ArmoryPanel(view: view, controller: controller);
       case WorldPanel.forge:
         return ForgePanel(view: view, controller: controller);
+      // The workshop NPC opens the forge on HERRAMIENTAS (decision 7).
       case WorldPanel.workshop:
-        return WorkshopPanel(view: view, controller: controller);
+        return ForgePanel(
+            view: view,
+            controller: controller,
+            initialTab: ForgeHallTab.tools);
       case WorldPanel.kitchen:
         return KitchenPanel(view: view, controller: controller);
       case WorldPanel.party:
