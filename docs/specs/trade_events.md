@@ -95,6 +95,13 @@ XP de Pesca de la captura: `legendFishXp` (600).
   piezas). Cada aportante con ≥ 10 % tira `veinGeodeChance` (0.3) de
   una **Geoda del eco**. Créditos: `veinCreditsPerTier` (400) × nivel,
   repartidos por aporte.
+- **En el mundo** (v0.49.86): la veta es un objeto de 32 × 32 parado en
+  su casilla (`vida_tev_vein_0..2`, una grieta más por fase) con una
+  barra de vida encima. Se pica como cualquier roca: golpe del pico / E
+  sostenida sobre la casilla (el objetivo de la mina la incluye). El
+  cliente manda `tevMine` en vez de `dig`; el anfitrión sigue chequeando
+  el alcance (≤ 2,5 casillas). EVENTOS ya no tiene botón PICAR: solo
+  muestra el estado y la pista "andá a la mina".
 
 ## 4. Cardumen
 
@@ -114,6 +121,8 @@ XP de Pesca de la captura: `legendFishXp` (600).
   galería con escombro de aguante `collapseHp` (300) × nivel. Golpes con
   `tevClear`. Si se despeja antes del fin del día: `collapseRare` (3) ×
   nivel de la rara del bioma por aportante y 1 gema crónica.
+- Igual que la veta: un montón de escombro (`vida_tev_rubble`) en la
+  misma casilla, con barra de vida, que se pica con el pico (`tevClear`).
 
 ## 7. Geodas
 

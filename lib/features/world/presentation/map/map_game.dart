@@ -34,6 +34,7 @@ import '../../../../game_engine/rules/waystone_rules.dart';
 import 'ambient_life_layer.dart';
 import 'cozy_layer.dart';
 import 'tile_target.dart';
+import 'trade_event_layer.dart';
 import '../../../../game_engine/data/cozy_catalog.dart';
 import '../../../../game_engine/models/life_skills.dart';
 import '../../../../game_engine/rules/cozy_rules.dart';
@@ -2076,6 +2077,14 @@ class MapGame extends Game {
               },
             null => null,
           });
+      // Mother vein / rubble of today's trade event (trade_events.md § 3, 6).
+      for (final e in s.town.trade.active) {
+        if (e.place != map.place || e.hp <= 0) continue;
+        final id = TradeEventLayer.spriteOf(e);
+        if (id == null) continue;
+        TradeEventLayer.drawObject(
+            c, sprites.lifeIcon(id, 'herramienta'), e, e.x, e.y, t);
+      }
       // Hidden veins sparkle for the Pico B perk (life_trees_v2.md § 5).
       if (p != null) {
         final radius = GearRules.detectRadius(p.profile);

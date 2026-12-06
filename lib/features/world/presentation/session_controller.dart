@@ -19,6 +19,7 @@ import '../../../core/persistence/exit_guard.dart';
 import '../../../core/settings/game_settings.dart' show kDefaultQuickBar;
 import '../../../core/settings/settings_providers.dart';
 import '../../../game_engine/models/run_save.dart';
+import '../../../game_engine/models/trade_events.dart';
 import '../../../game_engine/models/travesia_meta.dart';
 import '../../../game_engine/rules/goods_rules.dart';
 import '../../../game_engine/rules/meta_progress_rules.dart';
@@ -2509,6 +2510,21 @@ class SessionController extends StateNotifier<SessionView?> {
   /// the button is held; `null` = the tile in front.
   (int, int)? _mineAim;
 
+  /// Today's mother vein or rubble standing in this mine level, if any.
+  TradeEvent? get mineTradeEvent {
+    final place = _s?.place;
+    if (place == null || !inMine) return null;
+    for (final e in town.trade.active) {
+      if ((e.kind == TradeEventKind.vein ||
+              e.kind == TradeEventKind.collapse) &&
+          e.place == place &&
+          e.hp > 0) {
+        return e;
+      }
+    }
+    return null;
+  }
+
   (int, int) get mineTarget {
     final (px, py) = _myTile;
     // The held click's tile only while still in reach: walking away
@@ -2522,6 +2538,12 @@ class SessionController extends StateNotifier<SessionView?> {
     // the nearest rock / find next to the player (controls.md).
     final r = CozyRules.actionReach;
     final rocks = <ActionTarget>[];
+    // Today's mother vein / rubble is a rock too (trade_events.md § 3, 6).
+    if (mineTradeEvent case final e?) {
+      if (ActionTargeting.inReach(px, py, e.x, e.y)) {
+        rocks.add(ActionTarget(e.x, e.y, ActionTargetKind.rock));
+      }
+    }
     for (var dy = -r; dy <= r; dy++) {
       for (var dx = -r; dx <= r; dx++) {
         if (dx == 0 && dy == 0) continue;
@@ -2659,6 +2681,18 @@ class SessionController extends StateNotifier<SessionView?> {
     // Pico sub-path A: faster swings (GearRules.swingMult).
     if (st - _lastSwingT < tool.swing * GearRules.swingMult(p)) return false;
     final (x, y) = mineTarget;
+    // The pick on today's mother vein / rubble: a pooled hit, the host
+    // checks the range and deals the damage (trade_events.md § 3, 6).
+    if (mineTradeEvent case final e? when e.x == x && e.y == y) {
+      lastSwingMs = now;
+      _lastSwingT = st;
+      lastSwingTile = (x, y);
+      onMineSwing?.call(x, y, false);
+      fishSfx?.call(Sfx.hit);
+      return _apply(CozyAction(e.kind == TradeEventKind.vein
+          ? CozyOp.tevMine
+          : CozyOp.tevClear));
+    }
     final c = MiningRules.tileAt(lvl, mineState, x, y);
     if (MiningRules.cannotBreak(c, lvl.level, tool) case final why?) {
       if (c == MineTile.bedrock || MineTile.breakable.contains(c)) {

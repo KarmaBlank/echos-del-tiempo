@@ -1303,5 +1303,6 @@
   "ui.town.tev.legend.leg_abismo_niebla": "Medusa de la Niebla del Mañana",
   "ui.town.tev.legend_lore.leg_abismo_niebla": "Brilla con la luz de un día que ya está escrito.",
   "ui.town.tev.legend.leg_abismo_fin": "Pez del Último Eco",
-  "ui.town.tev.legend_lore.leg_abismo_fin": "Lo último que nadará: por eso ya nadó siempre."
+  "ui.town.tev.legend_lore.leg_abismo_fin": "Lo último que nadará: por eso ya nadó siempre.",
+  "ui.town.tev.mine_hint": "Andá a la mina y picalo con el pico (E o clic sostenido)."
 }

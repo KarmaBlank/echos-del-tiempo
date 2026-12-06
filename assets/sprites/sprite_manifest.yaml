@@ -860,6 +860,11 @@ items:
   vida_geode: { idle: items/vida_mine_geode.png, size: [16, 16] }
   vida_geode_core: { idle: items/vida_mine_geode_core.png, size: [16, 16] }
   vida_hybrid_seed: { idle: items/vida_mine_hybrid_seed.png, size: [16, 16] }
+  # Objetos de los eventos de oficio en el mundo (trade_events.md § 3, 6).
+  vida_tev_vein_0: { idle: items/vida_tev_vein_0.png, size: [32, 32] }
+  vida_tev_vein_1: { idle: items/vida_tev_vein_1.png, size: [32, 32] }
+  vida_tev_vein_2: { idle: items/vida_tev_vein_2.png, size: [32, 32] }
+  vida_tev_rubble: { idle: items/vida_tev_rubble.png, size: [32, 32] }
   # Mining v2 (mining_smithing.md § 1.6): tools and supplies (placeholders).
   vida_pick_copper: { idle: items/vida_mine_pick_copper.png, size: [16, 16] }
   vida_pick_frost: { idle: items/vida_mine_pick_frost.png, size: [16, 16] }

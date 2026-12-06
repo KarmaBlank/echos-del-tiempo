@@ -164,10 +164,12 @@ class _TradeEventsViewState extends State<TradeEventsView> {
               ]);
             }
           }
-        case TradeEventKind.vein:
-          icon = DsIcon.tradeVein;
-          action = (context.t('ui.town.tev.hit'), () => _op(CozyOp.tevMine));
-        case TradeEventKind.collapse || TradeEventKind.pest:
+        case TradeEventKind.vein || TradeEventKind.collapse:
+          // Status only: the vein and the rubble are mined in the world
+          // with the pick (trade_events.md § 17).
+          if (e.kind == TradeEventKind.vein) icon = DsIcon.tradeVein;
+          lines.add((context.t('ui.town.tev.mine_hint'), true));
+        case TradeEventKind.pest:
           action = (context.t('ui.town.tev.clear'), () => _op(CozyOp.tevClear));
         case TradeEventKind.giant ||
               TradeEventKind.cross ||

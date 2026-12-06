@@ -1762,5 +1762,9 @@
   "ui.town.tev.legend_lore.leg_abismo_fin": {
     "text": "最后游动之物：因此它一直在游。",
     "status": "draft"
+  },
+  "ui.town.tev.mine_hint": {
+    "text": "前往矿井，用镐敲击（按住 E 或鼠标）。",
+    "status": "draft"
   }
 }
