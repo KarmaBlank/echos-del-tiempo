@@ -2,7 +2,6 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:echos_del_tiempo/app/design/design.dart';
-import 'package:echos_del_tiempo/features/world/presentation/session_controller.dart';
 import 'package:echos_del_tiempo/features/world/presentation/world_screen.dart';
 import 'package:echos_del_tiempo/game_engine/models/world_save.dart';
 
