@@ -264,5 +264,7 @@
   "ui.settings.game.combat_mode.hint": "How turns work in fights in the room you host. Applies from the next fight.",
   "ui.settings.game.combat_mode.timeline": "TIMELINE",
   "ui.settings.game.combat_mode.rounds": "ROUNDS",
-  "ui.settings.game.combat_mode.phases": "PHASES"
+  "ui.settings.game.combat_mode.phases": "PHASES",
+  "ui.settings.game.general": "GENERAL",
+  "ui.settings.game.loot": "LOOT FILTER"
 }

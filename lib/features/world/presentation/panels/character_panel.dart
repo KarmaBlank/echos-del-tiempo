@@ -115,7 +115,6 @@ enum CharacterTab {
         CharacterTab.inventory,
         CharacterTab.tree,
         CharacterTab.oficios,
-        CharacterTab.filter,
         CharacterTab.build,
       ];
 

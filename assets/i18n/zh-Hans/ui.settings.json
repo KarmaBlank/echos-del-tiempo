@@ -264,5 +264,7 @@
   "ui.settings.game.combat_mode.hint": "",
   "ui.settings.game.combat_mode.timeline": "",
   "ui.settings.game.combat_mode.rounds": "",
-  "ui.settings.game.combat_mode.phases": ""
+  "ui.settings.game.combat_mode.phases": "",
+  "ui.settings.game.general": "通用",
+  "ui.settings.game.loot": "战利品过滤"
 }

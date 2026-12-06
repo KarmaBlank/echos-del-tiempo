@@ -41,6 +41,7 @@ import '../../inventory/presentation/workshop_panel.dart';
 import '../../inventory/presentation/item_grid.dart';
 import '../../inventory/presentation/item_widgets.dart';
 import '../../inventory/presentation/shop_sections.dart';
+import '../../inventory/presentation/loot_filter_tab.dart';
 import '../../missions/domain/mission_text.dart';
 import '../../missions/presentation/mission_board_panel.dart';
 import '../../missions/presentation/prep_panel.dart';
@@ -950,6 +951,12 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
                 onClose: _closePause,
                 onExitToTitle: _exitToTitle,
                 onQuitGame: _quitGame,
+                // Loot FILTER lives in AJUSTES › JUEGO (decision 5).
+                lootFilter: view.actor == null
+                    ? null
+                    : (_) => LootFilterTab(
+                        key: ValueKey('filter-tab-${view.actorId}'),
+                        shop: ShopContext(view, controller)),
               ),
             ),
           ],

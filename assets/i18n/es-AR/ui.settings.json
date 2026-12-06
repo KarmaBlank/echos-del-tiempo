@@ -264,5 +264,7 @@
   "ui.settings.game.combat_mode.hint": "Cómo se turnan las peleas en la sala que hosteás. Vale desde la próxima pelea.",
   "ui.settings.game.combat_mode.timeline": "LÍNEA DE TIEMPO",
   "ui.settings.game.combat_mode.rounds": "POR RONDAS",
-  "ui.settings.game.combat_mode.phases": "POR FASES"
+  "ui.settings.game.combat_mode.phases": "POR FASES",
+  "ui.settings.game.general": "GENERAL",
+  "ui.settings.game.loot": "FILTRO DE BOTÍN"
 }
