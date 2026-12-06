@@ -160,7 +160,8 @@ class _TradeEventsViewState extends State<TradeEventsView> {
           if (e.kind == TradeEventKind.vein) icon = DsIcon.tradeVein;
           lines.add((context.t('ui.town.tev.mine_hint'), true));
         case TradeEventKind.pest:
-          action = (context.t('ui.town.tev.clear'), () => _op(CozyOp.tevClear));
+          // Status only: the pests are hit in the farm with the hoe.
+          lines.add((context.t('ui.town.tev.pest_hint'), true));
         case TradeEventKind.giant ||
               TradeEventKind.cross ||
               TradeEventKind.offspring:

@@ -1,6 +1,7 @@
 import 'package:echos_del_tiempo/game_engine/data/biomes_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/smithing_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/trade_events_catalog.dart';
+import 'package:echos_del_tiempo/game_engine/models/farm_plot.dart';
 import 'package:echos_del_tiempo/game_engine/models/life_skills.dart';
 import 'package:echos_del_tiempo/game_engine/models/world_save.dart';
 import 'package:echos_del_tiempo/game_engine/rules/trade_event_rules.dart';
@@ -227,5 +228,36 @@ void main() {
     final life = LifeSkills().addTrophy('trophy:leg_abismo_fin');
     expect(LifeSkills.fromJson(life.toJson()).trophies,
         {'trophy:leg_abismo_fin'});
+  });
+
+  test('pests scale with the farm tool and Farming, and spoil nearby plots',
+      () {
+    expect(TradeEventRules.pestDamage(0, 0), 10);
+    expect(TradeEventRules.pestDamage(2, 10),
+        30 + TradeEventRules.t.i('veinHitPerLevel') * 10);
+    const e = TradeEvent(
+        kind: TradeEventKind.pest, day: 1, place: '', id: '5,5', x: 5, y: 5);
+    expect(TradeEventRules.pestPlots(e, ['4,4', '5,6', '7,5', '6,6']),
+        ['4,4', '5,6', '6,6']);
+  });
+
+  test('the pest lands on a growing plot', () {
+    for (var seed = 0; seed < 400; seed++) {
+      final st = TradeEventRules.rollDay(
+          const TradeEventsState(),
+          TradeRollContext(
+              seed: seed, day: 3, hasCrops: true, cropPlots: const ['9,4']));
+      final p = st.of(TradeEventKind.pest);
+      if (p == null) continue;
+      expect((p.id, p.x, p.y), ('9,4', 9, 4));
+      return;
+    }
+    fail('no pest rolled');
+  });
+
+  test('a spoiled plot keeps its blight in the save', () {
+    const pl = FarmPlot(seed: 'x', blight: 0.25);
+    expect(FarmPlot.fromJson(pl.toJson()).blight, 0.25);
+    expect(const FarmPlot().toJson().containsKey('bl'), isFalse);
   });
 }

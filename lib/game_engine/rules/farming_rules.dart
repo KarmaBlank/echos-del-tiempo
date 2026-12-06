@@ -337,7 +337,15 @@ abstract final class FarmingRules {
     final extra = helper
         ? 0.0
         : toolBonus(p, hoeOf(p)).extra + LifeTreeRules.farm(p, LifeFx.extra);
-    final count = 1 + (rand() < extra ? 1 : 0);
+    var count = 1 + (rand() < extra ? 1 : 0);
+    // An uncleared pest ate part of it (trade_events.md § 9).
+    if (plot.blight > 0) {
+      var kept = 0;
+      for (var i = 0; i < count; i++) {
+        if (rand() >= plot.blight) kept++;
+      }
+      count = kept;
+    }
     final seeds = crop.rarity != FishRarity.legendario &&
             rand() < t.d('seedDropChance')
         ? 1

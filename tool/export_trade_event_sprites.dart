@@ -149,6 +149,22 @@ RgbaImage legendShadow() {
   return p.img;
 }
 
+/// The pest swarm: three echo-beetles chewing a leaf, 16 × 16.
+RgbaImage pest() {
+  final p = _Pen(16, 16);
+  const leaf = 0x5fa04a, leafDark = 0x3c6e2e, shell = 0x7a2f8a, spot = 0xff648b;
+  p.ellipse(8, 11, 7, 4, leafDark);
+  p.ellipse(8, 10.5, 6, 3, leaf);
+  p.line(2, 11, 14, 10, leafDark);
+  for (final (x, y) in [(4, 7), (10, 6), (8, 10)]) {
+    p.ellipse(x + 0.5, y + 0.5, 2, 1.6, shell);
+    p.px(x, y - 1, spot);
+    p.px(x + 1, y + 1, _echoLight);
+  }
+  p.outline();
+  return p.img;
+}
+
 void main() {
   final out = <String, RgbaImage>{
     'vein_0': vein(0),
@@ -156,6 +172,7 @@ void main() {
     'vein_2': vein(2),
     'rubble': rubble(),
     'legend_shadow': legendShadow(),
+    'pest': pest(),
   };
   for (final e in out.entries) {
     File('assets/sprites/items/vida_tev_${e.key}.png')

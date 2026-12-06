@@ -1258,8 +1258,6 @@
   "ui.town.tev.phase.2": "FASE: NÚCLEO",
   "ui.town.tev.share": "Tu aporte: {pct}%",
   "ui.town.tev.raft": "Subí a una balsa, buscá su sombra en el lago y pescá cerca: la pelea es más larga, la zona más angosta y el pez tironea.",
-  "ui.town.tev.hit": "PICAR",
-  "ui.town.tev.clear": "LIMPIAR",
   "ui.town.tev.claim": "RECLAMAR",
   "ui.town.tev.claimed": "RECLAMADO",
   "ui.town.tev.open": "ABRIR",
@@ -1306,5 +1304,6 @@
   "ui.town.tev.mine_hint": "Andá a la mina y picalo con el pico (E o clic sostenido).",
   "ui.town.tev.mark": "MARCAR EN EL MAPA",
   "ui.town.tev.marked": "MARCADO",
-  "ui.town.tev.dismiss": "CERRAR"
+  "ui.town.tev.dismiss": "CERRAR",
+  "ui.town.tev.pest_hint": "Andá a la huerta y golpeala con la azada: pega más con más nivel de Granjero. Si nadie la limpia hoy, las parcelas de alrededor pierden un 25 % de la cosecha."
 }

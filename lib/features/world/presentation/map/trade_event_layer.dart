@@ -17,6 +17,7 @@ abstract final class TradeEventLayer {
   static String? spriteOf(TradeEvent e) => switch (e.kind) {
         TradeEventKind.vein => 'tev_vein_${e.phase.clamp(0, 2)}',
         TradeEventKind.collapse => 'tev_rubble',
+        TradeEventKind.pest => 'tev_pest',
         TradeEventKind.legend => 'tev_legend_shadow',
         _ => null,
       };

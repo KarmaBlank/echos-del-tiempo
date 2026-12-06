@@ -3927,6 +3927,14 @@ class SessionController extends StateNotifier<SessionView?> {
   /// E en la huerta: arar, plantar, regar o cosechar.
   bool farmWork() {
     final t = farmTile;
+    // Today's pest on this plot: the hoe hits it (trade_events.md § 9).
+    if (t != null && farmHand == FarmHand.hoe) {
+      final pest = town.trade.of(TradeEventKind.pest);
+      if (pest != null && pest.hp > 0 && pest.x == t.$1 && pest.y == t.$2) {
+        fishSfx?.call(Sfx.farmHoe);
+        return _apply(const CozyAction(CozyOp.tevClear));
+      }
+    }
     final op = farmOp;
     if (t == null || op == null) return false;
     if (op == FarmOp.clear) {

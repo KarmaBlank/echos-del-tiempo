@@ -24,7 +24,12 @@ class FarmPlot {
     this.planter,
     this.waterer,
     this.fertBy,
+    this.blight = 0,
   });
+
+  /// Yield lost to an uncleared pest (trade_events.md § 9), 0..1: each
+  /// harvested unit is kept with chance `1 − blight`. JSON `bl`.
+  final double blight;
 
   /// Cultivo plantado (`null` = arada y vacía).
   final String? seed;
@@ -80,6 +85,7 @@ class FarmPlot {
     String? waterer,
     String? fertBy,
     Map<String, int>? composts,
+    double? blight,
   }) =>
       FarmPlot(
           seed: seed,
@@ -96,7 +102,8 @@ class FarmPlot {
           waterings: waterings ?? this.waterings,
           planter: planter,
           waterer: waterer ?? this.waterer,
-          fertBy: fertBy ?? this.fertBy);
+          fertBy: fertBy ?? this.fertBy,
+          blight: blight ?? this.blight);
 
   static double _r(double v, [int k = 10]) => (v * k).roundToDouble() / k;
 
@@ -116,6 +123,7 @@ class FarmPlot {
         if (fertBy != null) 'fb': fertBy,
         if (composts.isNotEmpty) 'cp': composts,
         if (held != null) 'it': held!.toJson(),
+        if (blight > 0) 'bl': _r(blight, 100),
       };
 
   static FarmPlot fromJson(Object? raw) {
@@ -137,6 +145,7 @@ class FarmPlot {
         planter: s(raw['pb']),
         waterer: s(raw['wb']),
         fertBy: s(raw['fb']),
+        blight: d(raw['bl']).clamp(0.0, 1.0),
         composts: raw['cp'] is Map
             ? {
                 for (final e in (raw['cp'] as Map).entries)
@@ -163,6 +172,7 @@ class FarmPlot {
       other.planter == planter &&
       other.waterer == waterer &&
       other.fertBy == fertBy &&
+      other.blight == blight &&
       other.compostCount == compostCount &&
       composts.entries.every((e) => other.composts[e.key] == e.value) &&
       other.held?.uid == held?.uid;

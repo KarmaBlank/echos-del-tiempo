@@ -1372,6 +1372,19 @@ class MapGame extends Game {
             night: SkyRules.darkness(s.town.sky) > 0.25,
             town: s.town);
       }
+      // Today's pest swarm on its plot (trade_events.md § 9).
+      if (map.place == null) {
+        if (s.town.trade.of(TradeEventKind.pest) case final e?
+            when e.hp > 0 && e.id != null) {
+          TradeEventLayer.drawObject(
+              c,
+              sprites.lifeIcon(TradeEventLayer.spriteOf(e)!, 'herramienta'),
+              e,
+              e.x,
+              e.y,
+              reduceMotion ? 0.0 : t);
+        }
+      }
       // Hand-drawn paths (town_editor.md § 4.6): one autotiled piece per
       // tile and material, over the base path and the tier dressing.
       if (map.place == null) {

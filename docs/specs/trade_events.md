@@ -157,11 +157,21 @@ XP de Pesca de la captura: `legendFishXp` (600).
 
 ## 9. Plagas
 
-- Chance `pestChance` 0.08 por día. Una plaga con `pestHp` (120) en la
-  huerta. Golpes `tevClear`. Sin limpiar al fin del día: se pierde
-  `pestLossFrac` (0.25) del rendimiento (versión mínima: solo se anuncia
-  y se registra; la pérdida se aplica como ausencia de premio). Limpia:
-  `pestReward` (150) créditos a cada aportante.
+- Chance `pestChance` 0.08 por día. Una plaga con `pestHp` (120) que
+  cae sobre una parcela con cultivo elegida por la semilla (`id` =
+  clave `"x,y"`, `x`/`y` = casilla). Se dibuja ahí (`vida_tev_pest`,
+  16 × 16) con barra de vida.
+- **Golpe** (v0.49.86): con la **azada** en la mano, E / clic sobre la
+  parcela de la plaga manda `tevClear`. El anfitrión exige estar a
+  ≤ 2,5 casillas. Daño = `10 × (rareza de la azada + 1)` +
+  `veinHitPerLevel` (2) × nivel de **Granjero** (no el pico). EVENTOS
+  solo muestra el estado y la pista.
+- **Sin limpiar** al fin del día: cada parcela plantada a ≤ 1 casilla
+  de la plaga suma `pestLossFrac` (0.25) a su `blight` (`FarmPlot.bl`,
+  0..1). Al cosecharla, cada unidad se conserva con chance `1 − blight`
+  (rinde en promedio un 25 % menos; si no queda nada, el registro lo
+  dice). Replantar la limpia.
+- Limpia: `pestReward` (150) créditos a cada aportante.
 
 ## 10. Feria del pueblo
 

@@ -27,6 +27,7 @@ class TradeRollContext {
       this.vein,
       this.readyPlots = const [],
       this.hasCrops = false,
+      this.cropPlots = const [],
       this.animals = const []});
 
   static Weather _clear(String _) => Weather.despejado;
@@ -51,6 +52,9 @@ class TradeRollContext {
   /// Plot keys ready to harvest, and whether anything grows.
   final List<String> readyPlots;
   final bool hasCrops;
+
+  /// Plot keys (`"x,y"`) with something growing: where a pest lands.
+  final List<String> cropPlots;
 
   /// Animal species in the farm.
   final List<String> animals;
@@ -146,7 +150,14 @@ abstract final class TradeEventRules {
     }
     // § 9 pests.
     if (c.hasCrops && u(10) < t.d('pestChance')) {
-      out.add(ev(TradeEventKind.pest, '', hp: t.i('pestHp')));
+      final plots = [...c.cropPlots]..sort();
+      final key = plots.isEmpty ? null : plots[_pick(plots.length, u(14))];
+      final xy = key?.split(',').map(int.tryParse).toList();
+      out.add(ev(TradeEventKind.pest, '',
+          id: key,
+          x: xy?[0] ?? 0,
+          y: xy != null && xy.length > 1 ? xy[1] ?? 0 : 0,
+          hp: t.i('pestHp')));
     }
     // § 11 crossbreed.
     if (c.hasCrops && u(11) < t.d('crossChance')) {
@@ -296,6 +307,29 @@ abstract final class TradeEventRules {
   static Map<String, int> collapseLoot(TradeEvent e) {
     final ores = kBiomeOres[e.id] ?? kBiomeOres.values.first;
     return {ores.rare: t.i('collapseRare') * ores.tier, kGemChrono: 1};
+  }
+
+  /// Damage of a farm tool hit on the pests (§ 9): the hoe's power by
+  /// rarity (`10 × (rarity + 1)`) plus the Farming level bonus.
+  static int pestDamage(int toolRarity, int farmLevel) =>
+      10 * (toolRarity + 1) + t.i('veinHitPerLevel') * farmLevel;
+
+  /// Plots the pest [e] spoils if nobody clears it: the planted ones of
+  /// [planted] within one tile of it (§ 9).
+  static List<String> pestPlots(TradeEvent e, Iterable<String> planted) {
+    if (e.id == null) return const [];
+    return [
+      for (final k in planted)
+        if (() {
+          final xy = k.split(',').map(int.tryParse).toList();
+          return xy.length == 2 &&
+              xy[0] != null &&
+              xy[1] != null &&
+              (xy[0]! - e.x).abs() <= 1 &&
+              (xy[1]! - e.y).abs() <= 1;
+        }())
+          k
+    ]..sort();
   }
 
   // ---------------- § 4 shoal / § 5 weather fish ----------------

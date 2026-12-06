@@ -1579,14 +1579,6 @@
     "text": "登上木筏，在湖中找到它的影子并在附近垂钓：搏斗更久，区域更窄，鱼还会反扑。",
     "status": "draft"
   },
-  "ui.town.tev.hit": {
-    "text": "开采",
-    "status": "draft"
-  },
-  "ui.town.tev.clear": {
-    "text": "清理",
-    "status": "draft"
-  },
   "ui.town.tev.claim": {
     "text": "领取",
     "status": "draft"
@@ -1773,6 +1765,10 @@
   },
   "ui.town.tev.dismiss": {
     "text": "关闭",
+    "status": "draft"
+  },
+  "ui.town.tev.pest_hint": {
+    "text": "前往菜园用锄头敲打：农夫等级越高伤害越大。若今天没人清除，周围的地块会损失 25% 的收成。",
     "status": "draft"
   }
 }
