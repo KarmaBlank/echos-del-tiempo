@@ -40,6 +40,7 @@ class LifeSkills {
     Set<String> raftOn = const {},
     Map<String, OreFind> fishFinds = const {},
     Set<String> glows = const {},
+    Set<String> trophies = const {},
     this.refunded = false,
   })  : stall = stall ?? PlayerStall.empty,
         raftDecos = Set.unmodifiable(raftDecos.where(kRaftDecos.containsKey)),
@@ -52,6 +53,7 @@ class LifeSkills {
         glows = Set.unmodifiable(
             glows.where((id) => kFarmDecos[id]?.found ?? false)),
         claimed = Set.unmodifiable(claimed),
+        trophies = Set.unmodifiable(trophies),
         oreLog = Map.unmodifiable({
           for (final e in oreLog.entries)
             if (kSmithMaterials.containsKey(e.key)) e.key: e.value,
@@ -186,6 +188,14 @@ class LifeSkills {
   /// Town lights found (cozy_life.md § 2.0). JSON `gl`.
   final Set<String> glows;
 
+  /// Trade events collection (trade_events.md § 15): legendary trophies
+  /// (`trophy:<id>`), items (`item:<id>`), contests (`contest:<kind>`)
+  /// and claimed books (`book:<id>`). JSON `tr`.
+  final Set<String> trophies;
+
+  LifeSkills addTrophy(String k) =>
+      trophies.contains(k) ? this : copyWith(trophies: {...trophies, k});
+
   /// Fishing journal (cozy_life.md § 4): species → first catch (world
   /// day, place id) and how many were logged. JSON `ff`.
   final Map<String, OreFind> fishFinds;
@@ -237,6 +247,7 @@ class LifeSkills {
     Set<String>? raftOn,
     Map<String, OreFind>? fishFinds,
     Set<String>? glows,
+    Set<String>? trophies,
     bool? refunded,
   }) =>
       LifeSkills(
@@ -245,6 +256,7 @@ class LifeSkills {
           raftOn: raftOn ?? this.raftOn,
           fishFinds: fishFinds ?? this.fishFinds,
           glows: glows ?? this.glows,
+          trophies: trophies ?? this.trophies,
           stall: stall ?? this.stall,
           claimed: claimed ?? this.claimed,
           fishXp: fishXp ?? this.fishXp,
@@ -296,6 +308,7 @@ class LifeSkills {
         if (fishFinds.isNotEmpty)
           'ff': {for (final e in fishFinds.entries) e.key: e.value.toJson()},
         if (glows.isNotEmpty) 'gl': [...glows]..sort(),
+        if (trophies.isNotEmpty) 'tr': [...trophies]..sort(),
         if (refunded) 'rf': true,
         'tv': kLifeTreeVersion,
       };
@@ -411,6 +424,9 @@ class LifeSkills {
       raftOn: raw['ro'] is List
           ? {for (final x in raw['ro'] as List) if (x is String) x}
           : const {},
+      trophies: raw['tr'] is List
+          ? {for (final x in raw['tr'] as List) if (x is String) x}
+          : const {},
       glows: raw['gl'] is List
           ? {for (final x in raw['gl'] as List) if (x is String) x}
           : const {},
@@ -455,6 +471,8 @@ class LifeSkills {
       other.raftDecos.containsAll(raftDecos) &&
       other.raftOn.length == raftOn.length &&
       other.raftOn.containsAll(raftOn) &&
+      other.trophies.length == trophies.length &&
+      other.trophies.containsAll(trophies) &&
       other.glows.length == glows.length &&
       other.glows.containsAll(glows) &&
       other.fishFinds.length == fishFinds.length &&

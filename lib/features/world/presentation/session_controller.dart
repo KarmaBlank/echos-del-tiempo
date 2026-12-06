@@ -3629,6 +3629,9 @@ class SessionController extends StateNotifier<SessionView?> {
   /// El pueblo de la sala (huerta, ampliaciones, lago).
   TownState get town => _s?.town ?? const TownState();
 
+  /// A trade-event op (trade_events.md): reel, hit, claim, deliver…
+  void tradeOp(CozyOp op, {String? id}) => _apply(CozyAction(op, id: id));
+
   /// Soy el dueño del mundo (el anfitrión o el que juega solo).
   bool get isWorldOwner =>
       (_s?.ownerId ??

@@ -105,6 +105,8 @@ import 'helper_rules.dart';
 import 'animal_rules.dart';
 import 'light_rules.dart';
 import 'mine_stone_rules.dart';
+import 'trade_event_rules.dart';
+import '../data/trade_events_catalog.dart';
 import 'mining_rules.dart';
 import 'mine_work_rules.dart';
 import 'shop_interior_rules.dart';
@@ -140,6 +142,7 @@ part 'session_engine_mining.dart';
 part 'session_engine_cozy.dart';
 part 'session_engine_home.dart';
 part 'session_engine_duel.dart';
+part 'session_engine_trade.dart';
 
 /// Genera la semilla de cada misión (`(Math.random() * 1e9) | 0`).
 typedef SeedSource = int Function();
@@ -209,6 +212,9 @@ class SessionEngine {
   /// Host only: session time of each player's last dummy hit of the
   /// day (`<player>:<day>`), Kael's drill rate limit (apprentices.md § 10).
   final drillLastHit = <String, double>{};
+
+  /// Last pooled trade-event hit per `<player>|<kind>` (trade_events.md).
+  final tradeLastHit = <String, double>{};
 
   /// Versión del juego (docs/specs/roguelike.md § 9): la inyecta el
   /// composition root. En [GameModeKind.travesia] la sala juega la run.
@@ -3259,6 +3265,7 @@ class _Op {
     if (s.mode == SessionMode.lobby) g('raftNet', () => raftNetTick(dt));
     g('lore', _loreExplore);
     if (s.mode == SessionMode.lobby) g('glow', () => glowSeeTick(dt));
+    if (world && s.mode == SessionMode.lobby) g('trade', tradeTick);
     final m = s.mission;
     if (m != null &&
         s.result == null &&

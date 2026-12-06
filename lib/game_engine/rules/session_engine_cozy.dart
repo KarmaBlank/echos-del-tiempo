@@ -66,6 +66,15 @@ extension _CozyOp on _Op {
         s.town = next;
         say('${p.name} acompaña a ${lay.npc.name} de vuelta al pueblo.');
         return true;
+      case CozyOp.tevReel ||
+            CozyOp.tevSlip ||
+            CozyOp.tevMine ||
+            CozyOp.tevClear ||
+            CozyOp.tevGeode ||
+            CozyOp.tevClaim ||
+            CozyOp.tevOrder ||
+            CozyOp.tevBook:
+        return tradeAction(p, a);
       case CozyOp.aprDrill:
         // Kael's daily drill (apprentices.md § 10): a hit on the dummy.
         return _drillHit(p);

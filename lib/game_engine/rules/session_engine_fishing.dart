@@ -141,7 +141,7 @@ extension _FishingOp on _Op {
     final kind =
         FishingRules.rollLoot(_rand, p.profile,
             luck: bonus.rare + dock + (spot ? _ft.d('spotLoot') : 0.0));
-    final FishCatch fish;
+    FishCatch fish;
     switch (kind) {
       case WaterLootKind.fish:
         // Arpón sub-path B (profession_gear.md § 4.3): from the raft over
@@ -155,6 +155,20 @@ extension _FishingOp on _Op {
             pity: p.profile.life.pity,
             sizeBonus: harpoon ? 1.0 : w.size);
         if (harpoon) say('${p.name} arponeó una pieza grande desde la balsa.');
+        // Weather fish (trade_events.md § 5): today's weather favours one
+        // species of its rarity in the biome.
+        if (s.place case final b?) {
+          final wf = TradeEventRules.weatherFish(
+              b, WeatherRules.current(s.town.sky, biome: b));
+          final m = TradeEventRules.t.d('weatherFishMult');
+          if (wf != null &&
+              w.table.contains(wf) &&
+              kFish[wf]!.rarity == fish.def.rarity &&
+              _rand() < (m - 1) / m) {
+            final d = kFish[wf]!;
+            fish = FishCatch(wf, d.minCm + (_rand() * (d.maxCm - d.minCm)).round());
+          }
+        }
       case WaterLootKind.basura:
         final junk = w.junk;
         final id = junk[(_rand() * junk.length).floor() % junk.length];
@@ -528,6 +542,7 @@ extension _FishingOp on _Op {
     }
     _profileChange(p, prof, gain: true);
     events.add(FishCaughtEvent(p.id, c.species, c.sizeCm, auto: auto));
+    if (log) tradeOnCatch(p, c);
     say('${p.name} pescó ${c.def.name} (${c.sizeCm} cm, ${c.rarity.label})'
         '${auto ? ' (auto-pesca)' : ''}.');
     // Calma sub-path B (profession_gear.md § 4.3): sometimes two at once.
