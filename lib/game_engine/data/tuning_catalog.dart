@@ -1587,6 +1587,7 @@ const Map<String, TuningDef> kTuningDefaults = {
     'pestChance': 0.08,
     'pestHp': 120,
     'pestReward': 150,
+    'pestLossFrac': 0.25,
     'fairEvery': 7,
     'fairSellMult': 1.25,
     'crossChance': 0.1,
