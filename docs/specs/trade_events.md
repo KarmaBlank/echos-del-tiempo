@@ -82,7 +82,8 @@ XP de Pesca de la captura: `legendFishXp` (600).
   (`openZone`), sobre un bloque de pared elegido por la semilla.
 - **Aguante**: `veinHpPerTier` (500) × nivel del bioma × (1 +
   `veinHpPerPlayer` (0.5) × (jugadores − 1)).
-- **Golpe** (op `tevMine`, a ≤ 1,5 casillas): daño = poder del pico
+- **Golpe** (op `tevMine`, a ≤ 2,5 casillas del bloque, que queda 2
+  casillas a la derecha de la llegada del nivel): daño = poder del pico
   + `veinHitPerLevel` (2) × nivel de Herrería. El aporte de cada uno es
   la suma de su daño.
 - **Fases**: `intacta` (>66 %), `agrietada` (66–33 %), `núcleo` (<33 %).
@@ -178,14 +179,24 @@ XP de Pesca de la captura: `legendFishXp` (600).
 
 ## 16. Protocolo
 
-130: eventos de oficio. `town.tev` (estado) y la acción `TradeEventAction`
-(`op`, `id`, `x`, `y`). Se sube porque los pares viejos no conocen la
-acción ni el estado.
+130: eventos de oficio. `town.tev` (estado) y las ops cozy nuevas
+(`CozyOp`, agregadas al final): `tevReel`, `tevSlip`, `tevMine`,
+`tevClear`, `tevGeode`, `tevClaim` (`id` = tipo de evento), `tevOrder`
+(`id` = índice) y `tevBook` (`id` = libro). Se sube porque los pares
+viejos no conocen las ops ni el estado.
+
+Implementación: `session_engine_trade.dart` (tirada en el tick del
+anfitrión, `tradeTick`; golpes con un mínimo de 0,25 s por jugador).
+El golpe usa el pico: `10 × (nivel del pico + 1)` más el bono por nivel
+de oficio (Herrería en la mina, Granjero en la plaga).
 
 ## 17. UI
 
-Átomos/organismos existentes (`Ds*`). Un cartel de anuncio y un panel
-"EVENTOS" con grilla de eventos activos y detalle a la derecha (barra
-de aguante con fases y aportes). Íconos del manifiesto:
+Átomos/organismos existentes (`Ds*`). El anuncio va al registro de la
+sala. PERSONAJE › OFICIOS › **EVENTOS** con subpestañas HOY, ENCARGOS y
+LIBROS: grilla (`DsGridDetailLayout` + `DsItemCell`) y detalle a la
+derecha (`DsDetailPane`, `DsBossHealthBar` con las fases y el aporte).
+El legendario, en balsa, muestra `LegendReelMeter` (zona ×0.6, marcador
+×1.6): TIRAR dentro de la zona = `tevReel`, afuera = `tevSlip`. Íconos del manifiesto:
 `ui_trade_legend`, `ui_trade_vein`, `ui_trade_event` y los materiales
 `gem_chrono`, `geode`, `geode_core`, `hybrid_seed`.
