@@ -182,7 +182,7 @@ class _HudPieceState extends State<HudPiece> {
             final v = widget.hud.current;
             if (!mounted || v == null) return;
             final k = widget.keyOf(v);
-            if (k != _key) setState(() => _key = k);
+            if (k != _key) setState(() => _fresh = true);
           }, fireImmediately: false)
         : null;
   }
@@ -197,6 +197,7 @@ class _HudPieceState extends State<HudPiece> {
   void didUpdateWidget(HudPiece old) {
     super.didUpdateWidget(old);
     if (!identical(old.controller, widget.controller)) _listen();
+    if (!identical(old.hud, widget.hud)) _fresh = true;
   }
 
   @override
@@ -205,12 +206,26 @@ class _HudPieceState extends State<HudPiece> {
     super.dispose();
   }
 
+  // The last build: reused when the parent rebuilds with the same HUD
+  // and nothing the piece shows changed (no work below it).
+  Widget? _built;
+  bool _fresh = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _fresh = true;
+  }
+
   @override
   Widget build(BuildContext context) {
     final v = widget.hud.current;
     if (v == null) return const SizedBox.shrink();
-    _key = widget.keyOf(v);
-    return widget.buildPiece(context, v);
+    final k = widget.keyOf(v);
+    final reuse = !_fresh && _built != null && k == _key;
+    _key = k;
+    _fresh = false;
+    return reuse ? _built! : (_built = widget.buildPiece(context, v));
   }
 }
 
@@ -959,6 +974,61 @@ class HudSelfBars extends HudPiece {
 /// cartel `[E] ...`, la votación y la invitación (esperan respuesta) y la
 /// franja de subida de nivel. Se arma por tick (los avisos dependen de
 /// la posición).
+/// The loot log (const: its feed rebuilds it, never the tick).
+class _HudLootLog extends ConsumerWidget {
+  const _HudLootLog();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) =>
+      LootLog(feed: ref.watch(lootFeedProvider));
+}
+
+/// Build-plan and loot toasts (const: only their feeds rebuild them).
+class _HudFeedToasts extends ConsumerWidget {
+  const _HudFeedToasts();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) =>
+      Column(mainAxisSize: MainAxisSize.min, children: [
+        BuildToasts(feed: ref.watch(buildFeedProvider)),
+        LootToasts(feed: ref.watch(lootFeedProvider)),
+      ]);
+}
+
+/// The unused-points notice: rebuilt only when what it shows changes.
+class HudPointsToast extends HudPiece {
+  const HudPointsToast({super.key, required super.hud});
+
+  @override
+  Object? keyOf(SessionView v) {
+    final me = v.session.players[v.localId];
+    return (
+      hudUnused(v, controller),
+      me?.profile.treeLevel,
+      me?.profile.ascension.earned,
+      v.session.mode == SessionMode.levelUp || v.panel != null,
+    );
+  }
+
+  @override
+  Widget buildPiece(BuildContext context, SessionView view) {
+    final s = view.session;
+    final me = s.players[view.localId];
+    return Consumer(
+      builder: (context, ref, _) => UnusedPointsToast(
+        points: hudUnused(view, controller),
+        treeLevel: me?.profile.treeLevel ?? 0,
+        ascensionEarned: me?.profile.ascension.earned ?? 0,
+        blocked: s.mode == SessionMode.levelUp || view.panel != null,
+        reduceMotion:
+            ref.watch(gameSettingsProvider.select((g) => g.reduceMotion)),
+        duration: ref
+            .watch(gameSettingsProvider.select((g) => g.noticeDuration))
+            .scale(UnusedPointsToast.shown),
+        dismissSignal: ref.watch(noticeDismissProvider),
+      ),
+    );
+  }
+}
+
 class HudNotices extends HudPiece {
   const HudNotices({super.key, required super.hud});
 
@@ -968,7 +1038,6 @@ class HudNotices extends HudPiece {
   @override
   Widget buildPiece(BuildContext context, SessionView view) {
     final s = view.session;
-    final unused = hudUnused(view, controller);
     final me = s.players[view.localId];
     return Stack(
       children: [
@@ -1003,10 +1072,7 @@ class HudNotices extends HudPiece {
         Positioned(
           left: DsSpace.sm,
           bottom: DsSpace.sm,
-          child: Consumer(
-            builder: (context, ref, _) =>
-                LootLog(feed: ref.watch(lootFeedProvider)),
-          ),
+          child: const _HudLootLog(),
         ),
         // Abajo al centro: avisos y el cartel de la acción.
         Positioned(
@@ -1019,32 +1085,10 @@ class HudNotices extends HudPiece {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Avances del plan de build (build_planner.md § 5).
-                Consumer(
-                  builder: (context, ref, _) =>
-                      BuildToasts(feed: ref.watch(buildFeedProvider)),
-                ),
-                Consumer(
-                  builder: (context, ref, _) =>
-                      LootToasts(feed: ref.watch(lootFeedProvider)),
-                ),
+                // Avances del plan de build (build_planner.md § 5) y loot.
+                const _HudFeedToasts(),
                 // Aviso al subir de nivel con puntos de árbol sin usar.
-                Consumer(
-                  builder: (context, ref, _) => UnusedPointsToast(
-                    points: unused,
-                    treeLevel: me?.profile.treeLevel ?? 0,
-                    ascensionEarned: me?.profile.ascension.earned ?? 0,
-                    blocked:
-                        s.mode == SessionMode.levelUp || view.panel != null,
-                    reduceMotion: ref.watch(
-                        gameSettingsProvider.select((g) => g.reduceMotion)),
-                    duration: ref
-                        .watch(gameSettingsProvider
-                            .select((g) => g.noticeDuration))
-                        .scale(UnusedPointsToast.shown),
-                    dismissSignal: ref.watch(noticeDismissProvider),
-                  ),
-                ),
+                HudPointsToast(hud: hud),
                 for (final line in _banners(context, view))
                   Padding(
                     padding: EdgeInsets.only(top: DsSpace.sm),

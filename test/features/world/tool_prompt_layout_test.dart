@@ -85,7 +85,7 @@ void main() {
           final party =
               tester.getRect(find.byKey(const ValueKey('hud-party-boxes')));
           final chatRect = tester.getRect(find.byKey(ValueKey(
-              chat == ChatVisibility.hidden ? 'chat-pill' : 'chat-input')));
+              chat == ChatVisibility.hidden ? 'world-slot-world.chat' : 'chat-input')));
           // Centered on the map, not the window (ui_reform.md § 7).
           final map = tester.getRect(
               find.byKey(const ValueKey('world-frame-overlay')));
