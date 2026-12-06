@@ -28,7 +28,10 @@ enum DsIcon {
   heart,
   diamond,
   instant,
-  readyDot('ready_dot');
+  readyDot('ready_dot'),
+  tradeLegend('trade_legend'),
+  tradeVein('trade_vein'),
+  tradeEvent('trade_event');
 
   const DsIcon([this._file]);
   final String? _file;

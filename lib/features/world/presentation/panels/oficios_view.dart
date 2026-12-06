@@ -5,12 +5,14 @@ import '../../../../game_engine/models/player_profile.dart';
 import '../session_controller.dart';
 import 'life_items_view.dart';
 import 'life_skills_view.dart';
+import 'trade_events_view.dart';
 import '../world_strings.dart';
 
 /// Subpestañas de OFICIOS.
 enum OficiosSubtab {
   habilidades('HABILIDADES'),
-  inventario('INVENTARIO');
+  inventario('INVENTARIO'),
+  eventos('EVENTOS');
 
   const OficiosSubtab(this.label);
   final String label;
@@ -70,6 +72,8 @@ class _OficiosViewState extends State<OficiosView> {
                 profile: widget.profile,
                 controller: c,
                 inTown: widget.inTown),
+            OficiosSubtab.eventos =>
+              TradeEventsView(profile: widget.profile, controller: c),
           },
         ),
       ],

@@ -1434,5 +1434,333 @@
   "ui.town.fountain.back_line": {
     "text": "返回泉水操作。",
     "status": "draft"
+  },
+  "ui.town.trades.tab.eventos": {
+    "text": "事件",
+    "status": "draft"
+  },
+  "ui.town.tev.tab.today": {
+    "text": "今日",
+    "status": "draft"
+  },
+  "ui.town.tev.tab.orders": {
+    "text": "委托",
+    "status": "draft"
+  },
+  "ui.town.tev.tab.books": {
+    "text": "图鉴",
+    "status": "draft"
+  },
+  "ui.town.tev.empty.today": {
+    "text": "今天没有职业回响。明天再来。",
+    "status": "draft"
+  },
+  "ui.town.tev.empty.orders": {
+    "text": "今天没有委托。",
+    "status": "draft"
+  },
+  "ui.town.tev.empty.books": {
+    "text": "没有图鉴。",
+    "status": "draft"
+  },
+  "ui.town.tev.kind.legend": {
+    "text": "传说之鱼",
+    "status": "draft"
+  },
+  "ui.town.tev.desc.legend": {
+    "text": "一条早已被钓起的回响再次游动。乘筏前往，一起收线。",
+    "status": "draft"
+  },
+  "ui.town.tev.kind.vein": {
+    "text": "母矿脉",
+    "status": "draft"
+  },
+  "ui.town.tev.desc.vein": {
+    "text": "魔导往昔的矿脉在矿井中搏动。战利品按贡献分配。",
+    "status": "draft"
+  },
+  "ui.town.tev.kind.shoal": {
+    "text": "鱼群",
+    "status": "draft"
+  },
+  "ui.town.tev.desc.shoal": {
+    "text": "在鱼群附近钓鱼：有时一次两条。",
+    "status": "draft"
+  },
+  "ui.town.tev.kind.collapse": {
+    "text": "坍塌坑道",
+    "status": "draft"
+  },
+  "ui.town.tev.desc.collapse": {
+    "text": "在今天结束前清理碎石。",
+    "status": "draft"
+  },
+  "ui.town.tev.kind.giant": {
+    "text": "巨型作物",
+    "status": "draft"
+  },
+  "ui.town.tev.desc.giant": {
+    "text": "一块田长成了巨型作物。第一个收获的人得到很多，其他人也有份。",
+    "status": "draft"
+  },
+  "ui.town.tev.kind.pest": {
+    "text": "虫害",
+    "status": "draft"
+  },
+  "ui.town.tev.desc.pest": {
+    "text": "来自过去的虫害侵袭菜园。一起清除。",
+    "status": "draft"
+  },
+  "ui.town.tev.kind.fair": {
+    "text": "集市",
+    "status": "draft"
+  },
+  "ui.town.tev.desc.fair": {
+    "text": "集市日：钓鱼与矿脉比赛，委托报酬更高。",
+    "status": "draft"
+  },
+  "ui.town.tev.kind.cross": {
+    "text": "杂交",
+    "status": "draft"
+  },
+  "ui.town.tev.desc.cross": {
+    "text": "两种作物杂交了：每人一颗杂交种子。",
+    "status": "draft"
+  },
+  "ui.town.tev.kind.offspring": {
+    "text": "稀有幼崽",
+    "status": "draft"
+  },
+  "ui.town.tev.desc.offspring": {
+    "text": "稀有幼崽诞生了：每人获得一件史诗部件。",
+    "status": "draft"
+  },
+  "ui.town.tev.where": {
+    "text": "地点：{place}",
+    "status": "draft"
+  },
+  "ui.town.tev.biome.bosque": {
+    "text": "森林",
+    "status": "draft"
+  },
+  "ui.town.tev.biome.ruinas": {
+    "text": "遗迹",
+    "status": "draft"
+  },
+  "ui.town.tev.biome.cavernas": {
+    "text": "洞窟",
+    "status": "draft"
+  },
+  "ui.town.tev.biome.grieta": {
+    "text": "裂谷",
+    "status": "draft"
+  },
+  "ui.town.tev.biome.abismo": {
+    "text": "深渊",
+    "status": "draft"
+  },
+  "ui.town.tev.phase.0": {
+    "text": "阶段：完整",
+    "status": "draft"
+  },
+  "ui.town.tev.phase.1": {
+    "text": "阶段：裂开",
+    "status": "draft"
+  },
+  "ui.town.tev.phase.2": {
+    "text": "阶段：核心",
+    "status": "draft"
+  },
+  "ui.town.tev.share": {
+    "text": "你的贡献：{pct}%",
+    "status": "draft"
+  },
+  "ui.town.tev.raft": {
+    "text": "只能在木筏上（自己的或码头的）。",
+    "status": "draft"
+  },
+  "ui.town.tev.pull": {
+    "text": "收线",
+    "status": "draft"
+  },
+  "ui.town.tev.hit": {
+    "text": "开采",
+    "status": "draft"
+  },
+  "ui.town.tev.clear": {
+    "text": "清理",
+    "status": "draft"
+  },
+  "ui.town.tev.claim": {
+    "text": "领取",
+    "status": "draft"
+  },
+  "ui.town.tev.claimed": {
+    "text": "已领取",
+    "status": "draft"
+  },
+  "ui.town.tev.open": {
+    "text": "打开",
+    "status": "draft"
+  },
+  "ui.town.tev.geode": {
+    "text": "打开看看回响留下了什么。",
+    "status": "draft"
+  },
+  "ui.town.tev.deliver": {
+    "text": "交付",
+    "status": "draft"
+  },
+  "ui.town.tev.delivered": {
+    "text": "已交付",
+    "status": "draft"
+  },
+  "ui.town.tev.order_need": {
+    "text": "需要 {n}（你有 {have}）",
+    "status": "draft"
+  },
+  "ui.town.tev.order_pay": {
+    "text": "报酬 {n} 信用点",
+    "status": "draft"
+  },
+  "ui.town.tev.order_level": {
+    "text": "需要一项职业达到 30 级。",
+    "status": "draft"
+  },
+  "ui.town.tev.pages": {
+    "text": "页数：{n}/{total}",
+    "status": "draft"
+  },
+  "ui.town.tev.book.legends": {
+    "text": "传说图鉴",
+    "status": "draft"
+  },
+  "ui.town.tev.book.gems": {
+    "text": "宝石图鉴",
+    "status": "draft"
+  },
+  "ui.town.tev.book.fairs": {
+    "text": "集市图鉴",
+    "status": "draft"
+  },
+  "ui.town.tev.legend.leg_bosque_alba": {
+    "text": "重复黎明之鲤",
+    "status": "draft"
+  },
+  "ui.town.tev.legend_lore.leg_bosque_alba": {
+    "text": "每个黎明它都游着同一个圈：明天它已被钓起。",
+    "status": "draft"
+  },
+  "ui.town.tev.legend.leg_bosque_lluvia": {
+    "text": "远古之雨梭鱼",
+    "status": "draft"
+  },
+  "ui.town.tev.legend_lore.leg_bosque_lluvia": {
+    "text": "只有另一个纪元的雨落下时它才浮起。",
+    "status": "draft"
+  },
+  "ui.town.tev.legend.leg_bosque_raiz": {
+    "text": "初根鲶鱼",
+    "status": "draft"
+  },
+  "ui.town.tev.legend_lore.leg_bosque_raiz": {
+    "text": "它沉睡在将要存在的第一棵树的根下。",
+    "status": "draft"
+  },
+  "ui.town.tev.legend.leg_ruinas_engranaje": {
+    "text": "齿轮鲟",
+    "status": "draft"
+  },
+  "ui.town.tev.legend_lore.leg_ruinas_engranaje": {
+    "text": "学会游泳的魔导机械。",
+    "status": "draft"
+  },
+  "ui.town.tev.legend.leg_ruinas_campana": {
+    "text": "哑钟之鱼",
+    "status": "draft"
+  },
+  "ui.town.tev.legend_lore.leg_ruinas_campana": {
+    "text": "它敲响一口尚未铸造的钟。",
+    "status": "draft"
+  },
+  "ui.town.tev.legend.leg_ruinas_runa": {
+    "text": "终末符文鳗",
+    "status": "draft"
+  },
+  "ui.town.tev.legend_lore.leg_ruinas_runa": {
+    "text": "闪电点亮未来写下的符文。",
+    "status": "draft"
+  },
+  "ui.town.tev.legend.leg_cavernas_hielo": {
+    "text": "永冰鳟鱼",
+    "status": "draft"
+  },
+  "ui.town.tev.legend_lore.leg_cavernas_hielo": {
+    "text": "已经发生又再次发生的寒冷。",
+    "status": "draft"
+  },
+  "ui.town.tev.legend.leg_cavernas_eco": {
+    "text": "深回响鳐",
+    "status": "draft"
+  },
+  "ui.town.tev.legend_lore.leg_cavernas_eco": {
+    "text": "它的回响比它早一天到达鱼钩。",
+    "status": "draft"
+  },
+  "ui.town.tev.legend.leg_cavernas_cristal": {
+    "text": "古水晶鳎",
+    "status": "draft"
+  },
+  "ui.town.tev.legend_lore.leg_cavernas_cristal": {
+    "text": "透明如无法触碰的记忆。",
+    "status": "draft"
+  },
+  "ui.town.tev.legend.leg_grieta_brasa": {
+    "text": "静烬金鱼",
+    "status": "draft"
+  },
+  "ui.town.tev.legend_lore.leg_grieta_brasa": {
+    "text": "燃烧着熄灭过去的火焰。",
+    "status": "draft"
+  },
+  "ui.town.tev.legend.leg_grieta_ceniza": {
+    "text": "未来之灰蝾螈",
+    "status": "draft"
+  },
+  "ui.town.tev.legend_lore.leg_grieta_ceniza": {
+    "text": "诞生于一场将要发生的大火的灰烬。",
+    "status": "draft"
+  },
+  "ui.town.tev.legend.leg_grieta_trueno": {
+    "text": "魔导雷鲶",
+    "status": "draft"
+  },
+  "ui.town.tev.legend_lore.leg_grieta_trueno": {
+    "text": "一台古老机器以闪电喂养它。",
+    "status": "draft"
+  },
+  "ui.town.tev.legend.leg_abismo_reloj": {
+    "text": "停钟利维坦",
+    "status": "draft"
+  },
+  "ui.town.tev.legend_lore.leg_abismo_reloj": {
+    "text": "只在时钟停止的那一刻出现。",
+    "status": "draft"
+  },
+  "ui.town.tev.legend.leg_abismo_niebla": {
+    "text": "明日之雾水母",
+    "status": "draft"
+  },
+  "ui.town.tev.legend_lore.leg_abismo_niebla": {
+    "text": "闪耀着早已写定之日的光。",
+    "status": "draft"
+  },
+  "ui.town.tev.legend.leg_abismo_fin": {
+    "text": "最后回响之鱼",
+    "status": "draft"
+  },
+  "ui.town.tev.legend_lore.leg_abismo_fin": {
+    "text": "最后游动之物：因此它一直在游。",
+    "status": "draft"
   }
 }
