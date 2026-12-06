@@ -730,6 +730,30 @@
     "text": "房屋与居民",
     "status": "draft"
   },
+  "ui.world.ring.stash": {
+    "text": "仓库",
+    "status": "draft"
+  },
+  "ui.world.ring.kitchen": {
+    "text": "厨房",
+    "status": "draft"
+  },
+  "ui.world.ring.forge": {
+    "text": "锻造",
+    "status": "draft"
+  },
+  "ui.world.ring.journal": {
+    "text": "日志",
+    "status": "draft"
+  },
+  "ui.world.ring.character": {
+    "text": "角色",
+    "status": "draft"
+  },
+  "ui.world.ring.inventory": {
+    "text": "背包",
+    "status": "draft"
+  },
   "ui.world.ring.tools": {
     "text": "工具",
     "status": "draft"

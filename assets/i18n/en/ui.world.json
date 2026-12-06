@@ -487,6 +487,12 @@
   "ui.world.ring.edit_town": "EDIT TOWN",
   "ui.world.ring.travel": "TRAVEL",
   "ui.world.ring.houses": "HOUSES & RESIDENTS",
+  "ui.world.ring.stash": "STASH",
+  "ui.world.ring.kitchen": "KITCHEN",
+  "ui.world.ring.forge": "FORGE",
+  "ui.world.ring.journal": "JOURNAL",
+  "ui.world.ring.character": "CHARACTER",
+  "ui.world.ring.inventory": "INVENTORY",
   "ui.world.ring.tools": "TOOLS",
   "ui.world.hud.quick.ult": "ULT: view in CHARACTER › TREE",
   "ui.world.hud.quick.empty": "Empty: drag another slot here"

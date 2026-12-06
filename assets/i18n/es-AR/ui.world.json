@@ -487,6 +487,12 @@
   "ui.world.ring.edit_town": "EDITAR PUEBLO",
   "ui.world.ring.travel": "VIAJE",
   "ui.world.ring.houses": "CASAS Y HABITANTES",
+  "ui.world.ring.stash": "ALIJO",
+  "ui.world.ring.kitchen": "COCINA",
+  "ui.world.ring.forge": "FORJA",
+  "ui.world.ring.journal": "DIARIO",
+  "ui.world.ring.character": "PERSONAJE",
+  "ui.world.ring.inventory": "INVENTARIO",
   "ui.world.ring.tools": "HERRAMIENTAS",
   "ui.world.hud.quick.ult": "ULT: ver en PERSONAJE › ÁRBOL",
   "ui.world.hud.quick.empty": "Vacío: arrastrá otra casilla acá"

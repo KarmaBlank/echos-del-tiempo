@@ -1152,33 +1152,55 @@ class HudNotices extends HudPiece {
         };
     if (label != null) {
       final ring = controller.contextRing;
+      final prompt = _CanvasLabel(label,
+          key: const ValueKey('hud-prompt'),
+          fontSize: label.startsWith('[E') ? RetroType.title : RetroType.small,
+          color: view.prompt == WorldPrompt.seal
+              ? ProtoColors.violet
+              : view.prompt == WorldPrompt.spent
+                  ? ProtoColors.dim
+                  : label.startsWith('[E')
+                      ? ProtoColors.gold
+                      : ProtoColors.sky);
+      if (ring.isEmpty) {
+        return [
+          Padding(padding: EdgeInsets.only(top: DsSpace.sm), child: prompt)
+        ];
+      }
+      // Contextual [E] ring (decision 9): the object's other 1–4 actions
+      // grouped around the prompt, half on each side.
+      Widget side(Iterable<(String, void Function())> acts) =>
+          IntrinsicWidth(
+              child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (k, run) in acts)
+                Padding(
+                  padding: EdgeInsets.symmetric(vertical: DsSpace.xs / 2),
+                  child: DsButton(context.t(k),
+                      key: ValueKey('hud-ring-$k'),
+                      size: DsButtonSize.compact,
+                      onPressed: run),
+                ),
+            ],
+          ));
+      final half = (ring.length + 1) ~/ 2;
       return [
         Padding(
+          key: const ValueKey('hud-ring'),
           padding: EdgeInsets.only(top: DsSpace.sm),
-          child: _CanvasLabel(label,
-              key: const ValueKey('hud-prompt'),
-              fontSize: label.startsWith('[E') ? RetroType.title : RetroType.small,
-              color: view.prompt == WorldPrompt.seal
-                  ? ProtoColors.violet
-                  : view.prompt == WorldPrompt.spent
-                      ? ProtoColors.dim
-                      : label.startsWith('[E')
-                          ? ProtoColors.gold
-                          : ProtoColors.sky),
-        ),
-        // Contextual [E] ring: the object's other actions (decision 9).
-        if (ring.isNotEmpty)
-          Padding(
-            key: const ValueKey('hud-ring'),
-            padding: EdgeInsets.only(top: DsSpace.xs),
-            child: Wrap(spacing: DsSpace.xs, children: [
-              for (final (k, run) in ring)
-                DsButton(context.t(k),
-                    key: ValueKey('hud-ring-$k'),
-                    size: DsButtonSize.compact,
-                    onPressed: run),
-            ]),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              side(ring.take(half)),
+              SizedBox(width: DsSpace.sm),
+              Flexible(child: prompt),
+              SizedBox(width: DsSpace.sm),
+              if (ring.length > half) side(ring.skip(half)),
+            ],
           ),
+        ),
       ];
     }
     if (s.mode == SessionMode.battle) return const [];
