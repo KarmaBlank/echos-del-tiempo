@@ -555,5 +555,21 @@
   "data.materials.tool.regadera_eco.name": "",
   "data.materials.tool.regadera_lata.name": "",
   "data.materials.tool.regadera_runica.name": "",
-  "data.materials.smith.boss_gelcrown.name": "凝胶王冠"
+  "data.materials.smith.boss_gelcrown.name": "凝胶王冠",
+  "data.materials.smith.gem_chrono.name": {
+    "text": "时之宝石",
+    "status": "draft"
+  },
+  "data.materials.smith.geode.name": {
+    "text": "回响晶洞",
+    "status": "draft"
+  },
+  "data.materials.smith.geode_core.name": {
+    "text": "晶洞之核",
+    "status": "draft"
+  },
+  "data.materials.smith.hybrid_seed.name": {
+    "text": "杂交种子",
+    "status": "draft"
+  }
 }

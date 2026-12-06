@@ -51,6 +51,9 @@ abstract final class TuningId {
 
   /// Farm animals (animals.md): buildings, animals, products, helpers.
   static const animals = 'animals';
+
+  /// Trade events (trade_events.md): legendary fish, mother vein, etc.
+  static const tradeEvents = 'tradeEvents';
 }
 
 /// Los valores del código.
@@ -1547,6 +1550,52 @@ const Map<String, TuningDef> kTuningDefaults = {
     'modeSolo': 1,
     // Por fases: pausa de planificación al abrir la fase de jugadores (s).
     'planPause': 2,
+  }),
+  // trade_events.md: eventos de oficio (pez legendario, veta madre...).
+  TuningId.tradeEvents: TuningDef('Eventos de oficio', {
+    'minTradeLevel': 25,
+    'legendChance': 0.06,
+    'legendReachTiles': 6,
+    'legendHelpTiles': 8,
+    'legendZoneMult': 0.6,
+    'legendSpeedMult': 1.6,
+    'legendReelBase': 90,
+    'legendReelPerLevel': 4,
+    'legendHelpBonus': 0.25,
+    'legendHelpMax': 4,
+    'legendHealFrac': 0.15,
+    'legendMaxSlips': 3,
+    'legendHelperShare': 0.4,
+    'legendFishXp': 600,
+    'veinChance': 0.07,
+    'veinHpPerTier': 500,
+    'veinHpPerPlayer': 0.5,
+    'veinHitPerLevel': 2,
+    'veinRarePerTier': 6,
+    'veinGems': 4,
+    'veinGeodeChance': 0.3,
+    'veinCreditsPerTier': 400,
+    'shoalChance': 0.35,
+    'shoalReachTiles': 4,
+    'shoalTwin': 0.3,
+    'weatherFishMult': 3,
+    'collapseChance': 0.12,
+    'collapseHp': 300,
+    'collapseRare': 3,
+    'giantChance': 0.05,
+    'giantYield': 5,
+    'pestChance': 0.08,
+    'pestHp': 120,
+    'pestReward': 150,
+    'fairEvery': 7,
+    'fairSellMult': 1.25,
+    'crossChance': 0.1,
+    'offspringChance': 0.06,
+    'contestPrize': 1000,
+    'orderMinLevel': 30,
+    'orderCredits': 800,
+    'orderCount': 3,
+    'bookCredits': 5000,
   }),
 };
 

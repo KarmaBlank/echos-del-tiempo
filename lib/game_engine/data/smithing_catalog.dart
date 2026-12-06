@@ -142,6 +142,15 @@ const _kSmithBase = <String, SmithMaterialDef>{
       SmithMaterialDef(kSchematic, 'Plano antiguo', SmithMatKind.special),
   kGuardianCore: SmithMaterialDef(
       kGuardianCore, 'Núcleo de guardián', SmithMatKind.special),
+  // Trade events (trade_events.md § 3, 7, 11).
+  'gem_chrono': SmithMaterialDef(
+      'gem_chrono', 'Gema crónica', SmithMatKind.special, tier: 5),
+  'geode': SmithMaterialDef('geode', 'Geoda del eco', SmithMatKind.special,
+      tier: 4),
+  'geode_core': SmithMaterialDef(
+      'geode_core', 'Núcleo de geoda', SmithMatKind.special, tier: 5),
+  'hybrid_seed': SmithMaterialDef(
+      'hybrid_seed', 'Semilla híbrida', SmithMatKind.special, tier: 4),
   // Mining v2 (mining_smithing.md § 1.6): tools and consumables.
   'pico': SmithMaterialDef('pico', 'Pico de hierro', SmithMatKind.tool),
   'pick_copper': SmithMaterialDef(

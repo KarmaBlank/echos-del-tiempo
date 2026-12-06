@@ -2,6 +2,7 @@
 /// pueblo; los personajes siguen aparte y entran a cualquier mundo.
 library;
 
+import 'trade_events.dart';
 import '../rules/path_rules.dart' show PathRules;
 import 'dungeon_save.dart';
 import 'mine_state.dart';
@@ -74,7 +75,11 @@ class TownState {
       this.mines = const {},
       this.openZone = 0,
       this.dressed = 0,
-      this.cleared = const {}});
+      this.cleared = const {},
+      this.trade = const TradeEventsState()});
+
+  /// Trade events of the world (trade_events.md, JSON `tev`).
+  final TradeEventsState trade;
 
   /// Town tier whose pieces were already added to [decor]
   /// (renown_town_growth.md § 5.2, JSON `td`).
@@ -345,6 +350,7 @@ class TownState {
     int? openZone,
     int? dressed,
     Set<(int, int)>? cleared,
+    TradeEventsState? trade,
   }) {
     final next = TownState(
         upgrades: upgrades ?? this.upgrades,
@@ -377,7 +383,8 @@ class TownState {
         mines: mines ?? this.mines,
         openZone: openZone ?? this.openZone,
         dressed: dressed ?? this.dressed,
-        cleared: cleared ?? this.cleared);
+        cleared: cleared ?? this.cleared,
+        trade: trade ?? this.trade);
     return plots == null
         ? next
         : next.copyWith(builds: next._withPlots(plots));
@@ -435,6 +442,7 @@ class TownState {
           ],
         if (daily.isNotEmpty) 'dy': daily,
         if (!events.isEmpty) 'wev': events.toJson(),
+        if (!trade.isEmpty) 'tev': trade.toJson(),
         if (!renown.isEmpty) 'rn': renown.toJson(),
         ..._tourneyJson(public: true),
         if (openZone > 0) 'oz': openZone,
@@ -579,6 +587,7 @@ class TownState {
       },
       sky: SkyState.fromJson(raw['sky']),
       events: WorldEventsState.fromJson(raw['wev']),
+      trade: TradeEventsState.fromJson(raw['tev']),
       renown: RenownState.fromJson(raw['rn']),
       tournament: TournamentState.fromJson(raw['to']),
       tournamentTest: TournamentState.fromJson(raw['tot']),

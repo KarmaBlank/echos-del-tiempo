@@ -447,5 +447,9 @@
   "data.materials.tool.regadera_eco.name": "Regadera del Eco",
   "data.materials.tool.regadera_lata.name": "Regadera de lata",
   "data.materials.tool.regadera_runica.name": "Regadera de bronce rúnico",
-  "data.materials.smith.boss_gelcrown.name": "Corona de Gel"
+  "data.materials.smith.boss_gelcrown.name": "Corona de Gel",
+  "data.materials.smith.gem_chrono.name": "Gema crónica",
+  "data.materials.smith.geode.name": "Geoda del eco",
+  "data.materials.smith.geode_core.name": "Núcleo de geoda",
+  "data.materials.smith.hybrid_seed.name": "Semilla híbrida"
 }

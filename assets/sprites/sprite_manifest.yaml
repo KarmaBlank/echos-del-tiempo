@@ -855,6 +855,11 @@ items:
   vida_schematic: { idle: items/vida_mine_schematic.png, size: [16, 16] }
   vida_guardian_core: { idle: items/vida_mine_guardian_core.png, size: [16, 16] }
   vida_boss_gelcrown: { idle: items/vida_mine_boss_gelcrown.png, size: [16, 16] }
+  # Eventos de oficio (trade_events.md § 3, 7, 11).
+  vida_gem_chrono: { idle: items/vida_mine_gem_chrono.png, size: [16, 16] }
+  vida_geode: { idle: items/vida_mine_geode.png, size: [16, 16] }
+  vida_geode_core: { idle: items/vida_mine_geode_core.png, size: [16, 16] }
+  vida_hybrid_seed: { idle: items/vida_mine_hybrid_seed.png, size: [16, 16] }
   # Mining v2 (mining_smithing.md § 1.6): tools and supplies (placeholders).
   vida_pick_copper: { idle: items/vida_mine_pick_copper.png, size: [16, 16] }
   vida_pick_frost: { idle: items/vida_mine_pick_frost.png, size: [16, 16] }
@@ -930,6 +935,10 @@ ui:
   cursor: { procedural: true, size: [8, 8] }
   # Íconos de UI (reforma de UI, parte 8): pixel art 16×16 propio.
   icon_attack: { idle: ui/icon_attack.png, size: [16, 16] }
+  # Eventos de oficio (trade_events.md § 17).
+  icon_trade_legend: { idle: ui/icon_trade_legend.png, size: [16, 16] }
+  icon_trade_vein: { idle: ui/icon_trade_vein.png, size: [16, 16] }
+  icon_trade_event: { idle: ui/icon_trade_event.png, size: [16, 16] }
   icon_skill: { idle: ui/icon_skill.png, size: [16, 16] }
   icon_star: { idle: ui/icon_star.png, size: [16, 16] }
   icon_dual: { idle: ui/icon_dual.png, size: [16, 16] }
