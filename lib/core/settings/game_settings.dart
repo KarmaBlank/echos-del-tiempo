@@ -814,14 +814,49 @@ const kQuickBarSlots = 8;
 const kDefaultQuickBar = ['potion', 'ether', 'flame', 'ult', '', '', '', ''];
 
 /// Action ids the quick bar knows.
-const kQuickBarActions = {'potion', 'ether', 'flame', 'ult'};
+const kQuickBarActions = {'potion', 'ether', 'aether', 'flame', 'ult'};
+
+/// Prefixed quick bar ids dragged from the inventory (decision 10):
+/// `seed:<id>` (picks that seed to plant) and `tool:<id>` (equips that
+/// rod / hoe / can).
+const kQuickBarPrefixes = ['seed:', 'tool:'];
+
+/// Whether [id] is a quick bar slot id the game knows.
+bool isQuickBarId(String id) =>
+    kQuickBarActions.contains(id) ||
+    kQuickBarPrefixes.any((p) => id.startsWith(p) && id.length > p.length);
+
+/// Drag payload of an inventory cell: the quick bar slot id it becomes
+/// when dropped on the bar ([isQuickBarId]; empty = it can't go there)
+/// and, inside the INVENTARIO grid, the [cell] it moves from.
+class QuickBarDrag {
+  const QuickBarDrag(this.id, {this.cell});
+  final String id;
+  final int? cell;
+}
+
+/// The quick bar id of an inventory token / trade cell id, or `null` if
+/// it can't go on the bar: potions (`pot`, `eter`, `eterV`), seeds
+/// (`life-seed-<id>`) and tools (`life-tool-<id>`).
+String? quickBarIdOf(String token) => switch (token) {
+      'pot' => 'potion',
+      'eter' => 'ether',
+      'eterV' => 'aether',
+      _ when token.startsWith('life-seed-') =>
+        'seed:${token.substring('life-seed-'.length)}',
+      _ when token.startsWith('life-tool-') =>
+        'tool:${token.substring('life-tool-'.length)}',
+      _ => null,
+    };
 
 /// Reads a saved quick bar: always [kQuickBarSlots] slots, unknown ids empty.
 List<String> quickBarFromJson(Object? raw) {
   if (raw is! List) return kDefaultQuickBar;
   return List.unmodifiable([
     for (var i = 0; i < kQuickBarSlots; i++)
-      i < raw.length && kQuickBarActions.contains(raw[i]) ? raw[i] as String : '',
+      i < raw.length && raw[i] is String && isQuickBarId(raw[i] as String)
+          ? raw[i] as String
+          : '',
   ]);
 }
 

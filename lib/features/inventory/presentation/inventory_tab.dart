@@ -15,6 +15,7 @@ import '../../../app/widgets/menu_focus.dart';
 import '../../../core/i18n/i18n_providers.dart';
 import '../../../core/layout/layout_doc.dart';
 import '../../../core/settings/settings_providers.dart';
+import '../../../core/settings/game_settings.dart';
 import '../../../game_engine/rules/build_guide_rules.dart';
 import '../../../game_engine/rules/progression_rules.dart';
 import '../../../game_engine/models/attributes.dart';
@@ -588,8 +589,9 @@ class _InventoryTabState extends ConsumerState<InventoryTab> {
       }
       if (!mine || pickMode) return w;
       if (c != null) {
-        w = Draggable<int>(
-          data: i,
+        // Potions also go onto the quick bar 1-8 (decision 10).
+        w = Draggable<Object>(
+          data: QuickBarDrag(quickBarIdOf(token ?? '') ?? '', cell: i),
           feedback: Opacity(
               opacity: 0.8,
               child: ItemCell(
@@ -602,12 +604,16 @@ class _InventoryTabState extends ConsumerState<InventoryTab> {
         );
       }
       final inner = w;
-      return DragTarget<int>(
-        onWillAcceptWithDetails: (d) => d.data != i,
+      return DragTarget<Object>(
+        onWillAcceptWithDetails: (d) =>
+            d.data is QuickBarDrag &&
+            (d.data as QuickBarDrag).cell != null &&
+            (d.data as QuickBarDrag).cell != i,
         onAcceptWithDetails: (d) {
-          shop.controller.moveInventory(d.data, i);
+          final from = (d.data as QuickBarDrag).cell!;
+          shop.controller.moveInventory(from, i);
           setState(() {
-            if (_selCell == d.data) _selCell = i;
+            if (_selCell == from) _selCell = i;
           });
         },
         builder: (context, cand, _) => cand.isEmpty

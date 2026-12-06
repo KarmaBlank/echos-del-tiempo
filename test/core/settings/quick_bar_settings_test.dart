@@ -17,4 +17,14 @@ void main() {
         ['potion', '', '', '', '', '', '', '']);
     expect(quickBarFromJson(null), kDefaultQuickBar);
   });
+
+  test('quick bar: potions, seeds and tools dragged from INVENTARIO', () {
+    expect(quickBarIdOf('pot'), 'potion');
+    expect(quickBarIdOf('eterV'), 'aether');
+    expect(quickBarIdOf('life-seed-trigo'), 'seed:trigo');
+    expect(quickBarIdOf('life-tool-cana_roble'), 'tool:cana_roble');
+    expect(quickBarIdOf('mat:cristal'), isNull);
+    expect(quickBarFromJson(['seed:trigo', 'tool:x', 'seed:', 'aether']),
+        ['seed:trigo', 'tool:x', '', 'aether', '', '', '', '']);
+  });
 }

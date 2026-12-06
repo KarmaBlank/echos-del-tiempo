@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/settings/game_settings.dart';
 import '../../../../core/settings/settings_providers.dart';
 
 import '../../../../app/design/design.dart';
@@ -8,6 +9,8 @@ import '../../../../game_engine/models/battle_command.dart';
 import '../../../../game_engine/models/game_session.dart';
 import '../../../../game_engine/models/loot.dart' show StackKind;
 import '../../../../game_engine/data/mine_catalog.dart' show kMineTorch;
+import '../../../../game_engine/data/farming_catalog.dart' show kCrops;
+import '../../../inventory/domain/item_names.dart';
 import '../../../inventory/presentation/item_widgets.dart' as inv;
 import '../../../inventory/presentation/item_widgets.dart' show iconForStack;
 import '../panels/life_icon.dart';
@@ -38,6 +41,11 @@ class PotionShortcuts extends ConsumerWidget {
     final prof = player.profile;
     final on = controller.wispOn;
 
+    void put(int to, String id) => ref
+        .read(gameSettingsProvider.notifier)
+        .update(ref.read(gameSettingsProvider).copyWith(
+            quickBar: [for (var i = 0; i < bar.length; i++) i == to ? id : bar[i]]));
+
     void swap(int from, int to) {
       if (from == to) return;
       final next = [...bar];
@@ -60,17 +68,33 @@ class PotionShortcuts extends ConsumerWidget {
       var selected = false;
       Key key = ValueKey('hud-quick-$i');
       switch (id) {
-        case 'potion' || 'ether':
-          final item = id == 'potion' ? BattleItem.potion : BattleItem.ether;
-          final (k, accent) = iconForStack(
-              id == 'potion' ? StackKind.potion : StackKind.ether);
+        case 'potion' || 'ether' || 'aether':
+          final (item, stack) = switch (id) {
+            'potion' => (BattleItem.potion, StackKind.potion),
+            'ether' => (BattleItem.ether, StackKind.ether),
+            _ => (BattleItem.aether, StackKind.aether),
+          };
+          final (k, accent) = iconForStack(stack);
           icon = inv.PixelIcon(k, accent: accent, size: size, procKey: k);
-          count = '×${id == 'potion' ? prof.potions : prof.ethers}';
+          count = '×${prof.itemCount(item)}';
           tip = context.t('ui.world.hud.use_item', {
-            'item': context.t(
-                id == 'potion' ? 'ui.world.hud.potion.hp' : 'ui.world.hud.potion.mp')
+            'item': switch (item) {
+              BattleItem.potion => context.t('ui.world.hud.potion.hp'),
+              BattleItem.ether => context.t('ui.world.hud.potion.mp'),
+              BattleItem.aether => stack.label,
+            }
           });
           key = ValueKey('hud-use-${item.name}');
+        case final s when s.startsWith('seed:'):
+          final seed = s.substring(5);
+          icon = LifeIcon('semilla_$seed', LifeIconKind.semilla, size: size);
+          count = '×${prof.life.farm.seeds[seed] ?? 0}';
+          tip = context.t('ui.world.hud.quick.seed',
+              {'name': kCrops[seed]?.seedText ?? seed});
+        case final s when s.startsWith('tool:'):
+          final tool = s.substring(5);
+          icon = LifeIcon(tool, LifeIconKind.herramienta, size: size);
+          tip = context.t('ui.world.hud.quick.tool');
         case 'flame':
           icon = LifeIcon(kMineTorch, LifeIconKind.herramienta, size: size);
           selected = on;
@@ -95,12 +119,21 @@ class PotionShortcuts extends ConsumerWidget {
             ? null
             : () => controller.runQuick(i),
       );
-      return DragTarget<int>(
-        onAcceptWithDetails: (d) => swap(d.data, i),
+      // A slot dragged onto another swaps them; an item dragged from
+      // INVENTARIO (potions, seeds, tools) takes the slot (decision 10).
+      return DragTarget<Object>(
+        onWillAcceptWithDetails: (d) =>
+            d.data is _SlotDrag ||
+            (d.data is QuickBarDrag && isQuickBarId((d.data as QuickBarDrag).id)),
+        onAcceptWithDetails: (d) => switch (d.data) {
+          _SlotDrag(:final from) => swap(from, i),
+          QuickBarDrag(:final id) => put(i, id),
+          _ => null,
+        },
         builder: (context, cand, _) => id.isEmpty
             ? q
-            : Draggable<int>(
-                data: i,
+            : Draggable<Object>(
+                data: _SlotDrag(i),
                 feedback: Opacity(opacity: 0.8, child: q),
                 childWhenDragging: Opacity(opacity: 0.3, child: q),
                 child: q,
@@ -119,4 +152,10 @@ class PotionShortcuts extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// A quick bar slot being dragged onto another one (swap).
+class _SlotDrag {
+  const _SlotDrag(this.from);
+  final int from;
 }

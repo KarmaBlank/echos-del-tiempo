@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/design/design.dart';
+import '../../../../core/settings/game_settings.dart';
 import '../../../../app/theme/proto_colors.dart';
 import '../../../../app/theme/retro_theme.dart';
 import '../world_strings.dart';
@@ -199,11 +200,20 @@ class _LifeItemGridState extends State<LifeItemGrid> {
         padding: EdgeInsets.all(DsSpace.sm),
         child: Text(widget.empty, key: widget.emptyKey, style: DsText.detail()),
       ),
-      cell: (context, i, size) => LifeItemCell(
-          data: all[i],
-          size: size,
-          selected: all[i].id == sel?.id,
-          onTap: () => setState(() => _sel = all[i].id)),
+      cell: (context, i, size) {
+        final cell = LifeItemCell(
+            data: all[i],
+            size: size,
+            selected: all[i].id == sel?.id,
+            onTap: () => setState(() => _sel = all[i].id));
+        // Seeds and tools also go onto the quick bar 1-8 (decision 10).
+        final quick = quickBarIdOf(all[i].id);
+        if (quick == null) return cell;
+        return Draggable<Object>(
+            data: QuickBarDrag(quick),
+            feedback: Opacity(opacity: 0.8, child: cell),
+            child: cell);
+      },
       detail: sel == null ? null : lifeDetailPane(context, sel),
     );
   }

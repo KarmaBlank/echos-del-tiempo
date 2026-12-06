@@ -494,6 +494,8 @@
   "ui.world.ring.character": "CHARACTER",
   "ui.world.ring.inventory": "INVENTORY",
   "ui.world.ring.tools": "TOOLS",
+  "ui.world.hud.quick.seed": "{name} seeds: pick them to plant",
+  "ui.world.hud.quick.tool": "Equip this tool",
   "ui.world.hud.quick.ult": "ULT: view in CHARACTER › TREE",
   "ui.world.hud.quick.empty": "Empty: drag another slot here"
 }

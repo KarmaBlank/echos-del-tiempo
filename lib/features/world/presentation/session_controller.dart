@@ -6951,6 +6951,7 @@ class SessionController extends StateNotifier<SessionView?> {
   String? quickBlock(int i) => switch (quickBar[i]) {
         'potion' => useItemBlock(BattleItem.potion),
         'ether' => useItemBlock(BattleItem.ether),
+        'aether' => useItemBlock(BattleItem.aether),
         'flame' => wispBlock() == null ? null : strings.t(wispBlock()!),
         _ => null,
       };
@@ -6962,6 +6963,13 @@ class SessionController extends StateNotifier<SessionView?> {
         useItem(BattleItem.potion);
       case 'ether':
         useItem(BattleItem.ether);
+      case 'aether':
+        useItem(BattleItem.aether);
+      case final id when id.startsWith('seed:'):
+        selectSeed(id.substring(5));
+      case final id when id.startsWith('tool:'):
+        final t = id.substring(5);
+        kRods.containsKey(t) ? equipRod(t) : equipFarmTool(t);
       case 'flame':
         toggleWisp();
       case 'ult':

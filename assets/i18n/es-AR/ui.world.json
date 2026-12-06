@@ -494,6 +494,8 @@
   "ui.world.ring.character": "PERSONAJE",
   "ui.world.ring.inventory": "INVENTARIO",
   "ui.world.ring.tools": "HERRAMIENTAS",
+  "ui.world.hud.quick.seed": "Semillas de {name}: elegilas para plantar",
+  "ui.world.hud.quick.tool": "Equipar esta herramienta",
   "ui.world.hud.quick.ult": "ULT: ver en PERSONAJE › ÁRBOL",
   "ui.world.hud.quick.empty": "Vacío: arrastrá otra casilla acá"
 }

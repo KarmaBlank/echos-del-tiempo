@@ -758,6 +758,14 @@
     "text": "工具",
     "status": "draft"
   },
+  "ui.world.hud.quick.seed": {
+    "text": "{name}种子：选中以种植",
+    "status": "draft"
+  },
+  "ui.world.hud.quick.tool": {
+    "text": "装备此工具",
+    "status": "draft"
+  },
   "ui.world.hud.quick.ult": {
     "text": "终极技：在角色 › 天赋树中查看",
     "status": "draft"
