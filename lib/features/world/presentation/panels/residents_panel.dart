@@ -1,13 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/design/design.dart';
-import '../../../../app/theme/panel_frame.dart';
 import '../../../../game_engine/models/world_save.dart';
 import '../../../../game_engine/rules/resident_rules.dart';
 import '../session_controller.dart';
 import '../session_view.dart';
 import '../world_strings.dart';
 import 'life_icon.dart';
+import 'house_assign_panel.dart';
 import 'life_item_grid.dart';
 
 /// HABITANTES (town_editor.md § 1.2), opened from the rune fountain: who
@@ -71,33 +71,23 @@ class ResidentsPanel extends StatelessWidget {
     ];
   }
 
+  /// The residents grid (HABITANTES subtab of CASAS Y HABITANTES).
+  static Widget grid(BuildContext context, SessionController c,
+          {VoidCallback? onHouses}) =>
+      LifeItemGrid(
+        paged: true,
+        groups: [
+          LifeItemGroup(
+              null,
+              cellsOf(context, c.town,
+                  onHouses ?? () => c.openPanel(WorldPanel.houses))),
+        ],
+        empty: context.t('ui.town.residents.none'),
+        emptyKey: const ValueKey('residents-none'),
+      );
+
+  /// Opens CASAS Y HABITANTES on HABITANTES (decision 8).
   @override
-  Widget build(BuildContext context) {
-    final c = controller;
-    void back() => c.openPanel(WorldPanel.fountain);
-    return PanelFrame(
-      key: const ValueKey('panel-residents'),
-      title: context.t('ui.town.residents.title'),
-      width: 760,
-      onClose: back,
-      actions: [
-        PanelButton(context.t('ui.town.fountain.close'),
-            key: const ValueKey('residents-close'), onPressed: back),
-      ],
-      child: SizedBox(
-        height: 360,
-        child: LifeItemGrid(
-          paged: true,
-          groups: [
-            LifeItemGroup(
-                null,
-                cellsOf(context, c.town,
-                    () => c.openPanel(WorldPanel.houses))),
-          ],
-          empty: context.t('ui.town.residents.none'),
-          emptyKey: const ValueKey('residents-none'),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      HouseAssignPanel(controller: controller, residents: true);
 }

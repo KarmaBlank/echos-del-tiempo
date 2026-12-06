@@ -620,6 +620,7 @@
   "ui.town.residents.role": "Oficio: {role}",
   "ui.town.residents.friendship": "Relación: {n}",
   "ui.town.residents.needs_house": "Su beneficio empieza cuando tenga casa.",
+  "ui.town.houses.tab_houses": "CASAS",
   "ui.town.houses.title": "ASIGNAR CASAS",
   "ui.town.houses.empty": "No hay nadie para asignar",
   "ui.town.houses.no_houses": "No hay casas libres",

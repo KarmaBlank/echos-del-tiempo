@@ -620,6 +620,7 @@
   "ui.town.residents.role": "Trade: {role}",
   "ui.town.residents.friendship": "Friendship: {n}",
   "ui.town.residents.needs_house": "Their benefit starts once they have a house.",
+  "ui.town.houses.tab_houses": "HOUSES",
   "ui.town.houses.title": "ASSIGN HOUSES",
   "ui.town.houses.empty": "There is nobody to assign",
   "ui.town.houses.no_houses": "There are no free houses",

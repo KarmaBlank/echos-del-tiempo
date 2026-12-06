@@ -638,6 +638,10 @@
   "ui.town.residents.role": "职业：{role}",
   "ui.town.residents.friendship": "好感度：{n}",
   "ui.town.residents.needs_house": "有了住所后，其加成才会生效。",
+  "ui.town.houses.tab_houses": {
+    "text": "房屋",
+    "status": "draft"
+  },
   "ui.town.houses.title": "分配房屋",
   "ui.town.houses.empty": "没有可分配的人",
   "ui.town.houses.no_houses": "没有空房",
