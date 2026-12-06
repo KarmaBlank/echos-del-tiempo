@@ -411,5 +411,9 @@ Widget _character(LayoutDoc doc, DsLayoutHooks? hooks) => SizedBox(
       width: 1000,
       height: 620,
       child: _SessionPreview((v, c) => CharacterPanel(
-          view: v, controller: c, layout: doc, layoutHooks: hooks)),
+          view: v,
+          controller: c,
+          layout: doc,
+          layoutHooks: hooks,
+          initialTab: CharacterTab.attributes)),
     );

@@ -280,11 +280,12 @@ void main() {
             find.descendant(of: button, matching: find.byType(Text)).first);
         expect(b.overlaps(label), isFalse, reason: '$badge $size');
         expect(b.left, greaterThanOrEqualTo(label.right));
-        // Dentro del botón, con su padding (el de la banda: 4 px).
-        expect(btn.left <= b.left && b.right <= btn.right - 3.5, isTrue,
-            reason: '$b en $btn');
+        // Dentro del botón (la banda: 4 px + borde; con texto ENORME el
+        // redondeo deja 3 px).
+        expect(btn.left <= b.left && b.right <= btn.right - 2.5, isTrue,
+            reason: '$button $b en $btn');
         expect(btn.top <= b.top && b.bottom <= btn.bottom, isTrue,
-            reason: '$b en $btn');
+            reason: '$button $b en $btn');
       }
 
       check(find.byKey(const ValueKey('hud-points-button')),

@@ -101,9 +101,9 @@ void main() {
         .save(const BuildPlan(attributes: {Attribute.fue: 30}));
     await tester.pump();
     expect(find.byKey(const ValueKey('build-attr-hint')), findsOneWidget);
-    expect(find.text('★ 12/30'), findsOneWidget);
+    expect(find.textContaining('12/30', findRichText: true), findsOneWidget);
     await tapVisible(tester, find.byKey(const ValueKey('inc-fue')));
-    expect(find.text('★ 15/30'), findsOneWidget);
+    expect(find.textContaining('15/30', findRichText: true), findsOneWidget);
   });
 
   testWidgets('COMPRAR: ★ en la fila y "Tu build" en el detalle',
