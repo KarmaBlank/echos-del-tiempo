@@ -53,6 +53,20 @@ abstract final class DsIconImages {
   static void put(String key, ui.Image img) => _images[key] = img;
   static ui.Image? of(DsIcon icon) => _images[icon.key];
   static void clear() => _images.clear();
+
+  /// Draws [icon] into [dst] on a canvas (scene, map), pixel-crisp.
+  /// `false` if the sprite is not loaded (the caller draws a fallback).
+  static bool paint(ui.Canvas c, DsIcon icon, ui.Rect dst,
+      {ui.Paint? paint}) {
+    final img = of(icon);
+    if (img == null) return false;
+    c.drawImageRect(
+        img,
+        ui.Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+        dst,
+        paint ?? (ui.Paint()..filterQuality = ui.FilterQuality.none));
+    return true;
+  }
 }
 
 /// Atom: a UI icon sprite at an integer scale of its 16 px art.

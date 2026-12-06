@@ -10,6 +10,7 @@ import '../../../../game_engine/models/game_map.dart';
 import '../../../../game_engine/models/game_session.dart';
 import '../../../../game_engine/rules/exploration_rules.dart';
 import '../world_strings.dart';
+import '../../../../app/design/ds_gold.dart';
 
 /// Separación entre líneas de la caja de objetivos (compacta, v0.8.1).
 const kObjectiveLineGap = 2.0;
@@ -26,7 +27,7 @@ Widget objectiveLine(String text,
     padding: const EdgeInsets.only(bottom: kObjectiveLineGap),
     child: Row(children: [
       if (done || mark.isNotEmpty)
-        Text(done ? '> ' : '$mark ',
+        DsGoldText.auto(done ? '> ' : '$mark ',
             style: TextStyle(color: done ? ProtoColors.green : c)),
       Expanded(
           child: DsTruncatedText(retroText(text),

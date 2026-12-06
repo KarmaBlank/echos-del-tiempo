@@ -569,9 +569,9 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
                     children: [
                       DsSectionHeader('ATRIBUTOS',
                           trailing: want.isNotEmpty && prof.points > 0
-                              ? Text(
-                                  retroText('★ Según tu build: '
-                                      '${want.join(', ')}'),
+                              ? DsGoldText.auto(
+                                  '★ Según tu build: '
+                                      '${want.join(', ')}',
                                   key: const ValueKey('build-attr-hint'),
                                   style: DsText.detail(kPlanColor))
                               : null),
@@ -726,7 +726,7 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
         key: ValueKey('attr-value-${a.name}'));
     final targetText = target == null
         ? null
-        : Text('★ $shown/$target',
+        : DsGoldText.auto('★ $shown/$target',
             key: ValueKey('build-attr-${a.name}'),
             style: DsText.detail(
                 shown >= target ? ProtoColors.green : kPlanColor));

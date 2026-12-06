@@ -7,7 +7,6 @@
 /// moneda `icono_oro`. Ver docs/specs/ui_style.md § "Texto y la fuente".
 String retroText(String s) => s
     .replaceAll('−', '-')
-    .replaceAll('▸', '>')
     .replaceAll('₵', '\$')
     .replaceAll('✦', '♦')
     .replaceAll(' ⏳', ' (retrasa)')

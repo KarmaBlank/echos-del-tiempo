@@ -108,8 +108,8 @@ class _DayClockState extends State<DayClock> {
           onTap: () => setState(() => _open = !_open),
           child: Padding(
             padding: EdgeInsets.only(left: DsSpace.xs),
-            child: Text(_open ? '▾' : '▸',
-                style: DsText.body(DsColors.textSecondary)),
+            child: DsUiIcon(
+                _open ? DsIcon.chevronDown : DsIcon.chevronRight),
           ),
         ),
       ),

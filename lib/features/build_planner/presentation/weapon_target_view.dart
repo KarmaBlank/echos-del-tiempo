@@ -59,7 +59,7 @@ class WeaponTargetRow extends StatelessWidget {
               ? ''
               : s.t('ui.build.target.semantics_miss', {'n': miss})),
       child: DsListRow(
-        leading: Text('★', style: DsText.body(color)),
+        leading: const DsUiIcon(DsIcon.star),
         title: retroText(name),
         titleColor: color,
         detail: retroText(best == null
@@ -280,7 +280,7 @@ class _BaseSearchState extends State<_BaseSearch> {
     return DsListRow(
       key: ValueKey('base-${w.id}'),
       leading: widget.starred.contains(w.id)
-          ? Text('★', style: DsText.body(DsColors.reward))
+          ? const DsUiIcon(DsIcon.star)
           : null,
       title: retroText(w.name),
       detail: retroText(

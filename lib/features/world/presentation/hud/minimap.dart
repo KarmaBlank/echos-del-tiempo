@@ -15,6 +15,7 @@ import '../../../../game_engine/rules/map_discovery_rules.dart';
 import '../../../../game_engine/rules/mine_work_rules.dart';
 import '../../../../game_engine/rules/mining_rules.dart';
 import '../map/map_themes.dart';
+import '../../../../app/design/ds_ui_icon.dart';
 
 /// Un ícono de loot en el minimapa (`Icono` del filtro, loot.md § 6).
 class MinimapLoot {
@@ -626,6 +627,18 @@ class _MinimapPainter extends CustomPainter {
       for (final e in m.enemies) {
         if (!e.boss || !e.alive || e.floor != m.floor) continue;
         final blink = (w.time * 1000 / 300).floor() % 2 == 1;
+        // Estrella sprite (ui-reform parte 8); el texto si no cargó.
+        final sz = 8 * dk;
+        if (DsIconImages.paint(
+            canvas,
+            DsIcon.star,
+            Rect.fromLTWH(e.x / _ts * cell - sz / 2,
+                e.y / _ts * cell - sz / 2, sz, sz),
+            paint: Paint()
+              ..filterQuality = FilterQuality.none
+              ..color = Color.fromRGBO(0, 0, 0, blink ? 0.6 : 1))) {
+          continue;
+        }
         final tp = _bossStar.putIfAbsent(
             (blink, 8 * dk),
             () => TextPainter(

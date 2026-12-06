@@ -261,7 +261,8 @@ class StatChange extends StatelessWidget {
               style: TextStyle(
                   color: better ? ProtoColors.green : ProtoColors.red),
               children: symbolSpans(
-                  retroText(' → ${f(after)} ${better ? '▲' : '▼'}'))),
+                  retroText(' → ${f(after)} ${better ? '▲' : '▼'}'),
+                  DefaultTextStyle.of(context).style)),
         if (suffix != null)
           TextSpan(
               text: retroText(' $suffix'),

@@ -340,9 +340,9 @@ class PanelButton extends StatelessWidget {
       style: style,
       onPressed: enabled,
       child: trailing == null
-          ? (DsGoldText.hasGold(label) ? DsGoldText(label) : Text(retroText(label)))
+          ? (DsGoldText.hasRich(label) ? DsGoldText(label) : Text(retroText(label)))
           : Row(mainAxisSize: MainAxisSize.min, children: [
-              (DsGoldText.hasGold(label) ? DsGoldText(label) : Text(retroText(label))),
+              (DsGoldText.hasRich(label) ? DsGoldText(label) : Text(retroText(label))),
               const SizedBox(width: 6),
               trailing!,
             ]),

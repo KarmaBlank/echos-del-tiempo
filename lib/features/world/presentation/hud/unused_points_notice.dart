@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../app/design/design.dart';
 import '../../../../app/theme/panel_frame.dart';
 import '../../../../app/theme/retro_text.dart';
-import '../../../../app/theme/retro_theme.dart';
 
 import '../../../../app/widgets/points_badge.dart';
 import '../../../characters/domain/unused_points.dart';
@@ -179,9 +178,7 @@ class _UnusedPointsToastState extends State<UnusedPointsToast> {
               child: DsToast(
                 retroText(text),
                 kind: DsToastKind.reward,
-                leading: Text('▲',
-                    style: RetroType.style(RetroType.glyph,
-                        color: DsColors.reward)),
+                leading: const DsUiIcon(DsIcon.up),
                 closeKey: const ValueKey('hud-points-toast-close'),
                 closeFocusable: false,
                 onClose: widget.duration == null ? _close : null,

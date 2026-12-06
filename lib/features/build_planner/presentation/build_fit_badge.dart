@@ -13,6 +13,7 @@ import '../../../game_engine/rules/build_guide_rules.dart';
 import '../../../game_engine/rules/build_plan_rules.dart';
 import '../../world/presentation/session_controller.dart';
 import 'build_plan_providers.dart';
+import '../../../app/design/ds_gold.dart';
 
 /// Color de lo que es "de tu build" (★, anillo del árbol, barras).
 const kPlanColor = Color(0xFFC39BFF);
@@ -86,7 +87,7 @@ class BuildFitBadge extends ConsumerWidget {
           border:
               Border.all(color: kPlanColor, width: RetroTheme.thinBorderWidth),
         ),
-        child: Text(compact ? '★' : '★ ${ref.t('ui.build.fit.badge')}',
+        child: DsGoldText.auto(compact ? '★' : '★ ${ref.t('ui.build.fit.badge')}',
             style: const TextStyle(color: kPlanColor, height: 1.1)),
       ),
     );

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/proto_markup.dart' show kSymbolIcons, symbolSpans;
 import '../theme/retro_text.dart';
 import '../widgets/pixel_icon.dart';
 import 'ds_tokens.dart';
@@ -53,7 +54,7 @@ class DsGoldText extends StatelessWidget {
           int? maxLines,
           TextOverflow? overflow,
           TextAlign? textAlign}) =>
-      hasGold(s)
+      hasRich(s)
           ? DsGoldText(s,
               key: key,
               style: style,
@@ -76,10 +77,16 @@ class DsGoldText extends StatelessWidget {
   /// El texto tiene un monto de oro.
   static bool hasGold(String s) => s.contains('₵');
 
+  /// Needs [DsGoldText]: gold or a symbol drawn as a sprite icon
+  /// (`★ ▲ ▼ → ←`..., ui-reform part 8).
+  static bool hasRich(String s) =>
+      hasGold(s) || kSymbolIcons.keys.any(s.contains);
+
   /// La moneda como `WidgetSpan`, del alto de la fuente de [st].
   static InlineSpan coinSpan(TextStyle? st, [double? size]) {
     final fs = st?.fontSize ?? 11;
-    final sz = size ?? (fs < 8 ? 8.0 : fs.roundToDouble());
+    // Integer scale of the 8 px `icono_oro` art (ui-reform part 8).
+    final sz = size ?? 8.0 * (fs / 8).round().clamp(1, 8);
     return WidgetSpan(
       alignment: PlaceholderAlignment.middle,
       child: Padding(
@@ -102,23 +109,25 @@ class DsGoldText extends StatelessWidget {
     return [
       for (var i = 0; i < parts.length; i++) ...[
         if (i > 0) coinSpan(st),
-        ...keySpans(parts[i]),
+        ...keySpans(parts[i], st),
       ],
     ];
   }
 
   /// [s] with each `**…**` run in the KEY INFO colour
   /// (design_system.md § 3.4); the rest plain.
-  static List<InlineSpan> keySpans(String s) {
+  static List<InlineSpan> keySpans(String s, [TextStyle? st]) {
     if (s.isEmpty) return const [];
     final runs = s.split('**');
     // Unbalanced `**`: plain text, nothing eaten.
-    if (runs.length.isEven) return [TextSpan(text: retroText(s))];
+    if (runs.length.isEven) {
+      return [TextSpan(children: symbolSpans(retroText(s), st))];
+    }
     return [
       for (var j = 0; j < runs.length; j++)
         if (runs[j].isNotEmpty)
           TextSpan(
-              text: retroText(runs[j]),
+              children: symbolSpans(retroText(runs[j]), st),
               style: j.isOdd ? const TextStyle(color: DsColors.textKey) : null),
     ];
   }

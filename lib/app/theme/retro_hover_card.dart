@@ -845,6 +845,10 @@ class _RetroTipFoldState extends State<RetroTipFold> {
   /// Solo se despliega con la caja fijada (clic en el objetivo): sin
   /// fijar, la caja no toma el mouse y queda corta (v0.49.84). Fuera de
   /// una caja (fichas de detalle) se despliega siempre.
+  /// Fold marker as an inline sprite (ui-reform part 8).
+  static String _fold(bool open) =>
+      open ? '<icon id="chevron_down">' : '<icon id="chevron_right">';
+
   @override
   Widget build(BuildContext context) {
     final pinned = RetroTipPinned.of(context) ?? true;
@@ -866,9 +870,8 @@ class _RetroTipFoldState extends State<RetroTipFold> {
         behavior: HitTestBehavior.opaque,
         onTap: () => setState(() => _open = !_open),
         child: ProtoText(widget.titleIsMarkup
-            ? '${protoColor(ProtoColors.sky, open ? '▼' : '▸')} ${widget.title}'
-            : protoColor(ProtoColors.sky,
-                '${open ? '▼' : '▸'} ${protoEsc(widget.title)}')),
+            ? '${_fold(open)} ${widget.title}'
+            : '${_fold(open)} ${protoColor(ProtoColors.sky, protoEsc(widget.title))}'),
       ),
     );
     final w = widget.maxWidth;

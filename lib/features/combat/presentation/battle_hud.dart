@@ -987,7 +987,7 @@ String heroStatsMarkup(Strings s, Combatant p, {int points = 0}) {
       : '';
   return [
     '${heroNameMarkup(p)} <span class="k">${_classLine(s, p)}</span>',
-    if (weapon.isNotEmpty) hexSpan('#ff9f43', '⚔ ${protoEsc(weapon)}$pts'),
+    if (weapon.isNotEmpty) '<icon id="attack"> ${hexSpan('#ff9f43', '${protoEsc(weapon)}$pts')}',
     '${s.t('ui.combat.stat.hp')} ${p.hp}/${p.maxHp} · '
         '${s.t('ui.combat.stat.mp')} ${p.mp.floor()}/${p.maxMp} · '
         '${s.t('ui.combat.stat.ult')} ${p.ult.floor()}% · '
@@ -1193,7 +1193,7 @@ class _PartyCard extends StatelessWidget {
     final String turn;
     final Color turnColor;
     if (current) {
-      turn = '▶${left == null ? '' : ' ${left.ceil().clamp(0, 99)}s'}';
+      turn = left == null ? '' : '${left.ceil().clamp(0, 99)}s';
       turnColor = DsColors.selected;
     } else if (!p.alive) {
       turn = 'K.O.';
@@ -1267,6 +1267,9 @@ class _PartyCard extends StatelessWidget {
                                     style: DsText.detail()),
                               ])),
                         ),
+                        // De turno: flecha sprite (ui-reform parte 8).
+                        if (current)
+                          const DsUiIcon(DsIcon.caretRight),
                         if (turn.isNotEmpty)
                           Text(turn, style: DsText.detail(turnColor)),
                       ],
@@ -1535,7 +1538,7 @@ class BattleAllyList extends StatelessWidget {
     if (!p.alive) {
       mark = Text('K.O.', style: DsText.detail(DsColors.danger));
     } else if (current) {
-      mark = Text('▶', style: DsText.detail(DsColors.selected));
+      mark = const DsUiIcon(DsIcon.caretRight);
     } else {
       mark = Row(mainAxisSize: MainAxisSize.min, children: [
         if (stunned && stunIcon != null) ...[

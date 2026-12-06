@@ -173,7 +173,7 @@ class DsButton extends StatelessWidget {
         : style(context).copyWith(alignment: Alignment.centerLeft);
     final ps = previewStates;
     final sc = ps == null ? null : WidgetStatesController(ps);
-    final Widget labelText = DsGoldText.hasGold(label)
+    final Widget labelText = DsGoldText.hasRich(label)
         ? DsGoldText(label)
         : Text(retroText(label));
     final Widget text = details.isEmpty
@@ -242,7 +242,7 @@ class DsButton extends StatelessWidget {
     // Disabled: the reason is KEY INFO (design_system.md § 3.4); a gold
     // amount in the reason draws the coin, never "\$".
     final disabled = onPressed == null;
-    if (DsGoldText.hasGold(tip)) {
+    if (DsGoldText.hasRich(tip)) {
       return Tooltip(
           richMessage: TextSpan(
               children: DsGoldText.spans(tip, disabled ? DsText.key() : null)),
