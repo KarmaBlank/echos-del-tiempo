@@ -1784,14 +1784,21 @@ class _LevelUpBanner extends StatelessWidget {
       left: 0,
       right: 0,
       top: 96,
-      // Franja `#000c` a todo el ancho, como el canvas del prototipo.
-      child: Container(
-        color: ProtoColors.scrim(0.8),
-        padding: const EdgeInsets.symmetric(vertical: 12),
+      // Placa oscura opaca, borde de 1 px y texto en el color del rol
+      // Título (ui-reform parte 7).
+      child: Center(
+       child: Container(
+        decoration: BoxDecoration(
+          color: DsColors.background,
+          border: Border.all(color: DsColors.textTitle, width: 1),
+        ),
+        padding: EdgeInsets.symmetric(
+            vertical: DsSpace.sm, horizontal: DsSpace.lg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(context.t('ui.world.hud.level_up'), style: DsText.title()),
+            Text(context.t('ui.world.hud.level_up'),
+                style: DsText.title(DsColors.textTitle)),
             SizedBox(height: DsSpace.sm),
             Text(
                 retroText(
@@ -1799,6 +1806,7 @@ class _LevelUpBanner extends StatelessWidget {
                 style: DsText.body(DsColors.textPrimary)),
           ],
         ),
+       ),
       ),
     );
   }

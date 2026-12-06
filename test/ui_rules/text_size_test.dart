@@ -24,13 +24,10 @@ const maxSizes = 4;
 const legacyExtraSizes = 3;
 
 /// Legacy texts below the R1 floor. TODO(ui-reform part 5): the item-grid
-/// badges (rarity letter, stack count) become sprites; TODO(ui-reform
-/// part 6): the combat turn banner and the TU timer move to the new
-/// combat frame at body size. Then this list goes empty.
+/// badges (rarity letter, stack count) become sprites; The
+/// combat turn banner and the TU timer are at body size since part 7.
 final legacySmall = [
   RegExp(r'^[A-Z0-9]$'),
-  RegExp(r'^Turno de '),
-  RegExp(r'^TU \d+s$'),
 ];
 
 /// Every (font size × glyph ratio) of a paragraph, scaled.

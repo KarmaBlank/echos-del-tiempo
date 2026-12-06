@@ -12,6 +12,7 @@ import 'ds_button.dart';
 import 'ds_focus.dart';
 import 'ds_gold.dart';
 import 'ds_tokens.dart';
+import 'ds_ui_icon.dart';
 
 // Catálogo de componentes (docs/specs/design_system.md § 6).
 
@@ -407,6 +408,8 @@ class DsListRow extends StatelessWidget {
     this.shrinkTrailing = false,
     this.wrap = false,
     this.mark,
+    this.titleMark,
+    this.afterTitle,
   });
 
   /// Título y subtítulo completos (bajan de línea, sin "…"): listas de
@@ -438,6 +441,13 @@ class DsListRow extends StatelessWidget {
   /// Mark that never goes away: the title keeps this colour even when
   /// selected, and so does the border when it is not.
   final Color? mark;
+
+  /// Title colour that stays even when selected, without touching the
+  /// border (a ready battle action, ui-reform part 7).
+  final Color? titleMark;
+
+  /// Markers right after the title (sprite icons: instant, delay...).
+  final Widget? afterTitle;
 
   /// Foco propio (listas que se recorren con flechas).
   final FocusNode? focusNode;
@@ -492,10 +502,15 @@ class DsListRow extends StatelessWidget {
                     style: DsText.body(!enabled
                         ? DsColors.textDisabled
                         : mark ??
+                            titleMark ??
                             (selected
                                 ? DsColors.selected
                                 : titleColor ?? DsColors.textPrimary))),
               ),
+              if (afterTitle != null) ...[
+                SizedBox(width: DsSpace.xs),
+                afterTitle!,
+              ],
               if (detail != null) ...[
                 SizedBox(width: DsSpace.sm),
                 // Un dato largo se corta con "…" (nunca desborda la fila).
@@ -599,9 +614,9 @@ class DsAttributeRow extends StatelessWidget {
         SizedBox(
           width: RetroType.em(context, 2, size: RetroType.label),
           child: planned
-              ? Tooltip(
+              ? const Tooltip(
                   message: 'En el plan',
-                  child: Text('★', style: DsText.subtitle(DsColors.reward)))
+                  child: DsUiIcon(DsIcon.star))
               : null,
         ),
         const Spacer(),
@@ -676,16 +691,10 @@ class DsStatLine extends StatelessWidget {
           child: Text(label, style: DsText.detail())),
       Text(f(from), style: DsText.detail()),
       if (changed) ...[
-        Text(' → ',
-            // Glifo de 16 px (R1) sin agrandar la línea de Cuerpo.
-            style: RetroType.style(RetroType.glyph,
-                    color: DsColors.textSecondary)
-                .copyWith(height: 1)),
+        const DsUiIcon(DsIcon.arrowRight),
         Text(f(to), style: DsText.body(DsColors.textPrimary)),
         SizedBox(width: DsSpace.sm),
-        Text(good ? '▲' : '▼',
-            style: RetroType.style(RetroType.glyph, color: c)
-                .copyWith(height: 1)),
+        DsUiIcon(good ? DsIcon.up : DsIcon.down),
         Text((diffFormat ?? f)(d.abs()), style: DsText.body(c)),
       ],
       if (suffix != null) ...[
@@ -779,10 +788,8 @@ class DsChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final i = icon;
-    final text = Text(label,
-        softWrap: i == null,
-        maxLines: i == null ? null : 1,
-        style: DsText.detail(color));
+    final text = DsGoldText.auto(label,
+        maxLines: i == null ? null : 1, style: DsText.detail(color));
     final box = Container(
       padding: EdgeInsets.symmetric(horizontal: DsSpace.xs, vertical: 1),
       decoration: BoxDecoration(
@@ -837,7 +844,7 @@ class DsTag extends StatelessWidget {
     return Container(
       padding: EdgeInsets.symmetric(horizontal: DsSpace.xs + 2, vertical: 3),
       decoration: BoxDecoration(border: Border.all(color: color, width: 2)),
-      child: DsGoldText.hasGold(shown)
+      child: DsGoldText.hasRich(shown)
           ? DsGoldText(shown, style: DsText.subtitle(color))
           : Text(retroText(shown), style: DsText.subtitle(color)),
     );
