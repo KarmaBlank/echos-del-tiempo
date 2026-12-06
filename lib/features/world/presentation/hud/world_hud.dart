@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/design/design.dart';
+import 'trade_event_banner.dart';
 import '../../../../app/theme/action_box.dart';
 import 'tourney_widgets.dart';
 import '../../../../app/theme/proto_colors.dart';
@@ -1126,6 +1127,13 @@ class HudNotices extends HudPiece {
           ),
         ),
         if (s.mode == SessionMode.levelUp) _LevelUpBanner(session: s),
+        if (s.mode == SessionMode.lobby)
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 96,
+            child: Center(child: TradeEventBanner(controller: controller)),
+          ),
       ],
     );
   }
@@ -1362,6 +1370,8 @@ OverworldOverlay? overworldOverlayFor(
     marks: [
       ...MapDiscoveryRules.marks(lay),
       for (final (x, y) in controller.rumorSpots)
+        OverworldMark(OverworldMarkKind.rumor, x, y),
+      for (final (x, y) in controller.tradeMarkSpots(lay.id))
         OverworldMark(OverworldMarkKind.rumor, x, y),
     ],
     entranceOpen: _entranceOpen(view, controller),
@@ -1806,29 +1816,13 @@ class _LevelUpBanner extends StatelessWidget {
       left: 0,
       right: 0,
       top: 96,
-      // Placa oscura opaca, borde de 1 px y texto en el color del rol
-      // Título (ui-reform parte 7).
       child: Center(
-       child: Container(
-        decoration: BoxDecoration(
-          color: DsColors.background,
-          border: Border.all(color: DsColors.textTitle, width: 1),
+        child: DsAnnounceBanner(
+          title: context.t('ui.world.hud.level_up'),
+          color: DsColors.textTitle,
+          body: retroText(
+              context.t('ui.world.hud.waiting', {'names': waiting})),
         ),
-        padding: EdgeInsets.symmetric(
-            vertical: DsSpace.sm, horizontal: DsSpace.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(context.t('ui.world.hud.level_up'),
-                style: DsText.title(DsColors.textTitle)),
-            SizedBox(height: DsSpace.sm),
-            Text(
-                retroText(
-                    context.t('ui.world.hud.waiting', {'names': waiting})),
-                style: DsText.body(DsColors.textPrimary)),
-          ],
-        ),
-       ),
       ),
     );
   }

@@ -1304,5 +1304,8 @@
   "ui.town.tev.legend_lore.leg_abismo_niebla": "It glows with the light of a day already written.",
   "ui.town.tev.legend.leg_abismo_fin": "Fish of the Last Echo",
   "ui.town.tev.legend_lore.leg_abismo_fin": "The last thing that will swim: so it always has.",
-  "ui.town.tev.mine_hint": "Go to the mine and hit it with your pick (hold E or click)."
+  "ui.town.tev.mine_hint": "Go to the mine and hit it with your pick (hold E or click).",
+  "ui.town.tev.mark": "MARK ON MAP",
+  "ui.town.tev.marked": "MARKED",
+  "ui.town.tev.dismiss": "CLOSE"
 }

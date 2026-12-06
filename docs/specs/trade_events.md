@@ -30,8 +30,15 @@ anterior. Nada nombra juegos ni películas.
   cada evento con `unit(seed, day, salt)` ∈ [0,1).
 - **Puerta de nivel**: cada evento de oficio "grande" exige que **algún**
   jugador de la sala tenga ese oficio en nivel ≥ `minTradeLevel` (25).
-- Se anuncia a toda la sala con una línea del registro y el aviso
-  `TradeEventAnnounced` (la HUD muestra un cartel con el ícono del evento).
+- Se anuncia a toda la sala con una línea del registro y un **cartel
+  grande** (`TradeEventBanner`, v0.49.86) que cada par arma al ver un
+  evento nuevo en `town.tev`: el mismo `DsAnnounceBanner` del cartel de
+  apertura y de subida de nivel (placa opaca, borde y título en el color
+  del rol Clave), con el ícono del evento, qué es y los botones
+  **MARCAR EN EL MAPA** (legendario, cardumen, veta y galería: marca el
+  punto del lago o la entrada de la mina en el mapa del bioma hasta que
+  termine el evento; marca local de cada jugador) y **CERRAR**. Dura 8 s;
+  si nacen varios, salen en fila.
 - Cada evento dura hasta el fin del día en que nació (salvo que diga
   otra cosa).
 

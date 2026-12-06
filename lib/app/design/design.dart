@@ -2,6 +2,7 @@
 library;
 
 export 'ds_action_row.dart';
+export 'ds_announce_banner.dart';
 export 'ds_boss_bar.dart';
 export 'ds_bracket.dart';
 export 'ds_button.dart';

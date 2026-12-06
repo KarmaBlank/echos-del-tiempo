@@ -1766,5 +1766,17 @@
   "ui.town.tev.mine_hint": {
     "text": "前往矿井，用镐敲击（按住 E 或鼠标）。",
     "status": "draft"
+  },
+  "ui.town.tev.mark": {
+    "text": "在地图上标记",
+    "status": "draft"
+  },
+  "ui.town.tev.marked": {
+    "text": "已标记",
+    "status": "draft"
+  },
+  "ui.town.tev.dismiss": {
+    "text": "关闭",
+    "status": "draft"
   }
 }

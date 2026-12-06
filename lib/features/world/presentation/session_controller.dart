@@ -2154,6 +2154,40 @@ class SessionController extends StateNotifier<SessionView?> {
     };
   }
 
+  /// Trade events already announced on this screen (`day:kind`), so a
+  /// HUD rebuild never shows the banner twice (trade_events.md § 17).
+  final Set<String> tradeAnnounced = {};
+
+  /// Trade events the player chose to mark on the map.
+  final Set<TradeEventKind> tradeMarked = {};
+
+  /// Marks [e] on the overworld map until it ends.
+  void markTradeEvent(TradeEvent e) {
+    tradeMarked.add(e.kind);
+    _emit();
+  }
+
+  /// Map marks (tiles) of the marked trade events in [biome]: the lake
+  /// spot of the legend / shoal, the mine entrance of the vein / rubble.
+  List<(int, int)> tradeMarkSpots(String biome) {
+    final lay = biomeLayout(biome);
+    if (lay == null) return const [];
+    return [
+      for (final e in town.trade.active)
+        if (tradeMarked.contains(e.kind))
+          ...switch (e.kind) {
+            TradeEventKind.legend ||
+            TradeEventKind.shoal when e.place == biome =>
+              [(e.x, e.y)],
+            TradeEventKind.vein ||
+            TradeEventKind.collapse when e.id == biome &&
+                lay.mines.isNotEmpty =>
+              [lay.mines.first],
+            _ => const <(int, int)>[],
+          },
+    ];
+  }
+
   /// Tiles marked in the current mine level: the finds, or the way there.
   Set<(int, int)> get rumorGuides => !inMine
       ? const {}
