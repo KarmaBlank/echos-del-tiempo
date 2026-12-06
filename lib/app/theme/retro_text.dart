@@ -1,8 +1,10 @@
 /// Press Start 2P cubre ASCII, Latin-1 en minúscula (á, ñ, ¡, ×, ½, ·, »)
-/// y algunos símbolos (`★ → ← ♥ ♦ ▶ • — …`), pero no emojis, `✦ ⚔ ⏱ ⏳
-/// ✔ ✘ ₵ 🛡`, ni dibuja bien las MAYÚSCULAS acentuadas ("MISIóN"). Esto
-/// los cambia por equivalentes que la fuente sí tiene, para que el texto
-/// no mezcle fuentes. Ver docs/specs/ui_style.md § "Texto y la fuente".
+/// pero no emojis, `✦ ⚔ ⏱ ⏳ ✔ ✘ ₵ 🛡`, ni dibuja bien las MAYÚSCULAS
+/// acentuadas ("MISIóN"). Esto los cambia por equivalentes que la fuente
+/// sí tiene. Los símbolos que son íconos (`★ → ← ♥ ♦ ▶ ▲ ▼ ◀ ▾`, y `✦`
+/// que pasa a `♦`) NO son texto: `ProtoText` / `symbolSpans` los dibujan
+/// como sprite propio (`kSymbolIcons`, ui-reform parte 8) y `₵` es la
+/// moneda `icono_oro`. Ver docs/specs/ui_style.md § "Texto y la fuente".
 String retroText(String s) => s
     .replaceAll('−', '-')
     .replaceAll('▸', '>')

@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flame/components.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/design/ds_ui_icon.dart';
 import '../../../core/procedural/chest_sprites.dart';
 import '../../../core/procedural/item_icons.dart';
 import '../../../core/procedural/vegetation_atlas.dart';
@@ -106,6 +107,14 @@ class GameSprites {
         if (e.section == 'items' && ChestSprites.ids.contains(e.key))
           catalog.image(e).then((img) {
             if (img != null) ChestSprites.put(e.key, img);
+          }),
+    ]);
+    // UI icons (ui-reform part 8): `ui.icon_*`.
+    await Future.wait([
+      for (final e in catalog.entries)
+        if (e.section == 'ui' && e.key.startsWith('icon_'))
+          catalog.image(e).then((img) {
+            if (img != null) DsIconImages.put(e.key, img);
           }),
     ]);
     // Procedural trees and bushes (procedural_vegetation.md § 4): cached

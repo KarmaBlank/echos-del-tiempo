@@ -1,0 +1,82 @@
+import 'dart:ui' as ui;
+
+import 'package:material_ui/material_ui.dart';
+
+import 'ds_sprite_icon.dart';
+
+/// UI icons (ui-reform part 8): own 16×16 pixel sprites under `ui:` in
+/// `sprite_manifest.yaml` (`ui.icon_<name>.idle`), never emojis or
+/// Unicode glyphs.
+enum DsIcon {
+  attack,
+  skill,
+  star,
+  dual,
+  item,
+  defend,
+  check,
+  back,
+  close,
+  caretRight('caret_right'),
+  delay,
+  up,
+  down,
+  arrowRight('arrow_right'),
+  arrowLeft('arrow_left'),
+  chevronDown('chevron_down'),
+  chevronRight('chevron_right'),
+  heart,
+  diamond,
+  instant,
+  readyDot('ready_dot');
+
+  const DsIcon([this._file]);
+  final String? _file;
+
+  /// Manifest key (`icon_<name>`).
+  String get key => 'icon_${_file ?? name}';
+
+  /// The icon whose manifest key is [key], or `null`.
+  static DsIcon? byKey(String key) {
+    for (final i in values) {
+      if (i.key == key || i.name == key || i._file == key) return i;
+    }
+    return null;
+  }
+}
+
+/// Decoded UI icon sprites, filled once by `GameSprites.load` (like
+/// `ItemIconImages`): widgets and painters draw them without `await`.
+abstract final class DsIconImages {
+  static final _images = <String, ui.Image>{};
+
+  static void put(String key, ui.Image img) => _images[key] = img;
+  static ui.Image? of(DsIcon icon) => _images[icon.key];
+  static void clear() => _images.clear();
+}
+
+/// Atom: a UI icon sprite at an integer scale of its 16 px art.
+class DsUiIcon extends StatelessWidget {
+  const DsUiIcon(this.icon, {super.key, this.size = 16});
+
+  final DsIcon icon;
+  final double size;
+
+  /// Integer multiple of 16 closest to [fontSize] (never below 16).
+  static double sizeFor(double? fontSize) {
+    final k = ((fontSize ?? 16) / 16).round();
+    return 16.0 * (k < 1 ? 1 : k);
+  }
+
+  /// The icon inline in a text run, sized from [style].
+  static InlineSpan span(DsIcon icon, [TextStyle? style]) => WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: DsUiIcon(icon, size: sizeFor(style?.fontSize)),
+      );
+
+  @override
+  Widget build(BuildContext context) => DsSpriteIcon(
+      DsIconImages.of(icon),
+      key: ValueKey('ds-icon-${icon.key}'),
+      size: size);
+}
