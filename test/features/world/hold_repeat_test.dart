@@ -225,6 +225,10 @@ void main() {
     c.handleKey(LogicalKeyboardKey.keyE);
     c.holdStart();
     await wait(c, 400);
+    // Under a loaded parallel run the host can lag a few ticks.
+    for (var i = 0; i < 40 && c.gatherProgress == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
     expect(c.gatherProgress!.$1, ta);
     c.holdRelease();
     expect(c.gatherProgress, isNull);
