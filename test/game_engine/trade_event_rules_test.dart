@@ -1,7 +1,6 @@
 import 'package:echos_del_tiempo/game_engine/data/biomes_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/smithing_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/trade_events_catalog.dart';
-import 'package:echos_del_tiempo/game_engine/models/farm_plot.dart';
 import 'package:echos_del_tiempo/game_engine/models/life_skills.dart';
 import 'package:echos_del_tiempo/game_engine/models/world_save.dart';
 import 'package:echos_del_tiempo/game_engine/rules/trade_event_rules.dart';

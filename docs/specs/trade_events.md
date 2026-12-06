@@ -1,7 +1,7 @@
 # Eventos de oficio (trade_events)
 
-Estado: aprobado (pedido del dueño, 06/12). Versión: v0.49.85.
-Protocolo: **130** (ver § 16).
+Estado: aprobado (pedido del dueño, 06/12). Versión: v0.49.85; pulido
+en v0.49.86. Protocolo: **131** (ver § 16).
 
 Cerca del nivel 30 los oficios se vuelven repetitivos. Este spec suma
 **eventos dinámicos** a Pesca, Minería (Herrería) y Granjero. Todos son
@@ -225,6 +225,10 @@ XP de Pesca de la captura: `legendFishXp` (600).
 `tevClear`, `tevGeode`, `tevClaim` (`id` = tipo de evento), `tevOrder`
 (`id` = índice) y `tevBook` (`id` = libro). Se sube porque los pares
 viejos no conocen las ops ni el estado.
+
+131 (v0.49.86): la plaga tiene parcela y exige alcance, las parcelas
+llevan `bl` (pérdida por plaga) y la feria cambia el precio de venta;
+un anfitrión viejo no sabría ubicar la plaga.
 
 Implementación: `session_engine_trade.dart` (tirada en el tick del
 anfitrión, `tradeTick`; golpes con un mínimo de 0,25 s por jugador).

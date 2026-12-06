@@ -327,7 +327,9 @@ import '../../game_engine/serialization/session_json.dart';
 /// 129: Kael's daily drill (apprentices.md § 10): cozy op `aprDrill`,
 /// one per dummy hit, the host counts and rewards it.
 /// 130: trade events (trade_events.md): `town.tev` and cozy ops `tev*`.
-const kProtocolVersion = 130;
+/// 131: trade events polish (trade_events.md v0.49.86): the pest sits on
+/// a plot and needs reach, plots carry `bl` (pest blight), fair sales.
+const kProtocolVersion = 131;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en
 /// el snapshot, acciones `runStart` / `runVote` / `runReward` /

@@ -16,7 +16,7 @@ void main() {
       final id = TradeEventLayer.spriteOf(ev(k));
       if (id == null) continue;
       expect(manifest, contains('vida_$id:'), reason: k.name);
-      final file = RegExp('vida_$id: \{ idle: ([^,]+),')
+      final file = RegExp('vida_$id: [{] idle: ([^,]+),')
           .firstMatch(manifest)!
           .group(1)!;
       expect(File('assets/sprites/$file').existsSync(), isTrue, reason: file);
