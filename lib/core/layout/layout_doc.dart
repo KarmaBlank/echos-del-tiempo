@@ -256,7 +256,8 @@ class LayoutDoc {
         params: m);
   }
 
-  static const schema = 1;
+  /// Newest file version (2: `world_hud`, ui_reform.md § 6.5).
+  static const schema = 2;
 
   SlotPlacement? placementOf(String id) {
     for (final s in slots) {

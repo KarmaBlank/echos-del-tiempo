@@ -5,7 +5,6 @@ import 'package:echos_del_tiempo/core/settings/settings_providers.dart';
 import 'package:echos_del_tiempo/features/combat/presentation/game_sprites.dart';
 import 'package:echos_del_tiempo/features/combat/presentation/sprite_catalog.dart';
 import 'package:echos_del_tiempo/features/world/presentation/hud/minimap.dart';
-import 'package:echos_del_tiempo/features/world/presentation/hud/world_hud.dart';
 import 'package:echos_del_tiempo/features/world/presentation/session_controller.dart';
 import 'package:echos_del_tiempo/features/world/presentation/world_screen.dart';
 import 'package:echos_del_tiempo/game_engine/models/game_session.dart';
@@ -24,7 +23,28 @@ import '../real_fonts.dart';
 ///
 /// `flutter test test/perf/eight_player_hud_perf_test.dart` imprime la
 /// tabla.
-const _counted = {'WorldScreen', 'WorldHud', 'Minimap', 'CompactPlayerBox', '_PlayerBox'};
+/// Since the world frame (ui_reform.md § 4.2) each band piece rebuilds
+/// on its own: [_bands] only when what it shows changes; the minimap and
+/// the notices over the map follow the player every tick.
+const _bands = [
+  'HudMenu',
+  'HudStatus',
+  'HudClock',
+  'HudParty',
+  'HudObjectives',
+  'HudChat',
+  'HudQuickbar',
+  'HudSelfBars',
+];
+const _counted = {
+  'WorldScreen',
+  'WorldHud',
+  'HudMinimap',
+  'HudNotices',
+  'Minimap',
+  'PartyRow',
+  ..._bands,
+};
 
 void main() {
   setUpAll(loadRealFonts);
@@ -97,10 +117,8 @@ void main() {
     }
 
     await run(60, measure: false);
-    final measured = CompactPlayerBox.debugMeasureCount;
     final painted = Minimap.debugPaintCount;
     await run(360, measure: true);
-    final measures = CompactPlayerBox.debugMeasureCount - measured;
     final paints = Minimap.debugPaintCount - painted;
     final f = FrameStats(pump);
     String per(String n) => ((counts[n] ?? 0) / ticks).toStringAsFixed(2);
@@ -109,18 +127,22 @@ void main() {
         ' ===\n'
         '  armados por tick: WorldScreen ${per('WorldScreen')}'
         ' · WorldHud ${per('WorldHud')} · Minimap ${per('Minimap')}'
-        ' · CompactPlayerBox ${per('CompactPlayerBox')}'
-        ' · _PlayerBox ${per('_PlayerBox')}\n'
+        ' · HudMinimap ${per('HudMinimap')} · HudNotices ${per('HudNotices')}'
+        ' · PartyRow ${per('PartyRow')}\n'
+        '  bandas por tick: '
+        '${[for (final b in _bands) '$b ${per(b)}'].join(' · ')}\n'
         '  minimapa dibujado por tick: '
         '${(paints / ticks).toStringAsFixed(2)}\n'
-        '  medidas de texto de las cajas por tick: '
-        '${(measures / ticks).toStringAsFixed(2)}\n'
         '  cuadro (pump): ${f.summary}');
     // Presupuestos generosos (JIT, máquinas lentas): solo atrapan
-    // regresiones grandes (el HUD armándose varias veces por tick o las
-    // cajas del grupo armándose todas en cada tick).
-    expect((counts['WorldHud'] ?? 0) / ticks, lessThanOrEqualTo(2));
-    expect((counts['CompactPlayerBox'] ?? 0) / ticks, lessThanOrEqualTo(8));
+    // regresiones grandes. El HUD se arma una vez; las bandas solo al
+    // cambiar lo que muestran (caminar no las cambia) y las filas del
+    // grupo nunca todas en cada tick.
+    expect((counts['WorldHud'] ?? 0) / ticks, lessThanOrEqualTo(0.05));
+    for (final b in _bands) {
+      expect((counts[b] ?? 0) / ticks, lessThanOrEqualTo(0.2), reason: b);
+    }
+    expect((counts['PartyRow'] ?? 0) / ticks, lessThanOrEqualTo(1));
     expect(f.p50, lessThan(60));
     expect(tester.takeException(), isNull);
     // Sin avisos pendientes al terminar.

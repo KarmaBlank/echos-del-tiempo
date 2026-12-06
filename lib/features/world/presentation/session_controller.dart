@@ -7134,6 +7134,16 @@ class SessionController extends StateNotifier<SessionView?> {
     }
   }
 
+  /// Tracked quest the DIARIO opens on (`null`: the first one).
+  String? journalQuest;
+
+  /// Double click on an objective of the side band (ui_reform.md § 6.2):
+  /// the DIARIO on that quest ([key] = `ActiveQuest.key`, or `null`).
+  void openQuest(String? key) {
+    journalQuest = key == null ? null : 'tracked-$key';
+    openPanel(WorldPanel.questLog);
+  }
+
   /// SEGUIR / dejar de seguir un encargo (`QuestTrackRules.trackKey`).
   bool trackQuest(String npc, String key) =>
       residentOp(TownOp.track, npc, target: key);

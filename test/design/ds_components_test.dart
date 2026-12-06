@@ -15,7 +15,9 @@ void main() {
   testWidgets('DsButton deja ≥ 8 px libres en los cuatro lados',
       (tester) async {
     await loadRealFonts(tester);
-    for (final size in DsButtonSize.values) {
+    // The world bands' size is denser on purpose (24 px top band,
+    // ui_reform.md § 7); every other size keeps the 8 px.
+    for (final size in DsButtonSize.values.where((s) => s != DsButtonSize.band)) {
       await pumpDs(tester, DsButton('EQUIPAR', size: size, onPressed: () {}));
       final btn = tester.getRect(find.byType(OutlinedButton));
       final txt = tester.getRect(find.text('EQUIPAR'));

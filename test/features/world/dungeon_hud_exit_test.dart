@@ -78,10 +78,12 @@ void main() {
     final obj = tester.getRect(find.byKey(const ValueKey('hud-objectives')));
     expect(exit.overlaps(mini), isFalse);
     expect(exit.overlaps(obj), isFalse);
+    // The time goes in the status of the top band (ui_reform.md § 7).
     final time = tester.getRect(find.byKey(const ValueKey('hud-mission-time')));
-    expect(time.top, greaterThanOrEqualTo(mini.bottom));
+    final top = tester.getRect(find.byKey(const ValueKey('world-frame-top')));
+    expect(top.inflate(0.5).contains(time.center), isTrue);
     // Players elsewhere: dimmed card with where + UNIRSE (grey if busy).
-    expect(find.byKey(const ValueKey('hud-away-where-p9')), findsOneWidget);
+    expect(find.byKey(const ValueKey('hud-away-p9')), findsOneWidget);
     expect(tester.widget<DsButton>(find.byKey(const ValueKey('hud-join-p9')))
         .onPressed, isNotNull);
     expect(tester.widget<DsButton>(find.byKey(const ValueKey('hud-join-p8')))

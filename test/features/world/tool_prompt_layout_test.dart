@@ -86,8 +86,11 @@ void main() {
               tester.getRect(find.byKey(const ValueKey('hud-party-boxes')));
           final chatRect = tester.getRect(find.byKey(ValueKey(
               chat == ChatVisibility.hidden ? 'chat-pill' : 'chat-input')));
+          // Centered on the map, not the window (ui_reform.md § 7).
+          final map = tester.getRect(
+              find.byKey(const ValueKey('world-frame-overlay')));
           void clear(Rect r) {
-            expect(r.center.dx, closeTo(screen.width / 2, 2));
+            expect(r.center.dx, closeTo(map.center.dx, 2));
             expect(r.overlaps(party), isFalse);
             expect(r.overlaps(chatRect), isFalse);
             expect((Offset.zero & screen).contains(r.topLeft), isTrue);

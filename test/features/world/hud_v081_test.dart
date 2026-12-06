@@ -1,5 +1,3 @@
-import 'package:echos_del_tiempo/app/theme/party_box.dart';
-import 'package:echos_del_tiempo/app/theme/retro_panel.dart';
 import 'package:echos_del_tiempo/app/theme/retro_theme.dart';
 import 'package:echos_del_tiempo/core/settings/game_settings.dart';
 import 'package:echos_del_tiempo/core/settings/settings_providers.dart';
@@ -16,6 +14,8 @@ import 'package:echos_del_tiempo/game_engine/models/player_profile.dart';
 import 'package:echos_del_tiempo/game_engine/models/profile_store.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:echos_del_tiempo/app/design/design.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -284,7 +284,8 @@ void main() {
           find.byKey(const ValueKey('hud-objectives-summary')), findsNothing);
 
       await tester.tap(find.byKey(const ValueKey('hud-objectives-header')));
-      await tester.pump();
+      // Double tap opens the quest: a single tap waits for its timeout.
+      await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
       expect(g.state.objectivesCollapsed, isTrue);
       expect((g.store as InMemoryGameSettingsStore).saved?.objectivesCollapsed,
           isTrue);
@@ -295,8 +296,9 @@ void main() {
           findsOneWidget);
       expect(find.textContaining('Grupos del piso'), findsNothing);
       final summary = tester
-          .widget<Text>(find.byKey(const ValueKey('hud-objectives-summary')))
-          .data!;
+          .widget<DsTruncatedText>(
+              find.byKey(const ValueKey('hud-objectives-summary')))
+          .text;
       expect(summary, startsWith('Piso 1/2 · Grupos 0/'));
       expect(objectivesSummaryText(c.view!.session.mission!, null),
           startsWith('Piso 1/2 · Grupos 0/'));
@@ -310,7 +312,8 @@ void main() {
       expect(h, lessThanOrEqualTo(line + 2 + 0.5));
 
       await tester.tap(find.byKey(const ValueKey('hud-objectives-header')));
-      await tester.pump();
+      // Double tap opens the quest: a single tap waits for its timeout.
+      await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
       expect(g.state.objectivesCollapsed, isFalse);
       expect(find.textContaining('Grupos del piso'), findsOneWidget);
     });
@@ -341,12 +344,10 @@ void main() {
           final obj =
               tester.getRect(find.byKey(const ValueKey('hud-objectives')));
           final others = <String, Rect>{
-            'minimapa': tester.getRect(find
-                .ancestor(
-                    of: find.byType(Minimap), matching: find.byType(RetroPanel))
-                .first),
-            'chat': tester.getRect(find.byKey(const ValueKey('chat-pill'))),
-            for (final (i, e) in find.byType(PartyBox).evaluate().indexed)
+            'minimapa': tester.getRect(find.byType(Minimap)),
+            'chat': tester
+                .getRect(find.byKey(const ValueKey('world-slot-world.chat'))),
+            for (final (i, e) in find.byType(PartyRow).evaluate().indexed)
               'grupo $i': tester.getRect(find.byWidget(e.widget)),
           };
           expect(obj.right, lessThanOrEqualTo(1280));

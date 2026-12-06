@@ -9,3 +9,4 @@ screens:
   craft.forge: craft.forge.layout.yaml
   character: character.layout.yaml
   battle: battle.layout.yaml
+  world_hud: world_hud.layout.yaml

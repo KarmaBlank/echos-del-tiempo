@@ -154,7 +154,15 @@ class LayoutCatalog extends ChangeNotifier {
   LayoutDoc? _parseValid(LayoutScreenSpec spec, String? yaml, String what) {
     if (yaml == null) return null;
     try {
-      final d = LayoutDoc.parse(yaml);
+      final parsed = LayoutDoc.parse(yaml);
+      // An older file is migrated first (ui_reform.md § 6.5); the Editor
+      // log says what was dropped.
+      final dropped = <String>[];
+      final d = spec.migrate(parsed, dropped: dropped);
+      if (!identical(d, parsed)) {
+        _warn('${spec.screen}: $what migrado a v${spec.version}'
+            '${dropped.isEmpty ? '' : ' (descartado: ${dropped.join(', ')})'}');
+      }
       final errors =
           LayoutValidator.validateStatic(d, spec).where((i) => i.error);
       if (errors.isEmpty) return d;

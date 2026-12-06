@@ -272,6 +272,20 @@ Hoy los overrides solo existen en el flavor admin/dev. Para que el **jugador** m
 
 ---
 
+## 7. Implementación del marco (parte 5)
+
+- **Template** `WorldFrameLayout` (`app/design/ds_world_frame.dart`): `WorldFrameGeometry` calcula el rectángulo del mapa y de cada banda con la escala de la UI (`RetroType.factorOf`). Cada banda crece con la escala pero nunca pasa su tope (R10), así que el mapa siempre queda ≥ 75 % (R8) con cualquier tamaño de texto.
+- **Pantalla `world_hud`** (`hud/world_hud_layout.dart`): `WorldHudLayout.spec` (v2) con las regiones, los slots y las perillas de § 6.2, y `WorldHudFrame`, que arma cada banda como `RetroPanel(density: compact, edge: …)` (borde solo del lado del mapa). En una banda horizontal la primera pieza va al principio y el resto al final; el chat toma lo que sobra. Toda pieza se achica (`FittedBox`) antes que desbordar (R13).
+- **El mapa en su rectángulo**: `WorldScreen` pone el `GameWidget` y todas las capas de puntero (clic, rueda, herramienta, pesca, edición) dentro de `Positioned.fromRect(mapRect)`. Las posiciones locales son las del lienzo, así que `tileAtScreen` y `worldToScreen` no cambian. Batalla, resultado, la Travesía y los editores de pueblo y casa usan la ventana entera: ahí `TownEditOverlay.sideWidth` / `dockWidth`, `TownStripCards` y `MapGame` siguen midiendo la ventana como antes.
+- **Organismos**: `HudMenu`, `HudStatus` (`DsChip.status`), `HudClock`, `HudParty` (`PartyRow`), `HudMinimap`, `HudObjectives`, `HudChat` (`ChatBox.band`), `HudQuickbar` (`QuickSlot`: pociones 1 y 2, Llama L y las manos de la herramienta) y `HudSelfBars`; encima del mapa, `HudNotices` (avisos ≤ 4 s, el cartel `[E]`, la votación y la invitación).
+- **Rendimiento**: cada pieza es un `HudPiece` que escucha al controlador y se arma solo si cambia su clave (lo que muestra). `WorldScreen` arma `WorldHud` una vez. Con 8 jugadores caminando (`eight_player_hud_perf_test`): antes `WorldHud` 1,00 por tick; ahora `WorldHud` 0,00, cada banda ≤ 0,05 y `PartyRow` 0,00. Solo el minimapa y los avisos siguen al jugador cada tick.
+- **Botones de banda**: `DsButtonSize.band` (una línea de texto, 4 × 1 px de aire) para la banda de 24 px.
+- **Objetivos**: una línea cada uno, cortada con "…" y el texto entero en su tooltip (`DsTruncatedText`); doble clic abre el DIARIO, en ese encargo si es uno seguido (`SessionController.openQuest`).
+- **Grupo**: sin cajas desplegadas; H agrega la barra de maná a cada fila y el detalle (clase, arma, vida, maná, XP y oro) va en el tooltip de la fila. Con más miembros que `party_rows`, el último renglón es `+N más` con sus nombres.
+- **Migración**: `LayoutScreenSpec.version` y `renames`; `LayoutCatalog` migra un archivo de versión vieja antes de validarlo y deja en el log "migrado" con lo descartado. Si después no valida, se ignora con el aviso de siempre.
+
+---
+
 # Parte B — Recorrido del jugador (UX journey)
 
 # Recorrido de la experiencia: hoy → propuesta

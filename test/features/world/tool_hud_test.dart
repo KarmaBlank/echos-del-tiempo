@@ -45,16 +45,19 @@ void main() {
     expect(c.farmHandManual, isFalse);
     expect(find.textContaining('[E o clic] Arar'), findsOneWidget);
     expect(c.farmTarget!.ok, isTrue);
-    // Columna a la derecha (v0.49.21); el aviso, abajo al centro.
+    // La barra en la banda de abajo; el aviso sobre el mapa, abajo al
+    // centro (ui_reform.md § 7).
     expect(find.byKey(const ValueKey('hud-prompt')), findsNothing);
     final prompt =
         tester.getRect(find.byKey(const ValueKey('hud-tool-prompt')));
     final bar = tester.getRect(find.byKey(const ValueKey('hud-farm-bar')));
-    final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
-    expect(bar.top, lessThan(prompt.top));
-    expect(bar.center.dx, greaterThan(screen.width / 2));
-    // This small screen has no room beside the party: it goes above it.
-    expect(prompt.bottom, greaterThan(screen.height * 0.75));
+    final band =
+        tester.getRect(find.byKey(const ValueKey('world-frame-bottom')));
+    final map = tester.getRect(find.byKey(const ValueKey('world-map-rect')));
+    expect(band.inflate(0.5).contains(bar.center), isTrue);
+    expect(map.inflate(0.5).contains(prompt.topLeft) &&
+        map.inflate(0.5).contains(prompt.bottomRight), isTrue);
+    expect(prompt.center.dy, greaterThan(map.center.dy));
     expect(
         prompt.overlaps(
             tester.getRect(find.byKey(const ValueKey('hud-party-boxes')))),

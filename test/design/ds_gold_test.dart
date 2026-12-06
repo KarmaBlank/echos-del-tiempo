@@ -76,16 +76,16 @@ void main() {
                 PotionShortcuts(controller: c, player: v.me!)));
     final slot = find.byKey(const ValueKey('hud-flame'));
     expect(slot, findsOneWidget);
-    expect(_plain(tester, slot), contains('[L]'));
+    expect(_plain(tester, slot), contains('L'));
     // Town = outdoors: the flame goes by itself, so the slot is grey.
-    var b = tester.widget<DsButton>(slot);
+    var b = tester.widget<QuickSlot>(slot);
     expect(b.onPressed, isNull);
-    expect(b.tooltip, isNotNull);
+    expect(b.tip, isNotNull);
     expect(b.selected, isFalse);
     c.session!.players[c.localId]!.wisp = true;
     tick.value++;
     await tester.pump();
-    b = tester.widget<DsButton>(slot);
+    b = tester.widget<QuickSlot>(slot);
     expect(b.selected, isTrue);
   });
 

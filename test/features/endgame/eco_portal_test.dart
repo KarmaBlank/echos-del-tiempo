@@ -2,6 +2,7 @@ import 'package:echos_del_tiempo/app/theme/panel_frame.dart';
 import 'package:echos_del_tiempo/app/theme/retro_theme.dart';
 import 'package:echos_del_tiempo/core/settings/game_settings.dart';
 import 'package:echos_del_tiempo/core/settings/settings_providers.dart';
+import 'package:echos_del_tiempo/features/characters/domain/xp_text.dart';
 import 'package:echos_del_tiempo/features/endgame/presentation/atlas_view.dart';
 import 'package:echos_del_tiempo/app/design/design.dart';
 import 'package:echos_del_tiempo/features/endgame/presentation/eco_portal_panel.dart';
@@ -228,7 +229,9 @@ void main() {
     ));
     expect(c.view!.mode, SessionMode.lobby);
     expect(find.byKey(const ValueKey('hud-mastery-bar')), findsOneWidget);
-    expect(find.textContaining('MAESTRIA 3 · XP 4000/21000'), findsOneWidget);
+    // The detail goes in the bar's tooltip (framed HUD, ui_reform.md § 7).
+    expect(xpProgressText(c.view!.me!.profile, next: true),
+        contains('XP 4000/21000 · faltan 17000 para la Maestría 4'));
   });
 
   testWidgets('frente al portal: aviso y E abre el panel', (tester) async {

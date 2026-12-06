@@ -313,15 +313,17 @@ Future<bool> showQuitGameDialog(BuildContext context) async =>
 
 /// Botón `≡ MENÚ [ESC]` (HUD del mapa y batalla) que abre la pausa.
 class PauseMenuButton extends StatelessWidget {
-  const PauseMenuButton({super.key, required this.onPressed});
+  const PauseMenuButton(
+      {super.key, required this.onPressed, this.size = DsButtonSize.compact});
 
   final VoidCallback onPressed;
+  final DsButtonSize size;
 
   @override
   Widget build(BuildContext context) =>
       DsButton(settingsStrings(context).t('ui.settings.menu_button'),
           key: const ValueKey('pause-open'),
-          size: DsButtonSize.compact,
+          size: size,
           leading: const _MenuGlyph(),
           onPressed: onPressed);
 }

@@ -35,11 +35,16 @@ class _QuestLogPanelState extends State<QuestLogPanel> {
   /// 0 tracked, 1 events, 2 tournament, then the residents.
   late int _tab = widget.controller.journalTourney ? 2 : 0;
 
+  /// The tracked quest to open on (an objective double clicked).
+  late final String? _quest = widget.controller.journalQuest;
+
   @override
   void initState() {
     super.initState();
     _tab; // reads the flag before it is cleared
     widget.controller.journalTourney = false;
+    _quest; // same: read before it is cleared
+    widget.controller.journalQuest = null;
   }
 
   @override
@@ -155,6 +160,7 @@ class _QuestLogPanelState extends State<QuestLogPanel> {
                 key: ValueKey(
                     'quest-log-grid-${n?.id ?? (events ? 'eventos' : 'seguidos')}'),
                 keyPrefix: 'quest-log',
+                initial: n == null && !events ? _quest : null,
                 itemsLabel: context.t('ui.town.quest.needs'),
                 rewardsLabel: context.t('ui.town.quest.rewards'),
                 entries: [

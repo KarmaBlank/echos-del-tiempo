@@ -17,6 +17,7 @@ import 'package:echos_del_tiempo/game_engine/models/party_store.dart';
 import 'package:echos_del_tiempo/game_engine/models/player_profile.dart';
 import 'package:echos_del_tiempo/game_engine/models/profile_store.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:echos_del_tiempo/app/theme/retro_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -37,13 +38,12 @@ import '../real_fonts.dart';
 /// Los widgets del HUD que se cuentan aparte.
 const _hudTypes = {
   'WorldHud',
-  'CompactPlayerBox',
-  '_PlayerBox',
+  'HudParty',
+  'PartyRow',
   'Minimap',
   'ChatBox',
-  '_MissionBar',
+  'HudStatus',
   '_Objectives',
-  'PartyBox',
 };
 
 class _Phase {
@@ -280,13 +280,16 @@ void main() {
       c.advance(0.05);
       await tester.pump(const Duration(milliseconds: 50));
     }
-    // El HUD sí se arma (vista nueva) ...
-    expect(counts['WorldHud'], ticks);
-    // ... pero las cajas del grupo, el chat, los botones y los avisos no.
+    // Since the world frame (ui_reform.md § 7) the HUD itself is built
+    // once; each band piece only when what it shows changes.
+    expect(counts['WorldHud'] ?? 0, 0);
     for (final w in [
-      'CompactPlayerBox',
-      'PartyBox',
+      'HudParty',
+      'PartyRow',
+      'HudChat',
       'ChatBox',
+      'HudMenu',
+      'HudQuickbar',
       'LootLog',
       'LootToasts',
       'BuildToasts',
@@ -295,28 +298,28 @@ void main() {
     ]) {
       expect(counts[w] ?? 0, 0, reason: w);
     }
-    // La barra de misión solo cuando cambia el texto (el reloj, por
-    // segundo): 20 ticks = 1 s → a lo sumo 2.
-    expect(counts['_MissionBar'] ?? 0, lessThanOrEqualTo(2));
+    // The status (mission clock, per second): 20 ticks = 1 s → at most 2.
+    expect(counts['HudStatus'] ?? 0, lessThanOrEqualTo(2));
 
-    // Cambia el HP de un compañero: solo SU caja.
+    // A mate's HP changes: the group piece once, not the chat.
     counts.clear();
     final mate =
         c.session!.playerList.firstWhere((p) => p.id != c.view!.localId);
     mate.hp = (mate.maxHp / 2).floorToDouble();
     c.advance(0.05);
     await tester.pump(const Duration(milliseconds: 50));
-    expect(counts['CompactPlayerBox'], 1);
-    final hp = c.session!.players[mate.id]!.hp;
-    expect(tester.widget<Text>(find.byKey(ValueKey('hud-hp-${mate.id}'))).data,
-        startsWith('${hp.ceil()}/'));
+    expect(counts['HudParty'], 1);
+    expect(counts['ChatBox'] ?? 0, 0);
+    final bar =
+        tester.widget<RetroBar>(find.byKey(ValueKey('hud-hp-${mate.id}')));
+    expect(bar.value, closeTo(0.5, 0.05));
 
-    // Llega un mensaje de chat: el chat se arma, las cajas no.
+    // A chat line arrives: the chat rebuilds, the group does not.
     counts.clear();
     c.addLocalNotice('Hola');
     await tester.pump(const Duration(milliseconds: 50));
     expect(counts['ChatBox'], 1);
-    expect(counts['CompactPlayerBox'] ?? 0, 0);
+    expect(counts['HudParty'] ?? 0, 0);
     debugOnRebuildDirtyWidget = null;
     // Sin avisos pendientes al terminar.
     await tester.pump(const Duration(seconds: 30));

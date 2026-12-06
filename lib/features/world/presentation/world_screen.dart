@@ -51,6 +51,7 @@ import 'hud/departure_cinematic.dart';
 import 'hud/pause_banner.dart';
 import 'hud/cozy_hud_dim.dart';
 import 'hud/world_hud.dart';
+import 'hud/world_hud_layout.dart';
 import 'map/map_game.dart';
 import 'panels/kitchen_panel.dart';
 import 'panels/trader_panel.dart';
@@ -502,8 +503,25 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
       final view = ref.watch(sessionControllerProvider);
       if (view == null) return const SizedBox.shrink();
       _reclaimFocus();
+      // The map in its rect of the world frame (ui_reform.md § 4.2):
+      // every pointer layer and the editors live in it, so their local
+      // positions are the canvas's (`tileAtScreen`). Battle, results,
+      // the Travesía and the town / home editors take the whole window.
+      final framed = !controller.isRun &&
+          view.mode != SessionMode.battle &&
+          view.mode != SessionMode.result &&
+          !controller.editingTown &&
+          !controller.editingHome;
+      final window = MediaQuery.sizeOf(context);
+      final mapRect = _mapRect = framed
+          ? WorldHudLayout.geometry(context, window).map
+          : Offset.zero & window;
       return Stack(
         children: [
+          Positioned.fromRect(
+            key: const ValueKey('world-map-rect'),
+            rect: mapRect,
+            child: Stack(children: [
           mapLayer,
           // Edición del pueblo (town_editor.md § 1): arrastrar mueve la
           // cámara, la rueda hace zoom y un clic sin arrastre elige.
@@ -749,6 +767,8 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
                 },
               ),
             ),
+            ]),
+          ),
           ..._overlays(view, controller, sprites.requireValue),
           // Tooltips del mapa (ayudantes, carteles): siempre al frente,
           // encima del HUD y de sus avisos.
@@ -756,7 +776,8 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
               when view.mode == SessionMode.lobby &&
                   view.panel == null &&
                   controller.hoverHelper != null)
-            Positioned.fill(
+            Positioned.fromRect(
+              rect: mapRect,
               key: const ValueKey('helper-tooltip'),
               child: MapHoverTip(
                 cursor: h.$2,
@@ -781,7 +802,8 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
               when view.mode == SessionMode.lobby &&
                   view.panel == null &&
                   !controller.editingTown)
-            Positioned.fill(
+            Positioned.fromRect(
+              rect: mapRect,
               key: const ValueKey('farm-tooltip'),
               child: MapHoverTip(
                 cursor: h.$2,
@@ -879,7 +901,7 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
           // rojo, nunca en silencio (docs/specs/characters.md § 1.4).
           if (view.saveError case final err?)
             Positioned(
-              top: 4,
+              top: mapRect.top + 4,
               left: 0,
               right: 0,
               child: IgnorePointer(
@@ -942,6 +964,14 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
       child: Scaffold(body: body),
     );
   }
+
+  /// The world HUD, built once per controller.
+  WorldHud? _hud;
+
+  /// Where the map is drawn (the world frame's rect, or the window).
+  Rect _mapRect = Rect.zero;
+
+  void _popScreen() => Navigator.of(context).maybePop();
 
   /// Recupera el foco si un cambio de pantalla lo dejó sin dueño.
   /// No con un diálogo encima (p. ej. el panel de sonido).
@@ -1066,20 +1096,23 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
             Positioned.fill(
                 child: CozyHudDim(
               calm: controller.isFishing,
-              child: WorldHud(
-                view: view,
-                controller: controller,
-                onExit: () => Navigator.of(context).maybePop(),
-                onMenu: _openPause,
-                chatFocus: _chatFocus,
-                onChatDone: _chatDone,
-              ),
+              // Built once: each piece listens to the controller and
+              // rebuilds on its own (ui_reform.md § "Rendimiento").
+              child: _hud?.controller == controller
+                  ? _hud!
+                  : _hud = WorldHud(
+                      controller: controller,
+                      onExit: _popScreen,
+                      onMenu: _openPause,
+                      chatFocus: _chatFocus,
+                      onChatDone: _chatDone,
+                    ),
             )),
           if (view.panel case final panel?)
             Positioned.fill(child: _panel(panel, view, controller)),
           if (s.victoryLap) ...[
             Positioned(
-              top: 8,
+              top: _mapRect.top + 8,
               left: 0,
               right: 0,
               child: Center(child: _leaveReadyBar(view, controller)),

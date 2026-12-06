@@ -20,11 +20,13 @@ class UnusedPointsButton extends StatelessWidget {
     required this.points,
     required this.onPressed,
     this.reduceMotion = false,
+    this.size = DsButtonSize.compact,
   });
 
   final UnusedPoints points;
   final VoidCallback onPressed;
   final bool reduceMotion;
+  final DsButtonSize size;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +35,7 @@ class UnusedPointsButton extends StatelessWidget {
     final button = DsButton(
         context.t('ui.world.hud.character'),
         key: const ValueKey('hud-points-button'),
-        size: DsButtonSize.compact,
+        size: size,
         onPressed: onPressed,
         trailing: points.characterTotal > 0
             ? PointsBadge(

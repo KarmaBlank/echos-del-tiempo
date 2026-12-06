@@ -755,22 +755,46 @@ class DsCost extends StatelessWidget {
 /// thin border of its color; the long explanation goes in [tip] (the
 /// standard fixed-size tooltip). Visual only: the caller gives text.
 class DsChip extends StatelessWidget {
-  const DsChip(this.label, {super.key, required this.color, this.tip});
+  const DsChip(this.label, {super.key, required this.color, this.tip})
+      : icon = null;
+
+  /// StatusChip (ui_reform.md § 4.1): the same chip with a mandatory
+  /// pixel icon before the text (R16: never colour alone), one line.
+  /// [tone] colours the border and the text.
+  const DsChip.status(
+      {super.key, required Widget this.icon, required String text,
+      required Color tone, this.tip})
+      : label = text,
+        color = tone;
 
   final String label;
   final Color color;
+
+  /// Icon of [DsChip.status] (`null`: plain chip).
+  final Widget? icon;
 
   /// Detail shown on hover (`null`: none).
   final String? tip;
 
   @override
   Widget build(BuildContext context) {
+    final i = icon;
+    final text = Text(label,
+        softWrap: i == null,
+        maxLines: i == null ? null : 1,
+        style: DsText.detail(color));
     final box = Container(
       padding: EdgeInsets.symmetric(horizontal: DsSpace.xs, vertical: 1),
       decoration: BoxDecoration(
           color: DsColors.surface,
           border: Border.all(color: color, width: 1)),
-      child: Text(label, softWrap: true, style: DsText.detail(color)),
+      child: i == null
+          ? text
+          : Row(mainAxisSize: MainAxisSize.min, children: [
+              i,
+              SizedBox(width: DsSpace.xs),
+              text,
+            ]),
     );
     final t = tip;
     return t == null || t.isEmpty ? box : box.tip(t);
@@ -1089,6 +1113,46 @@ class DsTooltip extends StatelessWidget {
         builder: (_) => card,
         child: child,
       );
+}
+
+/// One line of text cut with "…"; only when it was cut, the full text
+/// shows in a tooltip (R12, `DsTooltip` *whenTruncated*,
+/// ui_reform.md § 4.1).
+class DsTruncatedText extends StatelessWidget {
+  const DsTruncatedText(this.text, {super.key, this.style, this.tip});
+
+  final String text;
+  final TextStyle? style;
+
+  /// Tooltip text when cut (`null`: [text]).
+  final String? tip;
+
+  /// Whether [text] in [style] overflows [maxWidth] on one line.
+  static bool cuts(BuildContext context, String text, TextStyle? style,
+      double maxWidth) {
+    if (!maxWidth.isFinite) return false;
+    final tp = TextPainter(
+        text: TextSpan(
+            text: text,
+            style: DefaultTextStyle.of(context).style.merge(style)),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1)
+      ..layout(maxWidth: maxWidth);
+    final cut = tp.didExceedMaxLines;
+    tp.dispose();
+    return cut;
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        final t = Text(text,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: style);
+        return cuts(context, text, style, c.maxWidth) ? t.tip(tip ?? text) : t;
+      });
 }
 
 /// Tooltip del sistema de diseño en una línea (game_editor.md § 7.6; `DsTooltip` +

@@ -53,15 +53,17 @@ class TrackedQuestsHud extends StatefulWidget {
       {super.key,
       required this.profile,
       required this.town,
-      required this.onOpen});
+      required this.onOpen,
+      this.maxLines = 4});
 
   final PlayerProfile profile;
   final TownState town;
 
-  /// Abre el DIARIO.
-  final VoidCallback onOpen;
+  /// Abre el DIARIO (en el encargo [key] con doble clic en su línea).
+  final void Function(String? key) onOpen;
 
-  static const width = 220.0;
+  /// Quests shown (the `objective_lines` knob of the side band).
+  final int maxLines;
 
   @override
   State<TrackedQuestsHud> createState() => _TrackedQuestsHudState();
@@ -149,7 +151,6 @@ class _TrackedQuestsHudState extends State<TrackedQuestsHud> {
     if (tracked.isEmpty && _notes.isEmpty) return const SizedBox.shrink();
     return SizedBox(
       key: const ValueKey('hud-tracked'),
-      width: TrackedQuestsHud.width,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -172,7 +173,7 @@ class _TrackedQuestsHudState extends State<TrackedQuestsHud> {
             MouseRegion(
               cursor: SystemMouseCursors.click,
               child: GestureDetector(
-                onTap: widget.onOpen,
+                onTap: () => widget.onOpen(null),
                 child: Container(
                   padding: EdgeInsets.all(DsSpace.xs),
                   decoration: BoxDecoration(
@@ -186,24 +187,30 @@ class _TrackedQuestsHudState extends State<TrackedQuestsHud> {
                           style: DsText.detail(DsColors.textSecondary)),
                       // One row per quest: who and a short count; the
                       // whole line in its tooltip (quest_audit.md § 8).
-                      for (final a in tracked) ...[
+                      // Double click: the DIARIO on that quest.
+                      for (final a in tracked.take(widget.maxLines)) ...[
                         SizedBox(height: DsSpace.xs),
-                        Text.rich(
-                          TextSpan(children: [
-                            TextSpan(
-                                text: activeQuestWho(a),
-                                style: DsText.detail(a.ready
-                                    ? DsColors.statusOk
-                                    : DsColors.textTitle)),
-                            TextSpan(
-                                text: a.item == null
-                                    ? ''
-                                    : '  ${a.have.clamp(0, a.need)}/${a.need}',
-                                style: DsText.detail(DsColors.textSecondary)),
-                          ]),
-                          key: ValueKey('hud-tracked-${a.key}'),
-                          softWrap: true,
-                        ).tip(questProgressText(worldStrings(context), a)),
+                        GestureDetector(
+                          onDoubleTap: () => widget.onOpen(a.key),
+                          child: Text.rich(
+                            TextSpan(children: [
+                              TextSpan(
+                                  text: activeQuestWho(a),
+                                  style: DsText.detail(a.ready
+                                      ? DsColors.statusOk
+                                      : DsColors.textTitle)),
+                              TextSpan(
+                                  text: a.item == null
+                                      ? ''
+                                      : '  ${a.have.clamp(0, a.need)}/${a.need}',
+                                  style: DsText.detail(DsColors.textSecondary)),
+                            ]),
+                            key: ValueKey('hud-tracked-${a.key}'),
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                          ).tip(questProgressText(worldStrings(context), a)),
+                        ),
                       ],
                     ],
                   ),

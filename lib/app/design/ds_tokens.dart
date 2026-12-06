@@ -8,6 +8,10 @@ import '../theme/ui_theme.dart';
 
 /// Escala de espaciado del sistema de diseño (docs/specs/design_system.md
 /// § 3.1). Pasa por [UiTheme.space]: ×1.5 en ESPACIADO AMPLIO.
+/// Density of a container (ui_reform.md § 4.1): `compact` is the thin
+/// frame of the world bands.
+enum DsDensity { regular, compact }
+
 abstract final class DsSpace {
   static double get xs => UiTheme.space(4);
   static double get sm => UiTheme.space(8);

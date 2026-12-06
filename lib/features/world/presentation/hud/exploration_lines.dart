@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/design/ds_components.dart' show DsTruncatedText;
 import '../../../../app/design/ds_tokens.dart';
 import '../../../../app/theme/map_palette.dart';
 import '../../../../app/theme/proto_colors.dart';
@@ -18,17 +19,19 @@ const kObjectiveLineGap = 2.0;
 Widget objectiveLine(String text,
     {bool done = false, String mark = '•', Color? color, Key? key}) {
   final c = color ?? ProtoColors.ink;
+  // One line in the side band (ui_reform.md § 6.2): cut with "…" and
+  // the whole text in its tooltip.
   return Padding(
     key: key,
     padding: const EdgeInsets.only(bottom: kObjectiveLineGap),
-    child: Text.rich(TextSpan(children: [
-      TextSpan(
-          text: done ? '> ' : (mark.isEmpty ? '' : '$mark '),
-          style: TextStyle(color: done ? ProtoColors.green : c)),
-      TextSpan(
-          text: retroText(text),
-          style: TextStyle(color: done ? ProtoColors.dim : c)),
-    ])),
+    child: Row(children: [
+      if (done || mark.isNotEmpty)
+        Text(done ? '> ' : '$mark ',
+            style: TextStyle(color: done ? ProtoColors.green : c)),
+      Expanded(
+          child: DsTruncatedText(retroText(text),
+              style: TextStyle(color: done ? ProtoColors.dim : c))),
+    ]),
   );
 }
 

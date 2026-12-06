@@ -12,7 +12,9 @@ import 'ds_tokens.dart';
 enum DsButtonKind { primary, secondary, ghost, icon }
 
 /// Tamaño de [DsButton].
-enum DsButtonSize { normal, compact }
+/// `band`: the buttons of the world bands (ui_reform.md § 4.2), one
+/// text line tall with 4 × 1 px of air: the 24 px top band.
+enum DsButtonSize { normal, compact, band }
 
 /// Botón del sistema de diseño, sobre `FilledButton` (principal),
 /// `OutlinedButton` (secundario), `TextButton` (fantasma) e `IconButton`
@@ -80,7 +82,7 @@ class DsButton extends StatelessWidget {
   /// en Detalle secundario (jerarquía por color, design_system.md § 6).
   final List<String> details;
 
-  bool get _compact => size == DsButtonSize.compact;
+  bool get _compact => size != DsButtonSize.normal;
 
   /// Padding real: aire libre + borde (Material pinta el borde encima).
   EdgeInsets padding() {
@@ -88,6 +90,9 @@ class DsButton extends StatelessWidget {
     // Regla (design_system.md § 6): ≥ 8 libres en todos los lados y
     // horizontal mayor que vertical: normal 16 × 8, compacto 12 × 8,
     // ícono 8 (cuadrado).
+    if (size == DsButtonSize.band) {
+      return EdgeInsets.symmetric(horizontal: UiTheme.space(4) + b, vertical: 1);
+    }
     final v = DsMetrics.inset + b;
     if (kind == DsButtonKind.icon) return EdgeInsets.all(v);
     final h = UiTheme.space(_compact ? 12 : 16) + b;
@@ -147,7 +152,9 @@ class DsButton extends StatelessWidget {
       visualDensity: VisualDensity.standard,
       splashFactory: NoSplash.splashFactory,
       overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-      textStyle: WidgetStatePropertyAll(DsText.subtitle()),
+      textStyle: WidgetStatePropertyAll(size == DsButtonSize.band
+          ? DsText.subtitle().copyWith(height: 1)
+          : DsText.subtitle()),
       backgroundColor: WidgetStateProperty.resolveWith(bg),
       foregroundColor: WidgetStateProperty.resolveWith(fg),
       iconColor: WidgetStateProperty.resolveWith(fg),
