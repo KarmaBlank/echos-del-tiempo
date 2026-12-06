@@ -16,6 +16,7 @@ import '../../../app/feature_flags.dart';
 import '../../../core/di/service_locator.dart';
 import '../../../core/persistence/ecos_log.dart';
 import '../../../core/persistence/exit_guard.dart';
+import '../../../core/settings/game_settings.dart' show kDefaultQuickBar;
 import '../../../core/settings/settings_providers.dart';
 import '../../../game_engine/models/run_save.dart';
 import '../../../game_engine/models/travesia_meta.dart';
@@ -6537,15 +6538,14 @@ class SessionController extends StateNotifier<SessionView?> {
       toggleStash();
       return true;
     }
-    // Atajos de pociones fuera de batalla (exploration.md): 1 vida, 2 maná.
-    if (s.mode != SessionMode.battle &&
-        _panel == null &&
-        (key == LogicalKeyboardKey.digit1 ||
-            key == LogicalKeyboardKey.digit2)) {
-      useItem(key == LogicalKeyboardKey.digit1
-          ? BattleItem.potion
-          : BattleItem.ether);
-      return true;
+    // Quick bar 1–8 outside battle (decision 10; 1 and 2 are the potions
+    // by default).
+    if (s.mode != SessionMode.battle && _panel == null) {
+      final i = _quickDigits.indexOf(key);
+      if (i >= 0 && quickBar[i].isNotEmpty) {
+        runQuick(i);
+        return true;
+      }
     }
     if (key == LogicalKeyboardKey.keyP && canEditParty) {
       toggleParty();
@@ -6871,6 +6871,44 @@ class SessionController extends StateNotifier<SessionView?> {
   void toggleWisp() {
     if (wispBlock() != null) return;
     _apply(WispAction(!wispOn));
+  }
+
+  static const _quickDigits = [
+    LogicalKeyboardKey.digit1,
+    LogicalKeyboardKey.digit2,
+    LogicalKeyboardKey.digit3,
+    LogicalKeyboardKey.digit4,
+    LogicalKeyboardKey.digit5,
+    LogicalKeyboardKey.digit6,
+    LogicalKeyboardKey.digit7,
+    LogicalKeyboardKey.digit8,
+  ];
+
+  /// The quick bar 1–8 (ux_journey.md § 4, decision 10), as saved in the
+  /// settings; the HUD keeps it in sync.
+  List<String> quickBar = kDefaultQuickBar;
+
+  /// Why slot [i] can't run now (`null` = it can).
+  String? quickBlock(int i) => switch (quickBar[i]) {
+        'potion' => useItemBlock(BattleItem.potion),
+        'ether' => useItemBlock(BattleItem.ether),
+        'flame' => wispBlock() == null ? null : strings.t(wispBlock()!),
+        _ => null,
+      };
+
+  /// Runs quick bar slot [i].
+  void runQuick(int i) {
+    switch (quickBar[i]) {
+      case 'potion':
+        useItem(BattleItem.potion);
+      case 'ether':
+        useItem(BattleItem.ether);
+      case 'flame':
+        toggleWisp();
+      case 'ult':
+        // The ULT lives in PERSONAJE › ÁRBOL (decision 3).
+        openPanel(WorldPanel.character);
+    }
   }
 
   String? useItemBlock(BattleItem item) {

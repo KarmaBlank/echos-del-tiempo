@@ -487,5 +487,7 @@
   "ui.world.ring.edit_town": "EDITAR PUEBLO",
   "ui.world.ring.travel": "VIAJE",
   "ui.world.ring.houses": "CASAS Y HABITANTES",
-  "ui.world.ring.tools": "HERRAMIENTAS"
+  "ui.world.ring.tools": "HERRAMIENTAS",
+  "ui.world.hud.quick.ult": "ULT: ver en PERSONAJE › ÁRBOL",
+  "ui.world.hud.quick.empty": "Vacío: arrastrá otra casilla acá"
 }

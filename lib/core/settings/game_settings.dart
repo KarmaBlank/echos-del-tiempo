@@ -267,6 +267,7 @@ class GameSettings {
     this.mapLabelBackdrop = MapLabelBackdrop.none,
     this.battleLog = BattleLogMode.normal,
     this.ultBrowse = const UltBrowsePrefs(),
+    this.quickBar = kDefaultQuickBar,
     this.textDetail = TextDetail.summary,
     this.locale = '',
   });
@@ -402,6 +403,10 @@ class GameSettings {
   /// equipo.
   final UltBrowsePrefs ultBrowse;
 
+  /// Quick bar 1–8 (ux_journey.md § 4, decision 10): one action id per
+  /// slot (`potion`, `ether`, `flame`, `ult`; '' = empty), dragged freely.
+  final List<String> quickBar;
+
   /// TEXTOS (ui_minimal.md § 8, settings.md § 3.10): RESUMIDO (por
   /// defecto, también para quien ya tenía `game.json`) o DETALLADO.
   final TextDetail textDetail;
@@ -458,6 +463,7 @@ class GameSettings {
     MapLabelBackdrop? mapLabelBackdrop,
     BattleLogMode? battleLog,
     UltBrowsePrefs? ultBrowse,
+    List<String>? quickBar,
     TextDetail? textDetail,
     String? locale,
   }) =>
@@ -499,6 +505,7 @@ class GameSettings {
         mapLabelBackdrop: mapLabelBackdrop ?? this.mapLabelBackdrop,
         battleLog: battleLog ?? this.battleLog,
         ultBrowse: ultBrowse ?? this.ultBrowse,
+        quickBar: quickBar ?? this.quickBar,
         textDetail: textDetail ?? this.textDetail,
         locale: locale ?? this.locale,
       );
@@ -548,6 +555,7 @@ class GameSettings {
         'mapLabelBackdrop': mapLabelBackdrop.name,
         'battleLog': battleLog.name,
         'ultBrowse': ultBrowse.toJson(),
+        'quickBar': quickBar,
         'textDetail': textDetail.name,
         'locale': locale,
       };
@@ -617,6 +625,7 @@ class GameSettings {
           json['mapLabelBackdrop'], d.mapLabelBackdrop),
       battleLog: BattleLogMode.fromName(json['battleLog'], d.battleLog),
       ultBrowse: UltBrowsePrefs.fromJson(json['ultBrowse']),
+      quickBar: quickBarFromJson(json['quickBar']),
       textDetail: TextDetail.fromName(json['textDetail'], d.textDetail),
       locale: json['locale'] is String ? json['locale'] as String : d.locale,
     );
@@ -661,6 +670,7 @@ class GameSettings {
       other.mapLabelBackdrop == mapLabelBackdrop &&
       other.battleLog == battleLog &&
       other.ultBrowse == ultBrowse &&
+      _sameList(other.quickBar, quickBar) &&
       other.textDetail == textDetail &&
       other.locale == locale;
 
@@ -688,7 +698,7 @@ class GameSettings {
           objectivesCollapsed, minimapZoom),
       Object.hash(readingTitles, letterSpacing, noticeDuration,
           mapLabelBackdrop, battleLog, partyExpanded, ultBrowse, textDetail,
-          darkness, locale, worldZoom));
+          darkness, locale, worldZoom, Object.hashAll(quickBar)));
 
   @override
   String toString() => 'GameSettings(${toJson()})';
@@ -794,4 +804,31 @@ class GameSettingsController extends StateNotifier<GameSettings> {
       // Sin disco: se usa igual en esta ejecución.
     }
   }
+}
+
+/// Slots of the quick bar.
+const kQuickBarSlots = 8;
+
+/// Default quick bar: potions on 1 and 2, the wandering flame on 3, the
+/// ULT on 4 (decisions 3 and 10).
+const kDefaultQuickBar = ['potion', 'ether', 'flame', 'ult', '', '', '', ''];
+
+/// Action ids the quick bar knows.
+const kQuickBarActions = {'potion', 'ether', 'flame', 'ult'};
+
+/// Reads a saved quick bar: always [kQuickBarSlots] slots, unknown ids empty.
+List<String> quickBarFromJson(Object? raw) {
+  if (raw is! List) return kDefaultQuickBar;
+  return List.unmodifiable([
+    for (var i = 0; i < kQuickBarSlots; i++)
+      i < raw.length && kQuickBarActions.contains(raw[i]) ? raw[i] as String : '',
+  ]);
+}
+
+bool _sameList(List<String> a, List<String> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }
