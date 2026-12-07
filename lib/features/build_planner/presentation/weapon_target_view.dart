@@ -647,7 +647,7 @@ class _WeaponTargetDetailState extends State<WeaponTargetDetail> {
       for (final p in TargetPriority.values)
         PickOption(p, p.label, null, key: 'prio-${p.key}'),
     ]);
-    if (p != null) setState(() => _t = _t.copyWith(priority: p));
+    if (p != null && mounted) setState(() => _t = _t.copyWith(priority: p));
   }
 
   Future<void> _editRarity() async {
@@ -687,7 +687,7 @@ class _WeaponTargetDetailState extends State<WeaponTargetDetail> {
             key: 'tier-${t.tier}'),
     ]);
     if (tier != null) {
-      setState(() => _t = _t.copyWith(mods: [..._t.mods, ModGoal(id, tier)]));
+      if (mounted) setState(() => _t = _t.copyWith(mods: [..._t.mods, ModGoal(id, tier)]));
     }
   }
 
@@ -709,7 +709,7 @@ class _WeaponTargetDetailState extends State<WeaponTargetDetail> {
         PickOption(l, kWeaponPassives[id]!.nameAtText(l), null, key: 'wpl-$l'),
     ]);
     if (lv != null) {
-      setState(() => _t = _t.copyWith(passive: () => id, passiveLevel: lv));
+      if (mounted) setState(() => _t = _t.copyWith(passive: () => id, passiveLevel: lv));
     }
   }
 
@@ -723,7 +723,7 @@ class _WeaponTargetDetailState extends State<WeaponTargetDetail> {
       for (final s in list) PickOption(s.id, s.name, null, key: 'sk-${s.id}'),
     ]);
     if (id != null) {
-      setState(() => _t = _t.copyWith(skills: [..._t.skills, id]));
+      if (mounted) setState(() => _t = _t.copyWith(skills: [..._t.skills, id]));
     }
   }
 
@@ -733,7 +733,7 @@ class _WeaponTargetDetailState extends State<WeaponTargetDetail> {
         PickOption(l, _s.t('ui.build.tpl.level', {'n': l}), null,
             key: 'ilvl-$l'),
     ]);
-    if (v != null) setState(() => _t = _t.copyWith(itemLevel: () => v));
+    if (v != null && mounted) setState(() => _t = _t.copyWith(itemLevel: () => v));
   }
 
   Future<void> _editForge() async {
@@ -748,7 +748,7 @@ class _WeaponTargetDetailState extends State<WeaponTargetDetail> {
         _s.t('ui.build.target.forge_level', {'stat': s.label.toUpperCase()}), [
       for (var l = 0; l <= 5; l++) PickOption(l, '$l', null, key: 'fl-$l'),
     ]);
-    if (l == null) return;
+    if (l == null || !mounted) return;
     setState(() => _t = _t.copyWith(forge: {
           for (final e in _t.forge.entries)
             if (e.key != s) e.key: e.value,

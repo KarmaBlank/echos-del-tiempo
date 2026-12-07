@@ -101,9 +101,9 @@ class _TemplateEditorState extends State<TemplateEditor> {
       BuildTemplates.install(
           [for (final x in BuildTemplates.all) if (!x.imported) x],
           custom: [t]);
-      setState(() => _status = 'Guardada en ${BuildTemplateYaml.customAssetPath}');
+      if (mounted) setState(() => _status = 'Guardada en ${BuildTemplateYaml.customAssetPath}');
     } on Object catch (e) {
-      setState(() => _status = 'No se pudo guardar: $e');
+      if (mounted) setState(() => _status = 'No se pudo guardar: $e');
     }
   }
 
