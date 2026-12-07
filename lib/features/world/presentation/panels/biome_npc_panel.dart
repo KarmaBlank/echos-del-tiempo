@@ -1116,7 +1116,6 @@ class _BiomeNpcPanelState extends State<BiomeNpcPanel> {
             ],
             SizedBox(height: DsSpace.sm),
             for (final (k, v) in s.extra) _kv(k, v),
-            _kv(_s.t('ui.town.npc.owned'), s.owned.toString()),
             _kv(_s.t('ui.town.npc.price'),
                 _s.t('ui.town.npc.gold_each', {'n': price})),
           ],
@@ -1129,6 +1128,7 @@ class _BiomeNpcPanelState extends State<BiomeNpcPanel> {
               DsQuantity(
                   value: qty,
                   max: maxQ,
+                  owned: s.owned,
                   onChanged: (v) => setState(() => _qty = v)),
               SizedBox(width: DsSpace.sm),
               Flexible(

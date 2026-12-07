@@ -4,6 +4,7 @@ import 'ds_button.dart';
 import 'ds_components.dart';
 import 'ds_collection_template.dart' show DsGridDetailLayout;
 import 'ds_detail_pane.dart';
+import 'ds_dialogue.dart' show DsOwnedLabel;
 import 'ds_gold.dart';
 import 'ds_tokens.dart';
 import '../theme/retro_type.dart';
@@ -122,7 +123,12 @@ class DsCraftDetail extends StatelessWidget {
             : Wrap(
                 spacing: DsSpace.xs,
                 runSpacing: DsSpace.xs,
-                children: item.actions),
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  ...item.actions,
+                  // How many you already have, next to the buttons.
+                  if (item.count case final n?) DsOwnedLabel(n),
+                ]),
       );
   }
 }
