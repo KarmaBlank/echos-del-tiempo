@@ -210,20 +210,20 @@ class _HouseAssignPanelState extends State<HouseAssignPanel> {
         PanelButton(context.t('ui.town.fountain.close'),
             key: const ValueKey('houses-close'), onPressed: back),
       ],
-      child: SizedBox(
-        height: 420,
-        child: _residents
-            ? KeyedSubtree(
-                key: const ValueKey('panel-residents'),
-                child: ResidentsPanel.grid(context, c,
-                    onHouses: () => setState(() => _residents = false)))
-            : HouseAssignView(
-                houses: houses,
-                candidates: people,
-                blockedWhy: c.cannotEditTown,
-                onAssign: c.assignHouse,
-              ),
-      ),
+      // Grid left, detail filling the right (like INVENTARIO), not a
+      // fixed 420 px box floating in the panel (v0.49.89).
+      fill: true,
+      child: _residents
+          ? KeyedSubtree(
+              key: const ValueKey('panel-residents'),
+              child: ResidentsPanel.grid(context, c,
+                  onHouses: () => setState(() => _residents = false)))
+          : HouseAssignView(
+              houses: houses,
+              candidates: people,
+              blockedWhy: c.cannotEditTown,
+              onAssign: c.assignHouse,
+            ),
     );
   }
 }
