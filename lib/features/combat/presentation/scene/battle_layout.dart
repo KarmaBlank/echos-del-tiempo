@@ -87,6 +87,8 @@ class SceneGeometry {
     this.size = const Size(480, 342),
     this.textFactor = 1,
     this.strip = stripHeight,
+    this.logExtra = 0,
+    this.logMin,
   });
 
   /// Ancho y alto nominales del prototipo (`VW`, `VH`).
@@ -116,8 +118,22 @@ class SceneGeometry {
   /// Alto de la banda de íconos (la línea va debajo): `strip − 22`.
   double get iconBand => (strip - 22).toDouble();
 
-  /// Banda del log (16 px al pie de la franja).
+  /// Banda del log (16 px al pie de la franja, más [logExtra]).
   double get logTop => (strip - 16).toDouble();
+
+  /// Virtual px added under the strip so the log band fits its text
+  /// (v0.49.89: with big text the round label touched the arena and the
+  /// turn timer was clipped). The icons keep [strip]'s size.
+  final int logExtra;
+
+  /// What the log band needs (screen px at a scale), as given to [fit].
+  final double Function(double scale)? logMin;
+
+  /// Alto virtual de la banda del log.
+  double get logHeight => (16 + logExtra).toDouble();
+
+  /// Alto virtual de toda la franja: [strip] + [logExtra].
+  int get top => strip + logExtra;
 
   /// Píxeles de pantalla por píxel virtual.
   final double scale;
@@ -126,14 +142,14 @@ class SceneGeometry {
   /// Alto de la escena (sin la franja), ≥ 288.
   final int sceneHeight;
 
-  int get virtualHeight => strip + sceneHeight;
+  int get virtualHeight => top + sceneHeight;
 
   /// Tamaño en pantalla de toda la escena (franja + mundo).
   final Size size;
 
   /// Alto en pantalla de la franja de turnos (hacia abajo: el píxel que
   /// sobra va al mundo, que es el que fija el zoom de la arena).
-  double get stripPx => (strip * scale).floorToDouble();
+  double get stripPx => (top * scale).floorToDouble();
 
   /// Área del mundo en px de pantalla (debajo de la franja).
   Rect get worldRect => Rect.fromLTWH(
@@ -153,8 +169,12 @@ class SceneGeometry {
   int get labelUnit =>
       math.max(hudUnit, (2 * textFactor).round()).clamp(1, 6);
 
+  /// [logMin]: screen px the log band needs at a scale (its text line);
+  /// the band grows ([logExtra]) until it fits.
   factory SceneGeometry.fit(Size size,
-      {double textFactor = 1, int strip = stripHeight}) {
+      {double textFactor = 1,
+      int strip = stripHeight,
+      double Function(double scale)? logMin}) {
     if (size.width <= 0 || size.height <= 0) {
       return SceneGeometry(
           scale: 1,
@@ -162,15 +182,27 @@ class SceneGeometry {
           sceneHeight: baseSceneHeight,
           strip: strip);
     }
-    final s =
-        math.min(size.width / baseWidth, size.height / (strip + baseSceneHeight));
+    double scaleFor(int top) =>
+        math.min(size.width / baseWidth, size.height / (top + baseSceneHeight));
+    var extra = 0;
+    var s = scaleFor(strip);
+    // A bigger band lowers the scale a little: a few passes converge.
+    for (var i = 0; i < 4 && logMin != null; i++) {
+      final need = math.max(0, (logMin(s) / s).ceil() - 16);
+      if (need <= extra) break;
+      extra = need;
+      s = scaleFor(strip + extra);
+    }
     return SceneGeometry(
       scale: s,
       virtualWidth: math.max(baseWidth, (size.width / s).floor()),
-      sceneHeight: math.max(baseSceneHeight, (size.height / s).floor() - strip),
+      sceneHeight:
+          math.max(baseSceneHeight, (size.height / s).floor() - strip - extra),
       size: size,
       textFactor: textFactor,
       strip: strip,
+      logExtra: extra,
+      logMin: logMin,
     );
   }
 
@@ -180,12 +212,14 @@ class SceneGeometry {
   /// del que tendría con la franja chica.
   factory SceneGeometry.adaptive(Size size,
       {double textFactor = 1,
+      double Function(double scale)? logMin,
       required double Function(SceneGeometry g) zoomOf}) {
-    final small =
-        SceneGeometry.fit(size, textFactor: textFactor, strip: stripSmall);
+    final small = SceneGeometry.fit(size,
+        textFactor: textFactor, strip: stripSmall, logMin: logMin);
     final target = zoomOf(small);
     for (var h = stripHeight; h > stripSmall; h -= 2) {
-      final g = SceneGeometry.fit(size, textFactor: textFactor, strip: h);
+      final g = SceneGeometry.fit(size,
+          textFactor: textFactor, strip: h, logMin: logMin);
       if (zoomOf(g) >= target) return g;
     }
     return small;

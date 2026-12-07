@@ -1527,8 +1527,12 @@ class BattleViewState extends State<BattleView>
       final floatMargin =
           BattleBarLayout.spec.param(doc, BattleBarLayout.floatTopMargin);
       // Franja adaptable: la grande solo si no baja el zoom de la arena.
+      // The log band's own row: its text line (never below Cuerpo, R1)
+      // plus the timer box margins; the strip grows for it (v0.49.89).
+      final logLine = _LogBand.lineMin(context);
       final g = SceneGeometry.adaptive(cons.biggest,
           textFactor: RetroType.factorOf(context),
+          logMin: (s) => _LogBand.bandFor(logLine, s),
           zoomOf: (g) =>
               layoutFor(g).frame(g, widget.arena, zoomOut: zoomOut).zoom);
       final layout = layoutFor(g);
@@ -1577,7 +1581,7 @@ class BattleViewState extends State<BattleView>
               left: 0,
               top: (g.logTop * s).roundToDouble(),
               width: (g.virtualWidth * s).roundToDouble(),
-              height: (BattleScenePainter.logHeight * s).roundToDouble(),
+              height: (g.logHeight * s).floorToDouble(),
               child: _LogBand(
                 battle: b,
                 turnTimeLeft: widget.turnTimeLeft,
@@ -1855,6 +1859,18 @@ class _LogBand extends StatelessWidget {
   final String? localId;
   final double scale;
 
+  /// Smallest font px of the band's text: Cuerpo (R1) or 1 em.
+  static double lineMin(BuildContext context) => math.max(
+      MediaQuery.textScalerOf(context).scale(DsText.body().fontSize ?? 16),
+      RetroType.em(context, 1));
+
+  /// Screen px the band needs for a [line] px text: the line (1.25) and
+  /// 2 px. Grows the strip only when the text really needs it (every
+  /// virtual px can cost a whole arena zoom step).
+  static double bandFor(double line, double scale) => line * _line + 2;
+
+  static const _line = 1.25;
+
   @override
   Widget build(BuildContext context) {
     final cur = battle.current;
@@ -1879,10 +1895,11 @@ class _LogBand extends StatelessWidget {
         // La caja del reloj crece si el texto no entra (tamaño del texto).
         // Press Start al múltiplo de 8 que entra en la banda (el reloj y,
         // si cabe en una línea, el log).
-        final bandPx =
-            math.max(8.0, ((box.maxHeight - 2) / 1.25 / 8).floor() * 8.0);
-        final timerPx =
-            math.max(bodyPx, math.max(RetroType.em(context, 1), bandPx));
+        // Fits with the timer box margins: nothing is clipped.
+        final bandPx = math.max(
+            8.0,
+            ((box.maxHeight - 2) / _line / 8).floor() * 8.0);
+        final timerPx = math.max(lineMin(context), bandPx);
         final timerW = math.max(82 * scale, 7 * timerPx + 8);
         final labelW = showTimer ? timerW + 2 * scale : 0.0;
         // Press Start al múltiplo de 8 más grande que entra en el alto de
@@ -1904,6 +1921,7 @@ class _LogBand extends StatelessWidget {
                 child: Center(
                   child: Text(
                     log,
+                    key: const ValueKey('battle-log-band-text'),
                     // Una línea y al alto de la banda (16 px virtuales):
                     // si no entra a lo ancho, termina en "…".
                     maxLines: 1,
@@ -1922,7 +1940,8 @@ class _LogBand extends StatelessWidget {
                             : body.fontFamily,
                         fontSize: big ? px : bodyPx,
                         height: 1.25,
-                        color: DsColors.textPrimary),
+                        // Round / turn announcement: subtitle role.
+                        color: DsColors.textSubtitle),
                   ),
                 ),
               ),
@@ -1930,17 +1949,26 @@ class _LogBand extends StatelessWidget {
             if (showTimer)
               Container(
                 width: timerW,
-                margin: EdgeInsets.only(
-                    right: 2 * scale, top: scale, bottom: 2 * scale),
+                // Full band height: the glyphs are never clipped.
+                margin: EdgeInsets.only(right: 2 * scale),
                 color: ProtoColors.bg,
                 alignment: Alignment.center,
                 child: Text(
                   retroText('$who ${left.ceil().clamp(0, 99)}s'),
+                  key: const ValueKey('battle-turn-timer'),
+                  maxLines: 1,
                   textScaler: TextScaler.noScaling,
+                  // A fixed line: the glyphs never get clipped.
+                  strutStyle: StrutStyle(
+                      fontSize: timerPx,
+                      height: _line,
+                      forceStrutHeight: true),
                   style: TextStyle(
                     fontFamily: RetroType.pixelFamily,
                     fontSize: timerPx,
-                    color: left <= 10 ? DsColors.danger : DsColors.selected,
+                    height: _line,
+                    // Key role (gold); danger with ≤ 10 s.
+                    color: left <= 10 ? DsColors.danger : DsColors.textKey,
                   ),
                 ),
               ),

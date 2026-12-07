@@ -203,18 +203,24 @@ void main() {
       return f.layout.frame(f.geometry, null).zoom;
     }
 
-    for (final (name, solo, text) in [
-      ('soloParty', true, 1.0),
-      ('texto Grande', false, TextSize.large.factor),
-      ('soloParty y texto Grande', true, TextSize.large.factor),
+    // v0.49.89: with soloParty AND big text the log band needs its own
+    // row (the round label touched the arena) and the arena drops to ×2.
+    for (final (name, solo, text, zoom) in [
+      ('soloParty', true, 1.0, 3),
+      ('texto Grande', false, TextSize.large.factor, 3),
+      ('soloParty y texto Grande', true, TextSize.large.factor, 2),
     ]) {
-      testWidgets('4 contra 4 en 1280×720 con $name: arena ×3', (tester) async {
+      testWidgets('4 contra 4 en 1280×720 con $name: arena ×$zoom',
+          (tester) async {
         final v = await pumpBattle(tester, const Size(1280, 720), 4,
             solo: solo, text: text);
-        expect(zoomIn(v), 3);
+        expect(zoomIn(v), zoom);
         final f = v.scene.frame!;
+        // Same log band (v0.49.89: it grows with big text).
         final small = SceneGeometry.fit(f.geometry.size,
-            textFactor: f.geometry.textFactor, strip: SceneGeometry.stripSmall);
+            textFactor: f.geometry.textFactor,
+            strip: SceneGeometry.stripSmall,
+            logMin: f.geometry.logMin);
         expect(zoomIn(v), f.layout.frame(small, null).zoom);
       });
     }
@@ -222,10 +228,19 @@ void main() {
     testWidgets('1920×1080: franja grande', (tester) async {
       final v = await pumpBattle(tester, const Size(1920, 1080), 4, solo: true);
       final g = v.scene.frame!.geometry;
-      expect(g.strip, SceneGeometry.stripHeight);
-      expect(zoomIn(v), v.scene.frame!.layout
-          .frame(SceneGeometry.fit(g.size, textFactor: g.textFactor), null)
-          .zoom);
+      // The log band takes its row first (v0.49.89); the icons keep
+      // the biggest strip that does not lower the arena zoom.
+      expect(g.strip, inInclusiveRange(SceneGeometry.stripSmall,
+          SceneGeometry.stripHeight));
+      expect(g.logExtra, greaterThan(0));
+      expect(
+          zoomIn(v),
+          greaterThanOrEqualTo(v.scene.frame!.layout
+              .frame(
+                  SceneGeometry.fit(g.size,
+                      textFactor: g.textFactor, logMin: g.logMin),
+                  null)
+              .zoom));
     });
 
     testWidgets('8 jugadores, grupo compacto en 1280×720', (tester) async {
