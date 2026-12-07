@@ -1074,7 +1074,10 @@ class DsTooltipCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Estilos fijos del DS: nunca el DefaultTextStyle del panel.
-          if (titleStyle case final ts?)
+          // Título vacío: tarjeta de solo líneas (sin título).
+          if (title.isEmpty)
+            const SizedBox.shrink()
+          else if (titleStyle case final ts?)
             DsRichText(title, style: ts)
           else
             Text(title, style: DsText.heading(titleColor)),
@@ -1089,7 +1092,7 @@ class DsTooltipCard extends StatelessWidget {
           ],
           if (children.isNotEmpty ||
               (detail != null && TextDetail.isSummary)) ...[
-            SizedBox(height: DsSpace.sm),
+            if (title.isNotEmpty) SizedBox(height: DsSpace.sm),
             Flexible(
               child: SingleChildScrollView(
                 child: DefaultTextStyle(

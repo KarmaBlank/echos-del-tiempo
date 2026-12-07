@@ -187,7 +187,10 @@ ni líneas cortadas.
 - La fila de estación muestra solo la estación actual. El último día dice
   "Último día de {estación} · mañana {siguiente}".
 - ▸/▾ despliega: "{estación} · día X de Y", "Sigue: {siguiente} mañana / en N
-  días" y "Después: {la otra}".
+  días" y "Después: {la otra}". Desde v0.49.90 es un tooltip sin título
+  (las tres líneas lo dicen todo) y cada nombre de estación va en su color
+  (el del ícono: primavera verde, verano dorado, otoño naranja, invierno
+  blanco).
 - El cartel de clima/pronóstico arriba del mapa aparece al cambiar y dura 3 s
   (como un snackbar), con fundido en el último medio segundo.
 - Niebla: velo muy leve más dos capas de manchas pixeladas (celdas de 8 px

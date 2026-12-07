@@ -92,34 +92,49 @@ class _DayClockState extends State<DayClock> {
           painter: _SeasonIcon(season)),
     );
     final after = Season.values[(season.index + 2) % Season.values.length];
-    Widget detail(String text, Key key) => Text(text,
-        key: key,
-        maxLines: 1,
-        softWrap: false,
-        overflow: TextOverflow.ellipsis,
-        style: DsText.detail());
+    // A detail line whose season name is painted in its season colour.
+    Widget detail(String text, Season tint, Key key) {
+      final name = tint.text;
+      final at = text.indexOf(name);
+      final style = DsText.detail();
+      return Text.rich(
+          at < 0
+              ? TextSpan(text: text)
+              : TextSpan(children: [
+                  TextSpan(text: text.substring(0, at)),
+                  TextSpan(
+                      text: name,
+                      style: style.copyWith(color: seasonColor(tint))),
+                  TextSpan(text: text.substring(at + name.length)),
+                ]),
+          key: key,
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.ellipsis,
+          style: style);
+    }
+
     // The season detail (now, next, after) lives in the chevron's
     // tooltip: hover shows it, a click pins it (v0.49.88: one row only).
+    // No title (v0.49.90): the three lines say it all.
     final toggle = DsTooltip(
-      card: DsTooltipCard(
-          title: context.t('ui.world.clock.season_more'),
-          children: [
-            detail(
-                context.t('ui.world.clock.season', {
-                  'season': season.text,
-                  'day': WeatherRules.seasonDay(sky.day),
-                  'len': WeatherRules.seasonDays,
-                }),
-                const ValueKey('hud-season-now')),
-            detail(
-                context.t('ui.world.clock.season_next',
-                    {'season': next.text, 'n': left}),
-                const ValueKey('hud-season-next')),
-            detail(
-                context.t('ui.world.clock.season_after',
-                    {'season': after.text}),
-                const ValueKey('hud-season-after')),
-          ]),
+      card: DsTooltipCard(title: '', children: [
+        detail(
+            context.t('ui.world.clock.season', {
+              'season': season.text,
+              'day': WeatherRules.seasonDay(sky.day),
+              'len': WeatherRules.seasonDays,
+            }),
+            season,
+            const ValueKey('hud-season-now')),
+        detail(
+            context.t(
+                'ui.world.clock.season_next', {'season': next.text, 'n': left}),
+            next,
+            const ValueKey('hud-season-next')),
+        detail(context.t('ui.world.clock.season_after', {'season': after.text}),
+            after, const ValueKey('hud-season-after')),
+      ]),
       child: Padding(
         key: const ValueKey('hud-season-toggle'),
         padding: EdgeInsets.only(left: DsSpace.xs),
@@ -142,6 +157,15 @@ class _DayClockState extends State<DayClock> {
     );
   }
 }
+
+/// The colour that names a season (its HUD icon and its name in the
+/// season tooltip).
+Color seasonColor(Season s) => switch (s) {
+      Season.spring => DsColors.success,
+      Season.summer => DsColors.actionPrimary,
+      Season.autumn => DsColors.warning,
+      Season.winter => DsColors.textPrimary,
+    };
 
 void _paintCells(Canvas canvas, Size size, List<String> rows, Color main,
     Color drop, Paint p) {
@@ -204,12 +228,13 @@ class _SeasonIcon extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final (rows, main, drop) = switch (season) {
-      Season.spring => (_sprout, DsColors.success, DsColors.textSecondary as Color),
-      Season.summer => (_summer, DsColors.actionPrimary, DsColors.actionPrimary),
-      Season.autumn => (_leaf, DsColors.warning, DsColors.textSecondary as Color),
-      Season.winter => (_flake, DsColors.textPrimary, DsColors.textPrimary),
+    final (rows, drop) = switch (season) {
+      Season.spring => (_sprout, DsColors.textSecondary as Color),
+      Season.summer => (_summer, DsColors.actionPrimary),
+      Season.autumn => (_leaf, DsColors.textSecondary as Color),
+      Season.winter => (_flake, DsColors.textPrimary),
     };
+    final main = seasonColor(season);
     _paintCells(canvas, size, rows, main, drop, _p);
   }
 
