@@ -41,9 +41,13 @@ class WorldPicker extends ConsumerWidget {
         const SizedBox(height: 8),
         for (final l in WorldLabel.values)
           if (groups[l]!.isNotEmpty) ...[
-            Text(l.tr.toUpperCase(),
-                key: ValueKey('world-group-${l.name}'),
-                style: DsText.muted()),
+            // The label is a tag of the world, not the play mode: with a
+            // single group there is no header (v0.49.88: SOLITARIO showed
+            // "COOPERATIVO" over the default world).
+            if (groups.values.where((g) => g.isNotEmpty).length > 1)
+              Text(l.tr.toUpperCase(),
+                  key: ValueKey('world-group-${l.name}'),
+                  style: DsText.muted()),
             const SizedBox(height: 4),
             Wrap(
               spacing: 8,
