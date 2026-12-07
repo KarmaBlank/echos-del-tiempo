@@ -189,26 +189,28 @@ class _TrackedQuestsHudState extends State<TrackedQuestsHud> {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => widget.onOpen(null),
-              child: Row(children: [
-                Expanded(
-                  child: Text(context.t('ui.world.hud.journal_title'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: DsText.detail(DsColors.textSecondary)),
-                ),
-                Text(context.t('ui.world.hud.journal_key'), style: DsText.detail(DsColors.textMuted)),
-              ]),
+              // ≥ 24 px tall: a real hit target (R14).
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 24),
+                child: Row(children: [
+                  Expanded(
+                    child: Text(context.t('ui.world.hud.journal_title'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: DsText.detail(DsColors.textSecondary)),
+                  ),
+                  Text(context.t('ui.world.hud.journal_key'),
+                      style: DsText.detail(DsColors.textMuted)),
+                ]),
+              ),
             ),
           ),
           if (tracked.isEmpty) ...[
             SizedBox(height: DsSpace.xs),
-            GestureDetector(
-              onTap: () => widget.onOpen(null),
-              child: Text(context.t('ui.world.quests.none'),
-                  key: const ValueKey('hud-tracked-none'),
-                  softWrap: true,
-                  style: DsText.meta()),
-            ),
+            Text(context.t('ui.world.quests.none'),
+                key: const ValueKey('hud-tracked-none'),
+                softWrap: true,
+                style: DsText.meta()),
           ],
           for (final a in tracked.take(shown)) ...[
             SizedBox(height: DsSpace.xs),
@@ -227,9 +229,8 @@ class _TrackedQuestsHudState extends State<TrackedQuestsHud> {
                         softWrap: false,
                         overflow: TextOverflow.ellipsis,
                         style: DsText.detail(DsColors.textTitle)),
-                    for (final (i, (text, done)) in questSteps(
-                            worldStrings(context), a)
-                        .indexed)
+                    for (final (i, (text, done))
+                        in questSteps(worldStrings(context), a).indexed)
                       Padding(
                         padding: EdgeInsets.only(left: DsSpace.sm),
                         child: Text(text,
@@ -238,11 +239,9 @@ class _TrackedQuestsHudState extends State<TrackedQuestsHud> {
                             softWrap: false,
                             overflow: TextOverflow.ellipsis,
                             style: done
-                                ? DsText.detail(DsColors.textDisabled)
-                                    .copyWith(
-                                        decoration: TextDecoration.lineThrough,
-                                        decorationColor:
-                                            DsColors.textDisabled)
+                                ? DsText.detail(DsColors.textDisabled).copyWith(
+                                    decoration: TextDecoration.lineThrough,
+                                    decorationColor: DsColors.textDisabled)
                                 : DsText.detail(DsColors.textPrimary)),
                       ),
                   ],
@@ -252,7 +251,9 @@ class _TrackedQuestsHudState extends State<TrackedQuestsHud> {
           ],
           if (tracked.length > shown) ...[
             SizedBox(height: DsSpace.xs),
-            Text(context.t('ui.world.quests.more', {'n': tracked.length - shown}),
+            Text(
+                context
+                    .t('ui.world.quests.more', {'n': tracked.length - shown}),
                 key: const ValueKey('hud-tracked-more'),
                 style: DsText.meta()),
           ],
