@@ -54,17 +54,15 @@ void main() {
       // curva (v0.8.2: FUERTE es el por defecto); FUERTE tiene bisel.
       expect(n.curve, 0, reason: 'NORMAL no remuestrea');
       expect(f.curve, 0, reason: 'FUERTE no remuestrea');
-      // Tubo curvo visual (v0.49.82) en NORMAL y FUERTE, no en SUAVE.
-      expect(s.tube, 0);
-      expect(n.tube, greaterThan(0));
-      expect(f.tube, greaterThan(n.tube));
+      // Sin tubo curvo en ningún nivel (v0.49.89: tapaba los bordes).
+      for (final p in [s, n, f]) {
+        expect(p.tube, 0);
+        expect(p.bezel, 0);
+      }
       // SUAVE (por defecto desde v0.49.9) es de verdad sutil.
       expect(s.scan, lessThanOrEqualTo(0.1));
       expect(s.mask, lessThanOrEqualTo(0.04));
       expect(s.vignette, lessThanOrEqualTo(0.08), reason: 'casi no oscurece');
-      expect(s.bezel, 0);
-      expect(f.bezel, greaterThan(n.bezel));
-      expect(n.bezel, greaterThan(0));
       // Legible: la scanline de NORMAL oscurece como mucho un 24%.
       expect(n.scan, lessThanOrEqualTo(0.25));
     });

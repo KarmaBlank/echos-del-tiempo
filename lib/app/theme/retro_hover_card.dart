@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/ds_tokens.dart';
+import '../design/ds_ui_icon.dart';
 import 'proto_colors.dart';
 import 'proto_markup.dart';
 import 'retro_theme.dart';
@@ -475,7 +476,9 @@ class _RetroHoverCardState extends State<RetroHoverCard> {
     return screen > room ? screen : room;
   }
 
-  Widget _box(BuildContext ctx) => widget.frameless
+  Widget _box(BuildContext ctx) => DsCompactInlineIcons(child: _boxInner(ctx));
+
+  Widget _boxInner(BuildContext ctx) => widget.frameless
       ? KeyedSubtree(
           key: _boxKey,
           child: DefaultTextStyle(
@@ -483,7 +486,7 @@ class _RetroHoverCardState extends State<RetroHoverCard> {
               child: Builder(builder: widget.builder)))
       : Container(
         key: _boxKey,
-        // 280–440 px × texto (ui_reform.md): nunca angosta.
+        // 380–440 px × texto (ui_reform.md): nunca angosta.
         constraints: BoxConstraints(
             minWidth: DsMetrics.tooltipMinWidthOf(ctx)),
         padding: RetroHoverCard.padding,

@@ -6,7 +6,7 @@ void main() {
     const d = GameSettings();
     expect(d.quickBar.take(2), ['potion', 'ether']);
     final moved = d.copyWith(
-        quickBar: ['ether', 'potion', '', 'ult', 'flame', '', '', '']);
+        quickBar: ['ether', 'potion', '', 'aether', '', '', '', '']);
     final back = GameSettings.fromJson(moved.toJson());
     expect(back.quickBar, moved.quickBar);
     expect(back, moved);

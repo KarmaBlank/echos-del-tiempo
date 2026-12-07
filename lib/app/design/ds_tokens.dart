@@ -275,7 +275,7 @@ abstract final class DsMetrics {
   /// Ancho de la caja de un tooltip a 720p (ui_reform.md, tooltips):
   /// de [tooltipMinWidth] a [tooltipWidth] px lógicos, × el factor de
   /// texto ([RetroType.width]).
-  static const tooltipMinWidth = 280.0;
+  static const tooltipMinWidth = 380.0; // v0.49.89: 280 quedaba angosto con MÁS DETALLE
   static const tooltipWidth = 440.0;
 
   /// Padding + borde de la caja: el texto mide la caja menos esto.

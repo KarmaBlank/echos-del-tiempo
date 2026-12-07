@@ -356,11 +356,31 @@ class DsSearchField extends StatelessWidget {
   final FocusNode? focusNode;
   final double width;
 
+  /// Ancho que necesita el hint entero (texto + márgenes + borde): una
+  /// barra con lugar lo deja crecer hasta acá antes de cortarlo (v0.49.89).
+  double naturalWidth(BuildContext context) {
+    final tp = TextPainter(
+        text: TextSpan(text: hint, style: DsText.detail()),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1)
+      ..layout();
+    final w = tp.width + 2 * DsSpace.sm + 2 * DsMetrics.controlBorder + 8;
+    tp.dispose();
+    return w;
+  }
+
   @override
   Widget build(BuildContext context) {
     final h = RetroType.width(context, DsMetrics.minHeight);
-    return SizedBox(
-      width: RetroType.width(context, width),
+    return LayoutBuilder(builder: (context, c) {
+      // Dentro de un Flexible ocupa lo que haya hasta su ancho natural;
+      // suelto, usa [width].
+      final w = c.hasBoundedWidth
+          ? c.maxWidth.clamp(0.0, naturalWidth(context))
+          : RetroType.width(context, width);
+      return SizedBox(
+      width: w,
       child: SearchBar(
         controller: controller,
         focusNode: focusNode,
@@ -386,6 +406,7 @@ class DsSearchField extends StatelessWidget {
         hintStyle: WidgetStatePropertyAll(DsText.detail()),
       ),
     );
+    });
   }
 }
 

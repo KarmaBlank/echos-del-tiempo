@@ -20,8 +20,8 @@ import '../world_strings.dart';
 /// Quick bar 1–8 of the World HUD (ux_journey.md § 4, decision 10):
 /// eight [QuickSlot]s, freely rearranged by dragging one slot onto
 /// another (swap; the order is saved in the settings). By default 1 and 2
-/// are the potions (with their count), 3 the wandering flame (also L) and
-/// 4 the ULT. Disabled slots are grey with the reason.
+/// are the potions (with their count). The wandering flame has its own
+/// fixed L slot before the bar. Disabled slots are grey with the reason.
 class PotionShortcuts extends ConsumerWidget {
   const PotionShortcuts({
     super.key,
@@ -59,8 +59,7 @@ class PotionShortcuts extends ConsumerWidget {
 
     Widget slot(int i) {
       final id = bar[i];
-      // The flame keeps its L shortcut on the label (decision 12).
-      final keyLabel = id == 'flame' ? 'L' : '${i + 1}';
+      final keyLabel = '${i + 1}';
       final why = id.isEmpty ? null : controller.quickBlock(i);
       Widget? icon;
       String? count;
@@ -95,16 +94,6 @@ class PotionShortcuts extends ConsumerWidget {
           final tool = s.substring(5);
           icon = LifeIcon(tool, LifeIconKind.herramienta, size: size);
           tip = context.t('ui.world.hud.quick.tool');
-        case 'flame':
-          icon = LifeIcon(kMineTorch, LifeIconKind.herramienta, size: size);
-          selected = on;
-          tip = context
-              .t(on ? 'ui.world.hud.flame.off' : 'ui.world.hud.flame.on');
-          key = const ValueKey('hud-flame');
-        case 'ult':
-          final (k, accent) = iconForStack(StackKind.prisma);
-          icon = inv.PixelIcon(k, accent: accent, size: size, procKey: k);
-          tip = context.t('ui.world.hud.quick.ult');
         default:
           tip = context.t('ui.world.hud.quick.empty');
       }
@@ -141,10 +130,25 @@ class PotionShortcuts extends ConsumerWidget {
       );
     }
 
+    // The wandering flame: its own fixed L slot, apart from 1–8.
+    final wispWhy = controller.wispBlock();
+    final flame = QuickSlot(
+      key: const ValueKey('hud-flame'),
+      keyLabel: 'L',
+      icon: LifeIcon(kMineTorch, LifeIconKind.herramienta, size: size),
+      selected: on,
+      tip: wispWhy != null
+          ? context.t(wispWhy)
+          : context.t(on ? 'ui.world.hud.flame.off' : 'ui.world.hud.flame.on'),
+      onPressed: wispWhy != null ? null : controller.toggleWisp,
+    );
+
     return Row(
       key: const ValueKey('hud-potions'),
       mainAxisSize: MainAxisSize.min,
       children: [
+        flame,
+        SizedBox(width: DsSpace.md),
         for (var i = 0; i < bar.length; i++) ...[
           if (i > 0) SizedBox(width: DsSpace.xs),
           slot(i),

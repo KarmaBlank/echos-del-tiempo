@@ -91,8 +91,8 @@ class CrtParams {
         // scanlines tenues, sin curvatura ni bisel y casi sin oscurecer.
         CrtLevel.soft => const CrtParams(
             scan: 0.08, mask: 0.03, bloom: 0.10, vignette: 0.06, curve: 0),
-        // NORMAL (por defecto desde v0.49.82): tubo curvo visual y bisel
-        // chico; `curve` (remuestreo) sigue en 0 porque ensucia la fuente
+        // NORMAL: sin tubo curvo ni bisel desde v0.49.89 (tapaban los bordes);
+        // `curve` (remuestreo) sigue en 0 porque ensucia la fuente
         // pixel (settings.md § 3.2).
         CrtLevel.normal => const CrtParams(
             scan: 0.24,
@@ -100,19 +100,16 @@ class CrtParams {
             bloom: 0.25,
             vignette: 0.25,
             curve: 0,
-            bezel: 0.02,
-            tube: 0.03),
+            ),
         // FUERTE (por defecto de v0.8.2 a v0.49.8): el look marcado sin
-        // remuestrear; la "pantalla curva" la dan las esquinas
-        // redondeadas del bisel y la viñeta.
+        // remuestrear ni bordes curvos (v0.49.89).
         CrtLevel.strong => const CrtParams(
             scan: 0.38,
             mask: 0.16,
             bloom: 0.40,
             vignette: 0.40,
             curve: 0,
-            bezel: 0.035,
-            tube: 0.06),
+            ),
       };
 
   /// Px físicos por scanline para una pantalla de [physicalHeight] px:

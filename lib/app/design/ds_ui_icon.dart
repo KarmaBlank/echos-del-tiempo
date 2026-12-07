@@ -92,10 +92,21 @@ class DsUiIcon extends StatelessWidget {
     return 16.0 * (k < 1 ? 1 : k);
   }
 
+  /// Inline in text (v0.49.89): about the height of a capital letter, not
+  /// the whole line (the ★ and the chevron looked giant in tooltips).
+  static double inlineFor(double? fontSize) {
+    final k = ((fontSize ?? 16) * 0.7 / 16).round();
+    return 16.0 * (k < 1 ? 1 : k);
+  }
+
   /// The icon inline in a text run, sized from [style].
   static InlineSpan span(DsIcon icon, [TextStyle? style]) => WidgetSpan(
         alignment: PlaceholderAlignment.middle,
-        child: DsUiIcon(icon, size: sizeFor(style?.fontSize)),
+        child: Builder(
+            builder: (context) => DsUiIcon(icon,
+                size: DsCompactInlineIcons.of(context)
+                    ? inlineFor(style?.fontSize)
+                    : sizeFor(style?.fontSize))),
       );
 
   @override
@@ -103,4 +114,17 @@ class DsUiIcon extends StatelessWidget {
       DsIconImages.of(icon),
       key: ValueKey('ds-icon-${icon.key}'),
       size: size);
+}
+
+/// Inside it, icons inline in text are cap-height ([DsUiIcon.inlineFor])
+/// instead of line-height (v0.49.89: tooltips, where the ★ and the
+/// chevron looked giant).
+class DsCompactInlineIcons extends InheritedWidget {
+  const DsCompactInlineIcons({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<DsCompactInlineIcons>() != null;
+
+  @override
+  bool updateShouldNotify(DsCompactInlineIcons oldWidget) => false;
 }

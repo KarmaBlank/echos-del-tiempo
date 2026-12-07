@@ -809,12 +809,13 @@ class GameSettingsController extends StateNotifier<GameSettings> {
 /// Slots of the quick bar.
 const kQuickBarSlots = 8;
 
-/// Default quick bar: potions on 1 and 2, the wandering flame on 3, the
-/// ULT on 4 (decisions 3 and 10).
-const kDefaultQuickBar = ['potion', 'ether', 'flame', 'ult', '', '', '', ''];
+/// Default quick bar: potions on 1 and 2 (decision 10). Since v0.49.89
+/// the wandering flame has its own fixed L slot before the bar and the
+/// ULT is no longer a slot (it read as an item that opened a screen).
+const kDefaultQuickBar = ['potion', 'ether', '', '', '', '', '', ''];
 
-/// Action ids the quick bar knows.
-const kQuickBarActions = {'potion', 'ether', 'aether', 'flame', 'ult'};
+/// Action ids the quick bar knows. Saved `flame` / `ult` slots load empty.
+const kQuickBarActions = {'potion', 'ether', 'aether'};
 
 /// Prefixed quick bar ids dragged from the inventory (decision 10):
 /// `seed:<id>` (picks that seed to plant) and `tool:<id>` (equips that
