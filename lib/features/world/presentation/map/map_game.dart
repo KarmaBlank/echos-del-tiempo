@@ -361,13 +361,14 @@ class MapGame extends Game {
   }
 
   /// Lo que ocupa el mapa en la pantalla.
-  Rect get screenView => viewRect(Size(size.x, size.y));
+  Rect get screenView => worldFrame(Size(size.x, size.y)).clip;
 
   /// El tile del mundo bajo el punto [p] de la pantalla (para el tooltip
   /// de las parcelas; farming.md § 2.4).
   (int, int)? tileAtScreen(Offset p) {
-    if (!viewRect(Size(size.x, size.y)).contains(p)) return null;
-    final r = worldFrame(Size(size.x, size.y)).dst;
+    final fr = worldFrame(Size(size.x, size.y));
+    if (!fr.clip.contains(p)) return null;
+    final r = fr.dst;
     if (r.width <= 0) return null;
     final k = vw / r.width * zoom;
     final wx = (p.dx - r.left) * k + camDrawX;
@@ -421,9 +422,14 @@ class MapGame extends Game {
     if (controller.editingTown) {
       return WorldFrame(dst: view, clip: view, zoom: editZoom, imageScale: 1);
     }
-    return WorldFrame.of(view, Size(vw.toDouble(), vh.toDouble()),
-        activeZoomLevel);
+    // The map fills the whole game rect, no black bands (v0.49.88).
+    return WorldFrame.cover(Offset.zero & screen,
+        Size(vw.toDouble(), vh.toDouble()), activeZoomLevel,
+        world: _worldPx);
   }
+
+  /// Size (world px) of the map or floor the camera is limited to.
+  Size? _worldPx;
 
   double _lastZoom = 1;
 
@@ -861,6 +867,7 @@ class MapGame extends Game {
     final f = currentFloor(view)?.bounds;
     final bx = (f?.x ?? 0) * ts, by = (f?.y ?? 0) * ts;
     final mw = (f?.w ?? map.width) * ts, mh = (f?.h ?? map.height) * ts;
+    _worldPx = Size(mw.toDouble(), mh.toDouble());
     var fx = controller.local.x, fy = controller.local.y;
     // Mientras el jugador local se achica, la cámara se queda donde cayó.
     final fall = _falls[controller.localId];
@@ -977,7 +984,7 @@ class MapGame extends Game {
         backdrop: labelBackdrop, zoom: zoom);
     canvas.translate(dst.left, dst.top);
     canvas.scale(dst.width / vw,
-        frame.imageScale == 1 ? dst.height / vh : dst.width / vw);
+        frame.pixelScale == null ? dst.height / vh : dst.width / vw);
     fishing.drawOverlay(canvas);
     canvas.restore();
     _mark('etiquetas');
