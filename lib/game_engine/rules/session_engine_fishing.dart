@@ -111,14 +111,14 @@ extension _FishingOp on _Op {
             p, FishingRules.exchangeLegendary(p.profile, species))) {
           return false;
         }
-        say('${p.name} canjeó ${kFish[species]!.name} por materiales raros.');
+        say('${p.name} canjeó ${kFish[species]?.name ?? species} por materiales raros.');
         return true;
       case BuyRodAction(:final rodId):
         if (!_inTown(p)) return false;
         if (!_profileChange(p, FishingRules.buyRod(p.profile, rodId))) {
           return false;
         }
-        say('${p.name} compró ${kRods[rodId]!.name}.');
+        say('${p.name} compró ${kRods[rodId]?.name ?? rodId}.');
         return true;
       case EquipRodAction(:final rodId):
         return _inTown(p) &&

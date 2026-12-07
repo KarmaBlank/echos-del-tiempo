@@ -84,7 +84,7 @@ extension _AnimalOp on _Op {
         if (r == null) return false;
         _profileChange(p, r.$1);
         s.town = r.$2;
-        say('${p.name} compró ${kAnimals[sp]!.name.toLowerCase()}.');
+        say('${p.name} compró ${(kAnimals[sp]?.name ?? sp).toLowerCase()}.');
         return true;
       case TownOp.depositHay:
         final id = a.target;

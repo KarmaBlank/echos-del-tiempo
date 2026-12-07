@@ -933,7 +933,9 @@ class SessionEngine {
       return null;
     }
     final op = _Op(this, session.copy());
-    final p = op.s.players[playerId]!;
+    // Client-supplied id: an unknown player is ignored, never thrown.
+    final p = op.s.players[playerId];
+    if (p == null) return null;
     final before = p.profile;
     final snap = op.snapshot();
     if (!op.apply(p, action)) return null;
@@ -1575,30 +1577,34 @@ class _Op {
 
       case TakeNodeAction():
         if (s.mode == SessionMode.battle) return false;
+        final node = rules.treeRules.catalog.nodes[a.nodeId];
+        if (node == null) return false;
         if (!_profileChange(p, rules.takeNode(p.profile, a.nodeId),
             gain: true)) {
           return false;
         }
-        final node = rules.treeRules.catalog.nodes[a.nodeId]!;
         if (node.kind == 'k') say('${p.name} tomó la keystone ${node.name}');
         return true;
 
       case TakeNodesAction():
         if (s.mode == SessionMode.battle) return false;
+        final nodes = rules.treeRules.catalog.nodes;
+        if (a.nodeIds.any((id) => nodes[id] == null)) return false;
         final r = rules.takeNodes(p.profile, a.nodeIds);
         if (r == null || !_profileChange(p, r.$1, gain: true)) return false;
         for (final id in a.nodeIds.take(r.$2)) {
-          final node = rules.treeRules.catalog.nodes[id]!;
+          final node = nodes[id]!;
           if (node.kind == 'k') say('${p.name} tomó la keystone ${node.name}');
         }
         return true;
 
       case ChooseMilestoneAction():
         if (s.mode == SessionMode.battle) return false;
+        final k = rules.treeRules.catalog.nodes[a.keystoneId];
+        if (k == null) return false;
         final next =
             rules.chooseMilestone(p.profile, a.milestone, a.keystoneId);
         if (!_profileChange(p, next, gain: true)) return false;
-        final k = rules.treeRules.catalog.nodes[a.keystoneId]!;
         say('${p.name} juró la keystone ${k.name} (hito ${a.milestone})');
         return true;
 
@@ -1612,6 +1618,8 @@ class _Op {
 
       case FuseAction():
         if (!s.canShop) return false;
+        final skill = catalog.skills[a.skillId];
+        if (skill == null) return false;
         final before = p.profile;
         if (!_profileChange(
             p,
@@ -1622,7 +1630,7 @@ class _Op {
         say('${p.name} fusionó '
             '${rules.weaponDisplayName(before, a.sacrificeWeaponId)} en '
             '${rules.weaponDisplayName(before, a.baseWeaponId)}: hereda '
-            '${catalog.skills[a.skillId]!.name}');
+            '${skill.name}');
         return true;
 
       case UpgradeAction():
@@ -1777,10 +1785,12 @@ class _Op {
 
       case BuyWeaponAction():
         if (!s.canShop) return false;
+        final w = catalog.weapons[a.weaponId];
+        if (w == null) return false;
         if (!_profileChange(p, rules.buyWeapon(p.profile, a.weaponId))) {
           return false;
         }
-        say('${p.name} compró ${catalog.weapons[a.weaponId]!.name}');
+        say('${p.name} compró ${w.name}');
         return true;
 
       case BattleAction():
@@ -1902,7 +1912,8 @@ class _Op {
           return false;
         }
         events.add(AscensionChosenEvent(p.id, a.ascensionId));
-        say('¡${p.name} ascendió: ${kAscensions[a.ascensionId]!.name}!');
+        say('¡${p.name} ascendió: '
+            '${kAscensions[a.ascensionId]?.name ?? a.ascensionId}!');
         return true;
 
       case TakeAscensionNodeAction():
