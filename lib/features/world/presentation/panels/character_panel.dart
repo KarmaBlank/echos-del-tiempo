@@ -540,7 +540,11 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
               // is always reachable.
               if (footer != null) ...[
                 SizedBox(height: DsSpace.xs),
-                footer,
+                // Up to half the panel at huge text sizes; scrolls past it.
+                if (scroll)
+                  Flexible(child: SingleChildScrollView(child: footer))
+                else
+                  footer,
               ],
             ],
           ),

@@ -138,8 +138,11 @@ void main() {
           await tester.tap(find.byKey(const ValueKey('inc-vit')));
           await tester.pump();
         }
+        await tester.ensureVisible(find.text('CONFIRMAR PUNTOS'));
         await tester.tap(find.text('CONFIRMAR PUNTOS'));
         await tester.pump();
+        expect(v.mustAllocate && c.view!.mustAllocate, isFalse,
+            reason: 'CONFIRMAR PUNTOS no se pudo tocar');
         allocatedInUi = true;
         continue;
       }
