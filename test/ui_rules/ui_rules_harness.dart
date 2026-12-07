@@ -5,7 +5,9 @@ import 'package:echos_del_tiempo/core/i18n/i18n_providers.dart';
 import 'package:echos_del_tiempo/core/settings/game_settings.dart';
 import 'package:echos_del_tiempo/features/combat/presentation/battle_screen.dart';
 import 'package:echos_del_tiempo/features/world/presentation/panels/character_panel.dart';
+import 'package:echos_del_tiempo/features/world/presentation/hud/world_hud.dart';
 import 'package:echos_del_tiempo/game_engine/models/player_profile.dart';
+import 'package:echos_del_tiempo/game_engine/models/sky.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,7 +22,7 @@ const ruleWindows = [Size(1280, 720), Size(1920, 1080), Size(2560, 1440)];
 const ruleTextSizes = [TextSize.normal, TextSize.huge, TextSize.enormous];
 
 /// The screens every rule test mounts.
-enum RuleScreen { inventory, attributes, combat }
+enum RuleScreen { inventory, attributes, combat, worldHud }
 
 /// Mounts [screen] at [window] with [text] and [locale]; [name] is the
 /// player's name (long names: `overflow_test`).
@@ -34,7 +36,7 @@ Future<void> pumpRuleScreen(WidgetTester tester, RuleScreen screen,
     return name == 'Ana' ? p : p.copyWith(name: name);
   }
 
-  await pumpPanel(tester,
+  final c = await pumpPanel(tester,
       profile: profile(),
       textSize: text,
       extraOverrides: [activeLocaleProvider.overrideWithValue(locale)],
@@ -52,7 +54,19 @@ Future<void> pumpRuleScreen(WidgetTester tester, RuleScreen screen,
                     turnTimeLeft: 20,
                     onCommand: (_) => true);
               }(),
+            // The framed world HUD in town (v0.49.88): top band with gold
+            // and the day clock, quick bar, party, minimap, objectives.
+            RuleScreen.worldHud =>
+              WorldHud(view: v, controller: c, chatFocus: FocusNode()),
           });
+  if (screen == RuleScreen.worldHud) {
+    final v = c.view!;
+    v.session.town = v.session.town
+        .copyWith(sky: const SkyState(day: 144, clock: 0.3, seed: 3));
+    final me = v.session.players[v.localId]!;
+    me.profile = me.profile.copyWith(credits: 130982);
+    c.advance(0.01);
+  }
   tester.view.physicalSize = window;
   await tester.pump();
   await tester.pump();

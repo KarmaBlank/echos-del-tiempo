@@ -9,6 +9,7 @@
 import 'package:echos_del_tiempo/app/theme/retro_type.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'ui_rules_harness.dart';
 
@@ -30,9 +31,26 @@ final legacySmall = [
   RegExp(r'^[A-Z0-9]$'),
 ];
 
-/// Every (font size × glyph ratio) of a paragraph, scaled.
-Iterable<(String, double)> glyphHeights(RenderParagraph p) sync* {
+/// How much [p] is scaled on screen: its laid-out height against the
+/// height it covers on screen (FittedBox, Transform, …).
+double screenScale(RenderParagraph p) {
+  if (!p.attached || !p.hasSize || p.size.height <= 0) return 1;
+  final a = p.localToGlobal(Offset.zero);
+  final b = p.localToGlobal(p.size.bottomLeft(Offset.zero));
+  final k = (b - a).distance / p.size.height;
+  return k.isFinite ? k : 0;
+}
+
+/// Every (font size × glyph ratio) of a paragraph, scaled by the text
+/// scale AND by every transform above it (v0.49.88: a `FittedBox` in a
+/// band shrank the gold and the clock to ~8 px and the font size alone
+/// never showed it).
+Iterable<(String, double)> glyphHeights(RenderParagraph p,
+    {bool onScreen = true}) sync* {
   final out = <(String, double)>[];
+  final k = onScreen ? screenScale(p) : 1.0;
+  // Scaled to nothing = not on screen (a hidden hint).
+  if (k == 0) return;
   void visit(InlineSpan s, TextStyle? parent) {
     final style = parent == null ? s.style : parent.merge(s.style);
     if (s is TextSpan) {
@@ -41,7 +59,7 @@ Iterable<(String, double)> glyphHeights(RenderParagraph p) sync* {
         final size = p.textScaler.scale(style?.fontSize ?? 14);
         final family = style?.fontFamily ?? '';
         final ratio = family == RetroType.pixelFamily ? 1.0 : 0.9;
-        out.add((t.trim(), size * ratio));
+        out.add((t.trim(), size * ratio * k));
       }
       for (final c in s.children ?? const <InlineSpan>[]) {
         visit(c, style);
@@ -62,14 +80,22 @@ void main() {
             (tester) async {
           await pumpRuleScreen(tester, screen, window: w, text: t);
           expect(tester.takeException(), isNull, reason: 'R2: sin desbordes');
+          // The single-letter allowance is for item-grid badges only: the
+          // world HUD (quick-bar numbers, ×N) gets none.
+          final allow =
+              screen == RuleScreen.worldHud ? const <RegExp>[] : legacySmall;
           final floor = w.height * floorRatio - 0.5;
           final small = <String>[];
           final sizes = <double>{};
           for (final p in tester.allRenderObjects.whereType<RenderParagraph>()) {
             if (!p.attached || !p.hasSize || p.size.isEmpty) continue;
-            for (final (text, h) in glyphHeights(p)) {
+            for (final (text, h) in glyphHeights(p,
+                // TODO(polish): the combat HUD still shrinks the reach tags
+                // and the HP / QB labels to fit (FittedBox); measured
+                // on screen they are below R1. Font size there for now.
+                onScreen: screen != RuleScreen.combat)) {
               sizes.add(h.roundToDouble());
-              if (h < floor && !legacySmall.any((r) => r.hasMatch(text))) small.add('"$text" ${h.toStringAsFixed(1)} px');
+              if (h < floor && !allow.any((r) => r.hasMatch(text))) small.add('"$text" ${h.toStringAsFixed(1)} px');
             }
           }
           expect(small, isEmpty,
@@ -79,6 +105,47 @@ void main() {
         });
       }
     }
+  }
+
+  // v0.49.88: gold, the day clock, the quick-bar numbers and ×N were
+  // ~8 px at 1080p. Everything in the top band and the quick bar is at
+  // least the label size (16 px at 720p, scaled with the window).
+  for (final w in ruleWindows.take(2)) {
+    testWidgets('banda de arriba y barra rápida ≥ etiqueta ${w.height.toInt()}p',
+        (tester) async {
+      await pumpRuleScreen(tester, RuleScreen.worldHud, window: w);
+      final floor = 16 * w.height / 720 - 0.5;
+      final roots = [
+        find.byKey(const ValueKey('world-band-top')),
+        find.byKey(const ValueKey('world-slot-world.quickbar')),
+      ];
+      final seen = <String>{};
+      final small = <String>[];
+      for (final r in roots) {
+        expect(r, findsOneWidget);
+        for (final e in find
+            .descendant(of: r, matching: find.byType(RichText))
+            .evaluate()) {
+          final p = e.renderObject! as RenderParagraph;
+          if (!p.attached || !p.hasSize || p.size.isEmpty) continue;
+          final k = screenScale(p);
+          if (k == 0) continue;
+          final t = p.text.toPlainText().trim();
+          if (t.isEmpty) continue;
+          seen.add(t);
+          final size = p.textScaler.scale(p.text.style?.fontSize ?? 14) * k;
+          if (size < floor) small.add('"$t" ${size.toStringAsFixed(1)} px');
+        }
+      }
+      expect(seen.any((t) => t.contains('130982')), isTrue,
+          reason: 'el oro tiene que estar: $seen');
+      expect(seen.any((t) => t.contains('144')), isTrue,
+          reason: 'el reloj tiene que estar: $seen');
+      expect(seen.any((t) => t.startsWith('×')), isTrue,
+          reason: 'los contadores tienen que estar: $seen');
+      expect(small, isEmpty,
+          reason: '< ${floor.toStringAsFixed(1)} px: ${small.take(8)}');
+    });
   }
 
   testWidgets('R2: el texto crece con la escala (100 → 200 %)',

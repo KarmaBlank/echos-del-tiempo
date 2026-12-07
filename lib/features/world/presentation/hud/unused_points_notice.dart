@@ -41,6 +41,7 @@ class UnusedPointsButton extends StatelessWidget {
                 key: const ValueKey('hud-points-badge'),
                 count: points.characterTotal,
                 reduceMotion: reduceMotion,
+                dense: size == DsButtonSize.band,
               )
             : null,
     );

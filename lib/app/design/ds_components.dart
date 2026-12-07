@@ -19,9 +19,13 @@ import 'ds_ui_icon.dart';
 /// Pastilla con un número o una palabra corta. Va AL LADO del texto, nunca
 /// encima. Base: `Badge` sin hijo.
 class DsBadge extends StatelessWidget {
-  const DsBadge(this.text, {super.key, this.neutral = false});
+  const DsBadge(this.text,
+      {super.key, this.neutral = false, this.dense = false});
 
   final String text;
+
+  /// One text line tall (inside a band button: the 24 px top band).
+  final bool dense;
 
   /// Sin relleno: texto secundario sobre la superficie.
   final bool neutral;
@@ -37,12 +41,16 @@ class DsBadge extends StatelessWidget {
     return Container(
       // Alto fs + 10 (el de la pastilla anterior), texto centrado.
       constraints: BoxConstraints(minWidth: fs + 10),
-      padding: EdgeInsets.symmetric(horizontal: DsSpace.xs + 2, vertical: 4),
+      padding: EdgeInsets.symmetric(
+          horizontal: DsSpace.xs + 2, vertical: dense ? 0 : 4),
       decoration: BoxDecoration(
         color: bg,
-        border: Border.all(
-            color: neutral ? DsColors.textSecondary : ProtoColors.bg,
-            width: 1),
+        // Dense: the fill alone (one text line tall, no border px).
+        border: dense
+            ? null
+            : Border.all(
+                color: neutral ? DsColors.textSecondary : ProtoColors.bg,
+                width: 1),
       ),
       child: Text(retroText(text),
           textAlign: TextAlign.center,
@@ -791,7 +799,8 @@ class DsChip extends StatelessWidget {
     final text = DsGoldText.auto(label,
         maxLines: i == null ? null : 1, style: DsText.detail(color));
     final box = Container(
-      padding: EdgeInsets.symmetric(horizontal: DsSpace.xs, vertical: 1),
+      // One text line + border: it lives in the 24 px bands (v0.49.88).
+      padding: EdgeInsets.symmetric(horizontal: DsSpace.xs),
       decoration: BoxDecoration(
           color: DsColors.surface,
           border: Border.all(color: color, width: 1)),

@@ -2,6 +2,7 @@
 // overflows or gets cut at the smallest window and the largest UI scale.
 import 'package:echos_del_tiempo/features/world/presentation/hud/day_clock.dart';
 import 'package:echos_del_tiempo/game_engine/rules/weather_rules.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,9 +31,12 @@ void main() {
         await tester.pumpWidget(MediaQuery(
           data: MediaQueryData(
               size: size, textScaler: TextScaler.linear(scale)),
-          child: Directionality(
-            textDirection: TextDirection.ltr,
-            child: Align(
+          child: MaterialApp(
+            builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(scale)),
+                child: child!),
+            home: Align(
               alignment: Alignment.topRight,
               child: DayClock(sky: sky),
             ),
@@ -55,7 +59,14 @@ void main() {
             find.byKey(const ValueKey('hud-season-text')));
         expect(txt.data, contains('Último día de'));
         expect(txt.data, contains('mañana'));
-        // The toggle opens the detail: now, next and after.
+        // One row (v0.49.88); the chevron's tooltip, pinned with a click,
+        // has the detail: now, next and after.
+        final g = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await g.addPointer(location: Offset.zero);
+        addTearDown(g.removePointer);
+        await g.moveTo(
+            tester.getCenter(find.byKey(const ValueKey('hud-season-toggle'))));
+        await tester.pump(const Duration(milliseconds: 600));
         await tester.tap(find.byKey(const ValueKey('hud-season-toggle')));
         await tester.pump();
         expect(tester.takeException(), isNull);
