@@ -329,7 +329,7 @@ import '../../game_engine/serialization/session_json.dart';
 /// 130: trade events (trade_events.md): `town.tev` and cozy ops `tev*`.
 /// 131: trade events polish (trade_events.md v0.49.86): the pest sits on
 /// a plot and needs reach, plots carry `bl` (pest blight), fair sales.
-const kProtocolVersion = 131;
+const kProtocolVersion = 132;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en
 /// el snapshot, acciones `runStart` / `runVote` / `runReward` /
