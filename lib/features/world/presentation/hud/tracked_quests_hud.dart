@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -39,6 +40,18 @@ String activeQuestTitle(Strings s, ActiveQuest a) => a.item != null
           if (k.label == a.title) questKindText(k),
         a.title,
       ].first;
+
+/// Quests shown at most in the side band; the rest is "+N más".
+const kTrackedQuestsShown = 3;
+
+/// Steps of [a] for the quest tracker: (text, done). Delivery quests:
+/// gather (with progress; done when you have them all) and hand in.
+List<(String, bool)> questSteps(Strings s, ActiveQuest a) => a.item == null
+    ? [(activeQuestTitle(s, a), false)]
+    : [
+        (questProgressText(s, a), a.ready),
+        (s.t('ui.world.quests.step_deliver', {'who': a.npc.name}), false),
+      ];
 
 /// Encargos seguidos en el HUD (roles.md § 8.2): compacto, debajo del
 /// reloj; nombre y avance de cada uno. Cuando sube lo que tenés de algo
@@ -145,9 +158,9 @@ class _TrackedQuestsHudState extends State<TrackedQuestsHud> {
       for (final a in QuestTrackRules.active(widget.profile, widget.town))
         if (a.tracked) a,
     ];
-    // The side band always shows the box (ui_reform.md § 4.2: party,
-    // minimap, objectives; v0.49.88): with nothing tracked, one muted
-    // line, and a click still opens the DIARIO.
+    // The side band always shows the tracker (ui_reform.md § 4.2):
+    // with nothing tracked, one muted line saying how to track one.
+    final shown = math.min(widget.maxLines, kTrackedQuestsShown);
     return SizedBox(
       key: const ValueKey('hud-tracked'),
       child: Column(
@@ -168,59 +181,81 @@ class _TrackedQuestsHudState extends State<TrackedQuestsHud> {
                   style: DsText.detail(
                       done ? DsColors.success : DsColors.textPrimary)),
             ),
+          // Quest tracker without a box (ui_reform.md § 4.2, v0.49.90):
+          // header, then each quest's title and its steps; done steps
+          // grey and struck through. Up to 3 quests, then "+N más".
           MouseRegion(
             cursor: SystemMouseCursors.click,
             child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onTap: () => widget.onOpen(null),
-              child: Container(
-                padding: EdgeInsets.all(DsSpace.xs),
-                decoration: BoxDecoration(
-                    color: DsColors.surface,
-                    border: Border.all(color: DsColors.border)),
+              child: Row(children: [
+                Expanded(
+                  child: Text(context.t('ui.world.hud.journal_title'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: DsText.detail(DsColors.textSecondary)),
+                ),
+                Text(context.t('ui.world.hud.journal_key'), style: DsText.detail(DsColors.textMuted)),
+              ]),
+            ),
+          ),
+          if (tracked.isEmpty) ...[
+            SizedBox(height: DsSpace.xs),
+            GestureDetector(
+              onTap: () => widget.onOpen(null),
+              child: Text(context.t('ui.world.quests.none'),
+                  key: const ValueKey('hud-tracked-none'),
+                  softWrap: true,
+                  style: DsText.meta()),
+            ),
+          ],
+          for (final a in tracked.take(shown)) ...[
+            SizedBox(height: DsSpace.xs),
+            MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => widget.onOpen(a.key),
                 child: Column(
+                  key: ValueKey('hud-tracked-${a.key}'),
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(context.t('ui.world.hud.journal'),
-                        style: DsText.detail(DsColors.textSecondary)),
-                    // One row per quest: who and a short count; the
-                    // whole line in its tooltip (quest_audit.md § 8).
-                    // Double click: the DIARIO on that quest.
-                    if (tracked.isEmpty) ...[
-                      SizedBox(height: DsSpace.xs),
-                      Text(context.t('ui.world.quests.none'),
-                          key: const ValueKey('hud-tracked-none'),
-                          style: DsText.meta()),
-                    ],
-                    for (final a in tracked.take(widget.maxLines)) ...[
-                      SizedBox(height: DsSpace.xs),
-                      GestureDetector(
-                        onDoubleTap: () => widget.onOpen(a.key),
-                        child: Text.rich(
-                          TextSpan(children: [
-                            TextSpan(
-                                text: activeQuestWho(a),
-                                style: DsText.detail(a.ready
-                                    ? DsColors.statusOk
-                                    : DsColors.textTitle)),
-                            TextSpan(
-                                text: a.item == null
-                                    ? ''
-                                    : '  ${a.have.clamp(0, a.need)}/${a.need}',
-                                style: DsText.detail(DsColors.textSecondary)),
-                          ]),
-                          key: ValueKey('hud-tracked-${a.key}'),
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
-                        ).tip(questProgressText(worldStrings(context), a)),
+                    Text(activeQuestWho(a),
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        style: DsText.detail(DsColors.textTitle)),
+                    for (final (i, (text, done)) in questSteps(
+                            worldStrings(context), a)
+                        .indexed)
+                      Padding(
+                        padding: EdgeInsets.only(left: DsSpace.sm),
+                        child: Text(text,
+                            key: ValueKey('hud-tracked-${a.key}-step$i'),
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            style: done
+                                ? DsText.detail(DsColors.textDisabled)
+                                    .copyWith(
+                                        decoration: TextDecoration.lineThrough,
+                                        decorationColor:
+                                            DsColors.textDisabled)
+                                : DsText.detail(DsColors.textPrimary)),
                       ),
-                    ],
                   ],
-                ),
+                ).tip(questProgressText(worldStrings(context), a)),
               ),
             ),
-          ),
+          ],
+          if (tracked.length > shown) ...[
+            SizedBox(height: DsSpace.xs),
+            Text(context.t('ui.world.quests.more', {'n': tracked.length - shown}),
+                key: const ValueKey('hud-tracked-more'),
+                style: DsText.meta()),
+          ],
         ],
       ),
     );

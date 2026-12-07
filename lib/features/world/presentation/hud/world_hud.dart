@@ -662,9 +662,12 @@ class HudMinimap extends HudPiece {
   @override
   Widget buildPiece(BuildContext context, SessionView view) {
     if (!shown(view)) return const SizedBox.shrink();
-    final h = RetroType.width(context, hud.knob(WorldHudLayout.minimapSize));
+    final knob = RetroType.width(context, hud.knob(WorldHudLayout.minimapSize));
     return LayoutBuilder(builder: (context, box) {
-      final w = box.maxWidth.isFinite ? box.maxWidth : h * 1.2;
+      // Square: as tall as the band is wide (the knob only without a
+      // bounded width).
+      final w = box.maxWidth.isFinite ? box.maxWidth : knob;
+      final h = w;
       final window = Size(w, h);
       return Consumer(builder: (context, ref, _) {
         // Biome exteriors open close, framed on the way from the arrival
@@ -692,61 +695,87 @@ class HudMinimap extends HudPiece {
             ? setMinimapZoom(ref, z)
             : ref.read(biomeMinimapZoomProvider.notifier).state =
                 z.clamp(1, GameSettings.minimapZooms);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Listener(
-              onPointerSignal: (e) {
-                if (e is PointerScrollEvent) {
-                  setZoom(zoom + (e.scrollDelta.dy < 0 ? 1 : -1));
-                }
-              },
-              // Own layer: the map and the rest of the HUD repaint
-              // without it.
-              child: SizedBox(
-                height: h,
-                child: Center(
-                  child: RepaintBoundary(
-                    child: hudMinimap(view, controller,
-                        zoom: zoom, cell: biomeCell, window: window),
+        final place = mapPlaceTitle(view, controller, worldStrings(context));
+        // Square, as wide as the band (ui_reform.md § 4.2, v0.49.90): the
+        // place name on top, small zoom buttons in the corner and an
+        // `M mapa` tag; a click anywhere on it opens the big map.
+        return Listener(
+          onPointerSignal: (e) {
+            if (e is PointerScrollEvent) {
+              setZoom(zoom + (e.scrollDelta.dy < 0 ? 1 : -1));
+            }
+          },
+          child: SizedBox(
+            height: h,
+            child: Stack(fit: StackFit.expand, children: [
+              MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  key: const ValueKey('minimap-open-map'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: controller.toggleMap,
+                  // Own layer: the map and the rest of the HUD repaint
+                  // without it.
+                  child: Center(
+                    child: RepaintBoundary(
+                      child: hudMinimap(view, controller,
+                          zoom: zoom, cell: biomeCell, window: window),
+                    ),
                   ),
                 ),
               ),
-            ),
-            // Los botones no toman el foco (el teclado sigue en el juego).
-            // A narrow band puts MAPA under the zoom buttons instead of
-            // shrinking the text (v0.49.88).
-            Padding(
-             padding: EdgeInsets.only(top: DsSpace.xs),
-             child: ExcludeFocus(
-              child: Wrap(
-                alignment: WrapAlignment.center,
-                runSpacing: DsSpace.xs,
-                children: [
-                  DsButton.icon(const PixelIcon(PixelIconKind.minus, size: 8),
-                      key: const ValueKey('minimap-zoom-out'),
-                      tooltip: context.t('ui.world.hud.minimap_out'),
-                      size: DsButtonSize.compact,
-                      onPressed: down >= 1 ? () => setZoom(down) : null),
-                  SizedBox(width: DsSpace.xs),
-                  DsButton.icon(const PixelIcon(PixelIconKind.plus, size: 8),
-                      key: const ValueKey('minimap-zoom-in'),
-                      tooltip: context.t('ui.world.hud.minimap_in'),
-                      size: DsButtonSize.compact,
-                      onPressed: zoom < GameSettings.minimapZooms
-                          ? () => setZoom(zoom + 1)
-                          : null),
-                  SizedBox(width: DsSpace.xs),
-                  DsButton(context.t('ui.world.hud.map'),
-                      key: const ValueKey('minimap-open-map'),
-                      size: DsButtonSize.compact,
-                      onPressed: controller.toggleMap),
-                ],
+              if (place.isNotEmpty)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  child: IgnorePointer(
+                    child: Container(
+                      color: DsColors.background.withValues(alpha: 0.7),
+                      padding: EdgeInsets.symmetric(horizontal: DsSpace.xs),
+                      child: Text(retroText(place),
+                          key: const ValueKey('minimap-place'),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                          style: DsText.detail(DsColors.textSubtitle)),
+                    ),
+                  ),
+                ),
+              // Los botones no toman el foco (el teclado sigue en el juego).
+              Positioned(
+                right: DsSpace.xs,
+                top: DsSpace.xs + RetroType.width(context, 10),
+                child: ExcludeFocus(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    DsButton.icon(const PixelIcon(PixelIconKind.plus, size: 8),
+                        key: const ValueKey('minimap-zoom-in'),
+                        tooltip: context.t('ui.world.hud.minimap_in'),
+                        size: DsButtonSize.compact,
+                        onPressed: zoom < GameSettings.minimapZooms
+                            ? () => setZoom(zoom + 1)
+                            : null),
+                    SizedBox(height: DsSpace.xs),
+                    DsButton.icon(const PixelIcon(PixelIconKind.minus, size: 8),
+                        key: const ValueKey('minimap-zoom-out'),
+                        tooltip: context.t('ui.world.hud.minimap_out'),
+                        size: DsButtonSize.compact,
+                        onPressed: down >= 1 ? () => setZoom(down) : null),
+                  ]),
+                ),
               ),
-             ),
-            ),
-          ],
+              Positioned(
+                left: DsSpace.xs,
+                bottom: DsSpace.xs,
+                child: IgnorePointer(
+                  child: DsChip(context.t('ui.world.hud.map_tag'),
+                      key: const ValueKey('minimap-map-tag'),
+                      color: DsColors.textSecondary),
+                ),
+              ),
+            ]),
+          ),
         );
       });
     });
@@ -1540,24 +1569,30 @@ List<MinimapLoot> minimapLootFor(
   ];
 }
 
+/// Name of the place on the map: the biome, the mission (with its floor)
+/// or the world map. Shared by the big map and the minimap.
+String mapPlaceTitle(
+    SessionView view, SessionController controller, Strings str) {
+  final s = view.session;
+  final m = s.mission;
+  final biome = view.map.place == null
+      ? null
+      : kBiomes.where((b) => b.id == view.map.place).firstOrNull?.name;
+  if (biome != null) return biome;
+  if (m == null || s.mode == SessionMode.lobby) {
+    return str.t('ui.missions.hud.world_map');
+  }
+  final name = missionNameOf(controller, s, str);
+  return m.floors > 1 ? floorLabelText(str, name, m.floor, m.floors) : name;
+}
+
 /// El mapa en grande (tecla M; panel `WorldPanel.map`).
 Widget fullMapPanel(SessionView view, SessionController controller,
     {bool reduceMotion = false, Strings? strings}) {
   final s = view.session;
-  final m = s.mission;
   final str = strings ?? worldFallbackStrings();
-  final name =
-      missionNameOf(controller, s, str);
   final overworld = overworldOverlayFor(view, controller);
-  final biome = overworld == null
-      ? null
-      : kBiomes.where((b) => b.id == view.map.place).firstOrNull?.name;
-  final title = biome ??
-      (m == null || s.mode == SessionMode.lobby
-          ? str.t('ui.missions.hud.world_map')
-          : m.floors > 1
-              ? floorLabelText(str, name, m.floor, m.floors)
-              : name);
+  final title = mapPlaceTitle(view, controller, str);
   return FullMap(
     key: const ValueKey('panel-map'),
     title: title,

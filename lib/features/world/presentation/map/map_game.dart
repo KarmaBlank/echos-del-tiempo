@@ -36,7 +36,6 @@ import 'ambient_life_layer.dart';
 import 'cozy_layer.dart';
 import 'tile_target.dart';
 import 'trade_event_layer.dart';
-import '../../../../game_engine/models/trade_events.dart';
 import '../../../../game_engine/data/cozy_catalog.dart';
 import '../../../../game_engine/models/life_skills.dart';
 import '../../../../game_engine/rules/cozy_rules.dart';
