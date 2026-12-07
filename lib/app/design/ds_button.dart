@@ -245,7 +245,8 @@ class DsButton extends StatelessWidget {
         : DsFocusScope(child: button);
     final Widget ringed = badge == null
         ? focusable
-        : Stack(clipBehavior: Clip.none, children: [
+        : Stack(
+            clipBehavior: Clip.none, fit: StackFit.passthrough, children: [
             focusable,
             Positioned(
                 top: -DsSpace.sm,
