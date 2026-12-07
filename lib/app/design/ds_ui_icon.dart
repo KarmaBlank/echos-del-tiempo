@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import 'ds_sprite_icon.dart';
+import 'ds_tokens.dart';
 
 /// UI icons (ui-reform part 8): own 16×16 pixel sprites under `ui:` in
 /// `sprite_manifest.yaml` (`ui.icon_<name>.idle`), never emojis or
@@ -92,10 +93,18 @@ class DsUiIcon extends StatelessWidget {
     return 16.0 * (k < 1 ? 1 : k);
   }
 
-  /// The icon inline in a text run, sized from [style].
+  /// Inline in text, buttons and menus (v0.49.89): about the height of
+  /// a capital letter ([DsSizes.iconInlineRatio]), not the whole line.
+  static double inlineFor(double? fontSize) {
+    final k = ((fontSize ?? 16) * DsSizes.iconInlineRatio / DsSizes.iconSm)
+        .round();
+    return DsSizes.iconSm * (k < 1 ? 1 : k);
+  }
+
+  /// The icon inline in a text run, cap-height sized from [style].
   static InlineSpan span(DsIcon icon, [TextStyle? style]) => WidgetSpan(
         alignment: PlaceholderAlignment.middle,
-        child: DsUiIcon(icon, size: sizeFor(style?.fontSize)),
+        child: DsUiIcon(icon, size: inlineFor(style?.fontSize)),
       );
 
   @override

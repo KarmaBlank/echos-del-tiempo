@@ -586,6 +586,19 @@ class DsGoodsCell extends StatelessWidget {
       );
 }
 
+/// Atom: `Tenés N`, how many of a product you already have,
+/// next to its quantity / craft buttons (v0.49.89).
+class DsOwnedLabel extends StatelessWidget {
+  const DsOwnedLabel(this.owned, {super.key});
+
+  final int owned;
+
+  @override
+  Widget build(BuildContext context) => Text('Tenés $owned',
+      key: const ValueKey('ds-owned'),
+      style: DsText.detail(DsColors.textSecondary));
+}
+
 /// Átomo: selector de cantidad − N +, entre [min] y [max].
 class DsQuantity extends StatelessWidget {
   const DsQuantity(
@@ -593,12 +606,17 @@ class DsQuantity extends StatelessWidget {
       required this.value,
       required this.max,
       required this.onChanged,
-      this.min = 1});
+      this.min = 1,
+      this.owned});
 
   final int value;
   final int min;
   final int max;
   final ValueChanged<int> onChanged;
+
+  /// How many of the product you already have, shown after the + (every
+  /// buy / craft / smelt quantity, v0.49.89).
+  final int? owned;
 
   Widget _btn(String t, Key k, VoidCallback? f) => MouseRegion(
         cursor: f == null ? SystemMouseCursors.basic : SystemMouseCursors.click,
@@ -634,6 +652,10 @@ class DsQuantity extends StatelessWidget {
           ),
           _btn('+', const ValueKey('ds-qty-plus'),
               value < max ? () => onChanged(value + 1) : null),
+          if (owned case final n?) ...[
+            SizedBox(width: DsSpace.sm),
+            DsOwnedLabel(n),
+          ],
         ],
       );
 }

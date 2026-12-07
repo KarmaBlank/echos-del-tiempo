@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/design/ds_layout_host.dart';
+import '../../../../app/design/ds_step_fit.dart';
 import '../../../../app/design/ds_world_frame.dart';
 import '../../../../app/design/ds_tokens.dart';
 import '../../../../app/theme/retro_panel.dart';
@@ -203,51 +204,73 @@ class WorldHudFrame extends StatelessWidget {
             }
             final gap = DsSpace.xs;
             // Every piece shrinks (never overflows) when the band is
-            // short for it: big text, a small window (R13).
+            // short for it: big text, a small window (R13). In fixed
+            // steps, so the bands land on the same scales (R3).
             Widget fit(Widget w, Alignment a) =>
-                FittedBox(fit: BoxFit.scaleDown, alignment: a, child: w);
+                DsStepFit(alignment: a, child: w);
             // A row: the first piece at the start, the rest at the end;
             // the chat takes what is left (no spacer then).
             final chat = kids.isNotEmpty &&
                 ids.take(kids.length).contains(WorldHudLayout.chat);
             Widget out = axis == Axis.horizontal
                 ? chat || kids.length < 2
+                    // The chat takes what is left; each run of pieces
+                    // beside it shrinks as ONE piece (v0.49.89: the bars
+                    // and the quick bar at one scale, R3).
                     ? Row(children: [
-                        for (var i = 0; i < kids.length; i++) ...[
-                          if (i > 0) SizedBox(width: gap),
-                          if (ids[i] == WorldHudLayout.chat)
-                            Expanded(child: kids[i])
+                        for (final run in _runs(ids, kids.length)) ...[
+                          if (run.first > 0) SizedBox(width: gap),
+                          if (ids[run.first] == WorldHudLayout.chat)
+                            Expanded(child: kids[run.first])
                           else
-                            Flexible(child: fit(kids[i], Alignment.centerLeft)),
+                            // Same share of the row as its pieces had.
+                            Flexible(
+                                flex: run.length,
+                                child: fit(
+                                    run.length == 1
+                                        ? kids[run.first]
+                                        : Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                                for (final i in run) ...[
+                                                  if (i > run.first)
+                                                    SizedBox(width: gap),
+                                                  kids[i],
+                                                ],
+                                              ]),
+                                    Alignment.centerLeft)),
                         ],
                       ])
-                    // The pieces at the end keep their natural width (up
-                    // to 60 % of the band) and the first takes the rest:
-                    // a 50/50 split shrank the menu with room to spare
-                    // (v0.49.88).
+                    // The whole band shrinks as ONE piece (v0.49.89): the
+                    // first piece at the start, the rest at the end, all
+                    // at the same scale. Fitting each piece on its own
+                    // gave the clock, the gold and the menu three
+                    // different on-screen text sizes (R3).
                     : LayoutBuilder(
-                        builder: (context, c) => Row(children: [
-                              Expanded(
-                                  child: fit(kids[0], Alignment.centerLeft)),
-                              SizedBox(width: gap),
-                              ConstrainedBox(
-                                constraints: BoxConstraints(
-                                    maxWidth: c.maxWidth * 0.6,
-                                    maxHeight: c.maxHeight),
-                                child: fit(
-                                    Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          for (var i = 1;
-                                              i < kids.length;
-                                              i++) ...[
-                                            if (i > 1) SizedBox(width: gap),
-                                            kids[i],
-                                          ],
-                                        ]),
-                                    Alignment.centerRight),
+                        builder: (context, c) => DsStepFit(
+                              alignment: Alignment.centerLeft,
+                              child: ConstrainedBox(
+                                constraints:
+                                    BoxConstraints(minWidth: c.maxWidth),
+                                child: Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      kids[0],
+                                      SizedBox(width: gap),
+                                      Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            for (var i = 1;
+                                                i < kids.length;
+                                                i++) ...[
+                                              if (i > 1) SizedBox(width: gap),
+                                              kids[i],
+                                            ],
+                                          ]),
+                                    ]),
                               ),
-                            ]))
+                            ))
                 : LayoutBuilder(
                     builder: (context, c) => Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -306,3 +329,18 @@ class WorldHudFrame extends StatelessWidget {
 /// Base sizes of the pieces, scaled like the bands.
 double worldHudScaled(BuildContext context, double base) =>
     RetroType.width(context, base);
+
+/// Indexes of the first [n] [ids] in runs: the chat alone, the pieces
+/// between chats together.
+List<List<int>> _runs(List<String> ids, int n) {
+  final out = <List<int>>[];
+  for (var i = 0; i < n; i++) {
+    final isChat = ids[i] == WorldHudLayout.chat;
+    if (isChat || out.isEmpty || ids[out.last.first] == WorldHudLayout.chat) {
+      out.add([i]);
+    } else {
+      out.last.add(i);
+    }
+  }
+  return out;
+}

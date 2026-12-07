@@ -142,13 +142,20 @@ void main() {
       (tester) async {
     await _open(tester, const Size(1280, 720));
     final s = _seeds.first;
-    final cell = find.byKey(ValueKey('trade-seed-${s.id}-tip'));
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
     addTearDown(mouse.removePointer);
-    await mouse.moveTo(tester.getCenter(cell));
+    // Another seed: its card on hover.
+    await mouse.moveTo(tester.getCenter(
+        find.byKey(ValueKey('trade-seed-${_seeds[1].id}-tip'))));
     await tester.pumpAndSettle();
     expect(find.byType(DsTooltipCard), findsOneWidget);
+    // The selected one is already in the detail pane: no repeated card
+    // (v0.49.89).
+    await mouse.moveTo(
+        tester.getCenter(find.byKey(ValueKey('trade-seed-${s.id}-tip'))));
+    await tester.pumpAndSettle();
+    expect(find.byType(DsTooltipCard), findsNothing);
     await mouse.moveTo(Offset.zero);
     await tester.pumpAndSettle();
 

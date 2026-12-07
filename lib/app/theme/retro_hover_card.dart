@@ -475,7 +475,9 @@ class _RetroHoverCardState extends State<RetroHoverCard> {
     return screen > room ? screen : room;
   }
 
-  Widget _box(BuildContext ctx) => widget.frameless
+  Widget _box(BuildContext ctx) => _boxInner(ctx);
+
+  Widget _boxInner(BuildContext ctx) => widget.frameless
       ? KeyedSubtree(
           key: _boxKey,
           child: DefaultTextStyle(
@@ -483,7 +485,7 @@ class _RetroHoverCardState extends State<RetroHoverCard> {
               child: Builder(builder: widget.builder)))
       : Container(
         key: _boxKey,
-        // 280–440 px × texto (ui_reform.md): nunca angosta.
+        // 380–440 px × texto (ui_reform.md): nunca angosta.
         constraints: BoxConstraints(
             minWidth: DsMetrics.tooltipMinWidthOf(ctx)),
         padding: RetroHoverCard.padding,

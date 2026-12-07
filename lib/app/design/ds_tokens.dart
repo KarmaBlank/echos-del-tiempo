@@ -275,7 +275,7 @@ abstract final class DsMetrics {
   /// Ancho de la caja de un tooltip a 720p (ui_reform.md, tooltips):
   /// de [tooltipMinWidth] a [tooltipWidth] px lógicos, × el factor de
   /// texto ([RetroType.width]).
-  static const tooltipMinWidth = 280.0;
+  static const tooltipMinWidth = 380.0; // v0.49.89: 280 quedaba angosto con MÁS DETALLE
   static const tooltipWidth = 440.0;
 
   /// Padding + borde de la caja: el texto mide la caja menos esto.
@@ -310,6 +310,12 @@ abstract final class DsMetrics {
 abstract final class DsSizes {
   /// Base cell, gap and icon (same as `InventoryTab.cell` / `gap`).
   static const itemCell = 44.0, itemGap = 4.0, itemIcon = 32.0;
+
+  /// UI icon sizes (v0.49.89): the 16 px art at integer scales. Inline
+  /// in text, buttons and menus an icon is cap-height ([iconInlineRatio]
+  /// of the font size), never the whole line height.
+  static const iconSm = 16.0, iconMd = 32.0, iconLg = 48.0;
+  static const iconInlineRatio = 0.7;
 
   /// Every item grid is exactly this many columns wide.
   static const gridColumns = 6;

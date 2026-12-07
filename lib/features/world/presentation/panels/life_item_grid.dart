@@ -391,9 +391,13 @@ class LifeItemCell extends StatelessWidget {
       onTap: onTap,
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
-        child: DsTooltip(
-            card: lifeTooltipCard(context, c.detail),
-            child: KeyedSubtree(key: ValueKey('${c.id}-tip'), child: box)),
+        // The selected cell's info is already in the detail pane beside
+        // the grid: no tooltip repeating it (v0.49.89).
+        child: selected
+            ? KeyedSubtree(key: ValueKey('${c.id}-tip'), child: box)
+            : DsTooltip(
+                card: lifeTooltipCard(context, c.detail),
+                child: KeyedSubtree(key: ValueKey('${c.id}-tip'), child: box)),
       ),
     );
   }

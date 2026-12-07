@@ -155,7 +155,7 @@ class BattleScenePainter extends CustomPainter {
 
     // 1. Franja de turnos en el lienzo virtual.
     final vw = g.virtualWidth;
-    final sh = g.strip;
+    final sh = g.top;
     final rs = ui.PictureRecorder();
     final cs = Canvas(rs, Rect.fromLTWH(0, 0, vw.toDouble(), sh.toDouble()));
     _timeline(cs, f);
@@ -1904,7 +1904,6 @@ class BattleScenePainter extends CustomPainter {
 
   /// Banda del log, debajo de la barra de tiempo.
   static const logTop = 58.0;
-  static const logHeight = 16.0;
 
   /// porBando (roguelike.md § 6): en vez de la franja, de quién es el
   /// turno y qué jugadores faltan.
@@ -1946,7 +1945,7 @@ class BattleScenePainter extends CustomPainter {
     final b = f.battle;
     final vw = f.geometry.virtualWidth.toDouble();
     final g = f.geometry;
-    final sh = g.strip * 1.0;
+    final sh = g.top * 1.0;
     final iconBand = g.iconBand;
     _pen.rect(c, const Color(0xFF0B0E1A), 0, 0, vw, sh);
     _pen.rect(c, const Color(0xCC0B0E1A), 0, 0, vw, iconBand);
@@ -2090,7 +2089,7 @@ class BattleScenePainter extends CustomPainter {
       }
     }
     // Banda del log (el texto es un widget encima).
-    _pen.rect(c, const Color(0xFF000000), 0, g.logTop, vw, logHeight);
+    _pen.rect(c, const Color(0xFF000000), 0, g.logTop, vw, g.logHeight);
   }
 }
 

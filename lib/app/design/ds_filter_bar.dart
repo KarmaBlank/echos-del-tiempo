@@ -16,6 +16,9 @@ class DsFilterBar extends StatelessWidget {
   /// Los `DsMenuButton` densos, en orden.
   final List<Widget> filters;
 
+  /// La búsqueda crece hasta mostrar su hint entero (v0.49.89; en un
+  /// Wrap tiene el ancho de la fila como tope) y los menús bajan a otra
+  /// línea si no entran: una Row fija desbordaba con texto grande.
   @override
   Widget build(BuildContext context) => Wrap(
         spacing: DsSpace.xs,

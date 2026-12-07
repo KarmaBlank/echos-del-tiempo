@@ -27,5 +27,6 @@ export 'ds_world_frame.dart';
 export 'ds_progress.dart';
 export 'ds_quest_template.dart';
 export 'ds_sprite_icon.dart';
+export 'ds_step_fit.dart';
 export 'ds_ui_icon.dart';
 export 'ds_stepper.dart';
