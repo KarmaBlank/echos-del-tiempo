@@ -136,7 +136,9 @@ class _UltPreviewPanelState extends State<UltPreviewPanel>
     if (next >= _loop) next -= _loop;
     if (_sound) {
       for (final (id, ms) in _cues) {
-        final hit = next >= prev ? (ms > prev && ms <= next) : (ms > prev || ms <= next);
+        final hit = next >= prev
+            ? (ms > prev && ms <= next)
+            : (ms > prev || ms <= next);
         if (hit || (prev == 0 && ms == 0)) widget.sfx?.play(id);
       }
     }
@@ -173,61 +175,68 @@ class _UltPreviewPanelState extends State<UltPreviewPanel>
     final w = widget;
     final sp = w.sprites;
     final color = ultPreviewColor(w.skill.id);
-    return Column(
-      key: const ValueKey('ult-preview'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AspectRatio(
-          aspectRatio: 16 / 9,
-          child: RepaintBoundary(
-            child: ClipRect(
-              child: CustomPaint(
-                key: const ValueKey('ult-preview-canvas'),
-                painter: UltPreviewPainter(
-                  timeline: _t,
-                  clock: _clock,
-                  sim: _sim,
-                  foes: _reach.foes,
-                  count: _reach.count,
-                  color: color,
-                  element: skillElement(w.skill),
-                  labels: _labels,
-                  weaponType: w.weaponType,
-                  hero: sp?.heroFor(w.classId, w.ascensionId),
-                  allyImages: [
-                    for (final c in const ['maga', 'paladin']) sp?.hero(c),
-                  ],
-                  enemyImages: [
-                    for (final e in const ['slime', 'bat', 'golem']) sp?.enemy(e),
-                  ],
-                ),
-                size: Size.infinite,
-              ),
+    final canvas = AspectRatio(
+      aspectRatio: 16 / 9,
+      child: RepaintBoundary(
+        child: ClipRect(
+          child: CustomPaint(
+            key: const ValueKey('ult-preview-canvas'),
+            painter: UltPreviewPainter(
+              timeline: _t,
+              clock: _clock,
+              sim: _sim,
+              foes: _reach.foes,
+              count: _reach.count,
+              color: color,
+              element: skillElement(w.skill),
+              labels: _labels,
+              weaponType: w.weaponType,
+              hero: sp?.heroFor(w.classId, w.ascensionId),
+              allyImages: [
+                for (final c in const ['maga', 'paladin']) sp?.hero(c),
+              ],
+              enemyImages: [
+                for (final e in const ['slime', 'bat', 'golem']) sp?.enemy(e),
+              ],
             ),
+            size: Size.infinite,
           ),
         ),
-        SizedBox(height: DsSpace.xs),
-        Wrap(spacing: DsSpace.xs, runSpacing: DsSpace.xs, children: [
-          DsButton(
-              charStrings(context).t(_playing
-                  ? 'ui.characters.ult.pause'
-                  : 'ui.characters.ult.play'),
-              key: const ValueKey('ult-preview-play'),
-              size: DsButtonSize.compact,
-              onPressed: () => setState(() {
-                    _playing = !_playing;
-                    _sync();
-                  })),
-          DsButton(
-              charStrings(context)
-                  .t('ui.characters.ult.sound', {'on': '$_sound'}),
-              key: const ValueKey('ult-preview-sound'),
-              size: DsButtonSize.compact,
-              onPressed: w.sfx == null
-                  ? null
-                  : () => setState(() => _sound = !_sound)),
-        ]),
-      ],
+      ),
     );
+    final controls =
+        Wrap(spacing: DsSpace.xs, runSpacing: DsSpace.xs, children: [
+      DsButton(
+          charStrings(context).t(
+              _playing ? 'ui.characters.ult.pause' : 'ui.characters.ult.play'),
+          key: const ValueKey('ult-preview-play'),
+          size: DsButtonSize.compact,
+          onPressed: () => setState(() {
+                _playing = !_playing;
+                _sync();
+              })),
+      DsButton(
+          charStrings(context).t('ui.characters.ult.sound', {'on': '$_sound'}),
+          key: const ValueKey('ult-preview-sound'),
+          size: DsButtonSize.compact,
+          onPressed:
+              w.sfx == null ? null : () => setState(() => _sound = !_sound)),
+    ]);
+    // With a bounded height (the PREVISUALIZACIÓN column) the canvas
+    // shrinks so PAUSA and SONIDO always fit whole (v0.49.88).
+    return LayoutBuilder(
+        builder: (context, box) => Column(
+              key: const ValueKey('ult-preview'),
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (box.hasBoundedHeight)
+                  Flexible(child: Center(child: canvas))
+                else
+                  canvas,
+                SizedBox(height: DsSpace.xs),
+                controls,
+              ],
+            ));
   }
 }

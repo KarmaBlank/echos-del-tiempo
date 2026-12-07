@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/design/design.dart';
 import '../../../app/theme/proto_markup.dart';
+import '../../../app/theme/retro_type.dart';
 import '../../../game_engine/data/achievements_catalog.dart';
 import '../../../game_engine/data/classes_catalog.dart';
 import '../../../game_engine/data/enemies_catalog.dart';
@@ -143,9 +146,10 @@ class _UltRepertoireViewState extends State<UltRepertoireView> {
     UltRepertoireView.debugBuilds++;
     final sel = all.where((e) => e.id == (_selected ?? equipped)).firstOrNull;
     final eq = all.where((e) => e.id == equipped).firstOrNull;
-    final shown = UltBrowseRules.apply(
-        [for (final e in all) if (e.id != equipped) e], _prefs,
-        text: _text);
+    final shown = UltBrowseRules.apply([
+      for (final e in all)
+        if (e.id != equipped) e
+    ], _prefs, text: _text);
     final top = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -159,7 +163,9 @@ class _UltRepertoireViewState extends State<UltRepertoireView> {
                 style: DsText.detail())),
         if (eq != null)
           _row(eq, equipped, sel?.id, key: ValueKey('ult-equipped-${eq.id}')),
-        DsSectionHeader(_s.t('ui.characters.ult.repertoire')),
+        // Counters on the header line (v0.49.88: the table gets the room).
+        DsSectionHeader(_s.t('ui.characters.ult.repertoire'),
+            trailing: _counters(p)),
         _filters(p, all),
         SizedBox(height: DsSpace.sm),
       ],
@@ -210,15 +216,18 @@ class _UltRepertoireViewState extends State<UltRepertoireView> {
           setState(() => _topH = h);
         }
       });
-      final tableH = (box.maxHeight - _topH)
-          .clamp(UltRepertoireView.minTable, double.infinity);
+      // The table has priority (v0.49.88): never under 60 % of the panel
+      // nor under [minTable] (scaled with the text).
+      final minH = math.max(box.maxHeight * 0.6,
+          RetroType.width(context, UltRepertoireView.minTable));
+      final tableH =
+          (box.maxHeight - _topH).clamp(minH, double.infinity).toDouble();
       return SingleChildScrollView(
-          child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-            KeyedSubtree(key: _topKey, child: top),
-            SizedBox(height: tableH, child: table),
-          ]));
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        KeyedSubtree(key: _topKey, child: top),
+        SizedBox(height: tableH, child: table),
+      ]));
     });
   }
 
@@ -229,9 +238,8 @@ class _UltRepertoireViewState extends State<UltRepertoireView> {
     final p = widget.profile;
     final learned = _learned(e);
     final lv = learned ? UltRules.levelOf(p, e.id) : 1;
-    final next = learned &&
-        (_hoverUpgrade || _confirm) &&
-        lv < UltRules.maxLevel;
+    final next =
+        learned && (_hoverUpgrade || _confirm) && lv < UltRules.maxLevel;
     final shownLv = next ? lv + 1 : lv;
     return UltPreviewPanel(
       skill: UltRules.leveled(e.skill, shownLv),
@@ -246,40 +254,47 @@ class _UltRepertoireViewState extends State<UltRepertoireView> {
     );
   }
 
+  /// `N de 50` y jefes vencidos, en la línea del encabezado.
+  Widget _counters(PlayerProfile p) {
+    final known = {...p.ultKnown, ...UltRules.earned(p)};
+    final got = kUltV2List.where((u) => known.contains(u.id)).length;
+    return Wrap(alignment: WrapAlignment.end, spacing: DsSpace.sm, children: [
+      Text(_s.t('ui.characters.ult.of_50', {'got': got}),
+          style: DsText.detail()),
+      Text(_s.t('ui.characters.ult.bosses', {'n': bossUltsDefeated(p)}),
+          key: const ValueKey('ult-boss-progress'), style: DsText.detail()),
+    ]);
+  }
+
   /// Contadores y barra de búsqueda y filtros a todo el ancho; lo que no
   /// entra baja a otra línea (v0.32.5: nada se corta).
   Widget _filters(PlayerProfile p, List<UltEntry> all) {
     final weapons = UltBrowseRules.weaponTypes(all);
     final origins = UltBrowseRules.origins(all);
-    final known = {...p.ultKnown, ...UltRules.earned(p)};
-    final got = kUltV2List.where((u) => known.contains(u.id)).length;
     final allF = _s.t('ui.characters.ult.all_f');
     final allM = _s.t('ui.characters.ult.all_m');
     final weaponLabel = _prefs.weapon == null ? allF : _cap(_prefs.weapon!);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(spacing: DsSpace.sm, children: [
-          Text(_s.t('ui.characters.ult.of_50', {'got': got}),
-              style: DsText.detail()),
-          Text(_s.t('ui.characters.ult.bosses', {'n': bossUltsDefeated(p)}),
-              key: const ValueKey('ult-boss-progress'),
-              style: DsText.detail()),
-        ]),
-        SizedBox(height: DsSpace.xs),
-        Wrap(
+        // One compact row (v0.49.88): each menu says its name, or the
+        // value chosen (gold border); the whole filter is in its tooltip.
+        DsFilterBar(
           key: const ValueKey('ult-filter-bar'),
-          spacing: DsSpace.sm,
-          runSpacing: DsSpace.xs,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            DsSearchField(
-                key: const ValueKey('ult-search'),
-                hint: _s.t('ui.characters.ult.search'),
-                width: 200,
-                onChanged: (t) => setState(() => _text = t)),
+          search: DsSearchField(
+              key: const ValueKey('ult-search'),
+              hint: _s.t('ui.characters.ult.search'),
+              width: 160,
+              onChanged: (t) => setState(() => _text = t)),
+          filters: [
             DsMenuButton<String?>(
-                label: _s.t('ui.characters.ult.filter_weapon', {'value': weaponLabel}),
+                dense: true,
+                label: _prefs.weapon == null
+                    ? _s.t('ui.characters.ult.f_weapon')
+                    : weaponLabel,
+                selected: _prefs.weapon != null,
+                tooltip: _s.t(
+                    'ui.characters.ult.filter_weapon', {'value': weaponLabel}),
                 options: [null, ...weapons],
                 optionLabel: (w) => w == null ? allF : _cap(w),
                 current: _prefs.weapon,
@@ -287,7 +302,11 @@ class _UltRepertoireViewState extends State<UltRepertoireView> {
                 buttonKey: const ValueKey('ult-filter-weapon'),
                 optionKey: (w) => ValueKey('ult-filter-weapon-${w ?? 'all'}')),
             DsMenuButton<UltOrigin?>(
-                label: _s.t('ui.characters.ult.filter_origin',
+                dense: true,
+                label:
+                    _prefs.origin?.label ?? _s.t('ui.characters.ult.f_origin'),
+                selected: _prefs.origin != null,
+                tooltip: _s.t('ui.characters.ult.filter_origin',
                     {'value': _prefs.origin?.label ?? allM}),
                 options: [null, ...origins],
                 optionLabel: (o) => o?.label ?? allM,
@@ -297,7 +316,12 @@ class _UltRepertoireViewState extends State<UltRepertoireView> {
                 optionKey: (o) =>
                     ValueKey('ult-filter-origin-${o?.name ?? 'all'}')),
             DsMenuButton<UltOwnedFilter>(
-                label: _s.t('ui.characters.ult.filter_state',
+                dense: true,
+                label: _prefs.owned == UltOwnedFilter.values.first
+                    ? _s.t('ui.characters.ult.f_state')
+                    : _prefs.owned.label,
+                selected: _prefs.owned != UltOwnedFilter.values.first,
+                tooltip: _s.t('ui.characters.ult.filter_state',
                     {'value': _prefs.owned.label}),
                 options: UltOwnedFilter.values,
                 optionLabel: (o) => o.label,
@@ -306,7 +330,10 @@ class _UltRepertoireViewState extends State<UltRepertoireView> {
                 buttonKey: const ValueKey('ult-filter-owned'),
                 optionKey: (o) => ValueKey('ult-filter-owned-${o.name}')),
             DsMenuButton<UltSort>(
-                label: _s.t('ui.characters.ult.sort', {'value': _prefs.sort.label}),
+                dense: true,
+                label: _s.t('ui.characters.ult.f_sort'),
+                tooltip: _s
+                    .t('ui.characters.ult.sort', {'value': _prefs.sort.label}),
                 options: UltSort.values,
                 optionLabel: (o) => o.label,
                 current: _prefs.sort,
@@ -332,7 +359,8 @@ class _UltRepertoireViewState extends State<UltRepertoireView> {
     // Nombre solo en su línea (completo, puede bajar); nivel y origen
     // abajo, también completos (v0.24.4).
     final detail = [
-      if (_learned(e)) _s.t('ui.characters.ult.level_short', {'level': e.level}),
+      if (_learned(e))
+        _s.t('ui.characters.ult.level_short', {'level': e.level}),
       if (!e.owned)
         _s.t('ui.characters.ult.missing', {'how': _how(e)})
       else
@@ -473,8 +501,7 @@ class _UltRepertoireViewState extends State<UltRepertoireView> {
             style: DsText.subtitle()),
         Text(
             _s.t('ui.characters.ult.power_change', {
-              'change':
-                  '×${a.toStringAsFixed(2)} → ×${b.toStringAsFixed(2)}',
+              'change': '×${a.toStringAsFixed(2)} → ×${b.toStringAsFixed(2)}',
             }),
             style: DsText.body(DsColors.success)),
         Text(_s.t('ui.characters.ult.damage_up', {'pct': pct}),
@@ -522,11 +549,10 @@ class _UltRepertoireViewState extends State<UltRepertoireView> {
         DsButton(_s.t('ui.characters.ult.confirm'),
             key: const ValueKey('ult-upgrade-confirm'),
             kind: DsButtonKind.primary,
-            size: DsButtonSize.compact,
-            onPressed: () {
-              widget.onUpgrade(o.id);
-              setState(() => _confirm = false);
-            }),
+            size: DsButtonSize.compact, onPressed: () {
+          widget.onUpgrade(o.id);
+          setState(() => _confirm = false);
+        }),
         DsButton(_s.t('ui.characters.common.cancel'),
             key: const ValueKey('ult-upgrade-cancel'),
             size: DsButtonSize.compact,
