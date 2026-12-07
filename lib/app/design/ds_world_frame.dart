@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/settings/crt_filter.dart';
 import '../theme/retro_type.dart';
 
 /// Which bands the frame shows and how wide the side band is (the
@@ -126,7 +127,8 @@ class WorldFrameLayout extends StatelessWidget {
             rect: r,
             child: w ?? const SizedBox.shrink());
         return Stack(children: [
-          if (map != null) at(g.map, map, 'map'),
+          if (map != null)
+            at(g.map, CrtViewportReporter(child: map), 'map'),
           if (!g.top.isEmpty) at(g.top, top, 'top'),
           if (!g.side.isEmpty) at(g.side, side, 'side'),
           if (!g.bottom.isEmpty) at(g.bottom, bottom, 'bottom'),
