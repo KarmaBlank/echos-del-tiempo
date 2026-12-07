@@ -37,9 +37,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(roundedUi(tester), isEmpty, reason: 'pestaña $i');
     }
-    await tester.ensureVisible(find.byKey(ValueKey('tab-${CharacterTab.inventory.index}')));
+    await tester.ensureVisible(find.byKey(ValueKey('tab-${CharacterTab.attributes.index}')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(ValueKey('tab-${CharacterTab.inventory.index}')));
+    await tester.tap(find.byKey(ValueKey('tab-${CharacterTab.attributes.index}')));
     await tester.pumpAndSettle();
     final before = progression.derivedStats(start);
     // DsStatLine sin cambio: solo `HP 100` (design_system.md § 6).
@@ -185,7 +185,7 @@ void main() {
         'No podés equiparla. Requisitos: FUE 14 DES 8');
 
     // Con el reparto pendiente cumpliría: "Confirma puntos".
-    await tapVisible(tester, find.byKey(ValueKey('tab-${CharacterTab.inventory.index}')));
+    await tapVisible(tester, find.byKey(ValueKey('tab-${CharacterTab.attributes.index}')));
     await tapVisible(tester, find.byKey(const ValueKey('inc-fue')));
     await tapVisible(tester, find.byKey(const ValueKey('inc-des')));
     await armas();
@@ -196,14 +196,14 @@ void main() {
             .entry
             .reason,
         'Confirma puntos');
-    await tapVisible(tester, find.byKey(ValueKey('tab-${CharacterTab.inventory.index}')));
+    await tapVisible(tester, find.byKey(ValueKey('tab-${CharacterTab.attributes.index}')));
     await tapVisible(tester, find.byKey(const ValueKey('confirm-points')));
     await armas();
     await tapVisible(tester, find.byKey(const ValueKey('inv-equip')));
     expect(c.view!.me!.profile.equipped, 'espada_ignea');
 
     // Cambio de clase (solo lobby).
-    await tapVisible(tester, find.byKey(ValueKey('tab-${CharacterTab.inventory.index}')));
+    await tapVisible(tester, find.byKey(ValueKey('tab-${CharacterTab.attributes.index}')));
     await tapVisible(tester, find.byKey(const ValueKey('class-maga')));
     expect(c.view!.me!.profile.classId, 'maga');
     expect(c.view!.me!.profile.equipped, 'baculo_aprendiz');
@@ -222,8 +222,8 @@ void main() {
     expect(find.textContaining('tope 60'), findsNothing);
     expect(find.textContaining('tope 40'), findsNothing);
     expect(find.textContaining('VIT', findRichText: true), findsWidgets);
-    expect(find.textContaining('+1.5', findRichText: true), findsOneWidget);
-    expect(find.text('+3 FUE'), findsOneWidget);
+    // v0.49.88: the soft cap is a thin line under each row.
+    expect(find.byKey(const ValueKey('attr-cap-vit')), findsOneWidget);
     final row = find.byKey(const ValueKey('attr-row-vit'));
     final line = tester.getSize(find.byKey(const ValueKey('inc-vit'))).height;
     // Una línea: el alto del botón más padding, borde y margen.

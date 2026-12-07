@@ -709,13 +709,17 @@ class _HoverLayout extends SingleChildLayoutDelegate {
     return b >= minRoom || b >= _roomAbove(size);
   }
 
-  /// Arriba de la caja de costado: a la altura del objetivo, subida solo
-  /// lo justo para dejar [minRoom] (o media pantalla) de alto; tampoco
-  /// depende del alto de la caja.
-  double _sideTop(Size size) {
-    final want = (size.height / 2).clamp(minRoom, double.infinity);
-    final maxTop = size.height - margin - want;
-    return target.top.clamp(margin, maxTop < margin ? margin : maxTop);
+  /// Top of a box beside [target] (v0.49.88): level with the cell, slid
+  /// up only as much as the box needs to stay on screen, and never so far
+  /// that it stops touching the cell's rows. Before, it was clamped to
+  /// half the screen whatever its height: a tooltip for a cell in the
+  /// lower half floated away from it.
+  double _besideTop(Size size, Size child) {
+    final maxY = size.height - margin - child.height;
+    var y = target.top.clamp(margin, maxY < margin ? margin : maxY);
+    // Still level with the cell (overlap at least its first row).
+    if (y > target.bottom) y = target.bottom - child.height;
+    return y.clamp(margin, double.infinity).toDouble();
   }
 
   /// Anclada debajo (o arriba, pegada al objetivo): no se corre; si no
@@ -727,8 +731,10 @@ class _HoverLayout extends SingleChildLayoutDelegate {
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
     final size = constraints.biggest;
+    // Beside the cell: the whole height (it slides up next to the cell
+    // when it does not fit below its top; v0.49.88).
     final h = beside || placement == RetroTipPlacement.side
-        ? size.height - margin - _sideTop(size)
+        ? size.height - 2 * margin
         : _goesBelow(size)
             ? _roomBelow(size)
             : _roomAbove(size);
@@ -753,7 +759,7 @@ class _HoverLayout extends SingleChildLayoutDelegate {
       final fitsR = child.width <= roomR, fitsL = child.width <= roomL;
       if (fitsR || fitsL) {
         x = (fitsR && (roomR >= roomL || !fitsL)) ? right : left;
-        return Offset(_px(x), _px(_sideTop(size)));
+        return Offset(_px(x), _px(_besideTop(size, child)));
       }
       // No entra a ningún costado: debajo o arriba, sin tapar la casilla.
       x = (target.center.dx - child.width / 2).clamp(margin, maxX);
@@ -765,7 +771,7 @@ class _HoverLayout extends SingleChildLayoutDelegate {
         if (x + child.width > size.width - margin) {
           x = target.left - gap - child.width;
         }
-        y = _sideTop(size);
+        y = _besideTop(size, child);
         if (x < margin) {
           // No entra a ningún costado: debajo (o arriba) de la casilla.
           x = target.center.dx - child.width / 2;

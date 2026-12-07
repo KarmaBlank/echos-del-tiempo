@@ -221,20 +221,33 @@ class WorldHudFrame extends StatelessWidget {
                             Flexible(child: fit(kids[i], Alignment.centerLeft)),
                         ],
                       ])
-                    : Row(children: [
-                        Flexible(child: fit(kids[0], Alignment.centerLeft)),
-                        SizedBox(width: gap),
-                        Expanded(
-                          child: fit(
-                              Row(mainAxisSize: MainAxisSize.min, children: [
-                                for (var i = 1; i < kids.length; i++) ...[
-                                  if (i > 1) SizedBox(width: gap),
-                                  kids[i],
-                                ],
-                              ]),
-                              Alignment.centerRight),
-                        ),
-                      ])
+                    // The pieces at the end keep their natural width (up
+                    // to 60 % of the band) and the first takes the rest:
+                    // a 50/50 split shrank the menu with room to spare
+                    // (v0.49.88).
+                    : LayoutBuilder(
+                        builder: (context, c) => Row(children: [
+                              Expanded(
+                                  child: fit(kids[0], Alignment.centerLeft)),
+                              SizedBox(width: gap),
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                    maxWidth: c.maxWidth * 0.6,
+                                    maxHeight: c.maxHeight),
+                                child: fit(
+                                    Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          for (var i = 1;
+                                              i < kids.length;
+                                              i++) ...[
+                                            if (i > 1) SizedBox(width: gap),
+                                            kids[i],
+                                          ],
+                                        ]),
+                                    Alignment.centerRight),
+                              ),
+                            ]))
                 : LayoutBuilder(
                     builder: (context, c) => Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -244,8 +257,18 @@ class WorldHudFrame extends StatelessWidget {
                             // The last piece takes the rest (objectives).
                             if (i == kids.length - 1)
                               Expanded(child: kids[i])
+                            // The others keep their natural height, each
+                            // capped to its share of 90 % of the band (a flex
+                            // split gave every piece a third and shrank the
+                            // minimap with room to spare, v0.49.88).
                             else
-                              Flexible(
+                              ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                      maxHeight: ((c.maxHeight -
+                                                  gap * (kids.length - 1)) *
+                                              0.9 /
+                                              (kids.length - 1))
+                                          .clamp(0.0, double.infinity)),
                                   child: fit(
                                       SizedBox(width: c.maxWidth, child: kids[i]),
                                       Alignment.topCenter)),

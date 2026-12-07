@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import '../../../../game_engine/rules/world_zoom_rules.dart';
@@ -47,6 +48,37 @@ class WorldFrame {
     final top = view.top + ((view.height - h) / 2).floorToDouble();
     return WorldFrame(
         dst: Rect.fromLTWH(left, top, w, h),
+        clip: view,
+        zoom: k,
+        imageScale: k,
+        imageW: iw,
+        imageH: ih,
+        pixelScale: p);
+  }
+
+  /// Framed layout (v0.49.88): the world always COVERS [view] (no black
+  /// bands). Whole screen px per world px: the base scale that covers the
+  /// virtual canvas plus [level], and never less than the smallest scale
+  /// at which a [world] of that size (world px) still covers [view].
+  factory WorldFrame.cover(Rect view, Size virtual, int level, {Size? world}) {
+    if (view.width <= 0 || view.height <= 0) {
+      return WorldFrame.of(view, virtual, 0);
+    }
+    final fit = math.max(
+        view.width / virtual.width, view.height / virtual.height);
+    var p = WorldZoomRules.pixelScale(fit, level);
+    if (world != null && world.width > 0 && world.height > 0) {
+      p = math.max(
+          p,
+          math.max(view.width / world.width, view.height / world.height)
+              .ceil());
+    }
+    final iw = (view.width / p).ceil(), ih = (view.height / p).ceil();
+    final k = iw / virtual.width;
+    final w = (iw * p).toDouble(), h = (ih * p).toDouble();
+    return WorldFrame(
+        dst: Rect.fromLTWH(view.left + ((view.width - w) / 2).floorToDouble(),
+            view.top + ((view.height - h) / 2).floorToDouble(), w, h),
         clip: view,
         zoom: k,
         imageScale: k,

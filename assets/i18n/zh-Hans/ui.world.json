@@ -56,6 +56,7 @@
   "ui.world.chat.open": "",
   "ui.world.quests.progress_for": "用于：{who}（{have}/{need}）",
   "ui.world.quests.progress_ready": "可以交付：{who}（{have}/{need}）",
+  "ui.world.quests.none": "没有追踪的委托",
   "ui.world.hud.unused_points": "",
   "ui.world.hud.character": "",
   "ui.world.notice.update": "",

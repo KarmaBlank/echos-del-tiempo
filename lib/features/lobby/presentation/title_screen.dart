@@ -628,14 +628,7 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
               DsButton(ref.t('ui.lobby.characters.build'),
                   key: const ValueKey('char-build'),
                   onPressed: has ? _openBuild : null),
-              // Bestiario de la cuenta, solo lectura (bestiary.md § 4).
-              DsButton(ref.t('ui.lobby.characters.bestiary'),
-                  key: const ValueKey('title-bestiary'),
-                  onPressed: _busy ? null : _openBestiary),
-              // Hazañas de la cuenta, solo lectura (achievements.md § 7).
-              DsButton(ref.t('ui.lobby.characters.achievements'),
-                  key: const ValueKey('title-achievements'),
-                  onPressed: _busy ? null : _openAchievements),
+              // BESTIARIO y HAZAÑAS viven en DIARIO › COLECCIÓN (decisión 4).
             ],
             // Galería del sistema de diseño, solo en la versión de
             // desarrollo (design_system.md § 8).

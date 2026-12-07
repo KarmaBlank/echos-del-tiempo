@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/design/design.dart';
-import '../../../../app/theme/retro_panel.dart';
+import '../../../../app/theme/retro_type.dart';
 import '../../../../game_engine/rules/sky_rules.dart';
 import '../../../../game_engine/rules/weather_rules.dart';
 import '../../domain/town_names.dart';
@@ -22,9 +22,6 @@ class DayClock extends StatefulWidget {
 }
 
 class _DayClockState extends State<DayClock> {
-  /// Desplegado: muestra la estación siguiente y cuándo empieza.
-  bool _open = false;
-
   SkyState get sky => widget.sky;
   String? get place => widget.place;
 
@@ -72,7 +69,7 @@ class _DayClockState extends State<DayClock> {
       ]),
       child: CustomPaint(
           key: ValueKey('hud-weather-${w.name}'),
-          size: const Size.square(12),
+          size: Size.square(RetroType.width(context, 12)),
           painter: _WeatherIcon(w, night)),
     );
     final seasonIcon = DsTooltip(
@@ -91,54 +88,22 @@ class _DayClockState extends State<DayClock> {
       ]),
       child: CustomPaint(
           key: ValueKey('hud-season-${season.name}'),
-          size: const Size.square(12),
+          size: Size.square(RetroType.width(context, 12)),
           painter: _SeasonIcon(season)),
     );
     final after = Season.values[(season.index + 2) % Season.values.length];
+    Widget detail(String text, Key key) => Text(text,
+        key: key,
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
+        style: DsText.detail());
+    // The season detail (now, next, after) lives in the chevron's
+    // tooltip: hover shows it, a click pins it (v0.49.88: one row only).
     final toggle = DsTooltip(
       card: DsTooltipCard(
-          title: context.t(_open
-              ? 'ui.world.clock.season_hide'
-              : 'ui.world.clock.season_more')),
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          key: const ValueKey('hud-season-toggle'),
-          behavior: HitTestBehavior.opaque,
-          onTap: () => setState(() => _open = !_open),
-          child: Padding(
-            padding: EdgeInsets.only(left: DsSpace.xs),
-            child: DsUiIcon(
-                _open ? DsIcon.chevronDown : DsIcon.chevronRight),
-          ),
-        ),
-      ),
-    );
-    Widget detail(String text, Key key) => Padding(
-          padding: EdgeInsets.only(left: 12 + DsSpace.xs, top: DsSpace.xs),
-          child: Text(text,
-              key: key,
-              maxLines: 1,
-              softWrap: false,
-              overflow: TextOverflow.ellipsis,
-              style: DsText.detail()),
-        );
-    return RetroPanel(
-      key: const ValueKey('hud-day-clock'),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          row(weatherIcon, label, const ValueKey('hud-clock-text')),
-          SizedBox(height: DsSpace.xs),
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Flexible(
-                child: row(seasonIcon, seasonLine,
-                    const ValueKey('hud-season-text'))),
-            toggle,
-          ]),
-          if (_open) ...[
+          title: context.t('ui.world.clock.season_more'),
+          children: [
             detail(
                 context.t('ui.world.clock.season', {
                   'season': season.text,
@@ -154,9 +119,26 @@ class _DayClockState extends State<DayClock> {
                 context.t('ui.world.clock.season_after',
                     {'season': after.text}),
                 const ValueKey('hud-season-after')),
-          ],
-        ],
+          ]),
+      child: Padding(
+        key: const ValueKey('hud-season-toggle'),
+        padding: EdgeInsets.only(left: DsSpace.xs),
+        child: const DsUiIcon(DsIcon.chevronDown),
       ),
+    );
+    // ONE row (v0.49.88): it lives in the top band, whose height is a
+    // single text line; two rows made the band shrink it to ~8 px.
+    return Row(
+      key: const ValueKey('hud-day-clock'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(child: row(weatherIcon, label, const ValueKey('hud-clock-text'))),
+        SizedBox(width: DsSpace.sm),
+        Flexible(
+            child: row(seasonIcon, seasonLine,
+                const ValueKey('hud-season-text'))),
+        toggle,
+      ],
     );
   }
 }

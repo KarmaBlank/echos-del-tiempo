@@ -186,6 +186,47 @@ class CrtShaders {
   }
 }
 
+/// Rect (coordenadas globales, px lógicos) del área de juego del marco
+/// (`WorldFrameLayout`, v0.49.88): con un rect, el overlay CRT (tubo,
+/// bisel, viñeta y scanlines) se dibuja solo ahí y las bandas de UI
+/// quedan nítidas y sin curvar. `null` = toda la ventana.
+final crtViewport = ValueNotifier<Rect?>(null);
+
+/// Publica en [crtViewport] el rect global de [child] mientras exista.
+class CrtViewportReporter extends SingleChildRenderObjectWidget {
+  const CrtViewportReporter({super.key, super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderCrtViewport();
+}
+
+class _RenderCrtViewport extends RenderProxyBox {
+  Rect? _last;
+  bool _scheduled = false;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    super.paint(context, offset);
+    final r = localToGlobal(Offset.zero) & size;
+    if (r == _last || _scheduled) return;
+    _scheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scheduled = false;
+      if (!attached) return;
+      _last = localToGlobal(Offset.zero) & size;
+      crtViewport.value = _last;
+    });
+  }
+
+  @override
+  void detach() {
+    if (crtViewport.value == _last) crtViewport.value = null;
+    _last = null;
+    super.detach();
+  }
+}
+
 /// Filtro retro CRT sobre [child] (toda la app: `MaterialApp.builder`).
 /// La estructura de widgets es la misma con el filtro prendido o
 /// apagado: cambiar el nivel nunca reconstruye lo de abajo.
@@ -289,14 +330,23 @@ class CrtFilterState extends State<CrtFilter> {
 
 /// `crt_overlay.frag` encima de todo, multiplicando.
 class _OverlayPainter extends CustomPainter {
-  _OverlayPainter(this.program, this.params, this.line, this.maskW, this.dpr);
+  _OverlayPainter(this.program, this.params, this.line, this.maskW, this.dpr)
+      : super(repaint: crtViewport);
 
   final ui.FragmentProgram program;
   final CrtParams params;
   final double line, maskW, dpr;
 
   @override
-  void paint(Canvas canvas, Size size) {
+  void paint(Canvas canvas, Size full) {
+    // Solo el área de juego del marco, si hay (v0.49.88).
+    final area = (crtViewport.value ?? Offset.zero & full)
+        .intersect(Offset.zero & full);
+    if (area.isEmpty) return;
+    final size = area.size;
+    canvas.save();
+    canvas.clipRect(area);
+    canvas.translate(area.left, area.top);
     final sh = program.fragmentShader()
       ..setFloat(0, size.width * dpr)
       ..setFloat(1, size.height * dpr);
@@ -304,6 +354,9 @@ class _OverlayPainter extends CustomPainter {
     for (var i = 0; i < u.length; i++) {
       sh.setFloat(2 + i, u[i]);
     }
+    sh
+      ..setFloat(2 + u.length, area.left * dpr)
+      ..setFloat(3 + u.length, area.top * dpr);
     // Primero la ganancia (`dst / (1 - s)`, sin capa extra), después el
     // patrón multiplicando: el brillo medio queda como sin filtro.
     final g = params.gain;
@@ -321,6 +374,7 @@ class _OverlayPainter extends CustomPainter {
         Paint()
           ..shader = sh
           ..blendMode = BlendMode.multiply);
+    canvas.restore();
     sh.dispose();
   }
 

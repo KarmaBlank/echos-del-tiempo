@@ -1437,9 +1437,12 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
             key: const ValueKey('panel-character'),
             view: view,
             controller: controller,
+            // Unspent attribute points (the HUD notice, TAB): ATRIBUTOS.
             initialTab: controller.takeUltOpen()
                 ? CharacterTab.ults
-                : CharacterTab.inventory);
+                : (view.actor?.profile.points ?? 0) > 0
+                    ? CharacterTab.attributes
+                    : CharacterTab.inventory);
       case WorldPanel.inventory:
         return CharacterPanel(
             key: const ValueKey('panel-inventory'),

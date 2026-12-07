@@ -324,6 +324,13 @@ idas y vueltas (antes cámara y héroe se redondeaban por separado y el
 héroe temblaba contra el mundo). La `camDraw` se usa para todo lo
 dibujado (mundo, actores, HUD en el mapa).
 
+**El mapa llena el área de juego (v0.49.88).** En el marco con bandas
+el mundo siempre cubre todo el rect de juego, sin bandas negras: la
+escala entera base es la que cubre el lienzo virtual (480 × 288) en
+ese rect, más el nivel de zoom; si el mapa (o el piso) es más chico
+que lo visible, se usa la menor escala entera con la que el mapa
+cubre el rect (`WorldFrame.cover`).
+
 **Zoom del mundo, pixel perfect (v0.49.28).** El zoom del mundo nunca
 es fraccional. Un *nivel* es un entero sobre la escala base
 `P0 = max(1, round(ancho del mapa en pantalla / 480))`: el mundo se

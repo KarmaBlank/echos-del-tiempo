@@ -953,6 +953,8 @@ ui:
   icon_item: { idle: ui/icon_item.png, size: [16, 16] }
   icon_defend: { idle: ui/icon_defend.png, size: [16, 16] }
   icon_check: { idle: ui/icon_check.png, size: [16, 16] }
+  icon_help: { idle: ui/icon_help.png, size: [16, 16] }
+  icon_box: { idle: ui/icon_box.png, size: [16, 16] }
   icon_back: { idle: ui/icon_back.png, size: [16, 16] }
   icon_close: { idle: ui/icon_close.png, size: [16, 16] }
   icon_caret_right: { idle: ui/icon_caret_right.png, size: [16, 16] }
@@ -967,6 +969,12 @@ ui:
   icon_diamond: { idle: ui/icon_diamond.png, size: [16, 16] }
   icon_instant: { idle: ui/icon_instant.png, size: [16, 16] }
   icon_ready_dot: { idle: ui/icon_ready_dot.png, size: [16, 16] }
+  # Atributos (pestaña ATRIBUTOS, v0.49.88).
+  icon_attr_vit: { idle: ui/icon_attr_vit.png, size: [16, 16] }
+  icon_attr_esp: { idle: ui/icon_attr_esp.png, size: [16, 16] }
+  icon_attr_agi: { idle: ui/icon_attr_agi.png, size: [16, 16] }
+  icon_attr_fue: { idle: ui/icon_attr_fue.png, size: [16, 16] }
+  icon_attr_des: { idle: ui/icon_attr_des.png, size: [16, 16] }
 fx:
   chispa: { procedural: true, size: [16, 16] }
   tajo: { procedural: true, size: [32, 32] }

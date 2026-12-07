@@ -16,6 +16,7 @@ uniform float uMaskW;
 uniform float uBezel;   // esquinas redondeadas (ver crt.frag)
 uniform float uTube;    // curvatura visual del tubo (no mueve píxeles)
 uniform float uGain;    // sin uso aquí: la ganancia va en otra pasada
+uniform vec2 uOrigin;   // esquina del área de juego (px físicos, v0.49.88)
 
 out vec4 fragColor;
 
@@ -43,7 +44,7 @@ float tubeAt(vec2 c, float k) {
 }
 
 void main() {
-  vec2 p = FlutterFragCoord().xy;
+  vec2 p = FlutterFragCoord().xy - uOrigin;
   vec2 c = p / uSize - 0.5;
   vec2 bent = (0.5 + c * (1.0 + uTube * dot(c, c))) * uSize;
   float s = 0.5 - 0.5 * cos(6.2831853 * bent.y / uLine);
@@ -63,6 +64,6 @@ void main() {
   // y cambiaría los índices).
   col *= bezelAt(p, uSize, uBezel);
   col *= tubeAt(c, uTube);
-  col *= 1.0 + 0.0 * (uBloom + uCurve + uGain);
+  col *= 1.0 + 0.0 * (uBloom + uCurve + uGain + uOrigin.x);
   fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }

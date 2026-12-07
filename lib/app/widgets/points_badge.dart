@@ -16,9 +16,13 @@ class PointsBadge extends StatefulWidget {
     required this.count,
     this.pulse = true,
     this.reduceMotion = false,
+    this.dense = false,
   });
 
   final int count;
+
+  /// One text line tall ([DsBadge.dense]).
+  final bool dense;
   final bool pulse;
   final bool reduceMotion;
 
@@ -66,7 +70,7 @@ class _PointsBadgeState extends State<PointsBadge>
 
   // Siempre la misma insignia del sistema (design_system.md § 6): forma,
   // tamaño, colores y tipografía de [DsBadge], igual que en las pestañas.
-  Widget _box() => DsBadge('${widget.count}');
+  Widget _box() => DsBadge('${widget.count}', dense: widget.dense);
 
   @override
   Widget build(BuildContext context) {

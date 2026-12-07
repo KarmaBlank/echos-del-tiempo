@@ -50,6 +50,10 @@ import 'party_member_bar.dart';
 import '../../../../app/design/ds_layout_host.dart';
 import '../../../../core/layout/layout_doc.dart';
 import 'character_layout.dart';
+import '../../../../app/theme/retro_bar.dart';
+import '../../../../app/theme/retro_panel.dart';
+import '../../../../game_engine/models/item.dart' show ModStat;
+import '../../../../game_engine/rules/stats_calculator.dart';
 
 /// Nombre y efecto de cada atributo (`STATN`, `STATD` del prototipo).
 const kAttributeInfo = {
@@ -111,9 +115,10 @@ enum CharacterTab {
 
   /// Subtabs that show in the bar (ux_journey.md § 2, part 6). The rest
   /// are still reachable as `initialTab` (deep links) and fold into a
-  /// visible one: ATRIBUTOS lives in EQUIPO's right panel.
+  /// visible one. ATRIBUTOS is its own tab again (v0.49.88).
   static List<CharacterTab> get visible => const [
         CharacterTab.inventory,
+        CharacterTab.attributes,
         CharacterTab.tree,
         CharacterTab.oficios,
         CharacterTab.build,
@@ -121,7 +126,6 @@ enum CharacterTab {
 
   /// The visible subtab that hosts this one.
   CharacterTab get host => switch (this) {
-        CharacterTab.attributes => CharacterTab.inventory,
         CharacterTab.ults => CharacterTab.tree,
         _ => this,
       };
@@ -172,9 +176,9 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
   /// ÁRBOL filter: class tree or the ULT node (decision 3).
   late var _treeUlt = widget.initialTab == CharacterTab.ults;
 
-  /// EQUIPO's attribute column opened by hand (it is always open while
-  /// there are points to spend).
-  late var _attrOpen = widget.initialTab == CharacterTab.attributes;
+  /// ATRIBUTOS: the attribute shown in DETALLE (`null` = the first one
+  /// with pending points, else VIT).
+  Attribute? _selAttr;
 
   /// INVENTARIO › CUENTA: the account stash instead of the bag.
   var _account = false;
@@ -203,13 +207,76 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
     final left = prof.points - _allocSum;
     final cls = rules.catalog.classes[prof.classId]?.name ?? prof.classId;
     // Durante la subida de nivel se reparte primero.
-    final tab = must ? CharacterTab.inventory : _tab.host;
+    final tab = must ? CharacterTab.attributes : _tab.host;
     final tabs = CharacterTab.visible;
     final tabIndex = tabs.indexOf(tab).clamp(0, tabs.length - 1);
     final close = must ? null : c.closePanel;
 
+    final closeButton = view.mode == SessionMode.prep
+        ? PanelButton('< VOLVER A PREPARACIÓN',
+            reason: must ? 'Reparte tus puntos' : null, onPressed: close)
+        : PanelButton('CERRAR [ESC]',
+            reason: must ? 'Reparte tus puntos' : null, onPressed: close);
+    final isAttr = tab == CharacterTab.attributes;
+    final treePts = UnusedPoints.of(prof, rules).tree;
+    final confirmReason = guards.allocate(prof, _alloc);
+    // Barra de herramientas de ATRIBUTOS (design_system.md § 4) y pie del
+    // marco, armados por datos (editor_layout.md § 6).
+    final slots = <String, DsSlotBuilder>{
+      CharacterLayout.points: (_) => !isAttr || prof.points <= 0
+          ? null
+          : Text('Puntos: $left',
+              key: const ValueKey('attr-points'),
+              style: DsText.body(left > 0 ? DsColors.reward : DsColors.text)),
+      CharacterLayout.respec: (_) => !isAttr || !guards.showRespec
+          ? null
+          : DsButton(
+              ProgressionRules.freeRespec
+                  ? 'REINICIAR PUNTOS (GRATIS)'
+                  : 'REINICIAR PUNTOS',
+              key: const ValueKey('respec'),
+              kind: DsButtonKind.ghost,
+              size: DsButtonSize.compact,
+              tooltip: guards.respec(),
+              onPressed: guards.respec() != null
+                  ? null
+                  : () {
+                      if (c.respec()) setState(_alloc.clear);
+                    }),
+      CharacterLayout.undo: (_) => !isAttr || prof.points <= 0
+          ? null
+          : DsButton('DESHACER',
+              key: const ValueKey('undo-points'),
+              size: DsButtonSize.compact,
+              onPressed: _allocSum == 0 ? null : () => setState(_alloc.clear)),
+      CharacterLayout.confirm: (_) => !isAttr || prof.points <= 0
+          ? null
+          : DsButton('CONFIRMAR PUNTOS',
+              key: const ValueKey('confirm-points'),
+              kind: DsButtonKind.primary,
+              size: DsButtonSize.compact,
+              tooltip: confirmReason,
+              onPressed: confirmReason == null ? _confirm : null),
+      CharacterLayout.reason: (_) => !isAttr || confirmReason == null
+          ? null
+          : Text(confirmReason,
+              key: const ValueKey('confirm-reason'), style: DsText.detail()),
+      CharacterLayout.close: (_) => closeButton,
+    };
+    Widget host(Widget Function(DsRegions r) frame) => DsLayoutHost(
+        spec: CharacterLayout.spec,
+        doc: widget.layout,
+        hooks: widget.layoutHooks,
+        slots: slots,
+        frame: (context, box, r) => frame(r));
+    final attrBar = host((r) => r.isEmpty('toolbar')
+        ? const SizedBox.shrink()
+        : Padding(
+            padding: EdgeInsets.only(bottom: DsSpace.sm),
+            child: r.region('toolbar')));
+
     final Widget body = switch (tab) {
-      CharacterTab.attributes => _attributes(),
+      CharacterTab.attributes => _attributes(attrBar),
       // EQUIPO: grid + item detail, attributes in the right panel
       // (ux_journey.md § 4, decision 2).
       // INVENTARIO › CUENTA (decision 1): the account stash in place of
@@ -327,69 +394,6 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
           progress: prof.achievements),
     };
 
-    final closeButton = view.mode == SessionMode.prep
-        ? PanelButton('< VOLVER A PREPARACIÓN',
-            reason: must ? 'Reparte tus puntos' : null, onPressed: close)
-        : PanelButton('CERRAR [ESC]',
-            reason: must ? 'Reparte tus puntos' : null, onPressed: close);
-    final isAttr = tab == CharacterTab.inventory && _showAttr(prof);
-    final treePts = UnusedPoints.of(prof, rules).tree;
-    final confirmReason = guards.allocate(prof, _alloc);
-    // Barra de herramientas de ATRIBUTOS (design_system.md § 4) y pie del
-    // marco, armados por datos (editor_layout.md § 6).
-    final slots = <String, DsSlotBuilder>{
-      CharacterLayout.points: (_) => !isAttr
-          ? null
-          : Text('Puntos: $left',
-              key: const ValueKey('attr-points'),
-              style: DsText.body(left > 0 ? DsColors.reward : DsColors.text)),
-      CharacterLayout.respec: (_) => !isAttr || !guards.showRespec
-          ? null
-          : DsButton(
-              ProgressionRules.freeRespec
-                  ? 'REINICIAR PUNTOS (GRATIS)'
-                  : 'REINICIAR PUNTOS',
-              key: const ValueKey('respec'),
-              kind: DsButtonKind.ghost,
-              size: DsButtonSize.compact,
-              tooltip: guards.respec(),
-              onPressed: guards.respec() != null
-                  ? null
-                  : () {
-                      if (c.respec()) setState(_alloc.clear);
-                    }),
-      CharacterLayout.undo: (_) => !isAttr
-          ? null
-          : DsButton('DESHACER',
-              key: const ValueKey('undo-points'),
-              size: DsButtonSize.compact,
-              onPressed: _allocSum == 0 ? null : () => setState(_alloc.clear)),
-      CharacterLayout.confirm: (_) => !isAttr
-          ? null
-          : DsButton('CONFIRMAR PUNTOS',
-              key: const ValueKey('confirm-points'),
-              kind: DsButtonKind.primary,
-              size: DsButtonSize.compact,
-              tooltip: confirmReason,
-              onPressed: confirmReason == null ? _confirm : null),
-      CharacterLayout.reason: (_) => !isAttr || confirmReason == null
-          ? null
-          : Text(confirmReason,
-              key: const ValueKey('confirm-reason'), style: DsText.detail()),
-      CharacterLayout.close: (_) => closeButton,
-    };
-    Widget host(Widget Function(DsRegions r) frame) => DsLayoutHost(
-        spec: CharacterLayout.spec,
-        doc: widget.layout,
-        hooks: widget.layoutHooks,
-        slots: slots,
-        frame: (context, box, r) => frame(r));
-    final attrBar = host((r) => r.isEmpty('toolbar')
-        ? const SizedBox.shrink()
-        : Padding(
-            padding: EdgeInsets.only(bottom: DsSpace.sm),
-            child: r.region('toolbar')));
-
     // Q / E, Ctrl+Tab y 1-5 cambian de pestaña (menu_focus.dart); no
     // mientras hay que repartir.
     return PartyMemberKeys(
@@ -464,7 +468,7 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
                             key: ValueKey('tab-${t.index}'),
                             badgeKey: ValueKey('tab-badge-${t.index}'),
                             badge: switch (t) {
-                              CharacterTab.inventory when left > 0 => '$left',
+                              CharacterTab.attributes when left > 0 => '$left',
                               CharacterTab.tree when treePts > 0 => '$treePts',
                               CharacterTab.oficios
                                   when LifeTreeRules.freeTotal(prof) > 0 =>
@@ -477,19 +481,6 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
                     ],
                   )),
           actions: [
-            // EQUIPO: open / close the attribute column (decision 2);
-            // while points are being spent, or open with points left, no
-            // button (the column is where they go).
-            if (tab == CharacterTab.inventory &&
-                !must &&
-                _allocSum == 0 &&
-                !(_attrOpen && prof.points > 0))
-              PanelButton(
-                  ref.t(_attrOpen
-                      ? 'ui.characters.attr_hide'
-                      : 'ui.characters.attr_toggle'),
-                  key: const ValueKey('attr-toggle'),
-                  onPressed: () => setState(() => _attrOpen = !_attrOpen)),
             host((r) => r.region('actions')),
           ],
           // Con muy poco alto la barra se desplaza (hasta la mitad) en vez
@@ -498,9 +489,6 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
             builder: (context, box) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ConstrainedBox(
-                    constraints: BoxConstraints(maxHeight: box.maxHeight / 2),
-                    child: SingleChildScrollView(child: attrBar)),
                 Expanded(child: body),
               ],
             ),
@@ -512,74 +500,446 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
 
   // ---------------- atributos ----------------
 
-  /// ATRIBUTOS (design_system.md): filas de una línea a la izquierda,
-  /// vista previa a la derecha; secciones con DsSectionHeader, sin cajas
-  /// anidadas ni párrafos (la explicación está en el "?").
-  Widget _attributes() {
-    final left0 = _attrList();
-    // Con poco ancho la vista previa va debajo (nunca desborda).
+  /// ATRIBUTOS, its own tab again (v0.49.88, docs/preview/
+  /// ui_atributos_tab.html): three compact panels side by side,
+  /// ATRIBUTOS (table + points + actions + advice), ESTADÍSTICAS (HP/MP
+  /// and the engine's derived stats, pending value in green) and DETALLE
+  /// (the selected attribute). Stacked and scrolling when narrow.
+  Widget _attributes(Widget toolbar) {
+    final prof = widget.view.actor!.profile;
+    final pending = [
+      for (final a in Attribute.values)
+        if ((_alloc[a] ?? 0) > 0) a,
+    ];
+    final sel = _selAttr ?? pending.firstOrNull ?? Attribute.vit;
+    Widget panel(String title, String? note, Widget child, String key,
+            {bool scroll = true, Widget? footer}) =>
+        RetroPanel(
+          key: ValueKey(key),
+          density: DsDensity.compact,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(children: [
+                Expanded(
+                    child:
+                        Text(title, style: DsText.subtitle(DsColors.reward))),
+                if (note != null)
+                  Flexible(
+                      child: Text(note,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: DsText.detail())),
+              ]),
+              SizedBox(height: DsSpace.xs),
+              if (scroll)
+                Expanded(child: SingleChildScrollView(child: child))
+              else
+                child,
+              // Actions stay pinned under the scroll area so CONFIRMAR
+              // is always reachable.
+              if (footer != null) ...[
+                SizedBox(height: DsSpace.xs),
+                // Up to half the panel at huge text sizes; scrolls past it.
+                if (scroll)
+                  Flexible(child: SingleChildScrollView(child: footer))
+                else
+                  footer,
+              ],
+            ],
+          ),
+        );
+    final attrs = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (prof.points > 0)
+          Container(
+            key: const ValueKey('attr-strip'),
+            margin: EdgeInsets.only(bottom: DsSpace.xs),
+            padding: EdgeInsets.symmetric(
+                horizontal: DsSpace.sm, vertical: DsSpace.xs),
+            decoration: BoxDecoration(
+                border: Border.all(color: DsColors.reward, width: 2)),
+            child: Wrap(
+                spacing: DsSpace.md,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                      ref.t('ui.characters.attr.pending',
+                          {'n': _allocSum * kAttrPerPoint}),
+                      key: const ValueKey('attr-pending-count'),
+                      style: DsText.body(_allocSum > 0
+                          ? DsColors.statusOk
+                          : DsColors.textSecondary)),
+                ]),
+          ),
+        _attrTable(sel),
+        _attrList(),
+      ],
+    );
+    final stats = _attrStats();
+    final detail = _attrDetail(sel);
     return LayoutBuilder(builder: (context, box) {
-      final side = RetroType.width(context, 380);
-      if (box.maxWidth < side * 2 + DsSpace.lg) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(flex: 3, child: left0),
-            SizedBox(height: DsSpace.sm),
-            Expanded(flex: 2, child: _preview()),
-          ],
+      // Proportional columns: the panel template is a fixed share of
+      // the window, so fixed scaled widths would stack the three
+      // panels (and push CONFIRMAR out of view) at 720p.
+      final side = box.maxWidth * 0.38;
+      final det = box.maxWidth * 0.28;
+      if (side < RetroType.width(context, 200) ||
+          box.maxHeight < RetroType.width(context, 230)) {
+        return SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              panel(
+                  ref.t('ui.characters.attr.title'),
+                  ref.t('ui.characters.attr.per_point', {'n': kAttrPerPoint}),
+                  attrs,
+                  'attr-panel',
+                  scroll: false,
+                  footer: toolbar),
+              SizedBox(height: DsSpace.sm),
+              panel(ref.t('ui.characters.attr.stats'), null, stats,
+                  'attr-stats-panel',
+                  scroll: false),
+              SizedBox(height: DsSpace.sm),
+              panel(ref.t('ui.characters.attr.detail'), null, detail,
+                  'attr-detail-panel',
+                  scroll: false),
+            ],
+          ),
         );
       }
       return Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(child: left0),
-          SizedBox(width: DsSpace.lg),
-          SizedBox(width: side, child: _preview()),
+          SizedBox(
+              width: side,
+              child: panel(
+                  ref.t('ui.characters.attr.title'),
+                  ref.t('ui.characters.attr.per_point', {'n': kAttrPerPoint}),
+                  attrs,
+                  'attr-panel',
+                  footer: toolbar)),
+          SizedBox(width: DsSpace.sm),
+          Expanded(
+              child: panel(
+                  ref.t('ui.characters.attr.stats'),
+                  ref.t('ui.characters.attr.stats_note'),
+                  stats,
+                  'attr-stats-panel')),
+          SizedBox(width: DsSpace.sm),
+          SizedBox(
+              width: det,
+              child: panel(ref.t('ui.characters.attr.detail'), null, detail,
+                  'attr-detail-panel')),
         ],
       );
     });
   }
 
-  /// EQUIPO: grid + item detail, attributes in the right panel
-  /// (ux_journey.md § 4, decision 2).
-  Widget _equip(PlayerProfile prof) => LayoutBuilder(builder: (context, box) {
-        final side = RetroType.width(context, 340);
-        final inv = InventoryTab(
-            shop: ShopContext(widget.view, widget.controller),
-            pending: Map.of(_alloc),
-            onAccount: () => setState(() => _account = true));
-        if (!_showAttr(prof)) return inv;
-        if (box.maxWidth < side * 2.5) {
-          return _attributes();
-        }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(child: inv),
-            SizedBox(width: DsSpace.md),
-            SizedBox(
-                key: const ValueKey('equip-attr-panel'),
-                width: side,
-                child: _attrSide()),
-          ],
-        );
-      });
+  /// Attribute points the equipment adds (weapon implicit + affixes).
+  Map<Attribute, int> _gearAttrs(PlayerProfile prof) {
+    final rules = widget.controller.engine.progression;
+    final m = StatsCalculator.modTotals(
+        rules.equippedWeapon(prof), rules.equippedItem(prof));
+    return {
+      Attribute.vit: m[ModStat.vit] ?? 0,
+      Attribute.esp: m[ModStat.esp] ?? 0,
+      Attribute.agi: m[ModStat.agi] ?? 0,
+      Attribute.fue: m[ModStat.fue] ?? 0,
+      Attribute.des: m[ModStat.des] ?? 0,
+    };
+  }
 
-  /// Whether EQUIPO shows the attribute column: points to spend, a
-  /// pending allocation or opened by hand.
-  bool _showAttr(PlayerProfile p) =>
-      _attrOpen || _allocSum > 0 || widget.view.mustAllocate;
+  static const _attrIcons = {
+    Attribute.vit: DsIcon.attrVit,
+    Attribute.esp: DsIcon.attrEsp,
+    Attribute.agi: DsIcon.attrAgi,
+    Attribute.fue: DsIcon.attrFue,
+    Attribute.des: DsIcon.attrDes,
+  };
 
-  /// EQUIPO's right panel: attribute rows on top, preview below.
-  Widget _attrSide() => Column(
+  /// One 34 px row per attribute: icon, abbreviation, BASE (+ pending in
+  /// green), EQUIPO, TOTAL, − and +; a thin soft-cap line under it.
+  Widget _attrTable(Attribute sel) {
+    final prof = widget.view.actor!.profile;
+    final rules = widget.controller.engine.progression;
+    final left = prof.points - _allocSum;
+    final gear = _gearAttrs(prof);
+    final rowH = RetroType.width(context, 34);
+    final col = RetroType.em(context, 3.2, size: RetroType.body);
+    Widget cell(Widget w) => SizedBox(
+        width: col, child: Align(alignment: Alignment.centerRight, child: w));
+    final now = _allocSum == 0
+        ? rules.derivedStats(prof)
+        : rules.previewAllocation(prof, _alloc);
+    final plan = ref.watch(buildPlanProvider).planFor(_slot);
+    return InitialFocus(
+      enabled: left > 0,
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(flex: 3, child: _attrList()),
-          SizedBox(height: DsSpace.sm),
-          Expanded(flex: 2, child: _preview()),
+          Row(children: [
+            const Spacer(),
+            cell(Text(ref.t('ui.characters.attr.col_base'),
+                style: DsText.detail())),
+            cell(Text(ref.t('ui.characters.attr.col_gear'),
+                style: DsText.detail())),
+            cell(Text(ref.t('ui.characters.attr.col_total'),
+                style: DsText.detail())),
+            SizedBox(width: rowH * 2 + DsSpace.xs * 2),
+          ]),
+          for (final a in Attribute.values)
+            () {
+              final (short, name, desc) = kAttributeInfo[a]!;
+              final base = prof.attributes[a];
+              final add = _alloc[a] ?? 0;
+              final shown = base + add * kAttrPerPoint;
+              final total = shown + gear[a]!;
+              final cap = kAttrSoftCap[a]!;
+              final next =
+                  rules.previewAllocation(prof, {..._alloc, a: add + 1});
+              final impact = battleImpactMarkup(rules, now, next,
+                  weapon: rules.equippedItem(prof));
+              final addText = add > 0
+                  ? ' ${protoColor(ProtoColors.green, '+${add * kAttrPerPoint}')}'
+                  : '';
+              final baseText = shown > cap
+                  ? protoColor(ProtoColors.orange, '$base')
+                  : '$base';
+              final target = plan.attributes[a];
+              final on = a == sel;
+              return RetroTooltip(
+                message:
+                    '+$kAttrPerPoint ${retroText(name)}: ${retroText(desc)}'
+                    '<br>Tope $cap: pasado el tope rinde ½'
+                    '${impact == null ? '' : '<br>$impact'}',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _selAttr = a),
+                  child: Container(
+                    key: ValueKey('attr-row-${a.name}'),
+                    decoration: BoxDecoration(
+                        border: Border.all(
+                            color: on ? DsColors.selected : Colors.transparent,
+                            width: 2)),
+                    padding: EdgeInsets.symmetric(horizontal: DsSpace.xs),
+                    child: Column(children: [
+                      SizedBox(
+                        height: rowH,
+                        child: Row(children: [
+                          DsUiIcon(_attrIcons[a]!,
+                              size: DsUiIcon.sizeFor(
+                                  RetroType.width(context, 16))),
+                          SizedBox(width: DsSpace.xs),
+                          Expanded(
+                              child: Row(children: [
+                            Flexible(
+                                child: Text(short,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.clip,
+                                    style:
+                                        DsText.subtitle(DsColors.textPrimary))),
+                            // Build plan target (build_planner.md § 4.1).
+                            if (target != null) ...[
+                              SizedBox(width: DsSpace.xs),
+                              Flexible(
+                                  child: DsGoldText.auto('★ $shown/$target',
+                                      key: ValueKey('build-attr-${a.name}'),
+                                      style: DsText.detail(shown >= target
+                                          ? ProtoColors.green
+                                          : kPlanColor))),
+                            ],
+                          ])),
+                          cell(FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: ProtoText('$baseText$addText',
+                                  key: ValueKey('attr-value-${a.name}')))),
+                          cell(Text('+${gear[a]}',
+                              key: ValueKey('attr-gear-${a.name}'),
+                              style: DsText.body(DsColors.textSubtitle))),
+                          cell(Text('$total',
+                              key: ValueKey('attr-total-${a.name}'),
+                              style: DsText.body(DsColors.textTitle))),
+                          SizedBox(width: DsSpace.xs),
+                          SizedBox(
+                            width: rowH,
+                            child: DsButton.icon(
+                                Text('-',
+                                    style: DsText.subtitle(add > 0
+                                        ? DsColors.textPrimary
+                                        : DsColors.textDisabled)),
+                                key: ValueKey('dec-${a.name}'),
+                                tooltip: add > 0
+                                    ? 'Quitar $short (+$kAttrPerPoint sin confirmar)'
+                                    : 'Solo quita puntos sin confirmar. Para reasignar '
+                                        'los confirmados: REINICIAR PUNTOS',
+                                size: DsButtonSize.compact,
+                                onPressed: add > 0
+                                    ? () => setState(() {
+                                          _alloc[a] = add - 1;
+                                          _selAttr = a;
+                                        })
+                                    : null),
+                          ),
+                          SizedBox(width: DsSpace.xs),
+                          SizedBox(
+                            width: rowH,
+                            child: DsButton.icon(
+                                Text('+',
+                                    style: DsText.subtitle(left > 0
+                                        ? DsColors.statusOk
+                                        : DsColors.textDisabled)),
+                                key: ValueKey('inc-${a.name}'),
+                                tooltip: '+$kAttrPerPoint $short',
+                                size: DsButtonSize.compact,
+                                onPressed: left > 0
+                                    ? () => setState(() {
+                                          _alloc[a] = add + 1;
+                                          _selAttr = a;
+                                        })
+                                    : null),
+                          ),
+                        ]),
+                      ),
+                      // Soft cap (progression_v2.md § 2.2).
+                      RetroBar(
+                          key: ValueKey('attr-cap-${a.name}'),
+                          value: shown,
+                          max: cap,
+                          height: 3,
+                          color: shown > cap
+                              ? ProtoColors.orange
+                              : DsColors.textSubtitle),
+                    ]),
+                  ),
+                ),
+              );
+            }(),
         ],
-      );
+      ),
+    );
+  }
+
+  /// ESTADÍSTICAS: HP / MP bars and the derived stats the engine
+  /// computes (now → with the pending points, in green), in 2 columns.
+  Widget _attrStats() {
+    final prof = widget.view.actor!.profile;
+    final rules = widget.controller.engine.progression;
+    final now = rules.derivedStats(prof);
+    final next = _allocSum == 0 ? now : rules.previewAllocation(prof, _alloc);
+    String pct(num x) => '${(x * 100).round()}%';
+    String dec(num x) => x.toStringAsFixed(1);
+    Widget bar(String label, int a, int b, Color c, Key key) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DsStatLine(label, a, b, key: key),
+            RetroBar(value: 1, max: 1, height: 6, color: c),
+          ],
+        );
+    final lines = <Widget>[
+      DsStatLine('ATQ', now.attack, next.attack,
+          key: const ValueKey('stat-ATQ')),
+      DsStatLine('MAG', now.magic, next.magic, key: const ValueKey('stat-MAG')),
+      DsStatLine('DEF', now.defense, next.defense,
+          key: const ValueKey('stat-DEF')),
+      DsStatLine('DEF %', now.defensePercent, next.defensePercent,
+          format: pct, key: const ValueKey('stat-DEFP')),
+      DsStatLine('CRÍT', now.critChance, next.critChance,
+          format: pct, key: const ValueKey('stat-CRIT')),
+      DsStatLine('×CRÍT', now.critMultiplier, next.critMultiplier,
+          format: dec, key: const ValueKey('stat-CRITX')),
+      DsStatLine('VEL', now.speed, next.speed,
+          format: dec, key: const ValueKey('stat-VEL')),
+      DsStatLine('ROBO', now.lifeSteal, next.lifeSteal,
+          format: pct, key: const ValueKey('stat-LS')),
+      DsStatLine('REGEN', now.regenPerTurn, next.regenPerTurn,
+          format: dec, key: const ValueKey('stat-REGEN')),
+      DsStatLine('RES', now.statusResist, next.statusResist,
+          key: const ValueKey('stat-RES')),
+      DsStatLine('CURA', now.healBonus, next.healBonus,
+          format: pct, key: const ValueKey('stat-HEAL')),
+      DsStatLine('ULT', now.ultChargeBonus, next.ultChargeBonus,
+          format: pct, key: const ValueKey('stat-ULT')),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        bar('HP', now.maxHp, next.maxHp, DsColors.statusOk,
+            const ValueKey('stat-HP')),
+        bar('MP', now.maxMp, next.maxMp, DsColors.textSubtitle,
+            const ValueKey('stat-MP')),
+        SizedBox(height: DsSpace.sm),
+        LayoutBuilder(builder: (context, box) {
+          final w = (box.maxWidth - DsSpace.md) / 2;
+          return Wrap(
+            key: const ValueKey('attr-derived'),
+            spacing: DsSpace.md,
+            children: [for (final l in lines) SizedBox(width: w, child: l)],
+          );
+        }),
+        SizedBox(height: DsSpace.sm),
+        ProtoText(
+          _allocSum == 0
+              ? protoColor(DsColors.textSecondary, 'Sin cambios pendientes')
+              : 'Pendiente: ${protoColor(ProtoColors.green, [
+                    for (final a in Attribute.values)
+                      if ((_alloc[a] ?? 0) > 0)
+                        '+${_alloc[a]! * kAttrPerPoint} ${kAttributeInfo[a]!.$1}',
+                  ].join(' '))}',
+          key: const ValueKey('pending-points'),
+        ),
+      ],
+    );
+  }
+
+  /// DETALLE: what one point gives in [a], the hit with the current
+  /// weapon before and after, the soft cap and base + equipment.
+  Widget _attrDetail(Attribute a) {
+    final prof = widget.view.actor!.profile;
+    final rules = widget.controller.engine.progression;
+    final (short, name, desc) = kAttributeInfo[a]!;
+    final add = _alloc[a] ?? 0;
+    final base = prof.attributes[a] + add * kAttrPerPoint;
+    final gear = _gearAttrs(prof)[a]!;
+    final cap = kAttrSoftCap[a]!;
+    final now = _allocSum == 0
+        ? rules.derivedStats(prof)
+        : rules.previewAllocation(prof, _alloc);
+    final next = rules.previewAllocation(prof, {..._alloc, a: add + 1});
+    final impact =
+        battleImpactMarkup(rules, now, next, weapon: rules.equippedItem(prof));
+    final room = cap - base;
+    return Column(
+      key: ValueKey('attr-detail-${a.name}'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(retroText(name.toUpperCase()), style: DsText.title()),
+        Text(retroText(desc), style: DsText.body(DsColors.textSubtitle)),
+        SizedBox(height: DsSpace.sm),
+        ProtoText(
+            'Cada punto: ${protoColor(DsColors.textTitle, '+$kAttrPerPoint $short')}'),
+        if (impact != null)
+          ProtoText(impact, key: const ValueKey('attr-impact')),
+        SizedBox(height: DsSpace.sm),
+        Text(ref.t('ui.characters.attr.soft_cap', {'cap': cap}),
+            style: DsText.key()),
+        SizedBox(height: DsSpace.xs),
+        Text(
+            'Base $base + equipo $gear = ${base + gear}'
+            '${room > 0 ? ' (te faltan $room para el tope)' : ''}',
+            key: const ValueKey('attr-detail-sum'),
+            style: DsText.detail()),
+      ],
+    );
+  }
+
+  /// EQUIPO: grid + item detail (ATRIBUTOS has its own tab, v0.49.88).
+  Widget _equip(PlayerProfile prof) => InventoryTab(
+      shop: ShopContext(widget.view, widget.controller),
+      pending: Map.of(_alloc),
+      onAccount: () => setState(() => _account = true));
 
   Widget _attrList() {
     final view = widget.view;
@@ -587,275 +947,92 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
     final c = widget.controller;
     final rules = c.engine.progression;
     final guards = ShopContext(view, c).guards;
-    final left = prof.points - _allocSum;
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Con plan de build: el objetivo de cada atributo y a cuál
-          // le faltan puntos (build_planner.md § 4.1).
-          Consumer(builder: (context, ref, _) {
-            final plan = ref.watch(buildPlanProvider).planFor(_slot);
-            final want = [
-              for (final a in Attribute.values)
-                if ((plan.attributes[a] ?? 0) > prof.attributes[a])
-                  kAttributeInfo[a]!.$1,
-            ];
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                DsSectionHeader('ATRIBUTOS',
-                    trailing: want.isNotEmpty && prof.points > 0
-                        ? DsGoldText.auto(
-                            '★ Según tu build: '
-                            '${want.join(', ')}',
-                            key: const ValueKey('build-attr-hint'),
-                            style: DsText.detail(kPlanColor))
-                        : null),
-                InitialFocus(
-                  enabled: left > 0,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final a in Attribute.values)
-                        _attrRow(a, prof.attributes[a], left,
-                            target: plan.attributes[a]),
-                    ],
-                  ),
-                ),
-              ],
-            );
-          }),
-          // Oficios (fishing.md § 3): Pesca y la caña equipada.
-          lifeSkillsLine(prof),
-          if (view.mustAllocate)
-            Padding(
-              padding: EdgeInsets.only(top: DsSpace.sm),
-              child: Text('El equipo sigue cuando todos confirmen sus puntos.',
-                  style: DsText.body(DsColors.warning)),
-            ),
-          // Qué subir según el arma y el árbol (build_planner.md § 8).
-          Consumer(
-              builder: (context, ref, _) =>
-                  _advice(ref.watch(buildPlanProvider).planFor(_slot))),
-          DsSectionHeader('CLASE',
-              trailing: Text(
-                  view.mode == SessionMode.lobby
-                      ? 'Cambiarla reinicia atributos y árbol'
-                      : 'Solo en el lobby',
-                  style: DsText.detail())),
-          Wrap(
-            spacing: DsSpace.sm,
-            runSpacing: DsSpace.sm,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Con plan de build: el objetivo de cada atributo y a cuál
+        // le faltan puntos (build_planner.md § 4.1).
+        Consumer(builder: (context, ref, _) {
+          final plan = ref.watch(buildPlanProvider).planFor(_slot);
+          final want = [
+            for (final a in Attribute.values)
+              if ((plan.attributes[a] ?? 0) > prof.attributes[a])
+                kAttributeInfo[a]!.$1,
+          ];
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final cl in rules.catalog.classes.values)
-                if (FeatureFlags.instance.isCharacterAllowed(cl.id))
-                  DsButton(cl.name,
-                      key: ValueKey('class-${cl.id}'),
-                      size: DsButtonSize.compact,
-                      selected: cl.id == prof.classId,
-                      tooltip: cl.id == prof.classId
-                          ? null
-                          : guards.changeClass(prof, cl.id),
-                      onPressed: cl.id == prof.classId ||
-                              guards.changeClass(prof, cl.id) != null
-                          ? null
-                          : () {
-                              if (c.changeClass(cl.id)) {
-                                setState(_alloc.clear);
-                              }
-                            }),
+              DsSectionHeader('ATRIBUTOS',
+                  trailing: want.isNotEmpty && prof.points > 0
+                      ? DsGoldText.auto(
+                          '★ Según tu build: '
+                          '${want.join(', ')}',
+                          key: const ValueKey('build-attr-hint'),
+                          style: DsText.detail(kPlanColor))
+                      : null),
             ],
+          );
+        }),
+        // Oficios (fishing.md § 3): Pesca y la caña equipada.
+        lifeSkillsLine(prof),
+        if (view.mustAllocate)
+          Padding(
+            padding: EdgeInsets.only(top: DsSpace.sm),
+            child: Text('El equipo sigue cuando todos confirmen sus puntos.',
+                style: DsText.body(DsColors.warning)),
           ),
-          // Invocador (summoner.md § 8).
-          GrimoireSection(rules: rules, profile: prof),
-          if (prof.classId == 'paladin') ...[
-            const DsSectionHeader('RASGOS DE PALADÍN'),
-            const DsFold(
-              label: 'VER RASGOS',
-              openLabel: 'OCULTAR',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Básico: 3% aturdir · habilidades según el arma'),
-                  Text('Débil a perforante (×1.5) y a estados (+1)'),
-                  Text('Aura, Fortaleza y Protección: kit del Guardián'),
-                ],
-              ),
-            ),
+        // Qué subir según el arma y el árbol (build_planner.md § 8).
+        Consumer(
+            builder: (context, ref, _) =>
+                _advice(ref.watch(buildPlanProvider).planFor(_slot))),
+        DsSectionHeader('CLASE',
+            trailing: Text(
+                view.mode == SessionMode.lobby
+                    ? 'Cambiarla reinicia atributos y árbol'
+                    : 'Solo en el lobby',
+                style: DsText.detail())),
+        Wrap(
+          spacing: DsSpace.sm,
+          runSpacing: DsSpace.sm,
+          children: [
+            for (final cl in rules.catalog.classes.values)
+              if (FeatureFlags.instance.isCharacterAllowed(cl.id))
+                DsButton(cl.name,
+                    key: ValueKey('class-${cl.id}'),
+                    size: DsButtonSize.compact,
+                    selected: cl.id == prof.classId,
+                    tooltip: cl.id == prof.classId
+                        ? null
+                        : guards.changeClass(prof, cl.id),
+                    onPressed: cl.id == prof.classId ||
+                            guards.changeClass(prof, cl.id) != null
+                        ? null
+                        : () {
+                            if (c.changeClass(cl.id)) {
+                              setState(_alloc.clear);
+                            }
+                          }),
           ],
-        ],
-      ),
-    );
-  }
-
-  /// `previewOf`: stats con el reparto pendiente.
-  Widget _preview() {
-    final prof = widget.view.actor!.profile;
-    final rules = widget.controller.engine.progression;
-    final now = rules.derivedStats(prof);
-    final next = _allocSum == 0 ? now : rules.previewAllocation(prof, _alloc);
-    final w = rules.equippedWeapon(prof);
-    final pending = [
-      for (final a in Attribute.values)
-        if ((_alloc[a] ?? 0) > 0)
-          '+${_alloc[a]! * kAttrPerPoint} ${kAttributeInfo[a]!.$1}',
-    ];
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const DsSectionHeader('VISTA PREVIA'),
-          DefaultTextStyle.merge(
-            style: DsText.body(),
-            child: CharacterStatRows(now: now, next: next, weight: w.weight),
-          ),
-          const DsSectionHeader('PENDIENTE'),
-          ProtoText(
-            pending.isEmpty
-                ? protoColor(DsColors.textSecondary, 'Sin cambios pendientes')
-                : 'Pendiente: ${protoColor(ProtoColors.green, pending.join(' '))}',
-            key: const ValueKey('pending-points'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Un atributo en una línea (v0.10.1, design_system.md § 6
-  /// DsAttributeRow): sigla y nombre, valor (+ reparto pendiente), meta
-  /// del plan (★), botones − y "+3 VIT"; qué hace y el tope, en el
-  /// tooltip. Sin borde: el fondo marca el reparto pendiente.
-  Widget _attrRow(Attribute a, int value, int left, {int? target}) {
-    final (short, name, desc) = kAttributeInfo[a]!;
-    final add = _alloc[a] ?? 0;
-    // Tooltip (mouse o foco en - / +): qué cambia en batalla con 1 punto
-    // más (battle_impact.dart, tus números reales).
-    final prof = widget.view.actor!.profile;
-    final rules = widget.controller.engine.progression;
-    final now = _allocSum == 0
-        ? rules.derivedStats(prof)
-        : rules.previewAllocation(prof, _alloc);
-    final next = rules.previewAllocation(prof, {..._alloc, a: add + 1});
-    final impact =
-        battleImpactMarkup(rules, now, next, weapon: rules.equippedItem(prof));
-    final big = RetroType.settingFactor(context) >= 1.9;
-    // Tope blando (progression_v2.md § 2.2).
-    final cap = kAttrSoftCap[a]!;
-    final shown = value + add * kAttrPerPoint;
-    final over = shown > cap;
-    final gain =
-        effectiveAttr(a, shown + kAttrPerPoint) - effectiveAttr(a, shown);
-    final full = gain >= kAttrPerPoint;
-    String num1(double v) =>
-        v == v.roundToDouble() ? v.round().toString() : v.toStringAsFixed(1);
-    // Jerarquía por color: sigla en Cuerpo, nombre en Detalle.
-    final nameText = Text.rich(TextSpan(children: [
-      TextSpan(text: short, style: DsText.body(DsColors.textPrimary)),
-      if (!big) TextSpan(text: '  ${retroText(name)}', style: DsText.detail()),
-    ]));
-    final valueColor = over ? ProtoColors.orange : DsColors.textPrimary;
-    final addText = add > 0
-        ? ' ${protoColor(over ? ProtoColors.orange : ProtoColors.green, '+${add * kAttrPerPoint}')}'
-        : '';
-    final valueText = ProtoText('${protoColor(valueColor, '$value')}$addText',
-        key: ValueKey('attr-value-${a.name}'));
-    final targetText = target == null
-        ? null
-        : DsGoldText.auto('★ $shown/$target',
-            key: ValueKey('build-attr-${a.name}'),
-            style: DsText.detail(
-                shown >= target ? ProtoColors.green : kPlanColor));
-    return RetroTooltip(
-        message: '+$kAttrPerPoint ${retroText(name)}: ${retroText(desc)}'
-            '<br>Tope $cap: pasado el tope rinde ½'
-            '${full ? '' : '<br>Pasaste el tope $cap: rinde +${num1(gain)}'}'
-            '${impact == null ? '' : '<br>$impact'}',
-        child: Container(
-          key: ValueKey('attr-row-${a.name}'),
-          padding: EdgeInsets.symmetric(
-              horizontal: DsSpace.md, vertical: DsSpace.xs),
-          // Siempre con color (transparente): cambiar el árbol perdería el foco.
-          color: add > 0
-              ? DsColors.hover.withValues(alpha: 0.5)
-              : Colors.transparent,
-          // Con texto ENORME o poco ancho: sin anchos fijos; la sigla,
-          // el valor y la ★ en un wrap y los botones a la derecha (o
-          // debajo si no entran). Nunca desborda.
-          child: LayoutBuilder(builder: (context, box) {
-            final fixed = RetroType.em(context, 15, size: RetroType.body) +
-                RetroType.em(context, 7, size: RetroType.small) +
-                (targetText == null
-                    ? 0
-                    : RetroType.em(context, 9, size: RetroType.small));
-            final buttons = Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                runSpacing: DsSpace.xs,
-                children: [
-                  DsButton.icon(
-                      Text('-',
-                          style: DsText.subtitle(add > 0
-                              ? DsColors.textPrimary
-                              : DsColors.textDisabled)),
-                      key: ValueKey('dec-${a.name}'),
-                      tooltip: add > 0
-                          ? 'Quitar $short (+$kAttrPerPoint sin confirmar)'
-                          : 'Solo quita puntos sin confirmar. Para reasignar '
-                              'los confirmados: REINICIAR PUNTOS'
-                              '${ProgressionRules.freeRespec ? ' (gratis)' : ''}',
-                      size: DsButtonSize.compact,
-                      onPressed: add > 0
-                          ? () => setState(() => _alloc[a] = add - 1)
-                          : null),
-                  SizedBox(width: DsSpace.xs),
-                  DsButton(
-                      full
-                          ? '+$kAttrPerPoint $short'
-                          : '+$kAttrPerPoint $short → +${num1(gain)}',
-                      key: ValueKey('inc-${a.name}'),
-                      size: DsButtonSize.compact,
-                      accent: full ? null : DsColors.warning,
-                      onPressed: left > 0
-                          ? () => setState(() => _alloc[a] = add + 1)
-                          : null),
-                ]);
-            if (big || box.maxWidth < fixed + RetroType.width(context, 200)) {
-              return Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                runSpacing: DsSpace.xs,
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      nameText,
-                      valueText,
-                      if (targetText != null) targetText
-                    ],
-                  ),
-                  buttons,
-                ],
-              );
-            }
-            return Row(
+        ),
+        // Invocador (summoner.md § 8).
+        GrimoireSection(rules: rules, profile: prof),
+        if (prof.classId == 'paladin') ...[
+          const DsSectionHeader('RASGOS DE PALADÍN'),
+          const DsFold(
+            label: 'VER RASGOS',
+            openLabel: 'OCULTAR',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(
-                    width: RetroType.em(context, 15, size: RetroType.body),
-                    child: nameText),
-                SizedBox(
-                    width: RetroType.em(context, 7, size: RetroType.small),
-                    child: valueText),
-                if (targetText != null)
-                  SizedBox(
-                      width: RetroType.em(context, 9, size: RetroType.small),
-                      child: targetText),
-                const Spacer(),
-                buttons,
+                Text('Básico: 3% aturdir · habilidades según el arma'),
+                Text('Débil a perforante (×1.5) y a estados (+1)'),
+                Text('Aura, Fortaleza y Protección: kit del Guardián'),
               ],
-            );
-          }),
-        ));
+            ),
+          ),
+        ],
+      ],
+    );
   }
 
   /// SUGERENCIA: el reparto del asesor para los puntos libres del miembro

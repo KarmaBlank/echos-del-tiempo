@@ -14,6 +14,7 @@ export 'ds_cost_grid.dart';
 export 'ds_craft_template.dart';
 export 'ds_detail_pane.dart';
 export 'ds_dialogue.dart';
+export 'ds_filter_bar.dart';
 export 'ds_focus.dart';
 export 'ds_gold.dart';
 export 'ds_guide.dart';

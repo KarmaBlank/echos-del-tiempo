@@ -23,12 +23,23 @@ void main() {
         await pumpRuleScreen(tester, screen, text: text);
         expect(find.byWidgetPredicate(clickable), findsWidgets);
         final small = <String>[];
+        // The top band is ONE text line (24 px at 720p, `DsButtonSize.band`
+        // in ui_reform.md § 4.2): its buttons are as tall as the band
+        // allows; the width rule still holds.
+        final band = find.byKey(const ValueKey('world-band-top'));
+        final inBand = band.evaluate().isEmpty
+            ? <Element>{}
+            : find
+                .descendant(of: band, matching: find.byWidgetPredicate(clickable))
+                .evaluate()
+                .toSet();
         for (final e in find.byWidgetPredicate(clickable).evaluate()) {
           final box = e.renderObject;
           if (box is! RenderBox || !box.attached || !box.hasSize) continue;
           final s = box.size;
           if (s.isEmpty) continue; // off-stage
-          if (s.width < minSide || s.height < minSide) {
+          final tall = inBand.contains(e) ? 16.0 : minSide;
+          if (s.width < minSide || s.height < tall) {
             small.add('${e.widget.runtimeType} ${e.widget.key} '
                 '${s.width.toStringAsFixed(0)}×${s.height.toStringAsFixed(0)}');
           }

@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import '../widgets/menu_focus.dart';
 import 'ds_button.dart';
 import 'ds_tokens.dart';
+import 'ds_ui_icon.dart';
 
-/// Botón `<label> ▼` que abre un menú de opciones (docs/specs/
+/// Botón `<label>` + chevrón (sprite `icon_chevron_down`, nunca la flecha
+/// roja de "bajó") que abre un menú de opciones (docs/specs/
 /// design_system.md, molécula). Elegir una llama a [onChanged] y lo
 /// cierra; `Esc` o un clic afuera lo cierran sin elegir; las flechas
 /// recorren las opciones y `Enter` elige. Con [reason] queda
@@ -25,7 +27,20 @@ class DsMenuButton<T> extends StatefulWidget {
     this.optionKey,
     this.optionReason,
     this.initiallyOpen = false,
+    this.tooltip,
+    this.dense = false,
+    this.selected = false,
   });
+
+  /// Tooltip del botón habilitado (p. ej. el filtro entero en una barra
+  /// compacta, `ARMA: TODAS`).
+  final String? tooltip;
+
+  /// Una línea de alto ([DsButtonSize.band]): barras de filtros (v0.49.88).
+  final bool dense;
+
+  /// Borde dorado: el filtro está activo (no es el valor por defecto).
+  final bool selected;
 
   final String label;
   final List<T> options;
@@ -167,11 +182,12 @@ class _DsMenuButtonState<T> extends State<DsMenuButton<T>> {
           ),
           child: TapRegion(
             groupId: _group,
-            child: DsButton('${widget.label} ▼',
+            child: DsButton(widget.label,
                 key: widget.buttonKey,
-                size: DsButtonSize.compact,
-                selected: _menu.isShowing,
-                tooltip: widget.reason,
+                size: widget.dense ? DsButtonSize.band : DsButtonSize.compact,
+                selected: _menu.isShowing || widget.selected,
+                trailing: const DsUiIcon(DsIcon.chevronDown),
+                tooltip: widget.reason ?? widget.tooltip,
                 onPressed: widget.reason == null ? _toggle : null),
           ),
         ),

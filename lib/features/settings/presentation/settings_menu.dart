@@ -400,7 +400,14 @@ class _SettingRow extends StatelessWidget {
               Text(retroText(label), style: DsText.body(DsColors.textPrimary))),
       if (hint != null) ...[
         SizedBox(width: DsSpace.xs),
-        Text('?', style: DsText.detail(DsColors.textSecondary)),
+        // Help icon (v0.49.88): a sprite in a ≥ 24 px hover target.
+        SizedBox(
+            key: ValueKey('setting-help-$label'),
+            width: RetroType.width(context, 24),
+            height: RetroType.width(context, 24),
+            child: Center(
+                child: DsUiIcon(DsIcon.help,
+                    size: DsUiIcon.sizeFor(RetroType.width(context, 16))))),
       ],
     ]);
     return Padding(

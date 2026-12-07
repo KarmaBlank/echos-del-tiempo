@@ -133,11 +133,16 @@ void main() {
         await tester.pump();
         expect(find.textContaining('¡SUBISTE A NIVEL'), findsOneWidget);
         for (var p = 0; p < v.me!.profile.points; p++) {
+          // ATRIBUTOS scrolls its rows above the pinned actions.
+          await tester.ensureVisible(find.byKey(const ValueKey('inc-vit')));
           await tester.tap(find.byKey(const ValueKey('inc-vit')));
           await tester.pump();
         }
+        await tester.ensureVisible(find.text('CONFIRMAR PUNTOS'));
         await tester.tap(find.text('CONFIRMAR PUNTOS'));
         await tester.pump();
+        expect(v.mustAllocate && c.view!.mustAllocate, isFalse,
+            reason: 'CONFIRMAR PUNTOS no se pudo tocar');
         allocatedInUi = true;
         continue;
       }
