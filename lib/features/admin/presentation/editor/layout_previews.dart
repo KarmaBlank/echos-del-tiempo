@@ -1,3 +1,4 @@
+import '../../../../core/i18n/catalog_text.dart';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -112,10 +113,15 @@ Widget _picker(LayoutDoc doc, DsLayoutHooks? hooks) =>
               DsPickerFact('Llegó hasta', 'Zona 3'),
               DsPickerFact('Última vez', '07/12/26'),
             ]),
-            actions: DsButton('BORRAR', onPressed: () {}),
+            actions: DsButton(
+                CatalogText.of('ui.lobby.characters.delete', 'BORRAR'),
+                onPressed: () {}),
           ),
-          back: DsButton('VOLVER', onPressed: () {}),
-          primary: DsButton('JUGAR CON ANA',
+          back: DsButton(CatalogText.of('ui.title.back', 'VOLVER'),
+              onPressed: () {}),
+          primary: DsButton(
+              CatalogText.of('ui.title.play_with', 'JUGAR CON {name}')
+                  .replaceAll('{name}', 'ANA'),
               kind: DsButtonKind.primary, onPressed: () {}),
         ),
       );

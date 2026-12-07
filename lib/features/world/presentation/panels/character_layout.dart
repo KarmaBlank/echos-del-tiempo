@@ -1,3 +1,4 @@
+import '../../../../core/i18n/catalog_text.dart';
 import '../../../../core/layout/layout_doc.dart';
 import '../../../../core/layout/layout_spec.dart';
 
@@ -33,32 +34,34 @@ abstract final class CharacterLayout {
           runSpacing: '8',
           align: LayoutAlign.end),
     ],
-    slots: const [
-      LayoutSlotSpec(points, label: 'Puntos libres', allowedRegions: _all),
-      LayoutSlotSpec(attrActions,
+    slots: [
+      const LayoutSlotSpec(points, label: 'Puntos libres', allowedRegions: _all),
+      const LayoutSlotSpec(attrActions,
           label: 'REINICIAR / DESHACER / CONFIRMAR',
           group: true,
           interactive: true,
           lead: 'md',
           allowedRegions: _all),
-      LayoutSlotSpec(respec,
+      const LayoutSlotSpec(respec,
           label: 'REINICIAR PUNTOS',
           interactive: true,
           allowedRegions: {..._all, attrActions}),
-      LayoutSlotSpec(undo,
+      const LayoutSlotSpec(undo,
           label: 'DESHACER',
           interactive: true,
           allowedRegions: {..._all, attrActions}),
-      LayoutSlotSpec(confirm,
+      const LayoutSlotSpec(confirm,
           label: 'CONFIRMAR PUNTOS',
           interactive: true,
           allowedRegions: {..._all, attrActions}),
-      LayoutSlotSpec(reason,
+      const LayoutSlotSpec(reason,
           label: 'Motivo de CONFIRMAR', allowedRegions: _all),
       LayoutSlotSpec(colors,
-          label: 'COLORES', interactive: true, hideable: true,
+          label: CatalogText.of('ui.lobby.characters.colors', 'COLORES'),
+          interactive: true,
+          hideable: true,
           allowedRegions: _all),
-      LayoutSlotSpec(close,
+      const LayoutSlotSpec(close,
           label: 'CERRAR / VOLVER', interactive: true, allowedRegions: _all),
     ],
     defaults: LayoutDoc(screen: screen, slots: const [
