@@ -772,6 +772,9 @@ Cambios de componentes:
 - `DsStatLine.suffix`: dato derivado al final, en Detalle, recortado con
   "…".
 - `DsButton.trailing`: a la derecha del texto (insignias).
+- `DsButton.badge`: insignia superpuesta en la esquina superior derecha
+  (p. ej. `NUEVO` en VER NOTAS DEL PARCHE); no suma ancho ni corre el
+  centrado del botón.
 - `DsCard.hot` (hover / foco manejado afuera) y `DsCard.padding`.
 - `DsToast`: `content` (marcado), `leading` (marca de forma), `color`,
   `textColor`, `closeKey` y `closeFocusable` (la × del HUD no toma el

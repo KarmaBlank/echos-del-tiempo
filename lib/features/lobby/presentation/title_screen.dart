@@ -981,7 +981,7 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
                         onPressed: _busy ? null : _openModes)),
                     item(DsButton(ref.t('ui.title.patch_notes'),
                         key: const ValueKey('title-patch-notes'),
-                        trailing: _notesBadge == null
+                        badge: _notesBadge == null
                             ? null
                             : DsBadge(_notesBadge!,
                                 key: const ValueKey('title-patch-notes-badge')),
