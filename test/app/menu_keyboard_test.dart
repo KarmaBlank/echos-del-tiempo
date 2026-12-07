@@ -133,8 +133,7 @@ void main() {
             PlayerProfile(name: 'Ana', classId: 'guerrero', level: 3)),
         build: (v, c) => CharacterPanel(
             view: v, controller: c, initialTab: CharacterTab.attributes));
-    // EQUIPO opens with the grid focused; the attribute column sits on
-    // the right (ux_journey.md § 4, decision 2).
+    // ATRIBUTOS is its own tab again (v0.49.88).
     await tester.tap(find.byKey(const ValueKey('inc-vit')));
     await tester.pump();
     expect(plain(tester, 'pending-points'), contains('+3 VIT'));
@@ -144,8 +143,8 @@ void main() {
     await _key(tester, LogicalKeyboardKey.keyE);
     expect(on(CharacterTab.tree), isTrue);
     await _key(tester, LogicalKeyboardKey.keyQ);
-    expect(on(CharacterTab.inventory), isTrue);
-    await _key(tester, LogicalKeyboardKey.digit3);
+    expect(on(CharacterTab.attributes), isTrue);
+    await _key(tester, LogicalKeyboardKey.digit4);
     expect(on(CharacterTab.oficios), isTrue);
   });
 

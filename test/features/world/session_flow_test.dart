@@ -133,6 +133,8 @@ void main() {
         await tester.pump();
         expect(find.textContaining('¡SUBISTE A NIVEL'), findsOneWidget);
         for (var p = 0; p < v.me!.profile.points; p++) {
+          // ATRIBUTOS scrolls its rows above the pinned actions.
+          await tester.ensureVisible(find.byKey(const ValueKey('inc-vit')));
           await tester.tap(find.byKey(const ValueKey('inc-vit')));
           await tester.pump();
         }

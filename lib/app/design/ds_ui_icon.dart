@@ -29,6 +29,11 @@ enum DsIcon {
   diamond,
   instant,
   readyDot('ready_dot'),
+  attrVit('attr_vit'),
+  attrEsp('attr_esp'),
+  attrAgi('attr_agi'),
+  attrFue('attr_fue'),
+  attrDes('attr_des'),
   tradeLegend('trade_legend'),
   tradeVein('trade_vein'),
   tradeEvent('trade_event');
