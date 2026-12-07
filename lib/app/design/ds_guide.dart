@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/retro_bar.dart';
 import '../theme/retro_text.dart';
 import '../theme/retro_theme.dart';
-import '../widgets/pixel_icon.dart';
 import 'ds_focus.dart';
 import 'ds_tokens.dart';
+import 'ds_ui_icon.dart';
 
 // Piezas de las guías simples (build_planner.md § 10, ui_minimal.md § 7):
 // marca de estado con leyenda, fila que baja de línea (nunca "…") y
@@ -21,22 +21,15 @@ class DsStatusMark extends StatelessWidget {
   static Color colorOf(bool done) => done ? DsColors.statusOk : DsColors.reward;
 
   @override
-  Widget build(BuildContext context) {
-    final s = RetroType.width(context, 11);
-    return SizedBox(
-      key: ValueKey(done ? 'ds-mark-done' : 'ds-mark-todo'),
-      width: s,
-      height: s,
-      child: done
-          ? PixelIcon(PixelIconKind.check, size: s, color: colorOf(true))
-          : DecoratedBox(
-              decoration: BoxDecoration(
-                  border: Border.all(color: colorOf(false), width: 1.5))),
-    );
-  }
+  Widget build(BuildContext context) => KeyedSubtree(
+        key: ValueKey(done ? 'ds-mark-done' : 'ds-mark-todo'),
+        // Sprites (v0.49.88): icon_check / icon_box, never ✓ ☐ glyphs.
+        child: DsUiIcon(done ? DsIcon.check : DsIcon.box,
+            size: DsUiIcon.sizeFor(RetroType.width(context, 16))),
+      );
 }
 
-/// Leyenda de una línea: "✓ Listo · □ Falta".
+/// Leyenda de una línea: tilde "Listo" · cajita "Falta" (sprites).
 class DsLegend extends StatelessWidget {
   const DsLegend({super.key, this.done = 'Listo', this.todo = 'Falta'});
 

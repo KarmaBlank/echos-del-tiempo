@@ -953,6 +953,8 @@ ui:
   icon_item: { idle: ui/icon_item.png, size: [16, 16] }
   icon_defend: { idle: ui/icon_defend.png, size: [16, 16] }
   icon_check: { idle: ui/icon_check.png, size: [16, 16] }
+  icon_help: { idle: ui/icon_help.png, size: [16, 16] }
+  icon_box: { idle: ui/icon_box.png, size: [16, 16] }
   icon_back: { idle: ui/icon_back.png, size: [16, 16] }
   icon_close: { idle: ui/icon_close.png, size: [16, 16] }
   icon_caret_right: { idle: ui/icon_caret_right.png, size: [16, 16] }

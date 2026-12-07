@@ -15,6 +15,8 @@ enum DsIcon {
   item,
   defend,
   check,
+  box,
+  help,
   back,
   close,
   caretRight('caret_right'),
