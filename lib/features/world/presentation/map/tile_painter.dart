@@ -239,6 +239,10 @@ class TilePainter {
             _circle(c, th.wall2, px + 6, py + 5, 4);
           case 'mundo':
             _tree(c, th, px, py, h, themeId);
+          // Same procedural trees as the overworld (v0.49.89): the old
+          // tile drawing is only a fallback without the atlas.
+          case 'bosque' when _vegTree(c, themeId, px, py, h):
+            break;
           case 'bosque':
             _forestWall(c, th, px, py, h);
           case 'cavernas':
