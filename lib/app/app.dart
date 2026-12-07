@@ -35,7 +35,7 @@ class EcosApp extends StatelessWidget {
     return ProviderScope(
       overrides: overrides,
       child: MaterialApp(
-        title: 'Ecos del Tiempo',
+        title: 'Echoes of the Unwritten',
         debugShowCheckedModeBanner: false,
         theme: RetroTheme.build(),
         home: home ?? const TitleScreen(),

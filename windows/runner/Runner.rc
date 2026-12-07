@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.ecosdeltiempo" "\0"
-            VALUE "FileDescription", "Ecos del Tiempo" "\0"
+            VALUE "FileDescription", "Echoes of the Unwritten" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "echos_del_tiempo" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.ecosdeltiempo. All rights reserved." "\0"
             VALUE "OriginalFilename", "echos_del_tiempo.exe" "\0"
-            VALUE "ProductName", "Ecos del Tiempo" "\0"
+            VALUE "ProductName", "Echoes of the Unwritten" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

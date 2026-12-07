@@ -28,7 +28,9 @@
   #define OutputDir "..\dist"
 #endif
 
-#define AppName "Ecos del Tiempo"
+#define AppName "Echoes of the Unwritten"
+; Carpeta de instalación: se conserva el nombre original (auto-update).
+#define AppDirName "Ecos del Tiempo"
 #define AppExe "echos_del_tiempo.exe"
 
 [Setup]
@@ -42,7 +44,7 @@ AppUpdatesURL=https://github.com/KarmaBlank/echos-del-tiempo/releases
 VersionInfoVersion={#AppVersionNumeric}
 VersionInfoProductName={#AppName}
 PrivilegesRequired=lowest
-DefaultDirName={localappdata}\Programs\{#AppName}
+DefaultDirName={localappdata}\Programs\{#AppDirName}
 DisableDirPage=yes
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
@@ -86,7 +88,7 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Run]
-; Instalación con ventana: casilla "Ejecutar Ecos del Tiempo".
+; Instalación con ventana: casilla "Ejecutar Echoes of the Unwritten".
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 ; Actualización silenciosa pedida por el juego: lo vuelve a abrir.
 Filename: "{app}\{#AppExe}"; Flags: nowait; Check: ShouldRelaunch

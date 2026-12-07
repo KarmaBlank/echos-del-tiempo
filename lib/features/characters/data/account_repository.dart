@@ -101,7 +101,7 @@ class AccountRepository {
           'personajes${l.migrated ? ', migrada de profile.json' : ''})');
     } on AccountLockedException {
       readOnly = true;
-      notice = 'Ecos del Tiempo ya está abierto en otra ventana: esta no '
+      notice = 'Echoes of the Unwritten ya está abierto en otra ventana: esta no '
           'guarda nada para no pisar tu progreso. Cierra esta y sigue en '
           'la otra (o cierra todas y vuelve a abrir el juego).';
       EcosLog.error('Carga: la cuenta ya está abierta en otra ventana');
