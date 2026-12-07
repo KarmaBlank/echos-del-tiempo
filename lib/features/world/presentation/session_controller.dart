@@ -1064,6 +1064,8 @@ class SessionController extends StateNotifier<SessionView?> {
     _townSaveTimer?.cancel();
     _gatherTimer?.cancel();
     _clearTimer?.cancel();
+    _mineHold?.cancel();
+    _holdTimer?.cancel();
     _saveWorld();
     fog.reset();
     _saveFog();
