@@ -676,7 +676,37 @@ class SessionEngine {
           _riftBySeed[m.seed];
       if (r != null) return _riftMap(r, m.seed);
     }
-    return _missionMap(catalog.mission(m.missionId)!, m.seed);
+    final def = catalog.mission(m.missionId);
+    if (def == null) {
+      // Stale mission (its eco/trial/abyss/rift is gone, or an unknown
+      // id): never throw on every tick; the town map until
+      // [dropStaleMission] sends the group back (early access log).
+      _reportStaleMission(m.missionId);
+      return MapGenerator.townOf(s.town);
+    }
+    return _missionMap(def, m.seed);
+  }
+
+  static final _staleReported = <String>{};
+  static void _reportStaleMission(String id) {
+    if (_staleReported.length < 16 && _staleReported.add(id)) {
+      onRuleError?.call('staleMission', StateError('unknown mission $id'),
+          StackTrace.current);
+    }
+  }
+
+  /// The mission of [s] no longer resolves to a map (its eco, trial,
+  /// abyss or rift is gone, or the id is unknown).
+  bool staleMission(GameSession s) {
+    final m = s.mission;
+    if (m == null || s.mode == SessionMode.lobby) return false;
+    if (missionOf(s, m.missionId) != null) return false;
+    if (m.missionId == WorldEventRules.riftMissionId &&
+        _riftBySeed[m.seed] != null) {
+      return false;
+    }
+    _reportStaleMission(m.missionId);
+    return true;
   }
 
   /// La mazmorra de un Eco: función pura de su zona, pisos y semilla.
@@ -3253,6 +3283,10 @@ class _Op {
     // that throws must never stop the clock, the grace timers or the
     // rules after it (v0.49.32: a helper round froze the whole room).
     const g = SessionEngine.guardRule;
+    // A stale mission goes back to the lobby so the room recovers.
+    g('staleMission', () {
+      if (e.staleMission(s)) toLobby();
+    });
     g('townLock', releaseTownLock);
     g('beds', leaveBedsOutside);
     // Mudanzas (overworld_biomes.md § 10.1): quien ya llegó al borde.
