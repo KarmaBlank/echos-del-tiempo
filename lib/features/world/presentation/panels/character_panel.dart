@@ -564,7 +564,9 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
                 spacing: DsSpace.md,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text('Pendientes: ${_allocSum * kAttrPerPoint}',
+                  Text(
+                      ref.t('ui.characters.attr.pending',
+                          {'n': _allocSum * kAttrPerPoint}),
                       key: const ValueKey('attr-pending-count'),
                       style: DsText.body(_allocSum > 0
                           ? DsColors.statusOk
@@ -589,13 +591,20 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              panel('ATRIBUTOS', '+$kAttrPerPoint c/punto', attrs, 'attr-panel',
-                  scroll: false, footer: toolbar),
+              panel(
+                  ref.t('ui.characters.attr.title'),
+                  ref.t('ui.characters.attr.per_point', {'n': kAttrPerPoint}),
+                  attrs,
+                  'attr-panel',
+                  scroll: false,
+                  footer: toolbar),
               SizedBox(height: DsSpace.sm),
-              panel('ESTADÍSTICAS', null, stats, 'attr-stats-panel',
+              panel(ref.t('ui.characters.attr.stats'), null, stats,
+                  'attr-stats-panel',
                   scroll: false),
               SizedBox(height: DsSpace.sm),
-              panel('DETALLE', null, detail, 'attr-detail-panel',
+              panel(ref.t('ui.characters.attr.detail'), null, detail,
+                  'attr-detail-panel',
                   scroll: false),
             ],
           ),
@@ -607,16 +616,23 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
           SizedBox(
               width: side,
               child: panel(
-                  'ATRIBUTOS', '+$kAttrPerPoint c/punto', attrs, 'attr-panel',
+                  ref.t('ui.characters.attr.title'),
+                  ref.t('ui.characters.attr.per_point', {'n': kAttrPerPoint}),
+                  attrs,
+                  'attr-panel',
                   footer: toolbar)),
           SizedBox(width: DsSpace.sm),
           Expanded(
-              child: panel('ESTADÍSTICAS', 'verde = con lo pendiente', stats,
+              child: panel(
+                  ref.t('ui.characters.attr.stats'),
+                  ref.t('ui.characters.attr.stats_note'),
+                  stats,
                   'attr-stats-panel')),
           SizedBox(width: DsSpace.sm),
           SizedBox(
               width: det,
-              child: panel('DETALLE', null, detail, 'attr-detail-panel')),
+              child: panel(ref.t('ui.characters.attr.detail'), null, detail,
+                  'attr-detail-panel')),
         ],
       );
     });
@@ -652,7 +668,7 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
     final left = prof.points - _allocSum;
     final gear = _gearAttrs(prof);
     final rowH = RetroType.width(context, 34);
-    final col = RetroType.em(context, 4, size: RetroType.body);
+    final col = RetroType.em(context, 3.2, size: RetroType.body);
     Widget cell(Widget w) => SizedBox(
         width: col, child: Align(alignment: Alignment.centerRight, child: w));
     final now = _allocSum == 0
@@ -666,9 +682,12 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
         children: [
           Row(children: [
             const Spacer(),
-            cell(Text('BASE', style: DsText.detail())),
-            cell(Text('EQUIPO', style: DsText.detail())),
-            cell(Text('TOTAL', style: DsText.detail())),
+            cell(Text(ref.t('ui.characters.attr.col_base'),
+                style: DsText.detail())),
+            cell(Text(ref.t('ui.characters.attr.col_gear'),
+                style: DsText.detail())),
+            cell(Text(ref.t('ui.characters.attr.col_total'),
+                style: DsText.detail())),
             SizedBox(width: rowH * 2 + DsSpace.xs * 2),
           ]),
           for (final a in Attribute.values)
@@ -904,7 +923,7 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
         if (impact != null)
           ProtoText(impact, key: const ValueKey('attr-impact')),
         SizedBox(height: DsSpace.sm),
-        Text('Tope blando $cap: pasado el tope, cada punto rinde la mitad.',
+        Text(ref.t('ui.characters.attr.soft_cap', {'cap': cap}),
             style: DsText.key()),
         SizedBox(height: DsSpace.xs),
         Text(

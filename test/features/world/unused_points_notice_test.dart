@@ -245,7 +245,7 @@ void main() {
           findsOneWidget);
       if (me.points > 0) {
         expect(
-            find.byKey(ValueKey('tab-badge-${CharacterTab.inventory.index}')),
+            find.byKey(ValueKey('tab-badge-${CharacterTab.attributes.index}')),
             findsOneWidget);
       }
     });
