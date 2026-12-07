@@ -1184,7 +1184,8 @@ class _PartyCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = player;
-    final img = sprites?.heroFor(p.classId, p.ascensionId);
+    final img =
+        sprites?.heroFor(p.classId, p.ascensionId, colors: p.build?.colors);
     final s = combatStrings(context);
     final chips = combatantChips(s, p, threats: threats);
     final left = turnTimeLeft;
@@ -1523,7 +1524,8 @@ class BattleAllyList extends StatelessWidget {
   }
 
   Widget _row(Strings s, Combatant p, List<String> order) {
-    final img = sprites?.heroFor(p.classId, p.ascensionId);
+    final img =
+        sprites?.heroFor(p.classId, p.ascensionId, colors: p.build?.colors);
     final current = battle.currentId == p.id;
     final hovered = hoverId == p.id;
     final i = order.indexOf(p.id);

@@ -1,3 +1,4 @@
+import '../../../game_engine/models/character_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -255,7 +256,11 @@ class CharacterFigure extends StatelessWidget {
       required this.profile,
       required this.sprites,
       this.size = 48,
-      this.ascensionId});
+      this.ascensionId,
+      this.colors});
+
+  /// Colours to preview instead of the saved ones (the COLORES screen).
+  final CharacterColors? colors;
 
   final PlayerProfile profile;
   final GameSprites? sprites;
@@ -270,20 +275,31 @@ class CharacterFigure extends StatelessWidget {
     final asc = ascensionId == null
         ? ascensionFor(profile.classId, profile.ascension.id)?.id
         : (ascensionId!.isEmpty ? null : ascensionId);
-    final img = sprites?.heroFor(profile.classId, asc);
-    return SizedBox(
-      width: size,
-      height: size,
-      child: img == null
-          ? null
-          : HeroFigure(img,
-              classId: profile.classId,
-              weaponType: kWeapons[profile.equipped]?.type,
-              look: profile.equippedItem == null
-                  ? null
-                  : WeaponLook.of(profile.equippedItem!),
-              size: Size(size, size)),
-    );
+    final sp = sprites;
+    Widget figure() {
+      final img =
+          sp?.heroFor(profile.classId, asc, colors: colors ?? profile.colors);
+      return SizedBox(
+        width: size,
+        height: size,
+        child: img == null
+            ? null
+            : HeroFigure(img,
+                classId: profile.classId,
+                weaponType: kWeapons[profile.equipped]?.type,
+                look: profile.equippedItem == null
+                    ? null
+                    : WeaponLook.of(profile.equippedItem!),
+                size: Size(size, size)),
+      );
+    }
+
+    // A recoloured sprite arrives a moment later (character_colors.md
+    // § 4): redraw when it does.
+    return sp == null
+        ? figure()
+        : ValueListenableBuilder<int>(
+            valueListenable: sp.recolored, builder: (_, __, ___) => figure());
   }
 }
 

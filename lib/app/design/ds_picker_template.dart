@@ -204,3 +204,32 @@ class DsPickerFact extends StatelessWidget {
         ]),
       );
 }
+
+/// A colour swatch to pick (character colours): a filled square, golden
+/// border when [selected], focus border on hover.
+class DsSwatch extends StatelessWidget {
+  const DsSwatch(this.color,
+      {super.key, required this.onTap, this.selected = false, this.size = 28});
+
+  final Color color;
+  final VoidCallback onTap;
+  final bool selected;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => MenuFocusable(
+        onTap: onTap,
+        builder: (context, hot) => Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            color: color,
+            border: Border.all(
+                color: selected
+                    ? DsColors.selected
+                    : (hot ? DsColors.focus : DsColors.border),
+                width: 2),
+          ),
+        ),
+      );
+}

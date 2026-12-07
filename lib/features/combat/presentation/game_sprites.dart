@@ -1,4 +1,8 @@
+import 'dart:async';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart' show ValueNotifier;
 
 import 'package:flame/components.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +11,7 @@ import '../../../app/design/ds_ui_icon.dart';
 import '../../../core/procedural/chest_sprites.dart';
 import '../../../core/procedural/item_icons.dart';
 import '../../../core/procedural/vegetation_atlas.dart';
+import '../../../game_engine/models/character_colors.dart';
 import 'sprite_catalog.dart';
 
 /// Los sprites del juego, cargados una vez por app (los tests lo pisan
@@ -20,7 +25,19 @@ final gameSpritesProvider = FutureProvider<GameSprites>(
 /// que sigue siendo el único que sabe dónde están los archivos.
 class GameSprites {
   GameSprites._(this._heroes, this._enemies, this._scales, this._floats,
-      [this._life = const {}]);
+      [this._life = const {}, this.palette = CharacterPalette.empty]);
+
+  /// Character colour map (character_colors.md § 2).
+  final CharacterPalette palette;
+
+  /// Recoloured heroes by `sprite|colors` (character_colors.md § 4).
+  final Map<String, ui.Image> _tinted = {};
+  final Set<String> _pending = {};
+  final Map<String, Uint8List> _rgba = {};
+
+  /// Ticks when a recoloured hero becomes ready: still screens listen to
+  /// redraw (the map and combat repaint every frame anyway).
+  final ValueNotifier<int> recolored = ValueNotifier(0);
 
   final Map<String, Sprite> _heroes;
   final Map<String, Sprite> _enemies;
@@ -123,7 +140,8 @@ class GameSprites {
     try {
       vegetation = await catalog.vegetationAtlas();
     } catch (_) {}
-    return GameSprites._(heroes, enemies, scales, floats, life)
+    final palette = await catalog.characterPalette();
+    return GameSprites._(heroes, enemies, scales, floats, life, palette)
       ..vegetation = vegetation;
   }
 
@@ -132,13 +150,50 @@ class GameSprites {
 
   /// El héroe de [classId] con su ascensión: `<clase>_<ascensión>` si el
   /// manifest lo tiene, si no la clase base (docs/specs/ascension.md § 5).
-  ui.Image? heroFor(String? classId, String? ascensionId) {
+  /// The hero of [classId] (its [ascensionId] sprite if there is one),
+  /// recoloured with [colors] when given (character_colors.md § 4): the
+  /// first call builds it in the background and returns the original.
+  ui.Image? heroFor(String? classId, String? ascensionId,
+      {CharacterColors? colors}) {
     if (classId == null) return null;
-    if (ascensionId != null) {
-      final img = _heroes['${classId}_$ascensionId']?.image;
-      if (img != null) return img;
+    var id = classId;
+    if (ascensionId != null && _heroes['${classId}_$ascensionId'] != null) {
+      id = '${classId}_$ascensionId';
     }
-    return _heroes[classId]?.image;
+    final base = _heroes[id]?.image;
+    if (base == null || colors == null || colors.isEmpty) return base;
+    final key = '$id|${colors.cacheKey}';
+    final hit = _tinted[key];
+    if (hit != null) return hit;
+    if (_pending.add(key)) unawaited(_tint(key, id, base, colors));
+    return base;
+  }
+
+  Future<void> _tint(
+      String key, String id, ui.Image base, CharacterColors colors) async {
+    try {
+      final remap = palette.remap(id, colors);
+      if (remap.isEmpty) {
+        _tinted[key] = base;
+        return;
+      }
+      var raw = _rgba[id];
+      if (raw == null) {
+        final b = await base.toByteData(format: ui.ImageByteFormat.rawRgba);
+        if (b == null) return;
+        raw = _rgba[id] = b.buffer.asUint8List();
+      }
+      final px = CharacterPalette.recolor(raw, remap);
+      final done = Completer<ui.Image>();
+      ui.decodeImageFromPixels(
+          px, base.width, base.height, ui.PixelFormat.rgba8888, done.complete);
+      _tinted[key] = await done.future;
+      recolored.value++;
+    } catch (_) {
+      // Recolouring is cosmetic: on failure the original stays.
+    } finally {
+      _pending.remove(key);
+    }
   }
 
   /// El aura de una ascensión (`aura_<ascensión>`, 24 × 26), o `null`

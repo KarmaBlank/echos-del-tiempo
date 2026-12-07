@@ -206,6 +206,7 @@ class ProgressionRules {
       lifeAtk: LifeTreeRules.power(p, LifeFx.atk),
       meal: p.life.farm.meal,
       mastery: p.mastery,
+      colors: p.colors,
     );
   }
 
@@ -359,6 +360,7 @@ class ProgressionRules {
       ecos: ecos,
       ecosUnlocked: raw.ecosUnlocked,
       mastery: mastery,
+      colors: raw.colors,
       ascension: asc,
       milestone10: ms10,
       milestone20: ms20,

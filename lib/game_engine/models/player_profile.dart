@@ -1,3 +1,4 @@
+import 'character_colors.dart';
 import '../data/passive_tree_catalog.dart';
 import '../rules/passive_tree_migration.dart';
 import '../rules/passive_tree_rules.dart';
@@ -53,6 +54,7 @@ class PlayerProfile {
     List<EcoItem> ecos = const [],
     bool ecosUnlocked = false,
     int mastery = 0,
+    CharacterColors colors = CharacterColors.original,
     AscensionProgress ascension = AscensionProgress.empty,
     Set<int> abyssKills = const {},
     Map<int, int> ecoTiers = const {},
@@ -100,6 +102,7 @@ class PlayerProfile {
       ecos: List.unmodifiable(ecos),
       ecosUnlocked: ecosUnlocked,
       mastery: mastery.clamp(0, maxMastery),
+      colors: colors,
       ascension: ascension,
       abyssKills: Set.unmodifiable(abyssKills),
       ecoTiers: Map.unmodifiable(ecoTiers),
@@ -141,6 +144,7 @@ class PlayerProfile {
     required this.ecos,
     required this.ecosUnlocked,
     required this.mastery,
+    this.colors = CharacterColors.original,
     required this.name,
     required this.classId,
     required this.level,
@@ -261,6 +265,10 @@ class PlayerProfile {
 
   /// Nivel de Maestría 0–20 (JSON `ms`): con nivel 50 la XP la llena.
   final int mastery;
+
+  /// Colours picked per sprite part (character_colors.md § 3). Empty =
+  /// the sprite's own. JSON `col`, optional.
+  final CharacterColors colors;
 
   /// Nivel para los puntos del árbol: cada maestría cuenta como un nivel más (1 punto, progresión v2).
   int get treeLevel => level + mastery;
@@ -445,6 +453,7 @@ class PlayerProfile {
     List<EcoItem>? ecos,
     bool? ecosUnlocked,
     int? mastery,
+    CharacterColors? colors,
     AscensionProgress? ascension,
     Set<int>? abyssKills,
     Map<int, int>? ecoTiers,
@@ -504,6 +513,7 @@ class PlayerProfile {
       ecos: ecos == null ? this.ecos : List.unmodifiable(ecos),
       ecosUnlocked: ecosUnlocked ?? this.ecosUnlocked,
       mastery: (mastery ?? this.mastery).clamp(0, maxMastery),
+      colors: colors ?? this.colors,
       ascension: ascension ?? this.ascension,
       abyssKills:
           abyssKills == null ? this.abyssKills : Set.unmodifiable(abyssKills),
@@ -657,6 +667,7 @@ class PlayerProfile {
         if (ecos.isNotEmpty) 'ecos': [for (final e in ecos) e.toJson()],
         if (ecosUnlocked) 'eco': true,
         if (mastery > 0) 'ms': mastery,
+        if (!colors.isEmpty) 'col': colors.toJson(),
         // Ascensión v0.5 (ascension.md § 2): opcional.
         if (!ascension.isEmpty) 'asc': ascension.toJson(),
         // Jefes del Abismo v0.8 (abyss_bosses.md § 1.3): opcional.
@@ -791,6 +802,7 @@ class PlayerProfile {
           : const [],
       ecosUnlocked: json['eco'] == true,
       mastery: _int(json['ms']),
+      colors: CharacterColors.fromJson(json['col']),
       ascension: AscensionProgress.fromJson(json['asc']),
       abyssKills: json['aby'] is List
           ? {

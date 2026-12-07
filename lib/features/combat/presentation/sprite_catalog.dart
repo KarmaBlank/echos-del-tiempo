@@ -1,3 +1,4 @@
+import '../../../game_engine/models/character_colors.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -95,6 +96,20 @@ class SpriteCatalog {
       npcVariants = NpcVariantsDoc.parse(await _bundle.loadString(npcVariantsPath));
     } catch (_) {
       npcVariants = NpcVariantsDoc();
+    }
+  }
+
+  /// Path of the character colour map (character_colors.md § 2).
+  static const characterPalettesPath = 'assets/sprites/character_palettes.yaml';
+
+  /// Swatches and source colour → part per hero sprite. Missing or broken
+  /// file = no recolouring (the sprites are drawn as they are).
+  Future<CharacterPalette> characterPalette() async {
+    try {
+      return CharacterPalette.parse(
+          await _bundle.loadString(characterPalettesPath));
+    } catch (_) {
+      return CharacterPalette.empty;
     }
   }
 

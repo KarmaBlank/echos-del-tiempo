@@ -342,7 +342,8 @@ class BattleScenePainter extends CustomPainter {
     final x = pos.dx.roundToDouble(), y = pos.dy.roundToDouble();
     final dir = rival ? f.layout.side : -f.layout.side;
     final dead = !p.alive;
-    final img = f.sprites?.heroFor(p.classId, p.ascensionId);
+    final img = f.sprites
+        ?.heroFor(p.classId, p.ascensionId, colors: p.build?.colors);
 
     c.save();
     c.translate(x, y);

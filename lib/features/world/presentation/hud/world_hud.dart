@@ -556,7 +556,8 @@ class HudParty extends HudPiece {
           hp: p.maxHp <= 0 ? 0 : p.hp / p.maxHp,
           mp: mana ? (p.maxMp <= 0 ? 0 : p.mp / p.maxMp) : null,
           avatar: DsSpriteIcon(
-              sprites?.heroFor(p.profile.classId, p.profile.ascension.id),
+              sprites?.heroFor(p.profile.classId, p.profile.ascension.id,
+                  colors: p.profile.colors),
               size: av),
           local: p.id == view.localId,
           knockedOut: !p.alive,

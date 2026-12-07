@@ -35,6 +35,7 @@ import '../../../netcode/contracts/net_session.dart';
 import '../../../netcode/contracts/net_session_factory.dart';
 import '../../characters/domain/account.dart';
 import '../../ascension/domain/ascension_text.dart';
+import '../../characters/presentation/character_colors_screen.dart';
 import '../../characters/presentation/character_strings.dart';
 import '../../characters/presentation/character_widgets.dart';
 import '../../characters/presentation/characters_providers.dart';
@@ -342,6 +343,23 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
     if (_busy) return;
     await Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => const AchievementsScreen()));
+  }
+
+  /// COLORES (character_colors.md § 5): guarda en la cuenta al volver
+  /// con GUARDAR.
+  Future<void> _openColors(GameSprites? sprites) async {
+    final c = _account?.selected;
+    if (c == null || _busy) return;
+    final picked = await CharacterColorsScreen.open(context,
+        profile: _norm(c), name: c.displayName, sprites: sprites);
+    if (picked == null || !mounted) return;
+    await _update((a) {
+      final cur = a.byId(c.id);
+      return cur == null
+          ? a
+          : a.replace(c.id, cur.profile.copyWith(colors: picked),
+              lastPlayed: cur.lastPlayed);
+    });
   }
 
   Future<void> _openStash() async {
@@ -652,6 +670,9 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
                 key: const ValueKey('char-stash'),
                 onPressed: has ? _openStash : null),
           ],
+          DsButton(ref.t('ui.lobby.characters.colors'),
+              key: const ValueKey('char-colors'),
+              onPressed: has ? () => _openColors(sprites) : null),
           DsButton(ref.t('ui.lobby.characters.rename'),
               key: const ValueKey('char-rename'),
               onPressed: has ? _rename : null),

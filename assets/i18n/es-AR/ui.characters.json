@@ -135,5 +135,21 @@
   "ui.characters.ult.upgrade_header": "AL MEJORAR: NIVEL {levels}",
   "ui.characters.unclaimed.discard": "DESCARTAR",
   "ui.characters.unclaimed.take": "TOMAR",
-  "ui.characters.unclaimed.title": "OBJETOS SIN RECOGER"
+  "ui.characters.unclaimed.title": "OBJETOS SIN RECOGER",
+  "ui.characters.colors.title": "COLORES",
+  "ui.characters.colors.crumb_character": "PERSONAJE",
+  "ui.characters.colors.shared": "Se ve igual para todo el grupo",
+  "ui.characters.colors.parts": "PARTES",
+  "ui.characters.colors.random": "AL AZAR",
+  "ui.characters.colors.original": "ORIGINAL",
+  "ui.characters.colors.cancel": "CANCELAR",
+  "ui.characters.colors.save": "GUARDAR",
+  "ui.characters.colors.base": "Base",
+  "ui.characters.colors.part.hair": "Pelo",
+  "ui.characters.colors.part.skin": "Piel",
+  "ui.characters.colors.part.eyes": "Ojos",
+  "ui.characters.colors.part.shirt": "Camisa",
+  "ui.characters.colors.part.arms": "Brazos",
+  "ui.characters.colors.part.pants": "Pantalón",
+  "ui.characters.colors.part.shoes": "Zapatos"
 }

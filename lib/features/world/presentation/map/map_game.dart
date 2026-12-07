@@ -1703,6 +1703,7 @@ class MapGame extends Game {
               dead: p.hp <= 0,
               blink: grace && p.hp > 0,
               ascensionId: p.profile.ascension.id,
+              colors: p.profile.colors,
               showWeapon: !toolOut,
               seated: seated);
       void hero(double x, double y, {bool seated = false}) =>

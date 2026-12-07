@@ -135,5 +135,21 @@
   "ui.characters.ult.upgrade_header": "",
   "ui.characters.unclaimed.discard": "",
   "ui.characters.unclaimed.take": "",
-  "ui.characters.unclaimed.title": ""
+  "ui.characters.unclaimed.title": "",
+  "ui.characters.colors.title": "颜色",
+  "ui.characters.colors.crumb_character": "角色",
+  "ui.characters.colors.shared": "队伍中所有人都能看到",
+  "ui.characters.colors.parts": "部位",
+  "ui.characters.colors.random": "随机",
+  "ui.characters.colors.original": "原始",
+  "ui.characters.colors.cancel": "取消",
+  "ui.characters.colors.save": "保存",
+  "ui.characters.colors.base": "基础",
+  "ui.characters.colors.part.hair": "头发",
+  "ui.characters.colors.part.skin": "皮肤",
+  "ui.characters.colors.part.eyes": "眼睛",
+  "ui.characters.colors.part.shirt": "上衣",
+  "ui.characters.colors.part.arms": "手臂",
+  "ui.characters.colors.part.pants": "裤子",
+  "ui.characters.colors.part.shoes": "鞋子"
 }

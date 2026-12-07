@@ -1,3 +1,4 @@
+import 'character_colors.dart';
 import 'ascension.dart';
 import 'attributes.dart';
 import 'item.dart';
@@ -52,6 +53,10 @@ class PlayerBuild {
   /// ascension tree reads it (ascension.md § 3.5). JSON `ms`.
   final int mastery;
 
+  /// Colours picked for the sprite (character_colors.md § 3): drawn in
+  /// combat, no effect on stats. JSON `col`, optional.
+  final CharacterColors colors;
+
   const PlayerBuild({
     required this.classId,
     required this.level,
@@ -68,6 +73,7 @@ class PlayerBuild {
     this.lifeAtk = 0,
     this.meal,
     this.mastery = 0,
+    this.colors = CharacterColors.original,
   });
 
   /// Id de la ascensión elegida (`null` = clase base).
@@ -92,6 +98,7 @@ class PlayerBuild {
         lifeAtk: lifeAtk,
         meal: meal,
         mastery: mastery,
+        colors: colors,
       );
 }
 

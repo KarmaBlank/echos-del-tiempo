@@ -1,3 +1,4 @@
+import '../models/character_colors.dart';
 import 'dart:collection';
 import 'dart:typed_data';
 
@@ -1085,6 +1086,8 @@ class SessionJson {
         if (b.meal != null) 'meal': b.meal!.toJson(),
         // Echoes Mastery (ascension.md § 3.5): Trades branch.
         if (b.mastery > 0) 'ms': b.mastery,
+        // Sprite colours (character_colors.md § 3): optional.
+        if (!b.colors.isEmpty) 'col': b.colors.toJson(),
       };
 
   PlayerBuild buildFromJson(Json j) {
@@ -1121,6 +1124,7 @@ class SessionJson {
       ultLevel: j.intOrNull('ulv') ?? 1,
       meal: MealBuff.fromJson(j['meal']),
       mastery: j.intOrNull('ms') ?? 0,
+      colors: CharacterColors.fromJson(j['col']),
     );
   }
 }

@@ -1,0 +1,105 @@
+# Colores del personaje (docs/specs/character_colors.md).
+#
+# swatches: los 10 colores que se ofrecen por parte.
+# sprites: por id de sprite del manifiesto (sección characters), qué color
+# de origen del PNG es qué parte. Los colores que no figuran (contorno,
+# brillos, adornos) no cambian nunca.
+
+swatches:
+  hair:  ['#2b1a10', '#6b3a1e', '#c8a060', '#f0e0b0', '#c03030', '#9b59b6', '#3050c0', '#30a050', '#d0d0d0', '#202020']
+  skin:  ['#ffe0c8', '#f2c29b', '#e3b08f', '#c8906a', '#a86c48', '#8a5236', '#6b3a24', '#4a2818', '#c8d0a0', '#a0b8d8']
+  eyes:  ['#1b1b1b', '#3b2a1a', '#2e5aac', '#27ae60', '#8a5a32', '#9b59b6', '#c03030', '#6ff7ff', '#f1c40f', '#d0d0d0']
+  shirt: ['#c0392b', '#2e5aac', '#27ae60', '#f1c40f', '#9b59b6', '#e67e22', '#bdc3c7', '#34495e', '#f0e0b0', '#202020']
+  arms:  ['#3a1c24', '#7d0f1f', '#efe6cf', '#4f321b', '#6b7a80', '#2e5aac', '#27ae60', '#c8a060', '#d0d0d0', '#202020']
+  pants: ['#3b2f2f', '#24478a', '#34495e', '#2b1e22', '#4a5358', '#5a3d22', '#c8ccd2', '#30a050', '#8040a0', '#202020']
+  shoes: ['#5a3d1e', '#3b2a55', '#7f8c8d', '#2c3e50', '#1b1214', '#b8860b', '#3b2615', '#c03030', '#d0d0d0', '#202020']
+
+sprites:
+  guerrero:
+    '#6b3a1e': hair
+    '#1b1b1b': eyes
+    '#f2c29b': skin
+    '#c0392b': shirt
+    '#3b2f2f': pants
+    '#5a3d1e': shoes
+  guerrero_berserker:
+    '#5c1414': hair
+    '#ff2b2b': eyes
+    '#e3b08f': skin
+    '#8b1a1a': shirt
+    '#3a1c24': arms
+    '#2b1e22': pants
+    '#1b1214': shoes
+  guerrero_senorGuerra:
+    '#e63946': hair
+    '#1b1b1b': eyes
+    '#f2c29b': skin
+    '#a3162b': shirt
+    '#7d0f1f': arms
+    '#3b2f2f': pants
+    '#5a3d1e': shoes
+  maga:
+    '#9b59b6': hair
+    '#1b1b1b': eyes
+    '#f2c29b': skin
+    '#2e5aac': shirt
+    '#24478a': pants
+    '#3b2a55': shoes
+  maga_cronomante:
+    '#0e5560': hair
+    '#1b1b1b': eyes
+    '#f2c29b': skin
+    '#17a2a0': shirt
+    '#cfd8dc': arms
+    '#2c3e50': shoes
+  maga_elementalista:
+    '#e8432b': hair
+    '#1b1b1b': eyes
+    '#f2c29b': skin
+    '#f07a1a': shirt
+    '#2b2440': pants
+    '#3b2a55': shoes
+  paladin:
+    '#d4af37': hair
+    '#1b1b1b': eyes
+    '#f2c29b': skin
+    '#bdc3c7': shirt
+    '#34495e': pants
+    '#7f8c8d': shoes
+  paladin_guardian:
+    '#6ff7ff': eyes
+    '#9aa5b1': shirt
+    '#dfe6e9': arms
+    '#34495e': pants
+    '#5d6d7e': shoes
+  paladin_templario:
+    '#ffe9a0': hair
+    '#1b1b1b': eyes
+    '#f2c29b': skin
+    '#fbf9f2': shirt
+    '#efe6cf': arms
+    '#c8ccd2': pants
+    '#b8860b': shoes
+  tirador:
+    '#f1c40f': hair
+    '#1b1b1b': eyes
+    '#f2c29b': skin
+    '#27ae60': shirt
+    '#34495e': pants
+    '#2c3e50': shoes
+  tirador_francotirador:
+    '#24382b': hair
+    '#1b1b1b': eyes
+    '#f2c29b': skin
+    '#3b5e45': shirt
+    '#6b7a80': arms
+    '#4a5358': pants
+    '#23282c': shoes
+  tirador_trampero:
+    '#8a5a32': hair
+    '#1b1b1b': eyes
+    '#f2c29b': skin
+    '#7a4a26': shirt
+    '#4f321b': arms
+    '#5a3d22': pants
+    '#3b2615': shoes

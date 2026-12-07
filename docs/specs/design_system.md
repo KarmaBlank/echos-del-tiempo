@@ -578,6 +578,8 @@ personaje; después la sala cooperativa), en `ds_picker_template.dart`:
   apagada · valor) y las acciones fijas abajo.
 - Abajo: VOLVER a la izquierda, el estado en el medio y la acción
   principal a la derecha.
+- `DsSwatch`: un cuadrado de color para elegir (colores del personaje);
+  el elegido con borde dorado.
 - Solo dibuja: todo llega armado por parámetro.
 
 ## 7. Tema (`DsTheme`)
