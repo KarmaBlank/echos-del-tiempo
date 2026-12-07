@@ -20,6 +20,7 @@ export 'ds_gold.dart';
 export 'ds_guide.dart';
 export 'ds_menu_button.dart';
 export 'ds_party_row.dart';
+export 'ds_picker_template.dart';
 export 'ds_quick_slot.dart';
 export 'ds_tokens.dart';
 export 'ds_transfer_template.dart';

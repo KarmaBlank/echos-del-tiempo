@@ -564,6 +564,22 @@ DIARIO (SEGUIDOS, EVENTOS y la pestaña de cada habitante;
 lista + detalle propio (zonas, no encargos) y queda como está.
 Galería: página ENCARGOS.
 
+### 6.6 Elegir (`DsPickerTemplate`, v0.49.90)
+
+Plantilla de las pantallas que eligen una cosa para seguir (mundo,
+personaje; después la sala cooperativa), en `ds_picker_template.dart`:
+
+- Arriba, las migas (`SOLITARIO › MUNDO Test › PERSONAJE`: la última en
+  color título, las demás subtítulo) y un contador apagado a la derecha.
+- Izquierda: la grilla (`DsPickerGrid`, N columnas del mismo ancho).
+  La celda "agregar" es `DsAddCard`: borde punteado y texto centrado;
+  deshabilitada, gris.
+- Derecha: `DsDetailPane` con los datos (`DsPickerFact`: etiqueta
+  apagada · valor) y las acciones fijas abajo.
+- Abajo: VOLVER a la izquierda, el estado en el medio y la acción
+  principal a la derecha.
+- Solo dibuja: todo llega armado por parámetro.
+
 ## 7. Tema (`DsTheme`)
 
 `DsTheme.extension()` es una `ThemeExtension` con los roles de color y

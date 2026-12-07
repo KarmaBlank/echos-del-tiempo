@@ -34,6 +34,8 @@ import '../../../game_engine/rules/progression_rules.dart';
 import '../../../netcode/contracts/net_session.dart';
 import '../../../netcode/contracts/net_session_factory.dart';
 import '../../characters/domain/account.dart';
+import '../../ascension/domain/ascension_text.dart';
+import '../../characters/presentation/character_strings.dart';
 import '../../characters/presentation/character_widgets.dart';
 import '../../characters/presentation/characters_providers.dart';
 import '../../characters/presentation/party_picker.dart';
@@ -558,114 +560,155 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
   // UI
   // ------------------------------------------------------------------
 
-  /// Carrusel de personajes + acciones del elegido.
-  Widget _selector(Account a, GameSprites? sprites) {
+  /// Grilla de los 8 lugares (los vacíos: NUEVO PERSONAJE punteado) y
+  /// detalle del elegido con sus acciones (title_screen.md § 3,
+  /// plantilla PICKER).
+  (Widget, Widget) _selector(Account a, GameSprites? sprites) {
     final sel = a.selected;
     final has = sel != null && !_busy;
     final chars = a.characters;
-    final index = chars.indexWhere((c) => c.id == a.selectedId);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-            ref.t('ui.lobby.characters.header',
-                {'count': chars.length, 'max': Account.maxCharacters}),
-            textAlign: TextAlign.center,
-            style: DsText.subtitle()),
-        SizedBox(height: DsSpace.md),
-        DsCarousel(
-          itemCount: chars.length + (a.isFull ? 0 : 1),
-          selectableCount: chars.length,
-          index: index < 0 ? 0 : index,
-          itemExtent: CharacterSlotCard.widthOf(context),
-          onChanged: _busy
-              ? null
-              : (i) => unawaited(_update((a) => a.select(chars[i].id))),
-          itemBuilder: (context, i) => i < chars.length
-              ? CharacterSlotCard(
-                  slot: chars[i],
-                  profile: _norm(chars[i]),
-                  className: _className(_norm(chars[i]).classId),
-                  selected: chars[i].id == a.selectedId,
-                  sprites: sprites,
-                  onTap: () => _tapSlot(chars[i].id),
-                  // Enter: elige; sobre la ya elegida, sigue.
-                  onKeyActivate: () => chars[i].id == a.selectedId
-                      ? unawaited(_play())
-                      : _tapSlot(chars[i].id),
-                )
-              : NewCharacterCard(onTap: () => setState(_openCreator)),
+    final grid = DsPickerGrid(columns: 4, children: [
+      for (final c in chars)
+        CharacterGridCard(
+          slot: c,
+          profile: _norm(c),
+          className: _className(_norm(c).classId),
+          selected: c.id == a.selectedId,
+          sprites: sprites,
+          onTap: () => _tapSlot(c.id),
+          // Enter: elige; sobre la ya elegida, sigue.
+          onKeyActivate: () =>
+              c.id == a.selectedId ? unawaited(_play()) : _tapSlot(c.id),
         ),
-        SizedBox(height: DsSpace.lg),
-        Wrap(
-          spacing: DsSpace.sm,
-          runSpacing: DsSpace.sm,
-          alignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            DsButton(ref.t('ui.lobby.characters.new'),
-                key: const ValueKey('char-create'),
-                tooltip: a.isFull
-                    ? ref.t('ui.lobby.characters.max_tooltip',
-                        {'max': Account.maxCharacters})
-                    : null,
-                onPressed:
-                    _busy || a.isFull ? null : () => setState(_openCreator)),
-            DsButton(ref.t('ui.lobby.characters.rename'),
-                key: const ValueKey('char-rename'),
-                onPressed: has ? _rename : null),
-            DsButton(ref.t('ui.lobby.characters.delete'),
-                key: const ValueKey('char-delete'),
-                accent: DsColors.danger,
-                onPressed: has ? _delete : null),
-            // Travesía (roguelike.md § 12.2): sin alijo, plan de build,
-            // bestiario ni hazañas (son del Mundo).
-            if (!_travesia) ...[
-              DsButton(ref.t('ui.lobby.characters.stash'),
-                  key: const ValueKey('char-stash'),
-                  onPressed: has ? _openStash : null),
-              DsButton(ref.t('ui.lobby.characters.build'),
-                  key: const ValueKey('char-build'),
-                  onPressed: has ? _openBuild : null),
-              // BESTIARIO y HAZAÑAS viven en DIARIO › COLECCIÓN (decisión 4).
-            ],
-            // Galería del sistema de diseño, solo en la versión de
-            // desarrollo (design_system.md § 8).
-            if (FeatureFlags.instance.devTools)
-              DsButton(ref.t('ui.lobby.characters.gallery'),
-                  key: const ValueKey('title-gallery'),
-                  kind: DsButtonKind.ghost,
-                  onPressed: _busy
-                      ? null
-                      : () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                              builder: (_) => const DsGalleryScreen()))),
-            // Recarga en caliente del arte de prueba del Editor
-            // (game_editor.md § 3.1): relee overrides/ y los sprites.
-            if (FeatureFlags.instance.useLocalOverrides)
-              DsButton(ref.t('ui.lobby.characters.reload_art'),
-                  key: const ValueKey('title-reload-art'),
-                  kind: DsButtonKind.ghost,
-                  onPressed: _busy
-                      ? null
-                      : () async {
-                          await SpriteCatalog.defaultOverrides?.refresh();
-                          ref.invalidate(gameSpritesProvider);
-                        }),
+      for (var i = chars.length; i < Account.maxCharacters; i++)
+        DsAddCard(ref.t('ui.lobby.characters.new'),
+            key: ValueKey(i == chars.length ? 'char-new' : 'char-new-$i'),
+            height: RetroType.width(context, 96),
+            onTap: _busy ? null : () => setState(_openCreator)),
+    ]);
+    final p = sel == null ? null : _norm(sel);
+    final asc = p == null ? null : ascensionFor(p.classId, p.ascension.id);
+    final planName = sel?.plan?.name ?? '';
+    final weapon = p == null ? null : _rules.catalog.weapons[p.equipped];
+    final s = charStrings(context);
+    final detail = DsDetailPane(
+      key: const ValueKey('char-detail'),
+      body: sel == null || p == null
+          ? Text(ref.t('ui.lobby.characters.none'), style: DsText.meta())
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Center(
+                    child: CharacterFigure(
+                        key: const ValueKey('char-detail-figure'),
+                        profile: p,
+                        sprites: sprites,
+                        size: RetroType.width(context, 96))),
+                SizedBox(height: DsSpace.sm),
+                Text(retroText(sel.displayName.toUpperCase()),
+                    key: const ValueKey('char-detail-name'),
+                    textAlign: TextAlign.center,
+                    style: DsText.heading()),
+                Text(
+                    retroText([
+                      if (asc != null) asc.name,
+                      s.t('ui.characters.slot.class_level',
+                          {'cls': _className(p.classId), 'level': p.level}),
+                    ].join(' · ')),
+                    textAlign: TextAlign.center,
+                    style: DsText.body(DsColors.textSubtitle)),
+                SizedBox(height: DsSpace.md),
+                if (planName.isNotEmpty)
+                  DsPickerFact(
+                      ref.t('ui.lobby.characters.fact_build'), planName),
+                DsPickerFact(ref.t('ui.lobby.characters.fact_zone'),
+                    s.t('ui.characters.slot.zone', {'zone': p.unlockedZone})),
+                if (weapon != null)
+                  DsPickerFact(
+                      ref.t('ui.lobby.characters.fact_weapon'), weapon.name),
+                DsPickerFact(ref.t('ui.lobby.characters.fact_last'),
+                    lastPlayedText(s, sel.lastPlayed)),
+                // Party solo jugando solo y si este build la ofrece
+                // (FeatureFlags.soloParty).
+                if (_path == _Path.solo &&
+                    FeatureFlags.instance.soloParty) ...[
+                  SizedBox(height: DsSpace.md),
+                  _party(a, sel),
+                ],
+              ],
+            ),
+      actions: Wrap(
+        spacing: DsSpace.sm,
+        runSpacing: DsSpace.sm,
+        children: [
+          // Travesía (roguelike.md § 12.2): sin alijo ni plan de build
+          // (son del Mundo).
+          if (!_travesia) ...[
+            DsButton(ref.t('ui.lobby.characters.build'),
+                key: const ValueKey('char-build'),
+                onPressed: has ? _openBuild : null),
+            DsButton(ref.t('ui.lobby.characters.stash'),
+                key: const ValueKey('char-stash'),
+                onPressed: has ? _openStash : null),
           ],
-        ),
-        // Party solo jugando solo y si este build la ofrece
-        // (FeatureFlags.soloParty).
-        if (sel != null &&
-            _path == _Path.solo &&
-            FeatureFlags.instance.soloParty) ...[
-          SizedBox(height: DsSpace.md),
-          _party(a, sel),
+          DsButton(ref.t('ui.lobby.characters.rename'),
+              key: const ValueKey('char-rename'),
+              onPressed: has ? _rename : null),
+          DsButton(ref.t('ui.lobby.characters.delete'),
+              key: const ValueKey('char-delete'),
+              accent: DsColors.danger,
+              onPressed: has ? _delete : null),
+          // Galería del sistema de diseño, solo en la versión de
+          // desarrollo (design_system.md § 8).
+          if (FeatureFlags.instance.devTools)
+            DsButton(ref.t('ui.lobby.characters.gallery'),
+                key: const ValueKey('title-gallery'),
+                kind: DsButtonKind.ghost,
+                onPressed: _busy
+                    ? null
+                    : () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                            builder: (_) => const DsGalleryScreen()))),
+          // Recarga en caliente del arte de prueba del Editor
+          // (game_editor.md § 3.1): relee overrides/ y los sprites.
+          if (FeatureFlags.instance.useLocalOverrides)
+            DsButton(ref.t('ui.lobby.characters.reload_art'),
+                key: const ValueKey('title-reload-art'),
+                kind: DsButtonKind.ghost,
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        await SpriteCatalog.defaultOverrides?.refresh();
+                        ref.invalidate(gameSpritesProvider);
+                      }),
         ],
-      ],
+      ),
     );
+    return (grid, detail);
   }
+
+  /// Migas del flujo: el camino (SOLITARIO / CREAR SALA / UNIRSE), el
+  /// mundo y, en el paso de personaje, PERSONAJE.
+  List<String> _crumbs({bool character = false}) {
+    final path = switch (_path) {
+      _Path.solo => ref.t('ui.title.solo.label'),
+      _Path.host => ref.t('ui.title.host.label'),
+      _Path.join => ref.t('ui.title.join.label'),
+    };
+    final world = ref.read(worldBookProvider)?.selected?.name;
+    return [
+      path,
+      if (!character || world == null)
+        ref.t('ui.title.step.world')
+      else
+        ref.t('ui.title.crumb.world', {'name': world}),
+      if (character) ref.t('ui.title.step.character'),
+    ];
+  }
+
+  Widget _backButton() => DsButton(ref.t('ui.title.back'),
+      key: const ValueKey('title-back'), onPressed: _busy ? null : _back);
 
   /// Party jugando solo (docs/specs/solo_party.md § 2.2): los demás
   /// personajes de la cuenta; se guarda en la cuenta al tocar.
@@ -1182,10 +1225,13 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
         );
       case _Step.worlds:
         final book = ref.watch(worldBookProvider);
-        return _frame(
-          title: ref.t('ui.title.step.world'),
-          body: WorldPicker(busy: _busy),
-          action: DsButton(ref.t('ui.title.continue'),
+        return WorldPicker(
+          busy: _busy,
+          crumbs: _crumbs(),
+          notice: _noticeText(),
+          status: _netStatusText(),
+          back: _backButton(),
+          primary: DsButton(ref.t('ui.title.continue'),
               key: const ValueKey('title-worlds-next'),
               kind: DsButtonKind.primary,
               onPressed: _busy || book?.selected == null
@@ -1198,24 +1244,35 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
         final creating = _creating || (a != null && a.characters.isEmpty);
         final canPlay =
             a?.selected != null && !_busy && (_path == _Path.solo || netOk);
-        return _frame(
-          title: ref.t('ui.title.step.character'),
-          body: a == null
-              ? Text(ref.t('ui.title.loading'), style: DsText.detail())
-              : creating
-                  ? _creator(a, sprites)
-                  : _selector(a, sprites),
-          action: creating
-              ? null
-              : DsButton(
-                  switch (_path) {
-                    _Path.solo => ref.t('ui.title.start_play'),
-                    _Path.host => ref.t('ui.title.start_host'),
-                    _Path.join => ref.t('ui.title.start_join'),
-                  },
-                  key: const ValueKey('char-play'),
-                  kind: DsButtonKind.primary,
-                  onPressed: canPlay ? _play : null),
+        if (a == null || creating) {
+          return _frame(
+            title: ref.t('ui.title.step.character'),
+            body: a == null
+                ? Text(ref.t('ui.title.loading'), style: DsText.detail())
+                : _creator(a, sprites),
+          );
+        }
+        final (grid, detail) = _selector(a, sprites);
+        final name = a.selected?.displayName ?? '';
+        return DsPickerTemplate(
+          crumbs: _crumbs(character: true),
+          counter: ref.t('ui.lobby.characters.counter',
+              {'count': a.characters.length, 'max': Account.maxCharacters}),
+          notice: _noticeText(),
+          status: _netStatusText(),
+          grid: grid,
+          detail: detail,
+          back: _backButton(),
+          primary: DsButton(
+              switch (_path) {
+                _Path.solo =>
+                    ref.t('ui.title.play_with', {'name': name.toUpperCase()}),
+                _Path.host => ref.t('ui.title.start_host'),
+                _Path.join => ref.t('ui.title.start_join'),
+              },
+              key: const ValueKey('char-play'),
+              kind: DsButtonKind.primary,
+              onPressed: canPlay ? _play : null),
         );
     }
   }

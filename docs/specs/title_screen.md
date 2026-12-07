@@ -51,16 +51,29 @@ izquierda, también Esc) y la acción para seguir (abajo a la derecha).
    - CREAR SALA → Mundo → Personaje → abre la sala como anfitrión.
    - UNIRSE → Código (un solo campo; menos de 4 caracteres: "Escribí el
      código de la sala.") → Personaje → se une.
-- Mundo: la lista de mundos agrupada por etiqueta con CREAR, CAMBIAR
-  NOMBRE y BORRAR (con confirmación); CONTINUAR sigue con el elegido.
-  La Travesía no tiene mundos: se saltea el paso.
-- Personaje: carrusel de tarjetas (flechas anterior / siguiente, el
-  elegido centrado; la tarjeta "+ NUEVO" al final si hay lugar). Debajo,
-  NUEVO PERSONAJE, CAMBIAR NOMBRE, BORRAR, ALIJO, BUILD, BESTIARIO y
-  HAZAÑAS (las del Mundo; la Travesía solo las tres primeras). La
-  acción principal dice JUGAR, CREAR SALA o UNIRSE según el camino;
-  doble clic o Enter sobre el elegido hace lo mismo. Con la cuenta vacía
-  (o NUEVO PERSONAJE) se ve el creador en el mismo paso.
+- Mundo y Personaje usan la plantilla PICKER (`DsPickerTemplate`,
+  design_system.md § 6.6, v0.49.90): migas arriba ("SOLITARIO › MUNDO
+  Test › PERSONAJE") con un contador a la derecha, grilla a la izquierda,
+  detalle a la derecha (`DsDetailPane`), VOLVER abajo a la izquierda y la
+  acción principal abajo a la derecha.
+- Mundo: una tarjeta por mundo (nombre; pueblo: rango · habitantes) y la
+  tarjeta punteada CREAR MUNDO (`DsAddCard`). Detalle: nombre, pueblo
+  (rango del pueblo · habitantes), zona abierta (si hay), etiqueta y
+  fecha de creación, con RENOMBRAR y BORRAR (con confirmación).
+  CONTINUAR sigue con el elegido. No hay "última vez", personajes por
+  mundo ni jefes por mundo: los personajes son de la cuenta y el mundo no
+  guarda esos datos (no se inventan). La Travesía no tiene mundos: se
+  saltea el paso.
+- Personaje: los 8 lugares siempre a la vista en una grilla 4 × 2 con el
+  sprite de la clase (el de su ascensión), nombre y clase · nivel; los
+  vacíos son tarjetas punteadas NUEVO PERSONAJE que abren el creador.
+  Detalle: sprite grande, nombre, ascensión · clase y nivel, build (si
+  tiene plan con nombre), zona alcanzada, arma, última partida y la party
+  (solitario). Acciones: BUILD, ALIJO (solo el Mundo), COLORES,
+  RENOMBRAR y BORRAR (con confirmación). La acción principal dice
+  JUGAR CON {NOMBRE}, CREAR SALA o UNIRSE según el camino; doble clic o
+  Enter sobre el elegido hace lo mismo. Con la cuenta vacía (o NUEVO
+  PERSONAJE) se ve el creador en el mismo paso.
 - Al volver de una partida se vuelve al menú principal (con el motivo
   de la desconexión en `estadoRed`, si lo hubo). Un error al conectar
   deja al jugador en el paso Personaje con el motivo.
@@ -78,8 +91,9 @@ izquierda, también Esc) y la acción para seguir (abajo a la derecha).
 
 ## 3. Tarjetas de personaje
 
-En el carrusel del paso Personaje (§ 1.1). Ningún dato se corta con
-"…": si no entra, baja de renglón. La fecha va corta: `Jugado: 19/11/26`.
+En la grilla del paso Personaje (§ 1.1, `CharacterGridCard`): sprite,
+nombre y clase · nivel en una línea cada uno; lo demás va al detalle. La
+fecha va corta: `Jugado: 19/11/26`.
 
 ## 4. Notas del parche
 
@@ -100,7 +114,8 @@ Botón **VER NOTAS DEL PARCHE** (acción `verNotasParche`) abre un panel:
 
 ### 4.1 Insignia NUEVO (v0.37.1)
 
-- El botón muestra la insignia `NUEVO` (`DsBadge`, al lado del texto)
+- El botón muestra la insignia `NUEVO` (`DsBadge`, superpuesta en la
+  esquina superior derecha con `DsButton.badge`: no corre el botón)
   cuando la versión más nueva de las notas empaquetadas es posterior a
   la última vista (orden semántico; nunca vistas = hay nuevas).
 - Al tocar el botón, la versión más nueva queda como vista y la

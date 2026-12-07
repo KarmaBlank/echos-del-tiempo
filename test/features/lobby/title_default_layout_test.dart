@@ -222,8 +222,8 @@ void main() {
     expect(find.byKey(const ValueKey('world-picker')), findsOneWidget);
     await shot('03_mundo');
     await tapTitleKey(tester, 'title-worlds-next');
-    expect(find.byKey(const ValueKey('carousel')), findsOneWidget);
-    expect(find.text('> JUGAR'), findsOneWidget);
+    expect(find.byKey(const ValueKey('ds-picker')), findsOneWidget);
+    expect(find.textContaining('JUGAR CON'), findsOneWidget);
     await shot('04_personaje');
     for (final _ in [1, 2]) {
       await tapTitleKey(tester, 'title-back');

@@ -68,5 +68,20 @@
   "ui.lobby.net.room_not_found_open": "Room {room} not found. Does the host still have the game open?",
   "ui.lobby.net.timeout": "Couldn’t connect (timed out). Check the code, or that the host still has the game open.",
   "ui.lobby.world_label.cooperativo": "Co-op",
-  "ui.lobby.world_label.solitario": "Solo"
+  "ui.lobby.world_label.solitario": "Solo",
+  "ui.lobby.characters.none": "Pick a character or create a new one.",
+  "ui.lobby.characters.counter": "{count} of {max} slots",
+  "ui.lobby.characters.fact_build": "Build",
+  "ui.lobby.characters.fact_zone": "Reached",
+  "ui.lobby.characters.fact_weapon": "Weapon",
+  "ui.lobby.characters.fact_last": "Last played",
+  "ui.lobby.characters.colors": "COLORS",
+  "ui.lobby.world.create_card": "CREATE WORLD",
+  "ui.lobby.world.none": "Pick a world or create a new one.",
+  "ui.lobby.world.counter": "{count, plural, one{1 world} other{{count} worlds}}",
+  "ui.lobby.world.fact_town": "Town",
+  "ui.lobby.world.fact_zone": "Open zone",
+  "ui.lobby.world.fact_label": "Tag",
+  "ui.lobby.world.fact_created": "Created",
+  "ui.lobby.world.residents": "{n, plural, one{1 resident} other{{n} residents}}"
 }

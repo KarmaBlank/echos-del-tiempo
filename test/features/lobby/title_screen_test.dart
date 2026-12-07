@@ -132,7 +132,8 @@ void main() {
     // Vuelve a la lista con el personaje creado y elegido.
     expect(find.byKey(const ValueKey('char-slot-c1')), findsOneWidget);
     expect(find.text('Anastasia'), findsOneWidget);
-    expect(find.text('Maga · Nv 1'), findsOneWidget);
+    expect(find.text('ANASTASIA'), findsOneWidget);
+    expect(find.text('Maga · Nv 1'), findsWidgets);
     expect(find.text('Nunca jugado'), findsOneWidget);
     final saved = (await mem.load()).account.selected!.profile;
     expect(saved.name, 'Anastasia');
@@ -154,33 +155,34 @@ void main() {
     var started = 0;
     await _pumpTitle(tester, repo: repo, onStart: () => started++);
     await goToSoloCharacters(tester);
-    expect(find.text('PERSONAJES (3/8)'), findsOneWidget);
+    expect(find.text('3 de 8 lugares'), findsOneWidget);
     for (final n in ['Ana', 'Bo', 'Cid']) {
       expect(find.text(n), findsOneWidget, reason: n);
     }
-    expect(find.text('Maga · Nv 12'), findsOneWidget);
-    expect(find.text('Jugado: 16/11/26'), findsOneWidget);
+    expect(find.text('Maga · Nv 12'), findsWidgets);
     expect(find.byKey(const ValueKey('char-new')), findsOneWidget);
+    // El detalle es del elegido (Bo, nunca jugado); Ana muestra su fecha.
+    expect(find.text('Nunca jugado'), findsOneWidget);
+    await _tap(tester, 'char-slot-c1');
+    expect(find.text('Jugado: 16/11/26'), findsOneWidget);
 
     await _tap(tester, 'char-slot-c3');
     expect((await mem.load()).account.selectedId, 'c3');
 
     // Crear otro desde la lista; CANCELAR vuelve sin crear.
-    await _tap(tester, 'char-create');
+    await _tap(tester, 'char-new');
     expect(find.text('CREAR PERSONAJE'), findsWidgets);
     await _tap(tester, 'char-create-cancel');
-    expect(find.text('PERSONAJES (3/8)'), findsOneWidget);
+    expect(find.text('3 de 8 lugares'), findsOneWidget);
     await _tap(tester, 'char-new');
     await tester.enterText(find.byKey(const ValueKey('title-name')), 'Dana');
     await tester.tap(find.byKey(const ValueKey('class-card-guerrero')));
     await _tap(tester, 'char-create-confirm');
-    expect(find.text('PERSONAJES (4/8)'), findsOneWidget);
+    expect(find.text('4 de 8 lugares'), findsOneWidget);
     expect((await mem.load()).account.selected!.profile.name, 'Dana');
 
-    // Renombrar al elegido (Ana quedó fuera del carrusel: flechas).
-    for (var i = 0; i < 3; i++) {
-      await _tap(tester, 'carousel-prev');
-    }
+    // Renombrar al elegido: los 8 lugares están siempre a la vista.
+    await _tap(tester, 'char-slot-c1');
     expect((await mem.load()).account.selectedId, 'c1');
     await _tap(tester, 'char-rename');
     expect(find.byKey(const ValueKey('char-rename-dialog')), findsOneWidget);
@@ -251,7 +253,7 @@ void main() {
     expect((await mem.load()).account.characters, isEmpty);
   });
 
-  testWidgets('cuenta llena: CREAR PERSONAJE deshabilitado con motivo',
+  testWidgets('cuenta llena: los 8 lugares ocupados, sin NUEVO PERSONAJE',
       (tester) async {
     var a = Account();
     for (var i = 0; i < Account.maxCharacters; i++) {
@@ -259,15 +261,9 @@ void main() {
     }
     await _pumpTitle(tester, repo: AccountRepository(InMemoryAccountStore(a)));
     await goToSoloCharacters(tester);
-    expect(find.text('PERSONAJES (8/8)'), findsOneWidget);
+    // Los 8 lugares ocupados: no queda la tarjeta NUEVO PERSONAJE.
+    expect(find.text('8 de 8 lugares'), findsOneWidget);
     expect(find.byKey(const ValueKey('char-new')), findsNothing);
-    // El motivo va al tooltip del botón (design_system.md § 2).
-    expect(find.byTooltip('Máximo 8 personajes'), findsOneWidget);
-    expect(
-        tester
-            .widget<DsButton>(find.byKey(const ValueKey('char-create')))
-            .onPressed,
-        isNull);
   });
 
   testWidgets('archivo dañado: el aviso se ve en rojo', (tester) async {
@@ -359,6 +355,6 @@ void main() {
 
     await _tap(tester, 'stash-close');
     await tester.pumpAndSettle();
-    expect(find.text('PERSONAJES (3/8)'), findsOneWidget);
+    expect(find.text('3 de 8 lugares'), findsOneWidget);
   });
 }

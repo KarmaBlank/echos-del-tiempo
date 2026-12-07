@@ -37,5 +37,7 @@
   "ui.title.update.installing_long": "Instalando… el juego se cierra y se vuelve a abrir solo.",
   "ui.title.update.no_notes": "Sin notas.",
   "ui.title.update.available": "Actualización disponible <b>{version}</b> <span style=\"color:#7d8bc4\">(tenés {current})</span>",
-  "ui.title.update.windows_only": "Solo en Windows: bajalo de la página del release"
+  "ui.title.update.windows_only": "Solo en Windows: bajalo de la página del release",
+  "ui.title.crumb.world": "MUNDO {name}",
+  "ui.title.play_with": "JUGAR CON {name}"
 }
