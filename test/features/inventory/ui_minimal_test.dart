@@ -146,7 +146,12 @@ void main() {
     // El detalle no repite selectores de modo ni de rareza.
     expect(_k('inv-clean-mode-pick'), findsNothing);
     expect(_k('inv-clean-rarity-comun'), findsNothing);
-    expect(find.textContaining(RegExp('^LIMPIAR ￼\$'), findRichText: true),
+    // The chevron is a sprite next to the label (v0.49.88), not a ▼.
+    expect(find.text('LIMPIAR'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: _k('inv-clean'),
+            matching: find.byKey(const ValueKey('ds-icon-icon_chevron_down'))),
         findsOneWidget);
   });
 }
