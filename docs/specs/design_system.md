@@ -580,6 +580,10 @@ personaje; después la sala cooperativa), en `ds_picker_template.dart`:
   principal a la derecha.
 - `DsSwatch`: un cuadrado de color para elegir (colores del personaje);
   el elegido con borde dorado.
+- Layout editable (`PickerLayout`, `assets/layouts/picker.layout.yaml`,
+  Editor → LAYOUT › ELEGIR): regiones encabezado, aviso, grilla, detalle
+  y pie; la grilla y el detalle quedan fijos, migas, contador, aviso,
+  VOLVER, estado y acción principal se mueven u ocultan por datos.
 - Solo dibuja: todo llega armado por parámetro.
 
 ## 7. Tema (`DsTheme`)

@@ -3,6 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/retro_text.dart';
 import '../theme/retro_theme.dart' show DashedRectBorder;
 import '../widgets/menu_focus.dart';
+import '../../core/layout/layout_doc.dart';
+import '../../core/layout/layout_spec.dart';
+import 'ds_layout_host.dart';
 import 'ds_tokens.dart';
 
 /// Template PICKER (design_system.md § 6.6, v0.49.90): the screens that
@@ -25,7 +28,13 @@ class DsPickerTemplate extends StatelessWidget {
     this.status,
     this.notice,
     this.detailFraction = 0.36,
+    this.layout,
+    this.layoutHooks,
   });
+
+  /// Layout being edited (Editor → LAYOUT); `null` = the saved one.
+  final LayoutDoc? layout;
+  final DsLayoutHooks? layoutHooks;
 
   /// Breadcrumb parts ("SOLITARIO", "MUNDO Test", "PERSONAJE"); the last
   /// one is where you are (title colour), the rest subtitle colour.
@@ -53,73 +62,133 @@ class DsPickerTemplate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final gap = DsSpace.lg;
     final sep = DsText.subtitle(DsColors.textMuted);
+    final crumbsText = Text.rich(
+      TextSpan(children: [
+        for (final (i, c) in crumbs.indexed) ...[
+          if (i > 0) TextSpan(text: ' › ', style: sep),
+          TextSpan(
+              text: retroText(c),
+              style: i == crumbs.length - 1
+                  ? DsText.subtitle(DsColors.textTitle)
+                  : DsText.subtitle(DsColors.textSubtitle)),
+        ],
+      ]),
+      key: const ValueKey('ds-picker-crumbs'),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
     return Padding(
       key: const ValueKey('ds-picker'),
-      padding: EdgeInsets.all(gap),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(children: [
-            Expanded(
-              child: Text.rich(
-                TextSpan(children: [
-                  for (final (i, c) in crumbs.indexed) ...[
-                    if (i > 0) TextSpan(text: ' › ', style: sep),
-                    TextSpan(
-                        text: retroText(c),
-                        style: i == crumbs.length - 1
-                            ? DsText.subtitle(DsColors.textTitle)
-                            : DsText.subtitle(DsColors.textSubtitle)),
-                  ],
-                ]),
-                key: const ValueKey('ds-picker-crumbs'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            if (counter case final c?)
-              Text(retroText(c),
+      padding: EdgeInsets.all(DsSpace.lg),
+      child: DsLayoutHost(
+        spec: PickerLayout.spec,
+        doc: layout,
+        hooks: layoutHooks,
+        slots: {
+          PickerLayout.crumbs: (_) => crumbsText,
+          PickerLayout.counter: (_) => counter == null
+              ? null
+              : Text(retroText(counter!),
                   key: const ValueKey('ds-picker-counter'),
                   style: DsText.detail(DsColors.textSecondary)),
-          ]),
-          if (notice != null) ...[
-            SizedBox(height: DsSpace.sm),
-            Center(child: notice),
-          ],
-          SizedBox(height: DsSpace.md),
-          Expanded(
-            child: LayoutBuilder(builder: (context, box) {
-              final dw = box.maxWidth * detailFraction;
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: SingleChildScrollView(child: grid)),
-                  SizedBox(width: DsSpace.md),
-                  SizedBox(width: dw, child: detail),
-                ],
-              );
-            }),
-          ),
-          SizedBox(height: DsSpace.sm),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              back,
-              SizedBox(width: gap),
-              Expanded(
-                child: Align(
-                    alignment: Alignment.bottomRight,
-                    child: status ?? const SizedBox.shrink()),
-              ),
-              if (primary != null) ...[SizedBox(width: gap), primary!],
-            ],
-          ),
-        ],
+          PickerLayout.notice: (_) => notice,
+          PickerLayout.grid: (_) => grid,
+          PickerLayout.detail: (_) => detail,
+          PickerLayout.back: (_) => back,
+          PickerLayout.status: (_) => status,
+          PickerLayout.primary: (_) => primary,
+        },
+        frame: _frame,
       ),
     );
   }
+
+  /// Header (crumbs · counter), the notice, grid │ detail, footer (back ·
+  /// status · primary). Regions come from data (Editor → LAYOUT).
+  Widget _frame(BuildContext context, BoxConstraints box, DsRegions r) {
+    final w = box.maxWidth.isFinite ? box.maxWidth : 1200.0;
+    final dw = w * detailFraction;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        r.region('header'),
+        if (!r.isEmpty('notice')) ...[
+          SizedBox(height: DsSpace.sm),
+          Center(child: r.region('notice')),
+        ],
+        SizedBox(height: DsSpace.md),
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: SingleChildScrollView(child: r.region('grid'))),
+              SizedBox(width: DsSpace.md),
+              SizedBox(width: dw, child: r.region('detail')),
+            ],
+          ),
+        ),
+        SizedBox(height: DsSpace.sm),
+        r.region('footer'),
+      ],
+    );
+  }
+}
+
+/// Layout of the PICKER template as data (editor_layout.md § 4): header,
+/// notice, grid, detail and footer regions; the grid and the detail stay
+/// in place, the rest can move or hide in Editor → LAYOUT.
+abstract final class PickerLayout {
+  static const screen = 'picker';
+
+  static const crumbs = 'picker.crumbs';
+  static const counter = 'picker.counter';
+  static const notice = 'picker.notice';
+  static const grid = 'picker.grid';
+  static const detail = 'picker.detail';
+  static const back = 'picker.back';
+  static const status = 'picker.status';
+  static const primary = 'picker.primary';
+
+  static const _bands = {'header', 'notice', 'footer'};
+
+  static final spec = LayoutScreenSpec(
+    screen: screen,
+    title: 'ELEGIR (MUNDO / PERSONAJE)',
+    regions: const [
+      LayoutRegionSpec('header', axis: LayoutAxis.row, label: 'Encabezado'),
+      LayoutRegionSpec('notice', label: 'Aviso'),
+      LayoutRegionSpec('grid', label: 'Grilla'),
+      LayoutRegionSpec('detail', label: 'Detalle'),
+      LayoutRegionSpec('footer', axis: LayoutAxis.row, label: 'Pie'),
+    ],
+    slots: const [
+      LayoutSlotSpec(crumbs,
+          label: 'Migas', allowedRegions: _bands),
+      LayoutSlotSpec(counter,
+          label: 'Contador', hideable: true, allowedRegions: _bands),
+      LayoutSlotSpec(notice,
+          label: 'Aviso de la cuenta', hideable: true, allowedRegions: _bands),
+      LayoutSlotSpec(grid, label: 'Grilla', movable: false),
+      LayoutSlotSpec(detail, label: 'Detalle', movable: false),
+      LayoutSlotSpec(back,
+          label: 'VOLVER', interactive: true, allowedRegions: _bands),
+      LayoutSlotSpec(status,
+          label: 'Línea de estado', allowedRegions: _bands),
+      LayoutSlotSpec(primary,
+          label: 'Acción principal', interactive: true, allowedRegions: _bands),
+    ],
+    defaults: LayoutDoc(screen: screen, slots: const [
+      SlotPlacement(crumbs, 'header', 0, rule: SlotRule(stretch: true)),
+      SlotPlacement(counter, 'header', 1),
+      SlotPlacement(notice, 'notice', 0),
+      SlotPlacement(grid, 'grid', 0),
+      SlotPlacement(detail, 'detail', 0),
+      SlotPlacement(back, 'footer', 0),
+      SlotPlacement(status, 'footer', 1, rule: SlotRule(stretch: true)),
+      SlotPlacement(primary, 'footer', 2),
+    ]),
+  );
 }
 
 /// Grid of fixed-width cells for [DsPickerTemplate]: [columns] per row,

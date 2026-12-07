@@ -10,3 +10,4 @@ screens:
   character: character.layout.yaml
   battle: battle.layout.yaml
   world_hud: world_hud.layout.yaml
+  picker: picker.layout.yaml
