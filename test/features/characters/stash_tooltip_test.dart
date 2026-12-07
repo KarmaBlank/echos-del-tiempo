@@ -165,7 +165,10 @@ void main() {
     await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
     await tester.pump();
     expect(RetroHoverCard.shiftHeld.value, isTrue);
-    expect(tester.getSize(_tipBox).width, greaterThan(before + 20));
+    // The EQUIPPED column appears; the box only widens past the 380 px
+    // tooltip floor (v0.49.89) when the two columns need it.
+    expect(find.byKey(const ValueKey('inv-cmp-tip-equipped')), findsOneWidget);
+    expect(tester.getSize(_tipBox).width, greaterThanOrEqualTo(before));
     await _shot(tester, 'alijo_tooltip_shift');
     await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
     await tester.pump();

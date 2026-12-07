@@ -16,22 +16,14 @@ class DsFilterBar extends StatelessWidget {
   /// Los `DsMenuButton` densos, en orden.
   final List<Widget> filters;
 
-  /// Con espacio, la búsqueda crece hasta mostrar su hint entero y solo
-  /// recorta con "…" si no queda lugar (v0.49.89); en anchos chicos la
-  /// fila vuelve a bajar los menús a otra línea.
+  /// La búsqueda crece hasta mostrar su hint entero (v0.49.89; en un
+  /// Wrap tiene el ancho de la fila como tope) y los menús bajan a otra
+  /// línea si no entran: una Row fija desbordaba con texto grande.
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
-        if (search == null || !c.hasBoundedWidth || c.maxWidth < 420) {
-          return Wrap(
-            spacing: DsSpace.xs,
-            runSpacing: DsSpace.xs,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [if (search != null) search!, ...filters],
-          );
-        }
-        return Row(children: [
-          Flexible(child: search!),
-          for (final f in filters) ...[SizedBox(width: DsSpace.xs), f],
-        ]);
-      });
+  Widget build(BuildContext context) => Wrap(
+        spacing: DsSpace.xs,
+        runSpacing: DsSpace.xs,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [if (search != null) search!, ...filters],
+      );
 }
