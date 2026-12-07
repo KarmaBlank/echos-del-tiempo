@@ -32,7 +32,7 @@ void main() {
 
   test('reject game nombra el juego del host', () {
     const r = RejectMessage(RejectReason.game, game: 'travesia');
-    expect(r.text, contains('Ecos del Tiempo: Travesía'));
+    expect(r.text, contains('Echoes of the Unwritten Paradox'));
     final codec = WireCodec();
     final back = codec.decode(codec.encode(r)) as RejectMessage;
     expect(back.reason, RejectReason.game);
@@ -70,7 +70,7 @@ void main() {
       await expectLater(
           open(WireGame.mundo, code: h.roomCode),
           throwsA(isA<NetException>().having((e) => e.message, 'message',
-              contains('Ecos del Tiempo: Travesía'))));
+              contains('Echoes of the Unwritten Paradox'))));
     });
 
     test('Travesía no entra a una sala de Mundo', () async {
@@ -78,7 +78,7 @@ void main() {
       await expectLater(
           open(WireGame.travesia, code: h.roomCode),
           throwsA(isA<NetException>().having((e) => e.message, 'message',
-              contains('«Ecos del Tiempo»'))));
+              contains('«Echoes of the Unwritten»'))));
     });
   });
 }

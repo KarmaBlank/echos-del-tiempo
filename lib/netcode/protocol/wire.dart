@@ -357,9 +357,10 @@ class WireGame {
   /// Nombre para el jugador.
   final String title;
 
-  static const mundo = WireGame('mundo', kProtocolVersion, 'Ecos del Tiempo');
+  static const mundo =
+      WireGame('mundo', kProtocolVersion, 'Echoes of the Unwritten');
   static const travesia = WireGame(
-      'travesia', kTravesiaProtocolVersion, 'Ecos del Tiempo: Travesía');
+      'travesia', kTravesiaProtocolVersion, 'Echoes of the Unwritten Paradox');
 
   /// Título de un id recibido (desconocido: el id tal cual).
   static String titleOf(String id) => switch (id) {
@@ -569,7 +570,8 @@ class WireCodec {
   }
 
   /// La sesión sin los perfiles de los jugadores, ya en texto.
-  String stateBody(GameSession s) => jsonEncode(session.toJson(s, profiles: false));
+  String stateBody(GameSession s) =>
+      jsonEncode(session.toJson(s, profiles: false));
 
   /// Los eventos del `state`, ya en texto.
   String stateEvents(List<SessionEvent> ev) =>
