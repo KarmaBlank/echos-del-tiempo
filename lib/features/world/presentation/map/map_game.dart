@@ -13,6 +13,7 @@ import '../../../../game_engine/rules/apprentice_rules.dart';
 import 'object_outline.dart';
 import '../../../../game_engine/data/light_catalog.dart';
 import '../../../../game_engine/rules/light_rules.dart';
+import '../../../../game_engine/rules/trade_event_rules.dart';
 import '../../../../game_engine/rules/mining_rules.dart';
 import '../../../../game_engine/rules/profession_gear_rules.dart';
 import 'light_layer.dart';
@@ -1383,10 +1384,11 @@ class MapGame extends Game {
       if (map.place == null &&
           !controller.editingTown &&
           s.town.trade.of(TradeEventKind.fair) != null) {
-        final l = TownPlan.landmarkOf(controller.town, TownSpot.trader);
-        final (ox, oy) = map.townOrigin;
-        TradeEventLayer.drawStall(c, sprites.lifeIcon('tev_fair_stall', 'herramienta'),
-            l.x + ox - 2, l.y + oy + l.h - 1);
+        final at = TradeEventRules.fairStallTile(controller.town, map);
+        if (at != null) {
+          TradeEventLayer.drawStall(
+              c, sprites.lifeIcon('tev_fair_stall', 'herramienta'), at.$1, at.$2);
+        }
       }
       // Today's pest swarm on its plot (trade_events.md § 9).
       if (map.place == null) {

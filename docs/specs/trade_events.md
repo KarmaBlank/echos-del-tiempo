@@ -183,7 +183,12 @@ XP de Pesca de la captura: `legendFishXp` (600).
   día; el panel del comerciante muestra los precios con la feria y la
   línea "Día de feria". Hay **concursos** (§ 13).
 - **Puesto de feria**: ese día se dibuja un puesto
-  (`vida_tev_fair_stall`, 32 × 32) al lado del comerciante.
+  (`vida_tev_fair_stall`, 32 × 32) al lado del comerciante. El tile lo
+  elige `TradeEventRules.fairStallTile` (v0.49.90): prueba a la izquierda
+  (x−2, y+h−1), a la derecha (x+w+1, y+h−1) y abajo (x, y+h+1) y usa el
+  primero libre (dentro del mapa, caminable, sin celda bloqueada,
+  construcción, lugar fijo ni decoración). Si ninguno está libre, ese día
+  no se dibuja el puesto (la feria sigue igual).
 
 ## 11. Cruzas
 
