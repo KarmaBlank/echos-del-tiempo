@@ -91,8 +91,11 @@ class _DsDetailPaneState extends State<DsDetailPane> {
             if (actions != null) ...[
               Divider(height: DsSpace.md, color: DsColors.border),
               // With big labels (R1) the actions may not fit: they scroll
-              // instead of overflowing.
-              Flexible(
+              // instead of overflowing, up to half the pane. Not Flexible
+              // (v0.49.89): next to the Expanded body that split the pane
+              // in halves and the actions floated mid-panel.
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: box.maxHeight / 2),
                 child: SingleChildScrollView(
                   child: KeyedSubtree(
                       key: const ValueKey('ds-detail-actions'),

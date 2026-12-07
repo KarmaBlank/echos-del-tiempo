@@ -6,6 +6,7 @@ import 'ds_collection_template.dart' show DsGridDetailLayout;
 import 'ds_detail_pane.dart';
 import 'ds_gold.dart';
 import 'ds_tokens.dart';
+import '../theme/retro_type.dart';
 import 'ds_transfer_template.dart' show DsItemCell, DsTransferFilter;
 
 /// Plantilla TALLER (docs/specs/ui_minimal.md § 4.1, v0.32.3): chips de
@@ -70,25 +71,52 @@ class DsCraftDetail extends StatelessWidget {
 
   final DsCraftItem item;
 
+  /// From this width (× text factor) the [DsCraftItem.body] goes in a
+  /// second column beside the data instead of under it (v0.49.89: a
+  /// narrow list in a wide panel).
+  static const twoColumnsFrom = 560.0;
+
   @override
-  Widget build(BuildContext context) => DsDetailPane(
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(item.name, style: DsText.subtitle(DsColors.textTitle)),
-            if (item.description != null) ...[
-              SizedBox(height: DsSpace.xs),
-              Text(item.description!, style: DsText.detail()),
+  Widget build(BuildContext context) {
+    final info = <Widget>[
+      Text(item.name, style: DsText.subtitle(DsColors.textTitle)),
+      if (item.description != null) ...[
+        SizedBox(height: DsSpace.xs),
+        Text(item.description!, style: DsText.detail()),
+      ],
+    ];
+    final lines = <Widget>[
+      SizedBox(height: DsSpace.xs),
+      for (final l in item.lines) DsGoldText(l, style: DsText.body()),
+    ];
+    final extra = item.body;
+    return DsDetailPane(
+        body: LayoutBuilder(builder: (context, box) {
+          if (extra != null &&
+              box.maxWidth >= RetroType.width(context, twoColumnsFrom)) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [...info, ...lines])),
+                SizedBox(width: DsSpace.md),
+                Expanded(child: extra),
+              ],
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ...info,
+              if (extra != null) ...[SizedBox(height: DsSpace.xs), extra],
+              ...lines,
             ],
-            if (item.body != null) ...[
-              SizedBox(height: DsSpace.xs),
-              item.body!,
-            ],
-            SizedBox(height: DsSpace.xs),
-            for (final l in item.lines) DsGoldText(l, style: DsText.body()),
-          ],
-        ),
+          );
+        }),
         actions: item.actions.isEmpty
             ? null
             : Wrap(
@@ -96,6 +124,7 @@ class DsCraftDetail extends StatelessWidget {
                 runSpacing: DsSpace.xs,
                 children: item.actions),
       );
+  }
 }
 
 /// Plantilla TALLER: filtros + grilla + detalle.

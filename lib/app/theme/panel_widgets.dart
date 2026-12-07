@@ -137,9 +137,12 @@ class PanelDetail extends StatelessWidget {
         border: Border.all(
             color: ProtoColors.panelBorder, width: RetroTheme.thinBorderWidth),
       ),
-      child: Column(
+      child: LayoutBuilder(builder: (context, box) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // The body takes ALL the height the footer leaves (v0.49.89:
+          // a Flexible footer split the panel in halves, cutting the text
+          // with empty space below and the buttons floating mid-panel).
           Expanded(
             child: SingleChildScrollView(
               child: Column(
@@ -150,8 +153,13 @@ class PanelDetail extends StatelessWidget {
           ),
           if (footer.isNotEmpty) ...[
             const SizedBox(height: 8),
-            // With big labels (R1) the footer may not fit: it scrolls.
-            Flexible(
+            // With big labels (R1) the footer may not fit: it scrolls,
+            // up to half the panel.
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                  maxHeight: box.hasBoundedHeight
+                      ? box.maxHeight / 2
+                      : double.infinity),
               child: SingleChildScrollView(
                 child: Wrap(
                   alignment: WrapAlignment.end,
@@ -164,7 +172,7 @@ class PanelDetail extends StatelessWidget {
             ),
           ],
         ],
-      ),
+      )),
     );
   }
 }
