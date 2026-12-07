@@ -1,3 +1,4 @@
+import '../models/character_colors.dart';
 import 'run_json.dart';
 import '../models/attributes.dart';
 import '../models/battle_command.dart';
@@ -130,6 +131,7 @@ abstract final class ActionJson {
         SortInventoryAction() => {'t': 'invSort', 'k': a.key.name},
         SeenItemsAction() => {'t': 'seen', 'u': a.uids},
         SetLootFilterAction() => {'t': 'filter', 'txt': a.text},
+        SetColorsAction() => {'t': 'colors', 'col': a.colors.toJson()},
         // ULT v2 (ultimates_v2.md § 5.2).
         SelectUltAction() => {'t': 'ultSel', 'id': a.ultId},
         UpgradeUltAction() => {'t': 'ultUp', 'id': a.ultId},
@@ -481,6 +483,8 @@ abstract final class ActionJson {
         return SortInventoryAction(j.enumByName('k', InventorySortKey.values));
       case 'filter':
         return SetLootFilterAction(j.strOrNull('txt'));
+      case 'colors':
+        return SetColorsAction(CharacterColors.fromJson(j['col']));
       case 'ultSel':
         return SelectUltAction(j.strOrNull('id'));
       case 'ultUp':

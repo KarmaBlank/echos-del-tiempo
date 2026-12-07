@@ -13,4 +13,5 @@ slots:
       - char.attr_actions.undo
       - char.attr_actions.confirm
   - {id: char.attr_reason, region: toolbar, order: 2}
-  - {id: char.close, region: actions, order: 0}
+  - {id: char.colors, region: actions, order: 0}
+  - {id: char.close, region: actions, order: 1}

@@ -1,3 +1,4 @@
+import 'character_colors.dart';
 import 'run_state.dart';
 import 'attributes.dart';
 import 'battle_command.dart';
@@ -641,6 +642,13 @@ class SelectUltAction extends SessionAction {
 class UpgradeUltAction extends SessionAction {
   final String ultId;
   const UpgradeUltAction(this.ultId);
+}
+
+/// `colors` (character_colors.md § 5): the sprite colours of the actor's
+/// character. Cosmetic: allowed paused and for companions.
+class SetColorsAction extends SessionAction {
+  final CharacterColors colors;
+  const SetColorsAction(this.colors);
 }
 
 class SetLootFilterAction extends SessionAction {

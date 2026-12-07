@@ -16,6 +16,7 @@ abstract final class CharacterLayout {
   static const confirm = 'char.attr_actions.confirm';
   static const reason = 'char.attr_reason';
   static const close = 'char.close';
+  static const colors = 'char.colors';
 
   static const _all = {'toolbar', 'actions'};
 
@@ -54,6 +55,9 @@ abstract final class CharacterLayout {
           allowedRegions: {..._all, attrActions}),
       LayoutSlotSpec(reason,
           label: 'Motivo de CONFIRMAR', allowedRegions: _all),
+      LayoutSlotSpec(colors,
+          label: 'COLORES', interactive: true, hideable: true,
+          allowedRegions: _all),
       LayoutSlotSpec(close,
           label: 'CERRAR / VOLVER', interactive: true, allowedRegions: _all),
     ],
@@ -64,7 +68,8 @@ abstract final class CharacterLayout {
       SlotPlacement(undo, attrActions, 1),
       SlotPlacement(confirm, attrActions, 2),
       SlotPlacement(reason, 'toolbar', 2),
-      SlotPlacement(close, 'actions', 0),
+      SlotPlacement(colors, 'actions', 0),
+      SlotPlacement(close, 'actions', 1),
     ]),
   );
 }

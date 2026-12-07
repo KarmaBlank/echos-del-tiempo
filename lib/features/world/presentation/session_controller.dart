@@ -1,3 +1,4 @@
+import '../../../game_engine/models/character_colors.dart';
 import '../domain/town_names.dart';
 import '../../../game_engine/models/combat_mode.dart';
 import '../../../game_engine/models/fog_of_war.dart';
@@ -7200,6 +7201,10 @@ class SessionController extends StateNotifier<SessionView?> {
 
   /// Subir un nivel la ULT [id] del repertorio (§ 2.4).
   bool upgradeUlt(String id) => _applyFor(actingId, UpgradeUltAction(id));
+
+  /// Colores del sprite del personaje (character_colors.md § 5).
+  bool setColors(CharacterColors colors) =>
+      _applyFor(actingId, SetColorsAction(colors));
 
   /// Guardar el filtro de loot (`null` = el por defecto).
   bool setLootFilter(String? text) =>

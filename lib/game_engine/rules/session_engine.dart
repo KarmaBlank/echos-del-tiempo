@@ -493,6 +493,7 @@ class SessionEngine {
         ConfirmBattleQueueAction() ||
         SetBuildWantsAction() ||
         SetLootFilterAction() ||
+        SetColorsAction() ||
         ClaimAchievementAction() ||
         // Personaje.
         AllocateStatsAction() ||
@@ -921,6 +922,7 @@ class SessionEngine {
         action is! PauseAction &&
         action is! ChatAction &&
         action is! SetLootFilterAction &&
+        action is! SetColorsAction &&
         action is! SetBuildWantsAction &&
         action is! MoveInventoryAction &&
         action is! SortInventoryAction &&
@@ -1675,6 +1677,10 @@ class _Op {
         final seen = InventoryRules.markSeen(p.profile, a.uids);
         return _profileChange(
             p, UltRules.markSeen(seen ?? p.profile, a.uids) ?? seen);
+
+      case SetColorsAction(:final colors):
+        p.profile = p.profile.copyWith(colors: colors);
+        return true;
 
       case SetLootFilterAction():
         final t = a.text;

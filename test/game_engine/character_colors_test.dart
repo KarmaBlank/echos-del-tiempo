@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:echos_del_tiempo/game_engine/models/character_colors.dart';
 import 'package:echos_del_tiempo/game_engine/models/player_profile.dart';
+import 'package:echos_del_tiempo/game_engine/models/session_action.dart';
+import 'package:echos_del_tiempo/game_engine/serialization/action_json.dart';
 import 'package:echos_del_tiempo/game_engine/serialization/session_json.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yaml/yaml.dart';
@@ -123,6 +125,12 @@ void main() {
       expect(codec.buildFromJson(j).colors, colors);
       final old = Map<String, Object?>.of(j)..remove('col');
       expect(codec.buildFromJson(old).colors.isEmpty, isTrue);
+    });
+
+    test('SetColorsAction travels as JSON (in-game COLORES)', () {
+      final back = ActionJson.fromJson(ActionJson.toJson(SetColorsAction(colors)));
+      expect(back, isA<SetColorsAction>());
+      expect((back as SetColorsAction).colors, colors);
     });
   });
 }
