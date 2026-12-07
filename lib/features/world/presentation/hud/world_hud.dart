@@ -648,7 +648,9 @@ class HudMinimap extends HudPiece {
   static bool shown(SessionView view) {
     final s = view.session;
     final field = s.mode == SessionMode.field;
-    final world = s.mode == SessionMode.lobby && view.map.entrances.isNotEmpty;
+    // In town and every lobby map (ui_reform.md § 4.2: party, minimap,
+    // objectives in the side band; v0.49.88).
+    final world = s.mode == SessionMode.lobby;
     // Mines show it too: the discovered veins (mining_smithing.md § 1.11).
     return world ||
         (view.map.lobby && MiningRules.isMine(view.map.place)) ||
@@ -713,11 +715,14 @@ class HudMinimap extends HudPiece {
               ),
             ),
             // Los botones no toman el foco (el teclado sigue en el juego).
-            FittedBox(
-             fit: BoxFit.scaleDown,
+            // A narrow band puts MAPA under the zoom buttons instead of
+            // shrinking the text (v0.49.88).
+            Padding(
+             padding: EdgeInsets.only(top: DsSpace.xs),
              child: ExcludeFocus(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                runSpacing: DsSpace.xs,
                 children: [
                   DsButton.icon(const PixelIcon(PixelIconKind.minus, size: 8),
                       key: const ValueKey('minimap-zoom-out'),
@@ -803,11 +808,22 @@ class HudObjectives extends HudPiece {
       );
     }
     if (s.mode == SessionMode.lobby && view.me?.profile != null) {
-      return TrackedQuestsHud(
+      final quests = TrackedQuestsHud(
           profile: view.me!.profile,
           town: s.town,
           maxLines: lines,
           onOpen: controller.openQuest);
+      // With a bounded height (last piece of the side band) the list is
+      // cut at the bottom instead of overflowing with big text.
+      return LayoutBuilder(
+          builder: (context, c) => !c.hasBoundedHeight
+              ? quests
+              : ClipRect(
+                  child: OverflowBox(
+                      alignment: Alignment.topCenter,
+                      minHeight: 0,
+                      maxHeight: double.infinity,
+                      child: quests)));
     }
     return const SizedBox.shrink();
   }

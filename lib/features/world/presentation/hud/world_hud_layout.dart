@@ -257,8 +257,18 @@ class WorldHudFrame extends StatelessWidget {
                             // The last piece takes the rest (objectives).
                             if (i == kids.length - 1)
                               Expanded(child: kids[i])
+                            // The others keep their natural height, each
+                            // capped to its share of 90 % of the band (a flex
+                            // split gave every piece a third and shrank the
+                            // minimap with room to spare, v0.49.88).
                             else
-                              Flexible(
+                              ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                      maxHeight: ((c.maxHeight -
+                                                  gap * (kids.length - 1)) *
+                                              0.9 /
+                                              (kids.length - 1))
+                                          .clamp(0.0, double.infinity)),
                                   child: fit(
                                       SizedBox(width: c.maxWidth, child: kids[i]),
                                       Alignment.topCenter)),
