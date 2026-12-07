@@ -311,6 +311,12 @@ abstract final class DsSizes {
   /// Base cell, gap and icon (same as `InventoryTab.cell` / `gap`).
   static const itemCell = 44.0, itemGap = 4.0, itemIcon = 32.0;
 
+  /// UI icon sizes (v0.49.89): the 16 px art at integer scales. Inline
+  /// in text, buttons and menus an icon is cap-height ([iconInlineRatio]
+  /// of the font size), never the whole line height.
+  static const iconSm = 16.0, iconMd = 32.0, iconLg = 48.0;
+  static const iconInlineRatio = 0.7;
+
   /// Every item grid is exactly this many columns wide.
   static const gridColumns = 6;
 

@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/ds_tokens.dart';
-import '../design/ds_ui_icon.dart';
 import 'proto_colors.dart';
 import 'proto_markup.dart';
 import 'retro_theme.dart';
@@ -476,7 +475,7 @@ class _RetroHoverCardState extends State<RetroHoverCard> {
     return screen > room ? screen : room;
   }
 
-  Widget _box(BuildContext ctx) => DsCompactInlineIcons(child: _boxInner(ctx));
+  Widget _box(BuildContext ctx) => _boxInner(ctx);
 
   Widget _boxInner(BuildContext ctx) => widget.frameless
       ? KeyedSubtree(
