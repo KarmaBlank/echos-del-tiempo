@@ -17,6 +17,7 @@ import '../../../core/settings/notices.dart';
 import '../../../core/settings/settings_providers.dart';
 import '../../../game_engine/data/uniques_catalog.dart';
 import '../../../game_engine/models/game_session.dart';
+import '../../../game_engine/models/loot.dart';
 import '../../../game_engine/models/session_event.dart';
 import '../../../game_engine/rules/eco_rules.dart';
 import '../../../game_engine/rules/helper_rules.dart';
@@ -1201,7 +1202,7 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
               : null,
           loot: [
             for (final d in view.missionLoot)
-              if (view.me case final me?)
+              if (view.me case final me? when d.inGrid || d.isGoods)
                 ResultDrop(
                   dropLabelText(controller.engine.progression, d),
                   controller.engine
@@ -1216,16 +1217,17 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
                           data: ItemSlotData(
                               content: dropCellContent(d),
                               selected: selected)),
-                  tooltip: d.isGoods
-                      ? null
-                      : d.eco != null
-                      ? ecoTooltipMarkup(controller.engine.progression, d.eco!)
-                      : d.item == null
-                          ? stackTooltipMarkup(d.stack!, d.count)
-                          : itemTooltipMarkup(
-                              controller.engine.progression, d.item!,
-                              level: me.profile.level,
-                              attributes: me.profile.attributes),
+                  tooltip: switch (d) {
+                    LootDrop(:final eco?) =>
+                      ecoTooltipMarkup(controller.engine.progression, eco),
+                    LootDrop(:final item?) => itemTooltipMarkup(
+                        controller.engine.progression, item,
+                        level: me.profile.level,
+                        attributes: me.profile.attributes),
+                    LootDrop(:final stack?) =>
+                      stackTooltipMarkup(stack, d.count),
+                    _ => null,
+                  },
                 ),
           ],
         ),

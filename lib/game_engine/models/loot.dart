@@ -98,6 +98,10 @@ class LootDrop {
   bool get isEco => eco != null;
   bool get isGoods => goods != null;
 
+  /// Has an inventory cell (weapon, Eco or stack): the drops the
+  /// mission results list. Goods go to the life bags.
+  bool get inGrid => item != null || eco != null || stack != null;
+
   Map<String, Object?> toJson() => item != null
       ? {'it': item!.toJson()}
       : eco != null

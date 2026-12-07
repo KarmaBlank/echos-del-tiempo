@@ -1064,6 +1064,8 @@ class SessionController extends StateNotifier<SessionView?> {
     _townSaveTimer?.cancel();
     _gatherTimer?.cancel();
     _clearTimer?.cancel();
+    _mineHold?.cancel();
+    _holdTimer?.cancel();
     _saveWorld();
     fog.reset();
     _saveFog();
@@ -7931,7 +7933,7 @@ class SessionController extends StateNotifier<SessionView?> {
         case LootDropEvent(:final playerId, :final drop)
             when playerId == localId:
           // What was gathered outside is not the mission's loot.
-          if (_s!.mission != null && !drop.isGoods) _missionLoot.add(drop);
+          if (_s!.mission != null && drop.inGrid) _missionLoot.add(drop);
         // Pesca en el mapa: el pez que tiró el anfitrión y el aviso.
         case FishBiteEvent(:final playerId, :final species, :final sizeCm)
             when playerId == localId:

@@ -258,6 +258,7 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
 
   Future<void> _create() async {
     await _loading;
+    if (!mounted) return;
     final a = _account;
     if (a == null || _busy) return;
     if (a.isFull) {
@@ -390,7 +391,7 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
   Future<void> _start() async {
     if (_busy) return;
     final p = await _prepare();
-    if (p == null) return;
+    if (p == null || !mounted) return;
     setState(() => _busy = false);
     final onStart = widget.onStart;
     if (onStart != null) {
@@ -411,7 +412,7 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
       return;
     }
     final p = await _prepare();
-    if (p == null) return;
+    if (p == null || !mounted) return;
     setState(() {
       _netStatus = code == null
           ? ref.t('ui.lobby.status.creating_room')

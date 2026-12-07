@@ -174,14 +174,33 @@ abstract final class MiningRules {
 
   static final _cache = <String, MineLevel>{};
 
+  /// The cache key of each (place, world) while the tuning is the same
+  /// object (a balance patch replaces it): building it on every call
+  /// was a hot path (early access audit).
+  static final _keys = <(String, String?), (TuningDef, String?)>{};
+
   /// The generated level at [place] (cached; `null` if not a mine).
   static MineLevel? level(String? place, {String? worldId}) {
+    if (place == null) return null;
+    final tune = t;
+    final memo = _keys[(place, worldId)];
+    if (memo != null && identical(memo.$1, tune)) {
+      final key = memo.$2;
+      if (key == null) return null;
+      final hit = _cache.remove(key);
+      if (hit != null) return _cache[key] = hit;
+    }
+    if (_keys.length >= kLevelCache * 4) _keys.clear();
     final m = parse(place);
-    if (m == null) return null;
+    if (m == null) {
+      _keys[(place, worldId)] = (tune, null);
+      return null;
+    }
     final seed = seedFor(worldId, m.$1, m.$2, m.$3);
     final p = params(m.$1, m.$3);
-    final key = '${place!}|$seed|${p.width}x${p.height}|${p.clusters}|'
+    final key = '$place|$seed|${p.width}x${p.height}|${p.clusters}|'
         '${p.weights.values.join(',')}|${p.caveDensity}|${p.chestRate}|${p.chambers}|${p.chamberMin}|${p.chamberMax}|${p.lakeChance}|${p.streamChance}';
+    _keys[(place, worldId)] = (tune, key);
     // Least recently used out: emptying it all made every worked level
     // be generated again on each step (§ 1.7).
     final hit = _cache.remove(key);

@@ -1881,7 +1881,10 @@ class MapGame extends Game {
         }
       }
       for (final e in mission.enemies) {
-        if (!e.alive || e.floor != mission.floor) continue;
+        // A snapshot enemy without a group has nothing to draw.
+        if (!e.alive || e.floor != mission.floor || e.group.isEmpty) {
+          continue;
+        }
         final d = _lerpPos('f${e.id}', e.x, e.y);
         // En la penumbra de una mazmorra oscura no se ven (salvo jefes).
         if (darkMap && !e.boss) {

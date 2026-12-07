@@ -695,7 +695,7 @@ extension _FarmingOp on _Op {
         if (id == null || !_profileChange(p, FarmingRules.buyTool(prof, id))) {
           return false;
         }
-        say('${p.name} compró ${kFarmTools[id]!.name}.');
+        say('${p.name} compró ${kFarmTools[id]?.name ?? id}.');
         return true;
       case FarmShopOp.equipTool:
         return id != null &&
@@ -713,7 +713,7 @@ extension _FarmingOp on _Op {
         if (id == null || !_profileChange(p, BaitRules.craft(prof, id))) {
           return false;
         }
-        say('${p.name} preparó ${kBaits[id]!.name}.');
+        say('${p.name} preparó ${kBaits[id]?.name ?? id}.');
         return true;
       case FarmShopOp.cook:
         if (id == null || a.n < 0 || a.n >= CropQuality.values.length) {
@@ -723,7 +723,7 @@ extension _FarmingOp on _Op {
             p, CookingRules.cook(prof, id, CropQuality.values[a.n]))) {
           return false;
         }
-        say('${p.name} cocinó ${kMeals[id]!.name}.');
+        say('${p.name} cocinó ${kMeals[id]?.name ?? id}.');
         return true;
       case FarmShopOp.eat:
         if (id == null || !_profileChange(p, CookingRules.eat(prof, id))) {
@@ -758,7 +758,7 @@ extension _FarmingOp on _Op {
           if (q.isCompanion || !_inTown(q)) continue;
           _profileChange(q, CookingRules.serve(q.profile, f.$2));
         }
-        say('${p.name} cocinó un festín de ${kMeals[id]!.name} para el grupo.');
+        say('${p.name} cocinó un festín de ${kMeals[id]?.name ?? id} para el grupo.');
         return true;
       case FarmShopOp.buyAbono:
         return id != null &&
@@ -1356,7 +1356,7 @@ extension _FarmingOp on _Op {
         if (r == null) return false;
         s.town = r.$2;
         _profileChange(p, r.$1);
-        say('${p.name} soltó ${kFish[sp]!.name} en el lago.');
+        say('${p.name} soltó ${kFish[sp]?.name ?? sp} en el lago.');
         return true;
       case TownOp.hireHelper:
         final id = a.target;
