@@ -1,0 +1,11 @@
+screen: picker
+version: 1
+slots:
+  - {id: picker.detail, region: detail, order: 0}
+  - {id: picker.back, region: footer, order: 0}
+  - {id: picker.status, region: footer, order: 1, stretch: true}
+  - {id: picker.primary, region: footer, order: 2}
+  - {id: picker.grid, region: grid, order: 0}
+  - {id: picker.crumbs, region: header, order: 0, stretch: true}
+  - {id: picker.counter, region: header, order: 1}
+  - {id: picker.notice, region: notice, order: 0}

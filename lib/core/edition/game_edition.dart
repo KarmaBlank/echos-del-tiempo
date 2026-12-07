@@ -40,7 +40,7 @@ class GameEdition {
 
   static const mundo = GameEdition(
     mode: GameModeKind.mundo,
-    title: 'Ecos del Tiempo',
+    title: 'Echoes of the Unwritten',
     version: appVersion,
     dataFolder: 'EcosDelTiempo',
     linuxDataFolder: 'ecos_del_tiempo',
@@ -50,7 +50,7 @@ class GameEdition {
 
   static const travesia = GameEdition(
     mode: GameModeKind.travesia,
-    title: 'Ecos del Tiempo: Travesía',
+    title: 'Echoes of the Unwritten Paradox',
     version: travesiaVersion,
     dataFolder: 'EcosDelTiempo-Travesia',
     linuxDataFolder: 'ecos_del_tiempo_travesia',

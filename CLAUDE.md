@@ -1,4 +1,4 @@
-# Ecos del Tiempo — contexto para Claude Code
+# Echoes of the Unwritten (antes Ecos del Tiempo) — contexto para Claude Code
 
 Este proyecto es el puerto a Flutter de un prototipo JS single-file
 (`ecos-del-tiempo.html`, un co-op JRPG táctico por turnos, P2P entre amigos). El scaffold inicial se armó en una

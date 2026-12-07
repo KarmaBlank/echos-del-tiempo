@@ -1,3 +1,4 @@
+import '../../../characters/presentation/character_colors_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -261,6 +262,18 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
           ? null
           : Text(confirmReason,
               key: const ValueKey('confirm-reason'), style: DsText.detail()),
+      // COLORES (character_colors.md § 5): the same screen as in the
+      // character select; saving goes through the host (SetColorsAction).
+      CharacterLayout.colors: (_) => PanelButton(
+          ref.t('ui.lobby.characters.colors'),
+          key: const ValueKey('char-panel-colors'),
+          onPressed: () async {
+            final picked = await CharacterColorsScreen.open(context,
+                profile: prof,
+                name: prof.name,
+                sprites: ref.read(gameSpritesProvider).valueOrNull);
+            if (picked != null) c.setColors(picked);
+          }),
       CharacterLayout.close: (_) => closeButton,
     };
     Widget host(Widget Function(DsRegions r) frame) => DsLayoutHost(

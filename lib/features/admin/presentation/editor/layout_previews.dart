@@ -1,3 +1,4 @@
+import '../../../../core/i18n/catalog_text.dart';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,7 +38,7 @@ import '../../../inventory/presentation/shop_sections.dart';
 import '../../../world/presentation/session_controller.dart';
 import '../../../world/presentation/session_view.dart';
 import '../../../world/presentation/hud/world_hud_layout.dart';
-import '../../../../app/design/design.dart' show PartyRow, QuickSlot, DsButton, DsButtonSize, DsChip, DsColors, DsText, DsSpace;
+import '../../../../app/design/design.dart' show PartyRow, QuickSlot, DsButton, DsButtonKind, DsButtonSize, DsCard, DsChip, DsColors, DsDetailPane, DsText, DsSpace, DsPickerTemplate, DsPickerGrid, DsAddCard, DsPickerFact, PickerLayout;
 import '../../../../app/theme/proto_colors.dart' show ProtoColors;
 import '../../../../app/theme/retro_bar.dart' show RetroBar;
 import '../../../characters/presentation/stash_board.dart';
@@ -76,12 +77,55 @@ List<LayoutPreview> layoutPreviews() => [
       const LayoutPreview('settings', 'AJUSTES'),
       const LayoutPreview('build', 'BUILD'),
       const LayoutPreview('title', 'TÍTULO'),
+      LayoutPreview(PickerLayout.screen, 'ELEGIR (MUNDO / PERSONAJE)',
+          spec: PickerLayout.spec, build: _picker),
       const LayoutPreview('lobby', 'SALA'),
       LayoutPreview(WorldHudLayout.screen, 'HUD DEL MAPA',
           spec: WorldHudLayout.spec, build: _worldHud),
       LayoutPreview(BattleBarLayout.screen, 'BATALLA',
           spec: BattleBarLayout.spec, build: _battle),
     ];
+
+// ------------------------------------------------------------ ELEGIR
+
+/// The PICKER template with sample cards (no account, no worlds).
+Widget _picker(LayoutDoc doc, DsLayoutHooks? hooks) =>
+    Builder(builder: (context) {
+      final size = MediaQuery.sizeOf(context);
+      return SizedBox(
+        width: size.width,
+        height: math.max(360, size.height - 48),
+        child: DsPickerTemplate(
+          layout: doc,
+          layoutHooks: hooks,
+          crumbs: const ['SOLITARIO', 'MUNDO Ejemplo', 'PERSONAJE'],
+          counter: '3 de 8 lugares',
+          grid: DsPickerGrid(columns: 4, children: [
+            for (final n in ['Ana', 'Bo', 'Cid'])
+              DsCard(
+                  selected: n == 'Ana',
+                  child: Text(n, style: DsText.subtitle())),
+            for (var i = 0; i < 5; i++)
+              DsAddCard('NUEVO PERSONAJE', onTap: () {}, height: 64),
+          ]),
+          detail: DsDetailPane(
+            body: const Column(mainAxisSize: MainAxisSize.min, children: [
+              DsPickerFact('Llegó hasta', 'Zona 3'),
+              DsPickerFact('Última vez', '07/12/26'),
+            ]),
+            actions: DsButton(
+                CatalogText.of('ui.lobby.characters.delete', 'BORRAR'),
+                onPressed: () {}),
+          ),
+          back: DsButton(CatalogText.of('ui.title.back', 'VOLVER'),
+              onPressed: () {}),
+          primary: DsButton(
+              CatalogText.of('ui.title.play_with', 'JUGAR CON {name}')
+                  .replaceAll('{name}', 'ANA'),
+              kind: DsButtonKind.primary, onPressed: () {}),
+        ),
+      );
+    });
 
 // ------------------------------------------------------------ HUD DEL MAPA
 

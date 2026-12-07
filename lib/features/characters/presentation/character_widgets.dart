@@ -1,3 +1,4 @@
+import '../../../game_engine/models/character_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -187,30 +188,119 @@ class CharacterSlotCard extends StatelessWidget {
   }
 }
 
-/// `+ NUEVO PERSONAJE`: abre el creador.
-class NewCharacterCard extends StatelessWidget {
-  const NewCharacterCard({super.key, required this.onTap});
+/// Cell of the character grid (title_screen.md § 3, v0.49.90): the
+/// sprite of its class (the current ascension's), name and class · level.
+/// Selected = golden border.
+class CharacterGridCard extends StatelessWidget {
+  const CharacterGridCard({
+    super.key,
+    required this.slot,
+    required this.profile,
+    required this.className,
+    required this.selected,
+    required this.sprites,
+    required this.onTap,
+    this.onKeyActivate,
+    this.figureSize = 48,
+  });
 
+  final CharacterSlot slot;
+  final PlayerProfile profile;
+  final String className;
+  final bool selected;
+  final GameSprites? sprites;
   final VoidCallback onTap;
+  final VoidCallback? onKeyActivate;
+  final double figureSize;
 
   @override
-  Widget build(BuildContext context) => MenuFocusable(
-        key: const ValueKey('char-new'),
-        onTap: onTap,
-        builder: (context, hot) => SizedBox(
-          width: CharacterSlotCard.widthOf(context),
-          height: RetroType.width(context, 90),
-          child: DsCard(
-            hot: hot,
-            padding: EdgeInsets.all(DsSpace.sm),
-            child: Center(
-              child: Text(charStrings(context).t('ui.characters.slot.new'),
-                  style: DsText.subtitle()),
-            ),
-          ),
+  Widget build(BuildContext context) {
+    final s = charStrings(context);
+    return MenuFocusable(
+      key: ValueKey('char-slot-${slot.id}'),
+      onTap: onTap,
+      onKeyActivate: onKeyActivate,
+      builder: (context, hot) => DsCard(
+        selected: selected,
+        hot: hot,
+        padding: EdgeInsets.all(DsSpace.sm),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          CharacterFigure(
+              key: ValueKey('char-figure-${slot.id}'),
+              profile: profile,
+              sprites: sprites,
+              size: figureSize),
+          SizedBox(height: DsSpace.xs),
+          Text(retroText(slot.displayName),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: DsText.subtitle(
+                  selected ? DsColors.selected : DsColors.textTitle)),
+          Text(
+              retroText(s.t('ui.characters.slot.class_level',
+                  {'cls': className, 'level': profile.level})),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: DsText.detail(DsColors.textSecondary)),
+        ]),
+      ),
+    );
+  }
+}
 
-        ),
+/// The sprite of [profile]'s class (its ascension's) holding its weapon,
+/// [size] px square. Shared by the grid, the detail and the colour screen.
+class CharacterFigure extends StatelessWidget {
+  const CharacterFigure(
+      {super.key,
+      required this.profile,
+      required this.sprites,
+      this.size = 48,
+      this.ascensionId,
+      this.colors});
+
+  /// Colours to preview instead of the saved ones (the COLORES screen).
+  final CharacterColors? colors;
+
+  final PlayerProfile profile;
+  final GameSprites? sprites;
+  final double size;
+
+  /// Another pose than the current one (the colour screen's previews):
+  /// `''` = the base class.
+  final String? ascensionId;
+
+  @override
+  Widget build(BuildContext context) {
+    final asc = ascensionId == null
+        ? ascensionFor(profile.classId, profile.ascension.id)?.id
+        : (ascensionId!.isEmpty ? null : ascensionId);
+    final sp = sprites;
+    Widget figure() {
+      final img =
+          sp?.heroFor(profile.classId, asc, colors: colors ?? profile.colors);
+      return SizedBox(
+        width: size,
+        height: size,
+        child: img == null
+            ? null
+            : HeroFigure(img,
+                classId: profile.classId,
+                weaponType: kWeapons[profile.equipped]?.type,
+                look: profile.equippedItem == null
+                    ? null
+                    : WeaponLook.of(profile.equippedItem!),
+                size: Size(size, size)),
       );
+    }
+
+    // A recoloured sprite arrives a moment later (character_colors.md
+    // § 4): redraw when it does.
+    return sp == null
+        ? figure()
+        : ValueListenableBuilder<int>(
+            valueListenable: sp.recolored, builder: (_, __, ___) => figure());
+  }
 }
 
 /// Tarjeta de clase del creador: sprite, nombre y arma inicial (el

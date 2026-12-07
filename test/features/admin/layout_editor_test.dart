@@ -172,6 +172,24 @@ void main() {
     });
   }
 
+  testWidgets('ELEGIR: el template PICKER con datos de ejemplo; mover '
+      'el contador al pie valida', (tester) async {
+    await setUpEditor(tester);
+    await tester.tap(find.byKey(const ValueKey('layout-screen-picker')));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const ValueKey('ds-picker-crumbs')), findsOneWidget);
+    expect(c.staticIssues, isEmpty);
+    expect(c.move(PickerLayout.counter, 'footer', 0), isTrue);
+    await tester.pump();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(c.doc!.resolve(null).containerOf(PickerLayout.counter), 'footer');
+    expect(c.staticIssues.where((i) => i.error), isEmpty);
+  });
+
   testWidgets('seleccionar, subir al grupo, mover, validar, guardar, '
       'recargar y deshacer', (tester) async {
     await setUpEditor(tester);

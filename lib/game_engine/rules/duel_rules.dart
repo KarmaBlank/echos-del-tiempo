@@ -99,6 +99,7 @@ abstract final class DuelRules {
         ultSel: b.ultSel,
         ultLevel: b.ultLevel,
         mastery: b.mastery,
+        colors: b.colors,
       );
 
   /// The standard build [b] is compared with: same class and weapon type,

@@ -564,6 +564,28 @@ DIARIO (SEGUIDOS, EVENTOS y la pestaña de cada habitante;
 lista + detalle propio (zonas, no encargos) y queda como está.
 Galería: página ENCARGOS.
 
+### 6.6 Elegir (`DsPickerTemplate`, v0.49.90)
+
+Plantilla de las pantallas que eligen una cosa para seguir (mundo,
+personaje; después la sala cooperativa), en `ds_picker_template.dart`:
+
+- Arriba, las migas (`SOLITARIO › MUNDO Test › PERSONAJE`: la última en
+  color título, las demás subtítulo) y un contador apagado a la derecha.
+- Izquierda: la grilla (`DsPickerGrid`, N columnas del mismo ancho).
+  La celda "agregar" es `DsAddCard`: borde punteado y texto centrado;
+  deshabilitada, gris.
+- Derecha: `DsDetailPane` con los datos (`DsPickerFact`: etiqueta
+  apagada · valor) y las acciones fijas abajo.
+- Abajo: VOLVER a la izquierda, el estado en el medio y la acción
+  principal a la derecha.
+- `DsSwatch`: un cuadrado de color para elegir (colores del personaje);
+  el elegido con borde dorado.
+- Layout editable (`PickerLayout`, `assets/layouts/picker.layout.yaml`,
+  Editor → LAYOUT › ELEGIR): regiones encabezado, aviso, grilla, detalle
+  y pie; la grilla y el detalle quedan fijos, migas, contador, aviso,
+  VOLVER, estado y acción principal se mueven u ocultan por datos.
+- Solo dibuja: todo llega armado por parámetro.
+
 ## 7. Tema (`DsTheme`)
 
 `DsTheme.extension()` es una `ThemeExtension` con los roles de color y
@@ -772,6 +794,9 @@ Cambios de componentes:
 - `DsStatLine.suffix`: dato derivado al final, en Detalle, recortado con
   "…".
 - `DsButton.trailing`: a la derecha del texto (insignias).
+- `DsButton.badge`: insignia superpuesta en la esquina superior derecha
+  (p. ej. `NUEVO` en VER NOTAS DEL PARCHE); no suma ancho ni corre el
+  centrado del botón.
 - `DsCard.hot` (hover / foco manejado afuera) y `DsCard.padding`.
 - `DsToast`: `content` (marcado), `leading` (marca de forma), `color`,
   `textColor`, `closeKey` y `closeFocusable` (la × del HUD no toma el

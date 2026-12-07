@@ -1,3 +1,4 @@
+import '../../../../game_engine/models/character_colors.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -128,11 +129,12 @@ class ActorPainter {
     required bool dead,
     required bool blink,
     String? ascensionId,
+    CharacterColors? colors,
     WeaponLook? look,
     bool showWeapon = true,
     bool seated = false,
   }) {
-    final img = sprites.heroFor(classId, ascensionId);
+    final img = sprites.heroFor(classId, ascensionId, colors: colors);
     c.save();
     c.translate(x.roundToDouble(), y.roundToDouble());
     final alpha = dead ? 0.55 : (blink ? 0.35 : 1.0);

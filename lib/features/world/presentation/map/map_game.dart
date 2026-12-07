@@ -13,6 +13,7 @@ import '../../../../game_engine/rules/apprentice_rules.dart';
 import 'object_outline.dart';
 import '../../../../game_engine/data/light_catalog.dart';
 import '../../../../game_engine/rules/light_rules.dart';
+import '../../../../game_engine/rules/trade_event_rules.dart';
 import '../../../../game_engine/rules/mining_rules.dart';
 import '../../../../game_engine/rules/profession_gear_rules.dart';
 import 'light_layer.dart';
@@ -35,7 +36,6 @@ import 'ambient_life_layer.dart';
 import 'cozy_layer.dart';
 import 'tile_target.dart';
 import 'trade_event_layer.dart';
-import '../../../../game_engine/models/trade_events.dart';
 import '../../../../game_engine/data/cozy_catalog.dart';
 import '../../../../game_engine/models/life_skills.dart';
 import '../../../../game_engine/rules/cozy_rules.dart';
@@ -1383,10 +1383,11 @@ class MapGame extends Game {
       if (map.place == null &&
           !controller.editingTown &&
           s.town.trade.of(TradeEventKind.fair) != null) {
-        final l = TownPlan.landmarkOf(controller.town, TownSpot.trader);
-        final (ox, oy) = map.townOrigin;
-        TradeEventLayer.drawStall(c, sprites.lifeIcon('tev_fair_stall', 'herramienta'),
-            l.x + ox - 2, l.y + oy + l.h - 1);
+        final at = TradeEventRules.fairStallTile(controller.town, map);
+        if (at != null) {
+          TradeEventLayer.drawStall(
+              c, sprites.lifeIcon('tev_fair_stall', 'herramienta'), at.$1, at.$2);
+        }
       }
       // Today's pest swarm on its plot (trade_events.md § 9).
       if (map.place == null) {
@@ -1702,6 +1703,7 @@ class MapGame extends Game {
               dead: p.hp <= 0,
               blink: grace && p.hp > 0,
               ascensionId: p.profile.ascension.id,
+              colors: p.profile.colors,
               showWeapon: !toolOut,
               seated: seated);
       void hero(double x, double y, {bool seated = false}) =>

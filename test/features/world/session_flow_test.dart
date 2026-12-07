@@ -188,6 +188,6 @@ void main() {
     expect(saved!.level, greaterThan(1));
     // La lista del título se refrescó con el progreso guardado.
     await goToSoloCharacters(tester);
-    expect(find.text('Guerrero · Nv ${saved.level}'), findsOneWidget);
+    expect(find.text('Guerrero · Nv ${saved.level}'), findsWidgets);
   });
 }

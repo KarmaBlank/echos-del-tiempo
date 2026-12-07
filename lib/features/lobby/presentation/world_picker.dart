@@ -9,98 +9,149 @@ import '../../../app/theme/panel_frame.dart';
 import '../../../app/theme/proto_colors.dart';
 import '../../../app/theme/retro_text.dart';
 import '../../../core/i18n/i18n_providers.dart';
+import '../../../game_engine/rules/renown_rules.dart';
+import '../../../app/theme/retro_theme.dart' show RetroType;
 import '../../../game_engine/models/world_save.dart';
 import '../../characters/presentation/character_widgets.dart';
 import 'lobby_strings.dart';
 import 'worlds_providers.dart';
 
-/// Elegir mundo en el título (town_loop.md § 11c): la lista agrupada por
-/// etiqueta (Solitario / Cooperativo) y CREAR MUNDO / RENOMBRAR / BORRAR
-/// (con confirmación). La etiqueta no bloquea nada: con cualquier mundo
-/// se puede JUGAR SOLO o ABRIR SALA.
+/// Elegir mundo en el título (town_loop.md § 11c, title_screen.md § 2):
+/// plantilla PICKER (v0.49.90) con una tarjeta por mundo y la tarjeta
+/// punteada CREAR MUNDO a la izquierda, y el detalle del elegido con
+/// RENOMBRAR / BORRAR (con confirmación) a la derecha. La etiqueta no
+/// bloquea nada: con cualquier mundo se puede JUGAR SOLO o ABRIR SALA.
 class WorldPicker extends ConsumerWidget {
-  const WorldPicker({super.key, this.busy = false});
+  const WorldPicker({
+    super.key,
+    this.busy = false,
+    this.crumbs = const [],
+    this.back = const SizedBox.shrink(),
+    this.primary,
+    this.status,
+    this.notice,
+  });
 
   final bool busy;
+  final List<String> crumbs;
+  final Widget back;
+  final Widget? primary;
+  final Widget? status;
+  final Widget? notice;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final book = ref.watch(worldBookProvider);
     final ctl = ref.read(worldBookProvider.notifier);
-    if (book == null) {
-      return Text(ref.t('ui.lobby.world.loading'), style: DsText.detail());
+    final sel = book?.selected;
+    Future<void> create() async {
+      final r = await _dialog<(String, WorldLabel)>(
+          context, (_) => const _CreateWorldDialog());
+      if (r != null) await ctl.create(r.$1, r.$2);
     }
-    final sel = book.selected;
-    final groups = book.grouped;
-    return Column(
-      key: const ValueKey('world-picker'),
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(ref.t('ui.lobby.world.header', {'count': book.worlds.length}),
-            style: DsText.subtitle()),
-        const SizedBox(height: 8),
-        for (final l in WorldLabel.values)
-          if (groups[l]!.isNotEmpty) ...[
-            // The label is a tag of the world, not the play mode: with a
-            // single group there is no header (v0.49.88: SOLITARIO showed
-            // "COOPERATIVO" over the default world).
-            if (groups.values.where((g) => g.isNotEmpty).length > 1)
-              Text(l.tr.toUpperCase(),
-                  key: ValueKey('world-group-${l.name}'),
-                  style: DsText.muted()),
-            const SizedBox(height: 4),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
+
+    final grid = book == null
+        ? Text(ref.t('ui.lobby.world.loading'), style: DsText.detail())
+        : DsPickerGrid(key: const ValueKey('world-picker'), columns: 3, children: [
+            for (final w in book.worlds)
+              DsCard(
+                key: ValueKey('world-${w.id}'),
+                selected: w.id == book.selectedId,
+                onTap: busy ? null : () => unawaited(ctl.select(w.id)),
+                padding: EdgeInsets.all(DsSpace.sm),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(retroText(w.name),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: DsText.subtitle(w.id == book.selectedId
+                            ? DsColors.selected
+                            : DsColors.textTitle)),
+                    SizedBox(height: DsSpace.xs),
+                    Text(retroText(_townLine(ref, w)),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: DsText.detail(DsColors.textSecondary)),
+                  ],
+                ),
+              ),
+            DsAddCard(ref.t('ui.lobby.world.create_card'),
+                key: const ValueKey('world-create'),
+                height: RetroType.width(context, 64),
+                onTap: busy ? null : () => unawaited(create())),
+          ]);
+    final detail = DsDetailPane(
+      key: const ValueKey('world-detail'),
+      body: sel == null
+          ? Text(ref.t('ui.lobby.world.none'), style: DsText.meta())
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                for (final w in groups[l]!)
-                  DsButton(retroText(w.name),
-                      key: ValueKey('world-${w.id}'),
-                      selected: w.id == book.selectedId,
-                      onPressed:
-                          busy ? null : () => unawaited(ctl.select(w.id))),
+                Text(retroText(sel.name.toUpperCase()),
+                    key: const ValueKey('world-detail-name'),
+                    textAlign: TextAlign.center,
+                    style: DsText.heading()),
+                SizedBox(height: DsSpace.md),
+                DsPickerFact(ref.t('ui.lobby.world.fact_town'),
+                    _townLine(ref, sel)),
+                if (sel.town.openZone > 0)
+                  DsPickerFact(ref.t('ui.lobby.world.fact_zone'),
+                      '${sel.town.openZone}'),
+                DsPickerFact(ref.t('ui.lobby.world.fact_label'), sel.label.tr),
+                DsPickerFact(ref.t('ui.lobby.world.fact_created'),
+                    _date(sel.created)),
               ],
             ),
-            const SizedBox(height: 8),
-          ],
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          alignment: WrapAlignment.center,
-          children: [
-            DsButton(ref.t('ui.lobby.world.create'),
-                key: const ValueKey('world-create'),
-                onPressed: busy
-                    ? null
-                    : () async {
-                        final r = await _dialog<(String, WorldLabel)>(
-                            context, (_) => const _CreateWorldDialog());
-                        if (r != null) await ctl.create(r.$1, r.$2);
-                      }),
-            DsButton(ref.t('ui.lobby.world.rename'),
-                key: const ValueKey('world-rename'),
-                onPressed: busy || sel == null
-                    ? null
-                    : () async {
-                        final n = await _dialog<String>(
-                            context, (_) => _RenameWorldDialog(sel));
-                        if (n != null) await ctl.rename(sel.id, n);
-                      }),
-            DsButton(ref.t('ui.lobby.world.delete'),
-                key: const ValueKey('world-delete'),
-                accent: DsColors.danger,
-                onPressed: busy || sel == null
-                    ? null
-                    : () async {
-                        final ok = await _dialog<bool>(
-                            context, (_) => _DeleteWorldDialog(sel));
-                        if (ok ?? false) await ctl.remove(sel.id);
-                      }),
-          ],
-        ),
-      ],
+      actions: Wrap(spacing: DsSpace.sm, runSpacing: DsSpace.sm, children: [
+        DsButton(ref.t('ui.lobby.world.rename'),
+            key: const ValueKey('world-rename'),
+            onPressed: busy || sel == null
+                ? null
+                : () async {
+                    final n = await _dialog<String>(
+                        context, (_) => _RenameWorldDialog(sel));
+                    if (n != null) await ctl.rename(sel.id, n);
+                  }),
+        DsButton(ref.t('ui.lobby.world.delete'),
+            key: const ValueKey('world-delete'),
+            accent: DsColors.danger,
+            onPressed: busy || sel == null
+                ? null
+                : () async {
+                    final ok = await _dialog<bool>(
+                        context, (_) => _DeleteWorldDialog(sel));
+                    if (ok ?? false) await ctl.remove(sel.id);
+                  }),
+      ]),
     );
+    return DsPickerTemplate(
+      crumbs: crumbs,
+      counter: book == null
+          ? null
+          : ref.t('ui.lobby.world.counter', {'count': book.worlds.length}),
+      notice: notice,
+      grid: grid,
+      detail: detail,
+      back: back,
+      primary: primary,
+      status: status,
+    );
+  }
+
+  /// "Aldea · 14 habitantes": the town tier and its residents.
+  static String _townLine(WidgetRef ref, WorldSave w) {
+    final tier = RenownRules.townTier(w.town).tier?.name.text ?? '';
+    final n = RenownRules.residents(w.town);
+    final people = ref.t('ui.lobby.world.residents', {'n': n});
+    return tier.isEmpty ? people : '$tier · $people';
+  }
+
+  static String _date(DateTime t) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(t.day)}/${two(t.month)}/${two(t.year % 100)}';
   }
 }
 

@@ -8,7 +8,13 @@ import '../data/fishing_catalog.dart';
 import '../data/smithing_catalog.dart';
 import '../data/trade_events_catalog.dart';
 import '../data/tuning_catalog.dart';
+import '../data/town_layout.dart';
+import '../models/game_map.dart';
 import '../models/trade_events.dart';
+import '../models/world_save.dart';
+import 'cozy_rules.dart';
+import 'town_plan.dart';
+import 'town_rules.dart';
 
 export '../models/trade_events.dart';
 
@@ -66,6 +72,30 @@ typedef TradeOrder = ({String item, int qty, int credits});
 abstract final class TradeEventRules {
   static TuningDef get t => tuning(TuningId.tradeEvents);
 
+  /// Map tile of the fair stall (§ 10): the first free candidate beside
+  /// the trader — left (x−2, y+h−1), right (x+w+1, y+h−1), below
+  /// (x, y+h+1). Free = inside the map, walkable, not blocked, and with no
+  /// build, landmark or decoration on it. `null`: no room, no stall.
+  static (int, int)? fairStallTile(TownState town, GameMap map) {
+    final l = TownPlan.landmarkOf(town, TownSpot.trader);
+    final (ox, oy) = town.origin;
+    final x = l.x + ox, y = l.y + oy;
+    for (final (cx, cy) in [
+      (x - 2, y + l.h - 1),
+      (x + l.w + 1, y + l.h - 1),
+      (x, y + l.h + 1),
+    ]) {
+      if (!map.contains(cx, cy)) continue;
+      if (!Tile.isWalkable(map.tileAt(cx, cy))) continue;
+      if (map.blocked.contains((cx, cy))) continue;
+      if (TownRules.buildAt(town, cx, cy) != null) continue;
+      if (TownRules.landmarkAt(town, cx, cy) != null) continue;
+      if (CozyRules.decorAt(town, cx, cy) != null) continue;
+      return (cx, cy);
+    }
+    return null;
+  }
+
   /// Uniform [0,1) from (seed, day, salt): a 32-bit integer hash.
   static double unit(int seed, int day, int salt) {
     var h = (seed * 0x9E3779B1) ^ (day * 0x85EBCA77) ^ (salt * 0xC2B2AE3D);
@@ -102,8 +132,14 @@ abstract final class TradeEventRules {
     TradeEvent ev(TradeEventKind k, String place,
             {String? id, int x = 0, int y = 0, int hp = 0}) =>
         TradeEvent(
-            kind: k, day: c.day, place: place, id: id, x: x, y: y,
-            hp: hp, maxHp: hp);
+            kind: k,
+            day: c.day,
+            place: place,
+            id: id,
+            x: x,
+            y: y,
+            hp: hp,
+            maxHp: hp);
 
     // § 2 legendary fish.
     if (c.fishLevel >= gate &&
@@ -130,7 +166,8 @@ abstract final class TradeEventRules {
               tier *
               (1 + t.d('veinHpPerPlayer') * (math.max(1, c.players) - 1)))
           .round();
-      out.add(ev(TradeEventKind.vein, v.$1, id: v.$2, x: v.$3, y: v.$4, hp: hp));
+      out.add(
+          ev(TradeEventKind.vein, v.$1, id: v.$2, x: v.$3, y: v.$4, hp: hp));
     }
     // § 6 collapsed gallery (not on a vein day, it shares the spot).
     if (v != null &&
@@ -151,7 +188,8 @@ abstract final class TradeEventRules {
     // § 8 giant crop.
     if (c.readyPlots.isNotEmpty && u(8) < t.d('giantChance')) {
       final plots = [...c.readyPlots]..sort();
-      out.add(ev(TradeEventKind.giant, '', id: plots[_pick(plots.length, u(9))]));
+      out.add(
+          ev(TradeEventKind.giant, '', id: plots[_pick(plots.length, u(9))]));
     }
     // § 9 pests.
     if (c.hasCrops && u(10) < t.d('pestChance')) {
@@ -210,8 +248,8 @@ abstract final class TradeEventRules {
   /// A lost round: the fish heals; `escaped` after too many slips.
   static (TradeEvent, bool escaped) slip(TradeEvent e) {
     final heal = (e.maxHp * t.d('legendHealFrac')).round();
-    final next = e.copyWith(
-        hp: math.min(e.maxHp, e.hp + heal), slips: e.slips + 1);
+    final next =
+        e.copyWith(hp: math.min(e.maxHp, e.hp + heal), slips: e.slips + 1);
     return (next, next.slips >= t.i('legendMaxSlips'));
   }
 
@@ -285,8 +323,7 @@ abstract final class TradeEventRules {
 
   /// Loot of a broken mother vein by player: materials and credits
   /// (§ 3). [seed] / [day] drive the geode rolls.
-  static Map<String, (Map<String, int>, int)> veinLoot(
-      TradeEvent e, int seed) {
+  static Map<String, (Map<String, int>, int)> veinLoot(TradeEvent e, int seed) {
     final ores = kBiomeOres[e.id] ?? kBiomeOres.values.first;
     final rare = split(e.contrib, t.i('veinRarePerTier') * ores.tier);
     final gems = split(e.contrib, t.i('veinGems'));
@@ -414,8 +451,8 @@ abstract final class TradeEventRules {
     return [
       for (var i = 0; i < math.min(t.i('orderCount'), pool.length); i++)
         () {
-          final (item, q) =
-              pool[(i + _pick(pool.length, unit(seed, day, 200))) % pool.length];
+          final (item, q) = pool[
+              (i + _pick(pool.length, unit(seed, day, 200))) % pool.length];
           return (item: item, qty: q, credits: cr);
         }(),
     ];

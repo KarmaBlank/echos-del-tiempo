@@ -329,7 +329,7 @@ import '../../game_engine/serialization/session_json.dart';
 /// 130: trade events (trade_events.md): `town.tev` and cozy ops `tev*`.
 /// 131: trade events polish (trade_events.md v0.49.86): the pest sits on
 /// a plot and needs reach, plots carry `bl` (pest blight), fair sales.
-const kProtocolVersion = 131;
+const kProtocolVersion = 132;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en
 /// el snapshot, acciones `runStart` / `runVote` / `runReward` /
@@ -357,9 +357,10 @@ class WireGame {
   /// Nombre para el jugador.
   final String title;
 
-  static const mundo = WireGame('mundo', kProtocolVersion, 'Ecos del Tiempo');
+  static const mundo =
+      WireGame('mundo', kProtocolVersion, 'Echoes of the Unwritten');
   static const travesia = WireGame(
-      'travesia', kTravesiaProtocolVersion, 'Ecos del Tiempo: Travesía');
+      'travesia', kTravesiaProtocolVersion, 'Echoes of the Unwritten Paradox');
 
   /// Título de un id recibido (desconocido: el id tal cual).
   static String titleOf(String id) => switch (id) {
@@ -569,7 +570,8 @@ class WireCodec {
   }
 
   /// La sesión sin los perfiles de los jugadores, ya en texto.
-  String stateBody(GameSession s) => jsonEncode(session.toJson(s, profiles: false));
+  String stateBody(GameSession s) =>
+      jsonEncode(session.toJson(s, profiles: false));
 
   /// Los eventos del `state`, ya en texto.
   String stateEvents(List<SessionEvent> ev) =>

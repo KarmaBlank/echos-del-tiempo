@@ -68,5 +68,20 @@
   "ui.lobby.net.room_not_found_open": "",
   "ui.lobby.net.timeout": "",
   "ui.lobby.world_label.cooperativo": "",
-  "ui.lobby.world_label.solitario": ""
+  "ui.lobby.world_label.solitario": "",
+  "ui.lobby.characters.none": "选择一个角色或创建新角色。",
+  "ui.lobby.characters.counter": "{count}/{max} 个位置",
+  "ui.lobby.characters.fact_build": "构筑",
+  "ui.lobby.characters.fact_zone": "到达",
+  "ui.lobby.characters.fact_weapon": "武器",
+  "ui.lobby.characters.fact_last": "上次游玩",
+  "ui.lobby.characters.colors": "颜色",
+  "ui.lobby.world.create_card": "创建世界",
+  "ui.lobby.world.none": "选择一个世界或创建新世界。",
+  "ui.lobby.world.counter": "{count} 个世界",
+  "ui.lobby.world.fact_town": "城镇",
+  "ui.lobby.world.fact_zone": "开放区域",
+  "ui.lobby.world.fact_label": "标签",
+  "ui.lobby.world.fact_created": "创建于",
+  "ui.lobby.world.residents": "{n} 位居民"
 }

@@ -33,7 +33,7 @@
   #define OutputDir "..\dist"
 #endif
 
-#define AppName "Ecos del Tiempo: Travesía"
+#define AppName "Echoes of the Unwritten Paradox"
 ; Sin ":" (no vale en rutas de Windows).
 #define AppDirName "Ecos del Tiempo Travesia"
 #define AppExe "echos_del_tiempo.exe"
@@ -51,7 +51,7 @@ VersionInfoProductName={#AppName}
 PrivilegesRequired=lowest
 DefaultDirName={localappdata}\Programs\{#AppDirName}
 DisableDirPage=yes
-DefaultGroupName={#AppDirName}
+DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 UsePreviousAppDir=yes
 OutputDir={#OutputDir}
@@ -89,11 +89,11 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "*.lib,*.exp,*.pdb,*.ilk";
 Source: "{#RuntimeDir}\*.dll"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\{#AppDirName}"; Filename: "{app}\{#AppExe}"
-Name: "{autodesktop}\{#AppDirName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Run]
-; Instalación con ventana: casilla "Ejecutar Ecos del Tiempo: Travesía".
+; Instalación con ventana: casilla "Ejecutar Echoes of the Unwritten Paradox".
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 ; Actualización silenciosa pedida por el juego: lo vuelve a abrir.
 Filename: "{app}\{#AppExe}"; Flags: nowait; Check: ShouldRelaunch

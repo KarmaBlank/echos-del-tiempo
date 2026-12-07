@@ -29,6 +29,7 @@ class DsButton extends StatelessWidget {
     this.size = DsButtonSize.normal,
     this.leading,
     this.trailing,
+    this.badge,
     this.selected = false,
     this.tooltip,
     this.focusNode,
@@ -54,6 +55,7 @@ class DsButton extends StatelessWidget {
         kind = DsButtonKind.icon,
         leading = null,
         trailing = null,
+        badge = null,
         details = const [];
 
   final String label;
@@ -63,6 +65,10 @@ class DsButton extends StatelessWidget {
   /// A la derecha del texto, separado `xs` (p. ej. una insignia `+N`):
   /// suma al ancho, nunca tapa el texto.
   final Widget? trailing;
+
+  /// Insignia superpuesta en la esquina superior derecha (p. ej. `NUEVO`):
+  /// no suma al ancho ni corre el centrado del botón.
+  final Widget? badge;
   final VoidCallback? onPressed;
   final DsButtonKind kind;
   final DsButtonSize size;
@@ -231,12 +237,22 @@ class DsButton extends StatelessWidget {
           // El tooltip lo pone el envoltorio de abajo (uno solo).
           icon: DefaultTextStyle.merge(style: DsText.subtitle(), child: icon!)),
     };
-    final ringed = ps != null
+    final focusable = ps != null
         ? DsFocusRing(
             focused: ps.contains(WidgetState.focused),
             forced: true,
             child: button)
         : DsFocusScope(child: button);
+    final Widget ringed = badge == null
+        ? focusable
+        : Stack(
+            clipBehavior: Clip.none, fit: StackFit.passthrough, children: [
+            focusable,
+            Positioned(
+                top: -DsSpace.sm,
+                right: -DsSpace.sm,
+                child: IgnorePointer(child: badge!)),
+          ]);
     final tip = tooltip;
     if (tip == null) return ringed;
     // Disabled: the reason is KEY INFO (design_system.md § 3.4); a gold

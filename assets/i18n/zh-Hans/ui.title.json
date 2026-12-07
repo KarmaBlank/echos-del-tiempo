@@ -37,5 +37,7 @@
   "ui.title.update.installing_long": "",
   "ui.title.update.no_notes": "",
   "ui.title.update.available": "",
-  "ui.title.update.windows_only": ""
+  "ui.title.update.windows_only": "",
+  "ui.title.crumb.world": "世界 {name}",
+  "ui.title.play_with": "以 {name} 开始"
 }

@@ -68,5 +68,20 @@
   "ui.lobby.net.room_not_found_open": "Sala {room} no encontrada. ¿El host sigue con el juego abierto?",
   "ui.lobby.net.timeout": "No se pudo conectar (tiempo agotado). Revisa el código o que el host siga con el juego abierto.",
   "ui.lobby.world_label.cooperativo": "Cooperativo",
-  "ui.lobby.world_label.solitario": "Solitario"
+  "ui.lobby.world_label.solitario": "Solitario",
+  "ui.lobby.characters.none": "Elegí un personaje o creá uno nuevo.",
+  "ui.lobby.characters.counter": "{count} de {max} lugares",
+  "ui.lobby.characters.fact_build": "Build",
+  "ui.lobby.characters.fact_zone": "Llegó hasta",
+  "ui.lobby.characters.fact_weapon": "Arma",
+  "ui.lobby.characters.fact_last": "Última vez",
+  "ui.lobby.characters.colors": "COLORES",
+  "ui.lobby.world.create_card": "CREAR MUNDO",
+  "ui.lobby.world.none": "Elegí un mundo o creá uno nuevo.",
+  "ui.lobby.world.counter": "{count, plural, one{1 mundo} other{{count} mundos}}",
+  "ui.lobby.world.fact_town": "Pueblo",
+  "ui.lobby.world.fact_zone": "Zona abierta",
+  "ui.lobby.world.fact_label": "Etiqueta",
+  "ui.lobby.world.fact_created": "Creado",
+  "ui.lobby.world.residents": "{n, plural, one{1 habitante} other{{n} habitantes}}"
 }

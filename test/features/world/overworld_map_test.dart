@@ -17,7 +17,6 @@ import 'package:echos_del_tiempo/game_engine/models/player_profile.dart';
 import 'package:echos_del_tiempo/game_engine/models/profile_store.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:echos_del_tiempo/features/world/presentation/hud/world_hud_layout.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -141,8 +140,8 @@ void main() {
   testWidgets('minimap fits the smaller window at every zoom',
       (tester) async {
     final c = await _biome(tester);
-    // The minimap window: the width of its slot in the side band and
-    // the height of the layout knob (ui_reform.md § 7).
+    // The minimap window: a square as wide as its slot in the side band
+    // (ui_reform.md § 4.2).
     final win = _minimapWindow(tester);
     expect(c.view, isNotNull);
     for (final zoom in const [3, 2, 1]) {
@@ -162,8 +161,8 @@ void main() {
   testWidgets('biome minimap opens framed on arrival + goals; zoom kept',
       (tester) async {
     final c = await _biome(tester);
-    // The minimap window: the width of its slot in the side band and
-    // the height of the layout knob (ui_reform.md § 7).
+    // The minimap window: a square as wide as its slot in the side band
+    // (ui_reform.md § 4.2).
     final win = _minimapWindow(tester);
     final container =
         ProviderScope.containerOf(tester.element(find.byType(WorldScreen)));
@@ -231,6 +230,9 @@ void main() {
   });
 }
 
-Size _minimapWindow(WidgetTester tester) => Size(
-    tester.getSize(find.byKey(const ValueKey('world-slot-world.minimap'))).width,
-    WorldHudLayout.param(WorldHudLayout.doc(), WorldHudLayout.minimapSize));
+/// Square (v0.49.90): as tall as the side band is wide.
+Size _minimapWindow(WidgetTester tester) {
+  final w =
+      tester.getSize(find.byKey(const ValueKey('world-slot-world.minimap'))).width;
+  return Size(w, w);
+}

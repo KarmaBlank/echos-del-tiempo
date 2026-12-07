@@ -37,5 +37,7 @@
   "ui.title.update.installing_long": "Installing: the game closes and reopens by itself.",
   "ui.title.update.no_notes": "No notes.",
   "ui.title.update.available": "Update available <b>{version}</b> <span style=\"color:#7d8bc4\">(you have {current})</span>",
-  "ui.title.update.windows_only": "Windows only: download it from the release page"
+  "ui.title.update.windows_only": "Windows only: download it from the release page",
+  "ui.title.crumb.world": "WORLD {name}",
+  "ui.title.play_with": "PLAY AS {name}"
 }

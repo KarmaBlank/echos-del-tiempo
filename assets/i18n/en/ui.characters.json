@@ -135,5 +135,21 @@
   "ui.characters.ult.upgrade_header": "ON UPGRADE: LEVEL {levels}",
   "ui.characters.unclaimed.discard": "DISCARD",
   "ui.characters.unclaimed.take": "TAKE",
-  "ui.characters.unclaimed.title": "UNCLAIMED ITEMS"
+  "ui.characters.unclaimed.title": "UNCLAIMED ITEMS",
+  "ui.characters.colors.title": "COLORS",
+  "ui.characters.colors.crumb_character": "CHARACTER",
+  "ui.characters.colors.shared": "The whole party sees it",
+  "ui.characters.colors.parts": "PARTS",
+  "ui.characters.colors.random": "RANDOM",
+  "ui.characters.colors.original": "ORIGINAL",
+  "ui.characters.colors.cancel": "CANCEL",
+  "ui.characters.colors.save": "SAVE",
+  "ui.characters.colors.base": "Base",
+  "ui.characters.colors.part.hair": "Hair",
+  "ui.characters.colors.part.skin": "Skin",
+  "ui.characters.colors.part.eyes": "Eyes",
+  "ui.characters.colors.part.shirt": "Shirt",
+  "ui.characters.colors.part.arms": "Arms",
+  "ui.characters.colors.part.pants": "Pants",
+  "ui.characters.colors.part.shoes": "Shoes"
 }

@@ -98,7 +98,7 @@ class AdminApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'Ecos del Tiempo — Editor',
+        title: 'Echoes of the Unwritten — Editor',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           brightness: Brightness.dark,
