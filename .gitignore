@@ -28,3 +28,4 @@ overrides/
 
 # Salida de goldens fallidos (flutter test)
 **/failures/
+docs/preview/ui_reform/before/
