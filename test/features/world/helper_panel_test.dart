@@ -13,7 +13,7 @@ void main() {
       (tester) async {
     final c = await pumpPanel(tester, profile: newProfile('Ana', 'guerrero'),
         build: (v, c) => HelperPanel(view: v, controller: c));
-    final b = const TownBuild('h0', BuildKind.huerta, [TownRect(2, 2, 5, 4)],
+    const b = TownBuild('h0', BuildKind.huerta, [TownRect(2, 2, 5, 4)],
         helper: 1);
     c.session!.town = c.session!.town.copyWith(builds: [b]);
     c.openHelper('h0', 0);
@@ -62,7 +62,7 @@ void main() {
       (tester) async {
     final c = await pumpPanel(tester, profile: newProfile('Ana', 'guerrero'),
         build: (v, c) => HelperPanel(view: v, controller: c));
-    final b = const TownBuild('l0', BuildKind.lago, [TownRect(2, 2, 6, 6)],
+    const b = TownBuild('l0', BuildKind.lago, [TownRect(2, 2, 6, 6)],
         helper: 1, chest: {'carpa': 2});
     c.session!.town = c.session!.town.copyWith(builds: [b]);
     c.openHelper('l0', 0);
