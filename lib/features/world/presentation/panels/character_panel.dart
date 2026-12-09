@@ -264,10 +264,10 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
               key: const ValueKey('confirm-reason'), style: DsText.detail()),
       // COLORES (character_colors.md § 5): the same screen as in the
       // character select; saving goes through the host (SetColorsAction).
-      CharacterLayout.colors: (_) => PanelButton(
-          ref.t('ui.lobby.characters.colors'),
-          key: const ValueKey('char-panel-colors'),
-          onPressed: () async {
+      // PERSONALIZAR, small and always visible at the top (title row).
+      CharacterLayout.colors: (_) => DsButton(ref.t('ui.characters.customize'),
+              key: const ValueKey('char-panel-colors'),
+              size: DsButtonSize.compact, onPressed: () async {
             final picked = await CharacterColorsScreen.open(context,
                 profile: prof,
                 name: prof.name,
@@ -476,29 +476,41 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
               : PartyMemberBar.header(
                   view,
                   c,
-                  DsTabBar(
-                    index: tabIndex,
-                    onChanged: (i) => setState(() => _tab = tabs[i]),
-                    // Puntos sin usar (passive_tree_v4.md § 7): insignia
-                    // dentro de la pestaña, a la derecha del texto.
-                    tabs: [
-                      for (final t in tabs)
-                        DsTab(t.label,
-                            key: ValueKey('tab-${t.index}'),
-                            badgeKey: ValueKey('tab-badge-${t.index}'),
-                            badge: switch (t) {
-                              CharacterTab.attributes when left > 0 => '$left',
-                              CharacterTab.tree when treePts > 0 => '$treePts',
-                              CharacterTab.oficios
-                                  when LifeTreeRules.freeTotal(prof) > 0 =>
-                                '${LifeTreeRules.freeTotal(prof)}',
-                              // ULT aprendidas sin mirar (ultimates_v2.md § 2.1).
-                              CharacterTab.tree when prof.ultNew.isNotEmpty =>
-                                ref.t('ui.inventory.tag.new'),
-                              _ => null,
-                            }),
-                    ],
-                  )),
+                  Row(children: [
+                    Expanded(
+                        child: DsTabBar(
+                      index: tabIndex,
+                      onChanged: (i) => setState(() => _tab = tabs[i]),
+                      // Puntos sin usar (passive_tree_v4.md § 7): insignia
+                      // dentro de la pestaña, a la derecha del texto.
+                      tabs: [
+                        for (final t in tabs)
+                          DsTab(t.label,
+                              key: ValueKey('tab-${t.index}'),
+                              badgeKey: ValueKey('tab-badge-${t.index}'),
+                              badge: switch (t) {
+                                CharacterTab.attributes when left > 0 =>
+                                  '$left',
+                                CharacterTab.tree when treePts > 0 =>
+                                  '$treePts',
+                                CharacterTab.oficios
+                                    when LifeTreeRules.freeTotal(prof) > 0 =>
+                                  '${LifeTreeRules.freeTotal(prof)}',
+                                // ULT aprendidas sin mirar (ultimates_v2.md § 2.1).
+                                CharacterTab.tree when prof.ultNew.isNotEmpty =>
+                                  ref.t('ui.inventory.tag.new'),
+                                _ => null,
+                              }),
+                      ],
+                    )),
+                    // Top of the menu, always visible (character_colors.md
+                    // § 5): PERSONALIZAR.
+                    host((r) => r.isEmpty('title')
+                        ? const SizedBox.shrink()
+                        : Padding(
+                            padding: EdgeInsets.only(left: DsSpace.sm),
+                            child: r.region('title'))),
+                  ])),
           actions: [
             host((r) => r.region('actions')),
           ],
@@ -749,8 +761,7 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
                         height: rowH,
                         child: Row(children: [
                           DsUiIcon(_attrIcons[a]!,
-                              size: DsUiIcon.sizeFor(
-                                  RetroType.width(context, 16))),
+                              size: DsUiIcon.inlineFor(DsText.body().fontSize)),
                           SizedBox(width: DsSpace.xs),
                           Expanded(
                               child: Row(children: [

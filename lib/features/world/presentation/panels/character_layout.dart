@@ -4,7 +4,7 @@ import '../../../../core/layout/layout_spec.dart';
 
 /// PERSONAJE como datos (docs/specs/editor_layout.md § 6, fase 5).
 /// Regiones del template: `toolbar` (barra de arriba del contenido; hoy
-/// solo con ATRIBUTOS) y `actions` (pie del marco, a la derecha). El
+/// solo con ATRIBUTOS), `title` (al lado del título, arriba) y `actions` (pie del marco, a la derecha). El
 /// título, la fila de pestañas y el contenido de cada pestaña son del
 /// template (fijos).
 abstract final class CharacterLayout {
@@ -19,7 +19,7 @@ abstract final class CharacterLayout {
   static const close = 'char.close';
   static const colors = 'char.colors';
 
-  static const _all = {'toolbar', 'actions'};
+  static const _all = {'toolbar', 'actions', 'title'};
 
   static final spec = LayoutScreenSpec(
     screen: screen,
@@ -27,6 +27,8 @@ abstract final class CharacterLayout {
     regions: const [
       LayoutRegionSpec('toolbar',
           axis: LayoutAxis.wrap, label: 'Barra (ATRIBUTOS)', spacing: 'sm'),
+      // Next to the title (dev editor shows the region id).
+      LayoutRegionSpec('title', axis: LayoutAxis.wrap, spacing: 'sm'),
       LayoutRegionSpec('actions',
           axis: LayoutAxis.wrap,
           label: 'Pie del marco',
@@ -57,7 +59,7 @@ abstract final class CharacterLayout {
       const LayoutSlotSpec(reason,
           label: 'Motivo de CONFIRMAR', allowedRegions: _all),
       LayoutSlotSpec(colors,
-          label: CatalogText.of('ui.lobby.characters.colors', 'COLORES'),
+          label: CatalogText.of('ui.characters.customize', 'PERSONALIZAR'),
           interactive: true,
           hideable: true,
           allowedRegions: _all),
@@ -71,8 +73,8 @@ abstract final class CharacterLayout {
       SlotPlacement(undo, attrActions, 1),
       SlotPlacement(confirm, attrActions, 2),
       SlotPlacement(reason, 'toolbar', 2),
-      SlotPlacement(colors, 'actions', 0),
-      SlotPlacement(close, 'actions', 1),
+      SlotPlacement(colors, 'title', 0),
+      SlotPlacement(close, 'actions', 0),
     ]),
   );
 }

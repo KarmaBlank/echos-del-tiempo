@@ -59,8 +59,10 @@ el YAML: el Dart no cambia.
 ## 5. Pantalla COLORES
 
 Botón COLORES en el detalle del personaje (elegir personaje, title_screen
-§ 1.1) y en el pie del panel PERSONAJE dentro del juego (slot
-`char.colors` del layout, editable). Dentro del juego GUARDAR manda
+§ 1.1) y, dentro del juego, un botón chico `PERSONALIZAR`
+(`ui.characters.customize`) arriba del panel PERSONAJE, al lado del
+título y siempre visible (slot `char.colors` en la región `title` del
+layout, editable en el editor de layouts). Dentro del juego GUARDAR manda
 `SetColorsAction` (JSON `{"t": "colors", "col": {...}}`): el anfitrión lo
 aplica al perfil (vale en pausa y para compañeros, es cosmético) y el
 perfil se difunde a todo el grupo.
