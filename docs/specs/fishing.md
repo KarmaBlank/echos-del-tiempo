@@ -400,6 +400,10 @@ dueño.
   derecha, ENTREGAR gris con el motivo). Pide 1 a 3 de un pez de SU lago,
   rareza hasta Pesca / `fisherRarityLevels`, tamaño mínimo que sube con el
   nivel (hasta tres cuartos del rango; vale el récord del bestiario).
+- El pedido queda fijo todo el día (playtest v0.49.95): el anfitrión
+  guarda el nivel de Pesca con que se armó (`town.dy` `frl:<nombre>:<día>`)
+  al empezar el día y al llegar a un bioma; si Pesca sube a mitad del
+  día, el pez, la cantidad y el tamaño mínimo no cambian.
 - Entregar (`town {o: fisherReq, id: bioma}`, una vez por jugador y día,
   en `town.dy`): XP de Pesca `fisherXpBase` + `fisherXpStep` × nivel, XP
   de personaje = valor × `fisherCharXpPerValue`, oro = valor ×

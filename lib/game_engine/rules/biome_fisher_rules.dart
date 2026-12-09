@@ -87,6 +87,24 @@ abstract final class BiomeFisherRules {
   static String dayKey(PlayerProfile p, String biome, int day) =>
       'fr:${p.name}:$biome:$day';
 
+  /// `town.daily` key with the Pesca level [p]'s requests of [day] were
+  /// made for (fishing.md § 12): the request stays fixed all day even
+  /// if Pesca levels up meanwhile.
+  static String levelKey(PlayerProfile p, int day) => 'frl:${p.name}:$day';
+
+  /// The Pesca level the requests of [day] use: the locked one, or the
+  /// current one when nothing is locked yet.
+  static int level(PlayerProfile p, TownState s, int day) =>
+      s.daily[levelKey(p, day)] ?? FishingRules.level(p);
+
+  /// Locks [p]'s current Pesca level for [day] (host: on a new day and
+  /// on arriving at a biome); a no-op once locked.
+  static TownState lock(PlayerProfile p, TownState s, int day) =>
+      s.daily.containsKey(levelKey(p, day))
+          ? s
+          : s.copyWith(
+              daily: {...s.daily, levelKey(p, day): FishingRules.level(p)});
+
   /// Recompensa: XP de Pesca, XP de personaje y oro.
   static ({int fishXp, int charXp, int gold}) reward(FisherRequest r, int lv) {
     final v = (kFish[r.species]?.price ?? 10) * r.n;
@@ -106,7 +124,7 @@ abstract final class BiomeFisherRules {
 
   /// Por qué [p] no puede entregar hoy (o `null`).
   static String? cannot(PlayerProfile p, TownState s, String biome, int day) {
-    final r = request(biome, day, FishingRules.level(p));
+    final r = request(biome, day, level(p, s, day));
     if (r == null) return 'Hoy no pide nada';
     if (s.daily.containsKey(dayKey(p, biome, day))) {
       return 'Ya le entregaste hoy';
@@ -124,7 +142,7 @@ abstract final class BiomeFisherRules {
   static (PlayerProfile, TownState, int)? deliver(
       PlayerProfile p, TownState s, String biome, int day) {
     if (cannot(p, s, biome, day) != null) return null;
-    final lv = FishingRules.level(p);
+    final lv = level(p, s, day);
     final r = request(biome, day, lv)!;
     final taken = ResidentRules.takeFish(p, r.species, r.n);
     if (taken == null) return null;

@@ -10,7 +10,6 @@ import '../../../../game_engine/data/npc_talk_catalog.dart';
 import '../../../../game_engine/models/player_profile.dart';
 import '../../../../game_engine/models/world_save.dart';
 import '../../../../game_engine/rules/biome_fisher_rules.dart';
-import '../../../../game_engine/rules/fishing_rules.dart';
 import '../../../../game_engine/rules/npc_talk_rules.dart';
 import '../session_controller.dart';
 import '../session_view.dart';
@@ -239,7 +238,7 @@ class _BiomeFisherPanelState extends State<BiomeFisherPanel> {
   List<LifeItemCellData> _order(
       SessionController c, BiomeFisherDef f, PlayerProfile p) {
     final day = math.max(1, c.town.sky.day);
-    final lv = FishingRules.level(p);
+    final lv = BiomeFisherRules.level(p, c.townState, day);
     final r = BiomeFisherRules.request(f.biome, day, lv);
     final why = BiomeFisherRules.cannot(p, c.townState, f.biome, day);
     final d = r == null ? null : kFish[r.species];
