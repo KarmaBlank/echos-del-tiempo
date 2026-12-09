@@ -793,6 +793,8 @@
   "ui.town.trades.effects": "EFFECTS",
   "ui.town.trades.claimed": "Already received",
   "ui.town.trades.capstone": "Capstone: only one per tree",
+  "ui.town.trades.in_branch": "What you hold in this branch",
+  "ui.town.trades.branch_cap": "Branch capstone (Lv {n}): {node}",
   "ui.town.trades.tier_of": "{branch} · tier {n}",
   "ui.town.trades.block.unknown": "Unknown node",
   "ui.town.trades.block.taken": "Already taken",

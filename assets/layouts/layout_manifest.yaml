@@ -11,3 +11,4 @@ screens:
   battle: battle.layout.yaml
   world_hud: world_hud.layout.yaml
   picker: picker.layout.yaml
+  trades: trades.layout.yaml

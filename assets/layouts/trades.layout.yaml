@@ -1,0 +1,10 @@
+screen: trades
+version: 1
+slots:
+  - {id: trades.tabs, region: tabs, order: 0, stretch: true}
+  - {id: trades.notice, region: header, order: 0}
+  - {id: trades.summary, region: header, order: 1, stretch: true}
+  - {id: trades.reset, region: header, order: 2}
+  - {id: trades.lanes, region: lanes, order: 0}
+  - {id: trades.detail, region: detail, order: 0}
+  - {id: trades.take, region: actions, order: 0, stretch: true}
