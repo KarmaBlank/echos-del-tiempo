@@ -551,6 +551,64 @@ abstract final class LightRules {
   /// Ambiente (r, g, b) al aire libre para la oscuridad [dark] (0 = día,
   /// 1 = noche), el encapotado [overcast] (0–1) y el destello de un rayo
   /// [bolt] (0–1). [dusk] y [night]: colores del atardecer y la noche.
+  /// Path-edge glows of an open-air dungeon (lighting.md § 3.3.1): the
+  /// tiles of [x0, x1)×[y0, y1) where [kPathGlows] puts a glowing plant.
+  /// Walkable tiles with a non-walkable 4-neighbour (a tree or wall),
+  /// one in `every` by hash: they outline the walkable shape at night.
+  /// Deterministic from the map; empty for towns, biomes and other themes.
+  static List<(int, int)> pathGlows(
+      GameMap map, int x0, int y0, int x1, int y1) {
+    final spec = kPathGlows[map.theme];
+    if (spec == null || map.lobby) return const [];
+    final out = <(int, int)>[];
+    x0 = math.max(1, x0);
+    y0 = math.max(1, y0);
+    x1 = math.min(map.width - 1, x1);
+    y1 = math.min(map.height - 1, y1);
+    bool solid(String c) => !Tile.isWalkable(c) || c == Tile.voidTile;
+    for (var y = y0; y < y1; y++) {
+      final row = map.rows[y];
+      for (var x = x0; x < x1; x++) {
+        if (_hash(x * 5 + 3, y * 7 + 1) % spec.every != 0) continue;
+        if (solid(row[x])) continue;
+        if (solid(row[x - 1]) ||
+            solid(row[x + 1]) ||
+            solid(map.rows[y - 1][x]) ||
+            solid(map.rows[y + 1][x])) {
+          out.add((x, y));
+        }
+      }
+    }
+    return out;
+  }
+
+  /// The light of each [pathGlows] tile.
+  static List<LightSource> pathGlowEmitters(
+      GameMap map, int x0, int y0, int x1, int y1) {
+    final def = kLightDefs[LightId.sendero]!;
+    return [
+      for (final (x, y) in pathGlows(map, x0, y0, x1, y1))
+        LightSource(x + 0.5, y + 0.5, def),
+    ];
+  }
+
+  /// Night ambient of an open-air dungeon (lighting.md § 5.1.1): rain
+  /// darkens at most [kOpenDungeonOvercast] and no channel drops below
+  /// [kOpenDungeonMinAmbient] (blue stays a bit higher: still night).
+  static (double, double, double) openDungeonAmbient(double dark,
+      {double overcast = 0,
+      double bolt = 0,
+      required (double, double, double) dusk,
+      required (double, double, double) night}) {
+    final (r, g, b) = ambient(dark,
+        overcast: math.min(overcast, kOpenDungeonOvercast / 0.45),
+        bolt: bolt,
+        dusk: dusk,
+        night: night);
+    const lo = kOpenDungeonMinAmbient;
+    return (math.max(r, lo), math.max(g, lo), math.max(b, lo + 0.08));
+  }
+
   static (double, double, double) ambient(double dark,
       {double overcast = 0,
       double bolt = 0,

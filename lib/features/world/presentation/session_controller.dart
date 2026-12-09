@@ -1300,6 +1300,30 @@ class SessionController extends StateNotifier<SessionView?> {
             : s.mode == SessionMode.field
                 ? ExplorationRules.speedMult(s.mission, s.time)
                 : 1);
+    _autoLightLantern(s);
+  }
+
+  /// Last time (session seconds) the local player asked to light each
+  /// lantern by walking past it (lighting.md § 5.5).
+  final Map<int, double> _lanternTries = {};
+
+  /// Walking next to an unlit lantern of a dark floor lights it
+  /// (lighting.md § 5.5): the same [InteractPoiAction] as E, so the host
+  /// still decides. Retried at most once per second per lantern.
+  void _autoLightLantern(GameSession s) {
+    final m = s.mission;
+    if (s.mode != SessionMode.field || m == null) {
+      _lanternTries.clear();
+      return;
+    }
+    final p = nearPoi;
+    if (p == null || p.kind != PoiKind.lantern || m.poiUsed.contains(p.id)) {
+      return;
+    }
+    final last = _lanternTries[p.id];
+    if (last != null && s.time - last < 1) return;
+    _lanternTries[p.id] = s.time;
+    _apply(InteractPoiAction(p.id));
   }
 
   /// El campo de chat tiene el foco: no hay movimiento ni atajos.

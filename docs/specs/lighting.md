@@ -100,6 +100,8 @@ del mapa (alineación de la ventana hacia abajo con negativos).
 | hongo / cristal / magitec / fatuo / ascua / enjambre | luz natural del tema (§ 3.3) | 4–5 | 0.55–0.7 | ascua 10 % |
 | guía | llegada y escaleras de cada piso (§ 3.3) | 6 | 0.9 | 5 % |
 | farol | faroles encendidos de las mazmorras oscuras (§ 5.5; v0.36.2, antes 11) | 13 | 1 | 4 % |
+| farol_apagado | brasa de un farol sin encender de piso oscuro (§ 5.5; v0.49.96) | 1.8 | 0.32 | 10 % |
+| sendero | plantas que brillan en los bordes del camino de una mazmorra al aire libre de noche (§ 3.3.1; v0.49.96) | 2.4 | 0.4 | no |
 | campfire | hoguera del campamento de cada habitante de bioma (overworld_biomes.md § 9.2; v0.41.9), una por campamento, solo si está cerca de la vista | 5 | 0.9 | 12 % |
 
 ### 3.1 Luz que lleva el jugador
@@ -183,6 +185,23 @@ solo de la luz del jugador. `LightRules.ambientEmitters`:
   exterior del bosque 78 %.
 - Pendiente: un dibujo propio para cada emisor (hoy es el brillo).
 
+### 3.3.1 Bordes del camino al aire libre (v0.49.96)
+
+Playtest: de noche con lluvia la Pradera era un laberinto oscuro (los
+muros de árboles no se distinguían del camino). En las mazmorras al aire
+libre (misión en curso, tema con cielo y no oscuro: hoy `pradera` y
+`bosque`) hay plantas que brillan en los bordes de lo caminable:
+
+- `LightRules.pathGlows`: tiles caminables con un vecino (4 lados) que no
+  se camina (árbol, muro), uno cada `PathGlow.every` por hash de la
+  posición (`kPathGlows`: pradera 7, bosque 8). Determinista: sale del
+  mapa; no viaja ni se guarda. Es solo luz y dibujo: no corta el paso.
+- Cada una emite `sendero` (en el mapa de luz) y se dibuja encima de la
+  noche (`PathGlowLayer`, sprite del manifiesto: pradera
+  `vida_decor_glow_plant`, bosque `vida_decor_glow_mushroom`, con un halo
+  que late despacio). Aparecen desde oscuridad 0.2; de día no están.
+- Perf: posiciones cacheadas por bloque de 8 tiles de la vista.
+
 ### 3.4 Luciérnagas y luces puestas (v0.40.1)
 
 Las luciérnagas no se juntan donde hay luz puesta (hoy, los faros del
@@ -227,6 +246,15 @@ y su luz móvil (`luciernaga`). Solo decorado: no viaja.
 (`SkyRules.darkness`) pasa por el color del atardecer (`LightPalette.dusk`)
 hasta el azul oscuro de la noche (`LightPalette.night`). Lluvia y
 tormenta lo oscurecen (hasta −45 % con tormenta).
+
+### 5.1.1 Mazmorras al aire libre (v0.49.96)
+
+`LightRules.openDungeonAmbient` (misión al aire libre, no oscura): la
+lluvia, la niebla y la tormenta oscurecen como mucho
+`kOpenDungeonOvercast` = 12 % (un tinte), y ningún canal baja de
+`kOpenDungeonMinAmbient` = 0.20 (el azul, 0.28): se sigue viendo de
+noche pero el camino y los árboles se distinguen. El pueblo y los
+biomas no cambian.
 
 ### 5.2 Rayos
 
@@ -290,6 +318,14 @@ la red ni se guarda.
   zona prendidos, la zona queda casi a la luz.
 - En el minimapa: como los braseros (apagado / encendido), detrás de la
   niebla.
+- Al pasar al lado (v0.49.96): el cliente manda la misma
+  `InteractPoiAction` que [E] cuando el jugador local queda en el rango de
+  un farol sin encender (como mucho una vez por segundo por farol); el
+  host decide igual. Sin dato nuevo en la red.
+- Apagado se ve (v0.49.96): el tile `l` emite `farol_apagado`, una brasa
+  chica, para encontrarlo en la oscuridad.
+- Temas oscuros hoy: `cavernas` y los pisos impares de `abismo`. El
+  Laberinto no es oscuro (luz magitec, § 3.3).
 
 ### 5.6 Persistencia
 
