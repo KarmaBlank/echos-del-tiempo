@@ -358,11 +358,13 @@ class _DsTransferTemplateState extends State<DsTransferTemplate> {
               border: Border.all(
                   color: DsColors.border, width: RetroTheme.thinBorderWidth)),
           padding: EdgeInsets.all(DsSpace.xs),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
+          // One scroll for the item and its buttons: at big UI scales
+          // the buttons alone outgrow the grid's height (v0.49.94).
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
                   child: sel == null
                       ? Text(widget.labels.pick,
                           key: ValueKey(_p('info')), style: DsText.detail())
@@ -388,22 +390,22 @@ class _DsTransferTemplateState extends State<DsTransferTemplate> {
                           ],
                         ),
                 ),
-              ),
-              SizedBox(height: DsSpace.xs),
-              Wrap(
-                spacing: DsSpace.xs,
-                runSpacing: DsSpace.xs,
-                children: [
-                  if (widget.allowLeftToRight)
-                    for (final q in widget.quantities)
-                      _moveButton(DsTransferSide.left, q),
-                  if (widget.allowRightToLeft)
-                    for (final q in widget.quantities)
-                      _moveButton(DsTransferSide.right, q),
-                  ...widget.extraActions,
-                ],
-              ),
-            ],
+                SizedBox(height: DsSpace.xs),
+                Wrap(
+                  spacing: DsSpace.xs,
+                  runSpacing: DsSpace.xs,
+                  children: [
+                    if (widget.allowLeftToRight)
+                      for (final q in widget.quantities)
+                        _moveButton(DsTransferSide.left, q),
+                    if (widget.allowRightToLeft)
+                      for (final q in widget.quantities)
+                        _moveButton(DsTransferSide.right, q),
+                    ...widget.extraActions,
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ],
