@@ -38,7 +38,7 @@ import '../../../inventory/presentation/shop_sections.dart';
 import '../../../world/presentation/session_controller.dart';
 import '../../../world/presentation/session_view.dart';
 import '../../../world/presentation/hud/world_hud_layout.dart';
-import '../../../../app/design/design.dart' show PartyRow, QuickSlot, DsButton, DsButtonKind, DsButtonSize, DsCard, DsChip, DsColors, DsDetailPane, DsText, DsSpace, DsPickerTemplate, DsPickerGrid, DsAddCard, DsPickerFact, PickerLayout;
+import '../../../../app/design/design.dart' show PartyRow, QuickSlot, DsButton, DsButtonKind, DsButtonSize, DsCard, DsChip, DsColors, DsDetailPane, DsText, DsSpace, DsPickerTemplate, DsPickerGrid, DsAddCard, DsPickerFact, PickerLayout, DsBranchTreeTemplate, BranchTreeLayout, DsLaneTree, DsLaneHeader, DsLaneRow, DsLaneNode, DsLaneNodeState, DsIcon, DsTabBar, DsTab, DsSectionHeader;
 import '../../../../app/theme/proto_colors.dart' show ProtoColors;
 import '../../../../app/theme/retro_bar.dart' show RetroBar;
 import '../../../characters/presentation/stash_board.dart';
@@ -79,6 +79,8 @@ List<LayoutPreview> layoutPreviews() => [
       const LayoutPreview('title', 'TÍTULO'),
       LayoutPreview(PickerLayout.screen, 'ELEGIR (MUNDO / PERSONAJE)',
           spec: PickerLayout.spec, build: _picker),
+      LayoutPreview(BranchTreeLayout.screen, 'OFICIOS (ÁRBOL)',
+          spec: BranchTreeLayout.spec, build: _trades),
       const LayoutPreview('lobby', 'SALA'),
       LayoutPreview(WorldHudLayout.screen, 'HUD DEL MAPA',
           spec: WorldHudLayout.spec, build: _worldHud),
@@ -123,6 +125,55 @@ Widget _picker(LayoutDoc doc, DsLayoutHooks? hooks) =>
               CatalogText.of('ui.title.play_with', 'JUGAR CON {name}')
                   .replaceAll('{name}', 'ANA'),
               kind: DsButtonKind.primary, onPressed: () {}),
+        ),
+      );
+    });
+
+// ------------------------------------------------------------ OFICIOS
+
+/// The OFICIOS branch tree with sample lanes (no profile).
+Widget _trades(LayoutDoc doc, DsLayoutHooks? hooks) =>
+    Builder(builder: (context) {
+      final size = MediaQuery.sizeOf(context);
+      DsLaneNode node(int b, int t) => DsLaneNode(
+          id: 'n$b-$t',
+          icon: t == 10 ? DsIcon.star : DsIcon.item,
+          big: t == 10,
+          state: t <= b
+              ? DsLaneNodeState.taken
+              : t == b + 1
+                  ? DsLaneNodeState.available
+                  : DsLaneNodeState.locked);
+      return SizedBox(
+        width: size.width,
+        height: math.max(360, size.height - 48),
+        child: DsBranchTreeTemplate(
+          layout: doc,
+          layoutHooks: hooks,
+          tabs: DsTabBar(
+              tabs: const [DsTab('PESCA'), DsTab('GRANJERO'), DsTab('HERRERÍA')],
+              index: 0,
+              onChanged: (_) {}),
+          summary: Text('PESCA · Nivel 14', style: DsText.subtitle()),
+          reset: DsButton('REINICIAR (GRATIS)', onPressed: () {}),
+          lanes: DsLaneTree(
+            selected: 'n0-1',
+            onSelect: (_) {},
+            headers: [
+              for (final b in ['A', 'B', 'C', 'D', 'E']) DsLaneHeader(b)
+            ],
+            rows: [
+              for (var t = 10; t >= 1; t--)
+                DsLaneRow('Nv ${3 * (t - 1) + 1}',
+                    reached: t <= 5,
+                    mark: t == 6,
+                    cells: [
+                      for (var b = 0; b < 5; b++) [node(b, t)]
+                    ]),
+            ],
+          ),
+          detail: const DsSectionHeader('NODO'),
+          take: DsButton('TOMAR', kind: DsButtonKind.primary, onPressed: () {}),
         ),
       );
     });

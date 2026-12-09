@@ -793,6 +793,8 @@
   "ui.town.trades.effects": "EFECTOS",
   "ui.town.trades.claimed": "Ya recibido",
   "ui.town.trades.capstone": "Remate: solo uno por árbol",
+  "ui.town.trades.in_branch": "Lo que llevás en esta rama",
+  "ui.town.trades.branch_cap": "Remate de la rama (Nv {n}): {node}",
   "ui.town.trades.tier_of": "{branch} · escalón {n}",
   "ui.town.trades.block.unknown": "Nodo desconocido",
   "ui.town.trades.block.taken": "Ya lo tenés",

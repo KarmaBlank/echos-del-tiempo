@@ -18,6 +18,7 @@ export 'ds_filter_bar.dart';
 export 'ds_focus.dart';
 export 'ds_gold.dart';
 export 'ds_guide.dart';
+export 'ds_lane_tree.dart';
 export 'ds_menu_button.dart';
 export 'ds_party_row.dart';
 export 'ds_picker_template.dart';

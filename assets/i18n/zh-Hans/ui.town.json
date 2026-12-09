@@ -814,6 +814,8 @@
   "ui.town.trades.effects": "效果",
   "ui.town.trades.claimed": "已领取",
   "ui.town.trades.capstone": "顶点：每棵树仅限一个",
+  "ui.town.trades.in_branch": "此分支已有",
+  "ui.town.trades.branch_cap": "分支顶点（等级 {n}）：{node}",
   "ui.town.trades.tier_of": "{branch} · 第 {n} 层",
   "ui.town.trades.block.unknown": "未知节点",
   "ui.town.trades.block.taken": "已拥有",

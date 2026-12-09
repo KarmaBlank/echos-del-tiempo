@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:echos_del_tiempo/app/design/design.dart';
 import 'package:echos_del_tiempo/app/theme/retro_text.dart';
-import 'package:echos_del_tiempo/features/passive_tree/presentation/skill_tree_canvas.dart';
 import 'package:echos_del_tiempo/features/world/presentation/panels/life_skills_view.dart';
 import 'package:echos_del_tiempo/game_engine/models/player_profile.dart';
 import 'package:echos_del_tiempo/game_engine/rules/farming_rules.dart';
@@ -69,13 +68,14 @@ void main() {
             onTake: c.takeLifeNode,
             onReset: c.resetLifeTree));
     await tester.pump();
-    // Drawn by the shared skill-tree organism: one hit box per node.
-    expect(find.byType(SkillTreeCanvas), findsOneWidget);
-    expect(find.byKey(const ValueKey('life-node-labels')), findsOneWidget);
-    for (final n in kLifeTrees[LifeSkillKind.pesca]!) {
+    // Drawn as branch lanes: one hit box per node (the root is implicit).
+    expect(find.byType(DsLaneTree), findsOneWidget);
+    for (final n in kLifeTrees[LifeSkillKind.pesca]!.where((n) => !n.root)) {
       expect(find.byKey(ValueKey('life-node-${n.id}')), findsOneWidget);
     }
-    expect(find.byKey(const ValueKey('life-node-fish_r-start')), findsOneWidget);
+    for (var i = 0; i < kLifeBranches.length; i++) {
+      expect(find.byKey(ValueKey('life-node-lane-$i')), findsOneWidget);
+    }
     expect(find.byKey(const ValueKey('life-node-fish_a1-available')),
         findsOneWidget);
     expect(find.byKey(const ValueKey('life-node-fish_a2-locked')),
@@ -124,12 +124,8 @@ void main() {
     expect(take.onPressed, isNull);
     await tester.tap(find.byKey(const ValueKey('life-row-herreria')));
     await tester.pump();
-    final root = kLifeTrees[LifeSkillKind.herreria]!.first;
-    expect(find.byKey(ValueKey('life-node-${root.id}-start')), findsOneWidget);
-    // Zoom buttons keep every node on the canvas.
-    await tester.tap(find.byKey(const ValueKey('life-node-zoom-in')));
-    await tester.tap(find.byKey(const ValueKey('life-node-fit')));
-    await tester.pump();
+    final first = kLifeTrees[LifeSkillKind.herreria]!.firstWhere((n) => !n.root);
+    expect(find.byKey(ValueKey('life-node-${first.id}')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -169,7 +165,7 @@ void main() {
     }
   });
 
-  testWidgets('tree v2 refund notice and bigger branch / gate labels',
+  testWidgets('tree v2 refund notice and named branch lanes',
       (tester) async {
     final b = _crafter(12);
     final p = b.copyWith(life: b.life.copyWith(refunded: true));
@@ -181,9 +177,9 @@ void main() {
             onReset: c.resetLifeTree));
     await tester.pump();
     expect(find.byKey(const ValueKey('life-refunded')), findsOneWidget);
-    final canvas =
-        tester.widget<SkillTreeCanvas>(find.byType(SkillTreeCanvas));
-    expect(canvas.labelScale, greaterThan(1));
+    final tree = tester.widget<DsLaneTree>(find.byType(DsLaneTree));
+    expect(tree.headers.length, kLifeBranches.length);
+    expect(tree.rows.length, kLifeTiers);
   });
 
   testWidgets('no refund notice on a fresh tree', (tester) async {

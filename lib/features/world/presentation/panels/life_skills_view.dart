@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import '../../../../core/i18n/game_text.dart';
 import '../../../../core/text/plain_text.dart';
 import '../../../../core/text/text_detail.dart';
@@ -18,9 +16,6 @@ import '../../../../game_engine/rules/farming_rules.dart';
 import '../../../../game_engine/rules/fishing_rules.dart';
 import '../../../../game_engine/rules/life_tree_rules.dart';
 import '../world_strings.dart';
-import '../../../../game_engine/models/passive_tree.dart';
-import '../../../passive_tree/domain/passive_text.dart' show TreeNodeState;
-import '../../../passive_tree/presentation/skill_tree_canvas.dart';
 
 /// Localized name of a life tree node.
 String lifeNodeName(LifeTreeNode n) =>
@@ -87,9 +82,49 @@ String lifeNodeText(BuildContext context, LifeTreeNode n) =>
     [...lifeNodeEffects(context, n), ...lifeNodeGrants(context, n)]
         .join('\n');
 
-/// Pestaña OFICIOS de PERSONAJE (life_trees_v2.md § 3): profession cards,
-/// the radial tree (5 branches x 10 tiers around the root) and the
-/// detail of the chosen node.
+
+/// Pixel icon of what [n] grants or improves (ui_oficios mockup): its
+/// first one-time reward, else its first effect; capstones get a star.
+/// Only existing UI sprites, the closest one per kind.
+DsIcon lifeNodeIcon(LifeTreeNode n) {
+  if (n.capstone) return DsIcon.star;
+  for (final g in n.grants.keys) {
+    return switch (g.split(':').first) {
+      'weapon' => DsIcon.attack,
+      'gold' => DsIcon.diamond,
+      'recipe' => DsIcon.skill,
+      _ => DsIcon.item,
+    };
+  }
+  for (final e in n.effects.keys) {
+    return switch (e) {
+      LifeFx.hp => DsIcon.heart,
+      LifeFx.atk || LifeFx.forge || LifeFx.forgeAffix => DsIcon.attack,
+      LifeFx.xp => DsIcon.up,
+      LifeFx.sell || LifeFx.orderPay || LifeFx.orderChest => DsIcon.diamond,
+      LifeFx.legend || LifeFx.big || LifeFx.animalLegend =>
+        DsIcon.tradeLegend,
+      LifeFx.veinArea ||
+      LifeFx.rareOre ||
+      LifeFx.mineSpeed ||
+      LifeFx.detect ||
+      LifeFx.smeltDouble =>
+        DsIcon.tradeVein,
+      LifeFx.auto || LifeFx.calm || LifeFx.raft || LifeFx.grow =>
+        DsIcon.delay,
+      LifeFx.chest || LifeFx.loot || LifeFx.salvage => DsIcon.box,
+      LifeFx.meal || LifeFx.fishMeal || LifeFx.mealPower => DsIcon.heart,
+      LifeFx.twin || LifeFx.extra || LifeFx.animalDouble => DsIcon.dual,
+      _ => DsIcon.tradeEvent,
+    };
+  }
+  return DsIcon.tradeEvent;
+}
+
+/// Pestaña OFICIOS de PERSONAJE (life_trees_v2.md § 3, ui_oficios
+/// mockup): one tab per profession, its level and XP, the tree as named
+/// branch columns read bottom (tier 1) to top (capstone) and the detail
+/// of the chosen node with TAKE. Same rules; only the drawing changed.
 class LifeSkillsView extends StatefulWidget {
   const LifeSkillsView(
       {super.key,
@@ -109,55 +144,70 @@ class LifeSkillsView extends StatefulWidget {
   State<LifeSkillsView> createState() => _LifeSkillsViewState();
 }
 
-
 class _LifeSkillsViewState extends State<LifeSkillsView> {
   LifeSkillKind _kind = LifeSkillKind.pesca;
   String? _sel;
 
   PlayerProfile get p => widget.profile;
 
+  /// The chosen node, or the first non-root node of the tree.
+  LifeTreeNode get _node {
+    final nodes = kLifeTrees[_kind]!;
+    return lifeTreeNode(_kind, _sel ?? '') ??
+        nodes.firstWhere((n) => !n.root, orElse: () => nodes.first);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SizedBox(
-          width: 240,
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Tree v2 refund (life_trees_v2.md § 6): until a node is
-                // taken again.
-                if (p.life.refunded) ...[
-                  Container(
-                    key: const ValueKey('life-refunded'),
-                    padding: EdgeInsets.all(DsSpace.sm),
-                    decoration: BoxDecoration(
-                        border: Border.all(color: DsColors.reward)),
-                    child: Text(context.t('ui.town.trades.refunded'),
-                        style: DsText.body(DsColors.reward)),
-                  ),
-                  SizedBox(height: DsSpace.xs),
-                ],
-                for (final k in LifeSkillKind.values) ...[
-                  _skillRow(k),
-                  SizedBox(height: DsSpace.xs),
-                ],
-              ],
-            ),
-          ),
-        ),
-        SizedBox(width: DsSpace.md),
-        Expanded(child: _tree()),
-        SizedBox(width: DsSpace.md),
-        SizedBox(width: 300, child: SingleChildScrollView(child: _detail())),
-      ],
+    final k = _kind;
+    final n = _node;
+    final has = LifeTreeRules.has(p, k, n.id);
+    final why = widget.editBlocked ?? _why(k, n);
+    return DsBranchTreeTemplate(
+      key: ValueKey('life-tree-${k.name}'),
+      tabs: DsTabBar(
+        tabs: [
+          for (final s in LifeSkillKind.values)
+            DsTab(s.label.toUpperCase(),
+                badge: context.t('ui.town.trades.tier',
+                    {'n': LifeTreeRules.level(p, s)}),
+                key: ValueKey('life-row-${s.name}')),
+        ],
+        index: k.index,
+        onChanged: (i) => setState(() {
+          _kind = LifeSkillKind.values[i];
+          _sel = null;
+        }),
+      ),
+      // Tree v2 refund (life_trees_v2.md § 6): until a node is taken again.
+      notice: p.life.refunded
+          ? Text(context.t('ui.town.trades.refunded'),
+              key: const ValueKey('life-refunded'),
+              style: DsText.body(DsColors.reward))
+          : null,
+      summary: _summary(k),
+      reset: DsButton(context.t('ui.town.trades.reset'),
+          key: const ValueKey('life-reset'),
+          size: DsButtonSize.compact,
+          onPressed: widget.editBlocked != null ||
+                  LifeTreeRules.taken(p, k).isEmpty
+              ? null
+              : () => widget.onReset(k)),
+      lanes: _lanes(k),
+      detail: _detail(k, n),
+      take: has || n.root
+          ? null
+          : DsButton(
+              '${context.t('ui.town.trades.take')} · ${context.t('ui.town.trades.cost', {'n': n.cost})}',
+              key: const ValueKey('life-take'),
+              kind: DsButtonKind.primary,
+              size: DsButtonSize.compact,
+              onPressed: why == null ? () => widget.onTake(k, n.id) : null),
     );
   }
 
-  Widget _skillRow(LifeSkillKind k) {
+  /// Name, level, free points, XP bar and tools of [k].
+  Widget _summary(LifeSkillKind k) {
     final lvl = LifeTreeRules.level(p, k);
     final (cur, need) = switch (k) {
       LifeSkillKind.pesca => FishingRules.progress(p.life.fishXp),
@@ -171,57 +221,141 @@ class _LifeSkillsViewState extends State<LifeSkillsView> {
         '${kFarmTools[p.life.farm.hoe]?.name} · ${kFarmTools[p.life.farm.can]?.name}',
       LifeSkillKind.herreria => context.t('ui.town.trades.smith_tools'),
     };
-    // Tarjeta del oficio (v0.24.4): nombre y puntos libres arriba, el
-    // nivel grande, la XP con lo que falta y la barra; todo entero.
-    return DsCard(
-      key: ValueKey('life-row-${k.name}'),
-      selected: _kind == k,
-      onTap: () => setState(() {
-        _kind = k;
-        _sel = null;
-      }),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(children: [
-            Expanded(
-                child: Text(k.label.toUpperCase(), style: DsText.subtitle())),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Wrap(
+          spacing: DsSpace.sm,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(k.label.toUpperCase(), style: DsText.subtitle()),
+            Text(context.t('ui.town.trades.level', {'n': lvl}),
+                key: ValueKey('life-level-${k.name}'),
+                style: DsText.body(DsColors.textSubtitle)),
+            Text(
+                context.t('ui.town.trades.points', {
+                  'free': free,
+                  'earned': LifeTreeRules.earned(p, k),
+                }),
+                key: const ValueKey('life-points'),
+                style: DsText.detail()),
             if (free > 0)
               DsBadge(context.t('ui.town.trades.free', {'n': free}),
                   key: ValueKey('life-free-${k.name}')),
-          ]),
-          SizedBox(height: DsSpace.xs),
-          Text(context.t('ui.town.trades.level', {'n': lvl}),
-              key: ValueKey('life-level-${k.name}'),
-              style: DsText.title(DsColors.reward)),
-          SizedBox(height: DsSpace.xs),
-          Text(
-              need > 0
-                  ? context.t('ui.town.trades.xp_left', {'xp': cur, 'need': need, 'left': need - cur})
-                  : context.t('ui.town.trades.max_level'),
-              style: DsText.body()),
-          SizedBox(height: DsSpace.xs),
-          DsPercent(need > 0 ? (cur * 100 ~/ need) : 100,
-              key: ValueKey('life-xp-${k.name}'),
-              label: context.t('ui.town.trades.xp_of', {'skill': k.label}),
-              barWidth: 160),
-          SizedBox(height: DsSpace.xs),
-          Text(tool, style: DsText.body()),
-        ],
-      ),
+          ],
+        ),
+        SizedBox(height: DsSpace.xs),
+        Wrap(
+          spacing: DsSpace.sm,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            DsPercent(need > 0 ? (cur * 100 ~/ need) : 100,
+                key: ValueKey('life-xp-${k.name}'),
+                label: context.t('ui.town.trades.xp_of', {'skill': k.label}),
+                barWidth: 160),
+            Text(
+                need > 0
+                    ? context.t('ui.town.trades.xp_left',
+                        {'xp': cur, 'need': need, 'left': need - cur})
+                    : context.t('ui.town.trades.max_level'),
+                style: DsText.detail()),
+            Text(tool, style: DsText.detail()),
+          ],
+        ),
+      ],
     );
   }
 
-  Widget _detail() {
-    final k = _kind;
+  /// The tree as named branch columns, capstone row on top.
+  Widget _lanes(LifeSkillKind k) {
+    final bs = lifeBranchesOf(k);
+    final lvl = LifeTreeRules.level(p, k);
     final nodes = kLifeTrees[k]!;
-    final n = lifeTreeNode(k, _sel ?? '') ?? nodes.first;
+    // Highest tier already reached: the "you are here" line sits on it.
+    var top = 0;
+    for (var t = 1; t <= kLifeTiers; t++) {
+      if (lvl >= LifeTreeRules.tierLevel(t)) top = t;
+    }
+    return DsLaneTree(
+      keyPrefix: 'life-node',
+      selected: _node.id,
+      onSelect: (id) => setState(() => _sel = id),
+      headers: [
+        for (final b in bs)
+          DsLaneHeader(lifeBranchName(k, b),
+              subtitle: lifeBranchGroup(k, b) == null
+                  ? null
+                  : context.t('data.life_trees.group.${lifeBranchGroup(k, b)}')),
+      ],
+      rows: [
+        for (var t = kLifeTiers; t >= 1; t--)
+          DsLaneRow(
+            context.t('ui.town.trades.tier',
+                {'n': LifeTreeRules.tierLevel(t)}),
+            reached: t <= top,
+            mark: t == top + 1,
+            cells: [
+              for (final b in bs)
+                [
+                  for (final n in nodes
+                      .where((n) => n.branch == b && n.tier == t)
+                      .toList()
+                    ..sort((x, y) =>
+                        (isLifeFork(x) ? 1 : 0) - (isLifeFork(y) ? 1 : 0)))
+                    DsLaneNode(
+                      id: n.id,
+                      icon: lifeNodeIcon(n),
+                      state: _state(k, n),
+                      big: n.capstone,
+                      tooltip: _tooltip(k, n),
+                    ),
+                ],
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget _tooltip(LifeSkillKind k, LifeTreeNode n) {
+    final text = lifeNodeText(context, n);
+    return DsTooltipCard(
+        title: lifeNodeName(n),
+        subtitle: n.branch == null
+            ? null
+            : protoEsc(context.t('ui.town.trades.tier_of',
+                {'branch': lifeBranchName(k, n.branch!), 'n': n.tier})),
+        detail: text,
+        children: [
+          if (text.isNotEmpty)
+            DsRichText.effect(TextDetail.isSummary ? plainShort(text) : text),
+          // Why it can't be taken is KEY INFO (design_system.md § 3.4).
+          Text(_stateText(k, n),
+              style: _why(k, n) != null && !LifeTreeRules.has(p, k, n.id)
+                  ? DsText.key()
+                  : DsText.muted()),
+        ]);
+  }
+
+  Widget _detail(LifeSkillKind k, LifeTreeNode n) {
     final has = LifeTreeRules.has(p, k, n.id);
     final why = widget.editBlocked ?? _why(k, n);
     final fx = lifeNodeEffects(context, n);
     final gr = lifeNodeGrants(context, n);
     final claimed = LifeTreeRules.claimed(p, n.id);
+    final branch = n.branch;
+    final inBranch = branch == null
+        ? const <LifeTreeNode>[]
+        : [
+            for (final m in kLifeTrees[k]!)
+              if (m.branch == branch && LifeTreeRules.has(p, k, m.id)) m
+          ];
+    final caps = branch == null
+        ? const <LifeTreeNode>[]
+        : [
+            for (final m in kLifeTrees[k]!)
+              if (m.branch == branch && m.capstone) m
+          ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -231,11 +365,11 @@ class _LifeSkillsViewState extends State<LifeSkillsView> {
                     ? context.t('ui.town.trades.root')
                     : context.t('ui.town.trades.cost', {'n': n.cost}),
                 style: DsText.body())),
-        if (n.branch != null)
+        if (branch != null)
           Text(
               context.t('ui.town.trades.tier_of',
-                  {'branch': lifeBranchName(k, n.branch!), 'n': n.tier}),
-              style: DsText.body()),
+                  {'branch': lifeBranchName(k, branch), 'n': n.tier}),
+              style: DsText.detail()),
         if (!n.root)
           Text(
               context.t('ui.town.trades.needs_level',
@@ -265,80 +399,24 @@ class _LifeSkillsViewState extends State<LifeSkillsView> {
         SizedBox(height: DsSpace.sm),
         Text(has ? _stateText(k, n) : why ?? _stateText(k, n),
             key: const ValueKey('life-node-state'),
-            style: DsText.body()),
-        SizedBox(height: DsSpace.sm),
-        Text(
-            context.t('ui.town.trades.points', {
-              'free': LifeTreeRules.free(p, k),
-              'earned': LifeTreeRules.earned(p, k)
-            }),
-            key: const ValueKey('life-points'),
-            style: DsText.body()),
-        SizedBox(height: DsSpace.md),
-        Wrap(spacing: DsSpace.xs, runSpacing: DsSpace.xs, children: [
-          DsButton(context.t('ui.town.trades.reset'),
-              key: const ValueKey('life-reset'),
-              size: DsButtonSize.compact,
-              onPressed: widget.editBlocked != null ||
-                      LifeTreeRules.taken(p, k).isEmpty
-                  ? null
-                  : () => widget.onReset(k)),
-          if (!has)
-            DsButton(context.t('ui.town.trades.take'),
-                key: const ValueKey('life-take'),
-                kind: DsButtonKind.primary,
-                size: DsButtonSize.compact,
-                onPressed: why == null ? () => widget.onTake(k, n.id) : null),
-        ]),
+            style: has || why == null ? DsText.body() : DsText.key()),
+        if (inBranch.isNotEmpty) ...[
+          SizedBox(height: DsSpace.sm),
+          Text(context.t('ui.town.trades.in_branch'),
+              style: DsText.detail()),
+          Text(inBranch.map(lifeNodeName).join(' · '),
+              key: const ValueKey('life-in-branch'), style: DsText.body()),
+        ],
+        if (caps.isNotEmpty && !n.capstone) ...[
+          SizedBox(height: DsSpace.sm),
+          Text(
+              context.t('ui.town.trades.branch_cap', {
+                'n': LifeTreeRules.tierLevel(kLifeTiers),
+                'node': caps.map(lifeNodeName).join(' / '),
+              }),
+              style: DsText.detail()),
+        ],
       ],
-    );
-  }
-
-  /// The tree, drawn by the shared skill-tree organism (life_trees_v2.md
-  /// § 3): the root in the centre, the five branches as spokes and one
-  /// level-gate ring per tier. Names live in the hover card and the
-  /// detail pane, never next to the nodes.
-  Widget _tree() {
-    final k = _kind;
-    final cat = _catalog(context, k);
-    final lvl = LifeTreeRules.level(p, k);
-    return SkillTreeCanvas(
-      key: ValueKey('life-tree-${k.name}'),
-      keyPrefix: 'life-node',
-      labelScale: 1.6,
-      catalog: cat,
-      startId: kLifeTrees[k]!.first.id,
-      selected: _sel ?? kLifeTrees[k]!.first.id,
-      states: {
-        for (final n in kLifeTrees[k]!) n.id: _state(k, n),
-      },
-      gates: [
-        for (var t = 1; t <= kLifeTiers; t++)
-          SkillTreeGate(lifeTierY(t), lifeGateHalf(t, k),
-              open: lvl >= LifeTreeRules.tierLevel(t)),
-      ],
-      onSelect: (id) => setState(() => _sel = id),
-      tooltip: (id) {
-        final n = lifeTreeNode(k, id)!;
-        final text = lifeNodeText(context, n);
-        return DsTooltipCard(
-            title: lifeNodeName(n),
-            subtitle: n.branch == null
-                ? null
-                : protoEsc(context.t('ui.town.trades.tier_of',
-                    {'branch': lifeBranchName(k, n.branch!), 'n': n.tier})),
-            detail: text,
-            children: [
-              if (text.isNotEmpty)
-                DsRichText.effect(
-                    TextDetail.isSummary ? plainShort(text) : text),
-              // Why it can't be taken is KEY INFO (design_system.md § 3.4).
-              Text(_stateText(k, n),
-                  style: _why(k, n) != null && !LifeTreeRules.has(p, k, n.id)
-                      ? DsText.key()
-                      : DsText.muted()),
-            ]);
-      },
     );
   }
 
@@ -359,145 +437,11 @@ class _LifeSkillsViewState extends State<LifeSkillsView> {
           ? context.t('ui.town.trades.taken')
           : _why(k, n) ?? context.t('ui.town.trades.available');
 
-  /// One catalog per profession and language (the painters cache by
-  /// identity).
-  static final _catalogs = <(LifeSkillKind, String), PassiveTreeCatalog>{};
-
-  PassiveTreeCatalog _catalog(BuildContext context, LifeSkillKind k) {
-    final branches = [for (final b in lifeBranchesOf(k)) lifeBranchName(k, b)];
-    final tiers = [
-      for (var t = 1; t <= kLifeTiers; t++)
-        context.t('ui.town.trades.tier', {'n': LifeTreeRules.tierLevel(t)})
-    ];
-    final groups = {
-      for (final g in ['crops', 'animals'])
-        g: context.t('data.life_trees.group.$g'),
-    };
-    return _catalogs.putIfAbsent(
-        (k, [...branches, ...tiers, ...groups.values].join('|')),
-        () => lifeTreeCatalog(k, branches, tiers, groups: groups));
-  }
-
-  TreeNodeState _state(LifeSkillKind k, LifeTreeNode n) => n.root
-      ? TreeNodeState.start
+  DsLaneNodeState _state(LifeSkillKind k, LifeTreeNode n) => n.root
+      ? DsLaneNodeState.start
       : LifeTreeRules.has(p, k, n.id)
-          ? TreeNodeState.taken
+          ? DsLaneNodeState.taken
           : LifeTreeRules.block(p, k, n.id) == null
-              ? TreeNodeState.available
-              : TreeNodeState.locked;
-}
-
-/// Height (tree units, up is negative) of tier [t]: the root sits at the
-/// bottom and the tree grows up.
-double lifeTierY(int t) => t == 0 ? 0.0 : -(1.0 + 1.05 * t);
-
-/// Horizontal spread of the branches at tier [t]: they leave the root
-/// close together and open like a canopy.
-double _spread(int t) => t == 0 ? 0.0 : 0.7 + 1.15 * math.sqrt(t);
-
-/// Side offset of the two sub-paths of a fork at tier [t].
-double _forkOffset(int t) => t == kLifeForkFrom || t == kLifeForkTo ? 0.5 : 0.7;
-
-/// Position (tree units) of node [n] (life_trees_v2.md § 3).
-/// With n branches the fan is centred: branch i sits at i − (n − 1) / 2
-/// (life_trees_v2.md § 8).
-Offset lifeNodePos(LifeTreeNode n, [LifeSkillKind? k]) {
-  if (n.root) return Offset.zero;
-  final bs = k == null ? kLifeBranches : lifeBranchesOf(k);
-  final i = bs.indexOf(n.branch!) - (bs.length - 1) / 2;
-  var x = i * _spread(n.tier);
-  if (n.tier >= kLifeForkFrom && n.tier <= kLifeForkTo) {
-    // The sub-path that leans outward is the second one; the middle
-    // branch forks to the right.
-    final out = i < 0 ? -1.0 : 1.0;
-    x += (isLifeFork(n) ? out : -out) * _forkOffset(n.tier);
-  }
-  return Offset(x, lifeTierY(n.tier));
-}
-
-/// Centre (tree units) of the branches of [k] in group [g].
-double _groupX(LifeSkillKind k, List<String> bs, String g, double mid) {
-  final xs = [
-    for (var i = 0; i < bs.length; i++)
-      if (lifeBranchGroup(k, bs[i]) == g) (i - mid) * _spread(kLifeTiers)
-  ];
-  return xs.reduce((a, b) => a + b) / xs.length;
-}
-
-/// Width (tree units) of the level-gate line of tier [t].
-double lifeGateHalf(int t, [LifeSkillKind? k]) =>
-    (((k == null ? kLifeBranches : lifeBranchesOf(k)).length - 1) / 2) *
-        _spread(t) +
-    1.2;
-
-/// Profession tree [k] as a skill-tree catalog (life_trees_v2.md § 3):
-/// root → start node, capstones → keystones, major nodes → notables;
-/// [branches] and [tiers] are the localized labels drawn on the canvas.
-PassiveTreeCatalog lifeTreeCatalog(
-    LifeSkillKind k, List<String> branches, List<String> tiers,
-    {Map<String, String> groups = const {}}) {
-  final bs = lifeBranchesOf(k);
-  final mid = (bs.length - 1) / 2;
-  final nodes = <String, PassiveNode>{};
-  for (final n in kLifeTrees[k]!) {
-    final o = lifeNodePos(n, k);
-    nodes[n.id] = PassiveNode(
-      id: n.id,
-      x: o.dx,
-      y: o.dy,
-      name: n.name,
-      effects: const {},
-      kind: n.root
-          ? 'st'
-          : n.capstone
-              ? 'k'
-              : n.major
-                  ? 'n'
-                  : 's',
-      links: n.links,
-      pathId: n.branch == null ? null : 'life_${k.name}_${n.branch}',
-    );
-  }
-  final top = lifeTierY(kLifeTiers) - 1.1;
-  final left = -lifeGateHalf(kLifeTiers, k) - 1.0;
-  return PassiveTreeCatalog(
-    nodes: nodes,
-    startNodeByClass: const {},
-    exclusions: const {},
-    paths: {
-      for (var i = 0; i < bs.length; i++)
-        'life_${k.name}_${bs[i]}': PassivePath(
-          id: 'life_${k.name}_${bs[i]}',
-          name: branches[i],
-          theme: '',
-          classId: k.name,
-          kind: 'grupo',
-          labelX: (i - mid) * _spread(kLifeTiers),
-          labelY: top,
-        ),
-      // Group headings above the branch names (CULTIVOS / ANIMALES).
-      for (final g in ['crops', 'animals'])
-        if (groups[g] != null &&
-            bs.any((b) => lifeBranchGroup(k, b) == g))
-          'life_group_$g': PassivePath(
-            id: 'life_group_$g',
-            name: groups[g]!,
-            theme: '',
-            classId: k.name,
-            kind: 'grupo',
-            labelX: _groupX(k, bs, g, mid),
-            labelY: top - 0.9,
-          ),
-      // Level gates: a "Nv N" tick at the left end of each tier line.
-      for (var t = 1; t <= kLifeTiers; t++)
-        'life_tier_$t': PassivePath(
-          id: 'life_tier_$t',
-          name: tiers[t - 1],
-          theme: '',
-          classId: k.name,
-          labelX: left,
-          labelY: lifeTierY(t),
-        ),
-    },
-  );
+              ? DsLaneNodeState.available
+              : DsLaneNodeState.locked;
 }
