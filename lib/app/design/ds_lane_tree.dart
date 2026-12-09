@@ -79,7 +79,8 @@ class DsLaneTree extends StatelessWidget {
   /// `<keyPrefix>-<id>-<state>` (same convention as the skill tree).
   final String keyPrefix;
 
-  static double get _labelWidth => DsSizes.itemCell;
+  // Wide enough for "Nv 28" / "Lv 28" at the largest text scale.
+  static double get _labelWidth => DsSizes.itemCell * 2;
 
   @override
   Widget build(BuildContext context) {
