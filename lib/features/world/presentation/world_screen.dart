@@ -309,7 +309,11 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
     if (event is KeyDownEvent &&
         (event.logicalKey == LogicalKeyboardKey.enter ||
             event.logicalKey == LogicalKeyboardKey.numpadEnter) &&
-        _chatFocus.context != null) {
+        _chatFocus.context != null &&
+        // In battle Enter confirms actions (the chat may still be
+        // mounted underneath): it must not leave the chat focused for
+        // when the fight ends.
+        ref.read(sessionControllerProvider)?.mode != SessionMode.battle) {
       _chatFocus.requestFocus();
       return KeyEventResult.handled;
     }
