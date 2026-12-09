@@ -380,6 +380,12 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
               DsButton(ref.t('ui.characters.tree_ult'),
                   key: const ValueKey('tree-filter-ult'),
                   size: DsButtonSize.compact,
+                  // An unseen ULT (ultimates_v2.md § 2.1): NUEVO until
+                  // the subtab opens it.
+                  badge: prof.ultNew.isEmpty
+                      ? null
+                      : DsBadge(ref.t('ui.inventory.tag.new'),
+                          key: const ValueKey('tree-filter-ult-badge')),
                   selected: _treeUlt,
                   onPressed: () => setState(() => _treeUlt = true)),
             ]),
@@ -488,7 +494,7 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
                                 '${LifeTreeRules.freeTotal(prof)}',
                               // ULT aprendidas sin mirar (ultimates_v2.md § 2.1).
                               CharacterTab.tree when prof.ultNew.isNotEmpty =>
-                                'NUEVA',
+                                ref.t('ui.inventory.tag.new'),
                               _ => null,
                             }),
                     ],
@@ -1191,9 +1197,6 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
         onReset: () => _resetTree(p),
         height: height,
         showHelp: false,
-        // The ULT as a special node of the tree (decision 3).
-        onOpenUlt: () => setState(() => _treeUlt = true),
-        ultBadge: p.ultNew.isNotEmpty ? 'NUEVA' : null,
       ),
     );
   }

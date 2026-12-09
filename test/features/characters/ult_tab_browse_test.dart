@@ -1,6 +1,7 @@
 // Pestaña ULT rediseñada (docs/specs/ultimates_v2.md § 2.1.1): ULT
 // EQUIPADA fija arriba, repertorio con búsqueda, filtros y orden, vista
-// previa e info a la derecha; solo el clic elige y desmarca la NUEVA.
+// previa e info a la derecha; abre en la NUEVA (la marca vista) y el
+// clic elige y desmarca las demás.
 import 'package:echos_del_tiempo/app/design/design.dart';
 import 'package:echos_del_tiempo/core/settings/game_settings.dart';
 import 'package:echos_del_tiempo/features/characters/presentation/ult_repertoire_view.dart';
@@ -63,31 +64,35 @@ void main() {
 
   Finder row(String id) => find.byKey(ValueKey('ult-row-$id'));
 
-  testWidgets('el hover no cambia nada; el clic elige y saca la NUEVA',
-      (tester) async {
+  testWidgets(
+      'abre en la NUEVA y la marca vista; el hover no cambia nada; el clic '
+      'elige y saca la otra NUEVA', (tester) async {
     final p = profile();
     final seen = await pump(tester, p);
-    final base = UltRules.baseUltId(p.classId)!;
-    expect(find.byKey(ValueKey('ult-info-$base')), findsOneWidget);
+    // Opens on the first unseen ULT (by id), marked seen once.
+    final ids = [a.id, b.id]..sort();
+    final first = ids.first, other = ids.last;
+    expect(seen, ['${UltRules.seenPrefix}$first']);
+    expect(find.byKey(ValueKey('ult-info-$first')), findsOneWidget);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
     addTearDown(mouse.removePointer);
-    await tester.ensureVisible(row(a.id));
+    await tester.ensureVisible(row(other));
     await tester.pump();
-    await mouse.moveTo(tester.getCenter(row(a.id)));
+    await mouse.moveTo(tester.getCenter(row(other)));
     await tester.pump(const Duration(seconds: 1));
-    expect(seen, isEmpty);
-    expect(find.byKey(ValueKey('ult-info-$base')), findsOneWidget);
-    expect(find.byKey(ValueKey('ult-info-${a.id}')), findsNothing);
-    await tester.tap(find.byKey(ValueKey('ult-row-${a.id}')));
+    expect(seen, hasLength(1));
+    expect(find.byKey(ValueKey('ult-info-$first')), findsOneWidget);
+    expect(find.byKey(ValueKey('ult-info-$other')), findsNothing);
+    await tester.tap(row(other));
     await tester.pump();
-    expect(seen, ['${UltRules.seenPrefix}${a.id}']);
-    expect(find.byKey(ValueKey('ult-info-${a.id}')), findsOneWidget);
+    expect(seen.last, '${UltRules.seenPrefix}$other');
+    expect(find.byKey(ValueKey('ult-info-$other')), findsOneWidget);
     expect(find.byKey(const ValueKey('ult-equip')), findsOneWidget);
     // Otro clic a la misma no la vuelve a mandar.
-    await tester.tap(find.byKey(ValueKey('ult-row-${a.id}')));
+    await tester.tap(row(other));
     await tester.pump();
-    expect(seen, hasLength(1));
+    expect(seen, hasLength(2));
   });
 
   testWidgets('MEJORAR al lado de EQUIPAR, con el costo; gris sin fondos',
