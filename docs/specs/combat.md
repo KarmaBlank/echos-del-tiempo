@@ -76,6 +76,13 @@ siguiente batalla.
 - Mensaje inicial: jefe `start_boss`, élite `start_elite`; si no,
   `start_first_strike` ("¡PRIMER GOLPE!") o `start_ambush`
   ("¡EMBOSCADA!") según la iniciativa (sin iniciativa: `start_ambush`).
+- Congelado del contacto: con `start_first_strike` o `start_ambush`
+  (no en duelos), antes de pasar a la batalla el campo queda en pantalla
+  congelado `contactHitStopSec` (tuning Exploración, 0,4 s) con un
+  temblor corto y un destello sobre quien recibió el golpe: el enemigo
+  tocado (primer golpe) o el jugador local (emboscada). Es solo visual
+  de cada cliente (`SessionController.contactHit`); no cambia el
+  protocolo ni el reloj de la batalla.
 - Repetidos (v0.13.1): `assignCombatantTags` da una letra A, B, C… a
   los enemigos del mismo tipo, a los aliados con el mismo nombre y a las
   invocaciones del mismo tipo, y la agrega al nombre ("Lobo B"). Se

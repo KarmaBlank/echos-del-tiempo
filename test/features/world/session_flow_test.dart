@@ -114,6 +114,9 @@ void main() {
     // ---- batalla: el comando con la tecla 1 se acepta ----
     startBattleWithFirstGroup(c);
     await tester.pump();
+    // Contact hit stop first: the frozen field, then the battle.
+    expect(find.byType(BattleView), findsNothing);
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.byType(BattleView), findsOneWidget);
     waitForMyTurn(c);
     await tester.pump();

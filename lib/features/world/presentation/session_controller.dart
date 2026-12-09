@@ -25,6 +25,7 @@ import '../../../game_engine/models/travesia_meta.dart';
 import '../../../game_engine/rules/goods_rules.dart';
 import '../../../game_engine/rules/meta_progress_rules.dart';
 import '../../../game_engine/rules/run_rules.dart';
+import '../../../game_engine/data/tuning_catalog.dart';
 import '../../../game_engine/rules/npc_hold_rules.dart';
 import '../../../game_engine/rules/npc_talk_rules.dart';
 import '../../../game_engine/models/atlas.dart';
@@ -1064,6 +1065,7 @@ class SessionController extends StateNotifier<SessionView?> {
   void dispose() {
     _disposing = true;
     _townSaveTimer?.cancel();
+    _contactTimer?.cancel();
     _gatherTimer?.cancel();
     _clearTimer?.cancel();
     _mineHold?.cancel();
@@ -1860,6 +1862,34 @@ class SessionController extends StateNotifier<SessionView?> {
 
   /// Por qué el bioma [id] sigue cerrado en este mundo.
   String? travelLocked(String id) => BiomeRules.lockedReason(id, worldZone);
+
+  /// Contact hit stop (combat.md § "Encounter initiative"): for a moment
+  /// after a contact battle starts the field stays on screen, frozen,
+  /// with the struck one flashing. Client-side visual only.
+  ({bool first, int enemyId})? contactHit;
+  int? _contactBattle;
+  Timer? _contactTimer;
+
+  void _checkContactHit(GameSession s) {
+    final b = s.battle;
+    if (s.mode != SessionMode.battle || b == null) {
+      _contactBattle = null;
+      return;
+    }
+    if (_contactBattle == b.id) return;
+    _contactBattle = b.id;
+    final k = b.state.logLine.key;
+    final first = k.endsWith('start_first_strike');
+    if (b.duel != null || !(first || k.endsWith('start_ambush'))) return;
+    final sec = kTuning[TuningId.exploration]!.d('contactHitStopSec');
+    if (sec <= 0) return;
+    contactHit = (first: first, enemyId: b.fieldEnemyId);
+    _contactTimer?.cancel();
+    _contactTimer = Timer(Duration(milliseconds: (sec * 1000).round()), () {
+      contactHit = null;
+      _emit();
+    });
+  }
 
   /// Holds NPCs still while someone talks to them (overworld_biomes.md
   /// § 10.7).
@@ -8339,6 +8369,7 @@ class SessionController extends StateNotifier<SessionView?> {
     }
     _lastMode = mode;
     _syncTalk(s);
+    _checkContactHit(s);
     if ((_panel == WorldPanel.missionBoard ||
             _panel == WorldPanel.armory ||
             _panel == WorldPanel.workshop ||

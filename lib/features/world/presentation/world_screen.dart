@@ -997,6 +997,9 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
       SessionView view, SessionController controller, GameSprites sprites) {
     final s = view.session;
     switch (s.mode) {
+      // Contact hit stop: the frozen field shows first.
+      case SessionMode.battle when controller.contactHit != null:
+        return const [];
       case SessionMode.battle:
         // TUTORIAL (combat_tutorial.md § 4): cartel del paso, botones del
         // paso y cartel de efecto.

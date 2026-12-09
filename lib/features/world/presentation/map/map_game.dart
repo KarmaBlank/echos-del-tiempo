@@ -936,7 +936,11 @@ class MapGame extends Game {
     if (view == null) return;
     // In battle the opaque battle scene covers the whole map: drawing
     // the world (tiles, lighting, actors) behind it only costs frames.
-    if (view.session.mode == SessionMode.battle) return;
+    // Except the contact hit stop: the field stays a moment, frozen.
+    if (view.session.mode == SessionMode.battle &&
+        controller.contactHit == null) {
+      return;
+    }
 
     final frame = worldFrame(Size(size.x, size.y));
     final recorder = ui.PictureRecorder();
@@ -1136,6 +1140,22 @@ class MapGame extends Game {
       ..start();
   }
 
+  /// Hit flash on the one struck first: the field enemy (first strike)
+  /// or the local player (ambush).
+  void _drawContactFlash(
+      Canvas c, GameSession s, ({bool first, int enemyId}) hit) {
+    final e = hit.first ? s.mission?.enemy(hit.enemyId) : null;
+    final me = s.players[controller.localId];
+    final (x, y) = e != null ? (e.x, e.y) : (me?.x ?? 0, me?.y ?? 0);
+    if (e == null && me == null) return;
+    final on = (t / 60).floor().isEven;
+    c.drawRect(
+        Rect.fromCenter(center: Offset(x, y - 6), width: 20, height: 24),
+        Paint()
+          ..color = (on ? DsColors.textPrimary : DsColors.danger)
+              .withValues(alpha: 0.6));
+  }
+
   void drawWorld(Canvas c, SessionView view) {
     labels.clear();
     _refl.clear();
@@ -1157,6 +1177,9 @@ class MapGame extends Game {
     // Bomb blast: a small screen shake (mining_smithing.md § 1.9).
     final shake = mine.shake(t);
     if (shake != Offset.zero) c.translate(shake.dx, shake.dy);
+    // Contact hit stop: a short shake (combat.md § "Encounter initiative").
+    final hit = controller.contactHit;
+    if (hit != null) c.translate(((t / 40).floor().isEven ? 2 : -2), 0);
 
     // Estado de las zonas para el jugador local (entradas del mundo).
     final zones = map.entrances.isEmpty
@@ -2427,6 +2450,7 @@ class MapGame extends Game {
           border: col.border,
           worldSize: labelPx(p.loot.style.size)));
     }
+    if (hit != null) _drawContactFlash(c, s, hit);
     c.restore();
     if (skyOpen && !controller.editingTown) {
       _drawSkyNotice(c, s.town.sky, SkyRules.nowIn(s.town.sky, s.place));

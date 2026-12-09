@@ -174,7 +174,8 @@ void main() {
     startBattleWithFirstGroup(w.c);
     waitForMyTurn(w.c);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+    // Past the contact hit stop (combat.md § "Encounter initiative").
+    await tester.pump(const Duration(milliseconds: 600));
     expect(w.c.view!.mode, SessionMode.battle);
     expect(find.byKey(const ValueKey('pause-open')), findsOneWidget,
         reason: '≡ MENÚ también en batalla');
