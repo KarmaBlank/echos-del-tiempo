@@ -306,7 +306,7 @@ class _TransferMockupState extends State<TransferMockup> {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 780,
+        width: DsTransferTemplate.minWidth,
         child: DsTransferTemplate(
           keyPrefix: 'gallery-transfer',
           leftTitle: 'TUS ÍTEMS',

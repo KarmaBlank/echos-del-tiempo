@@ -20,7 +20,7 @@ void main() {
     await t.pumpWidget(MaterialApp(
         home: Scaffold(
             body: SizedBox(
-                width: 780,
+                width: 1000,
                 child: DsTransferTemplate(
                   keyPrefix: 'tt',
                   leftTitle: 'MÍO',
@@ -31,6 +31,7 @@ void main() {
                     DsTransferFilter('TODAS', null),
                     DsTransferFilter('Y', 'y'),
                   ],
+                  filterThreshold: 0,
                   canMove: (s, id) => id == 'c' ? 'No se puede' : null,
                   onMove: (s, id, q) => moves.add('${s.name}-$id-$q'),
                 )))));
@@ -50,6 +51,35 @@ void main() {
     await t.pump();
     expect(find.byKey(const ValueKey('tt-cell-l-a')), findsNothing);
     expect(find.byKey(const ValueKey('tt-cell-l-b')), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('traspaso: sin flechas en el medio, filtros solo con muchos',
+      (t) async {
+    t.view.physicalSize = const Size(1280, 720);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: SizedBox(
+                width: DsTransferTemplate.minWidth,
+                child: DsTransferTemplate(
+                  keyPrefix: 'tt',
+                  leftTitle: 'MÍO',
+                  rightTitle: 'OTRO',
+                  left: const [],
+                  right: [_it('c', 1, 'x')],
+                  leftEmptyAction: const Text('IR', key: ValueKey('go')),
+                  filters: const [DsTransferFilter('TODAS', null)],
+                  onMove: (s, id, q) {},
+                )))));
+    expect(find.byKey(const ValueKey('tt-search')), findsNothing);
+    expect(find.byKey(const ValueKey('tt-title-d')), findsOneWidget);
+    expect(find.byKey(const ValueKey('go')), findsOneWidget);
+    // Los botones de pasar viven en la columna de detalle.
+    final d = t.getRect(find.byKey(const ValueKey('tt-title-d')));
+    expect(t.getRect(find.byKey(const ValueKey('tt-give-1'))).left,
+        greaterThanOrEqualTo(d.left));
     expect(t.takeException(), isNull);
   });
 }

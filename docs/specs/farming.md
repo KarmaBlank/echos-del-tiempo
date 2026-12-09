@@ -450,9 +450,7 @@ trabaja nadie. Los compañeros no cuentan.
   la sala entera (reloj, cosechas, gracia de la mazmorra).
 - La vuelta se marca hecha ANTES de correrla: una vuelta que falla no
   se reintenta en cada tick.
-- Pantalla del granjero (G): SEMILLAS (grilla tipo inventario: tus
-  semillas y las de la huerta, filtro por rareza y buscador, detalle con
-  PASAR 1 / 10 / TODO → o ← DEVOLVER), TAREAS y COFRE.
+- Pantalla del granjero (G): SEMILLAS, TAREAS, MEJORAS y COFRE (§ 8.8).
 
 ### 8.3 Cofre
 - Cada huerta y cada lago tiene un cofre al lado del cartel (se mueve
@@ -539,6 +537,40 @@ ni ahora ni en ninguna vuelta futura sin que un jugador cambie algo
   pantalla (G) arranca con un aviso "!" y los motivos.
 - Sin cambio de protocolo: host y clientes lo calculan del pueblo que ya
   viaja en el estado.
+
+### 8.8 Pantalla del ayudante (v0.13.5, maqueta ui_ayudantes aprobada)
+
+Una sola plantilla (`HelperPanel`) para granjero, pescador y granjero de
+corral; cambia solo qué pestañas tiene.
+- **Cabecera común** (`helper-header`): retrato pixel art en caja de
+  `iconLg` (`vida_npc_granjero` / `vida_npc_pescador`), "Nivel n" y la
+  línea de ayudantes de la construcción, barra de XP (`DsMeter`, ancho
+  de una grilla) con "XP x/y · gana trabajando", qué hace ahora ("Ahora:
+  plantar · próxima vuelta en 12 s") y, si está bloqueado (§ 8.6), un
+  chip dorado con "!" y los motivos (`helper-blocked`).
+- **SEMILLAS** (granjero): plantilla TRASPASO (ui_minimal.md § 9): TU
+  BOLSA y HUERTA (lo que planta) como grillas tipo INVENTARIO y la
+  columna DETALLE a la derecha (qué da, cuánto tarda, cuántas tenés) con
+  PASAR 1 → / PASAR TODO → / ← DEVOLVER 1 / ← DEVOLVER TODO. Sin columna
+  de flechas en el medio. Bolsa vacía: "Las semillas se compran en el
+  AGROPECUARIO" (no hay atajo para ir caminando, solo el texto). Buscar y
+  filtrar por rareza aparecen solo con más de 12 semillas entre los dos
+  lados (`DsTransferTemplate.filterThreshold`).
+- **TAREAS** (granjero): tres tarjetas en fila (PLANTAR, REGAR,
+  COSECHAR) con su ícono, lo pendiente en su área
+  (`TownRules.farmerPending`: parcelas vacías, secas, listas) y la
+  etiqueta PRENDIDA / APAGADA; clic en la tarjeta la prende o apaga. El
+  orden es fijo (§ 8.2). Abajo, AHORA: lo que hace y la próxima vuelta, y
+  "Para que trabaje: …" con los motivos de § 8.6 o "Tiene todo lo que
+  necesita".
+- **MEJORAS** (granjero y pescador): grilla de mejoras con el detalle a
+  la derecha (rango, efecto, costo, nivel) y, si no se puede, "Falta: …";
+  MEJORAR gris (borde punteado) con el motivo en el tooltip. Pendiente:
+  un ícono propio por mejora (hoy usan el de la categoría herramienta).
+- **COFRE** (todos): TRASPASO de solo lectura (tus productos y el cofre)
+  con la columna DETALLE y RECOGER TODO adentro.
+- Todo texto por i18n (`ui.town.helper.*`, `ui.town.transfer.*`). Sin
+  cambio de protocolo.
 
 ### 8.7 Huerta que se repara sola al cargar (v0.49.32)
 
