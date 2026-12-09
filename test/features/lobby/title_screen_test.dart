@@ -126,6 +126,14 @@ void main() {
         find.byKey(const ValueKey('title-name')), 'Anastasia Larga');
     await tester.tap(find.byKey(const ValueKey('class-card-maga')));
     await tester.pump();
+    // DETALLE: the attribute bars end inside the panel (playtest).
+    final detail = tester.getRect(find.byKey(const ValueKey('class-detail')));
+    for (final b in tester.widgetList<FractionallySizedBox>(find.descendant(
+        of: find.byKey(const ValueKey('class-detail')),
+        matching: find.byType(FractionallySizedBox)))) {
+      final r = tester.getRect(find.byWidget(b));
+      expect(r.right, lessThan(detail.right - 4));
+    }
     await _tap(tester, 'char-create-confirm');
 
     // Vuelve a la lista con el personaje creado y elegido.

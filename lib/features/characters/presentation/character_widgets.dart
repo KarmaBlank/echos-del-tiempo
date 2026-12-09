@@ -436,11 +436,19 @@ class ClassDetail extends StatelessWidget {
                   child: Text('${def.baseAttributes[a] ?? 0}',
                       style: const TextStyle(color: DsColors.textKey)),
                 ),
+                // The longest bar ends one inset before the panel
+                // border (it used to touch / spill past it).
                 Expanded(
-                  child: FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: (def.baseAttributes[a] ?? 0) / top,
-                    child: Container(height: 8, color: ProtoColors.gold),
+                  child: Padding(
+                    padding: EdgeInsets.only(right: DsSpace.md),
+                    child: ClipRect(
+                      child: FractionallySizedBox(
+                        alignment: Alignment.centerLeft,
+                        widthFactor:
+                            ((def.baseAttributes[a] ?? 0) / top).clamp(0.0, 1.0),
+                        child: Container(height: 8, color: ProtoColors.gold),
+                      ),
+                    ),
                   ),
                 ),
               ],
