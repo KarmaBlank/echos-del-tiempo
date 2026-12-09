@@ -342,7 +342,7 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
                 stash: stashWeapons(c.stash),
                 onTakeNode: view.session.battle == null ? c.takeNode : null,
                 onOpenAttributes: () =>
-                    setState(() => _tab = CharacterTab.inventory),
+                    setState(() => _tab = CharacterTab.attributes),
                 onOpenTree: () => setState(() => _tab = CharacterTab.tree),
                 onOpenUlt: () => setState(() {
                   _tab = CharacterTab.tree;
