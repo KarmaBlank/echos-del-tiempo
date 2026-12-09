@@ -243,9 +243,17 @@ class DsButton extends StatelessWidget {
             forced: true,
             child: button)
         : DsFocusScope(child: button);
+    // A compact button is too small for a corner badge (it would hide
+    // the label): the badge sits beside it, like a main tab's (v0.49.93).
     final Widget ringed = badge == null
         ? focusable
-        : Stack(
+        : size == DsButtonSize.compact
+            ? Row(mainAxisSize: MainAxisSize.min, children: [
+                focusable,
+                SizedBox(width: DsSpace.xs),
+                IgnorePointer(child: badge!),
+              ])
+            : Stack(
             clipBehavior: Clip.none, fit: StackFit.passthrough, children: [
             focusable,
             Positioned(

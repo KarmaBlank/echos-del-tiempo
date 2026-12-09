@@ -78,6 +78,9 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Type: filesandordirs; Name: "{app}\data"
 ; Ejecutable con el nombre anterior (hasta v0.49.91).
 Type: files; Name: "{app}\echos_del_tiempo.exe"
+; Accesos directos con el nombre anterior: apuntaban a ese ejecutable.
+Type: files; Name: "{autodesktop}\Ecos del Tiempo.lnk"
+Type: files; Name: "{autoprograms}\Ecos del Tiempo.lnk"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "*.lib,*.exp,*.pdb,*.ilk"; Flags: ignoreversion recursesubdirs createallsubdirs

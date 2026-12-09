@@ -90,12 +90,13 @@ class DsUiIcon extends StatelessWidget {
   /// Inline in text, buttons and menus (v0.49.89; design_system.md §
   /// Íconos): never taller than the cap height of the text it sits by
   /// ([DsSizes.iconInlineRatio] × [fontSize]), in whole multiples of
-  /// [DsSizes.iconSm] (never below it). Every icon next to text sizes
-  /// itself here: no ad-hoc sizes.
+  /// [DsSizes.iconSm]; small text (tooltips, captions) gets the half
+  /// step [DsSizes.iconXs] so the icon never dwarfs the line (v0.49.93).
+  /// Every icon next to text sizes itself here: no ad-hoc sizes.
   static double inlineFor(double? fontSize) {
     final k = ((fontSize ?? 16) * DsSizes.iconInlineRatio / DsSizes.iconSm)
         .floor();
-    return DsSizes.iconSm * (k < 1 ? 1 : k);
+    return k < 1 ? DsSizes.iconXs : DsSizes.iconSm * k;
   }
 
   /// The icon inline in a text run, cap-height sized from [style].
