@@ -1,5 +1,6 @@
 import '../models/atlas.dart';
 import '../models/eco.dart';
+import '../models/exploration.dart';
 import '../models/item.dart';
 
 // Datos de los Ecos y del Atlas (docs/specs/ecos_atlas.md § 2.1 y § 5.3).
@@ -331,18 +332,18 @@ const List<AtlasNodeDef> kAtlasNodes = [
       links: ['gratis2'],
       text: '+20% de XP en Ecos.',
       effects: {'xp': 0.20}),
-  // ---- Grietas: próximamente ----
+  // ---- Grietas (ecos_atlas.md § 5.4) ----
   AtlasNodeDef(
       id: 'grieta',
       name: 'Grieta del Tiempo',
       branch: AtlasBranch.grieta,
-      cost: 3,
+      cost: 2,
       x: -3,
       y: 2,
-      locked: true,
       links: ['templado'],
-      text: 'Próximamente: un evento dentro del Eco con oleadas por tiempo '
-          'y loot extra.'),
+      text: '50% de que el Eco tenga una Grieta: oleadas por tiempo y '
+          'cofres extra al cerrarla.',
+      effects: {'rift': 0.5}),
   AtlasNodeDef(
       id: 'grietamayor',
       name: 'Grieta Mayor',
@@ -350,9 +351,11 @@ const List<AtlasNodeDef> kAtlasNodes = [
       cost: 3,
       x: -4,
       y: 2,
-      locked: true,
+      notable: true,
       links: ['grieta'],
-      text: 'Próximamente: Grietas más largas y peligrosas.'),
+      text: '+25% de chance de Grieta; las Grietas son Mayores: más '
+          'oleadas, un élite al final y 3 cofres de oro.',
+      effects: {'rift': 0.25, 'riftMajor': 1}),
 ];
 
 /// Nodos por id.
@@ -381,3 +384,45 @@ const kEcoNamesB = [
   'del Ocaso',
   'de Cristal',
 ];
+
+/// Numbers of a Time Rift (ecos_atlas.md § 5.4).
+class RiftSpec {
+  const RiftSpec({
+    required this.waves,
+    required this.interval,
+    required this.groups,
+    required this.eliteLast,
+    required this.chests,
+  });
+
+  /// Waves of the event.
+  final int waves;
+
+  /// Seconds of event clock between waves.
+  final double interval;
+
+  /// Normal groups per wave.
+  final int groups;
+
+  /// The last wave also brings an elite group.
+  final bool eliteLast;
+
+  /// Chests dropped when it closes.
+  final List<ChestTier> chests;
+}
+
+/// Rift of the `grieta` node.
+const kRiftNormal = RiftSpec(
+    waves: 3,
+    interval: 12,
+    groups: 1,
+    eliteLast: false,
+    chests: [ChestTier.plata, ChestTier.oro]);
+
+/// Greater Rift (`grietamayor`).
+const kRiftMajor = RiftSpec(
+    waves: 5,
+    interval: 10,
+    groups: 2,
+    eliteLast: true,
+    chests: [ChestTier.oro, ChestTier.oro, ChestTier.oro]);

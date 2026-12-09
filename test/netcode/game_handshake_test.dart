@@ -11,8 +11,8 @@ import '../game_engine/session_test_helpers.dart';
 /// juego"): Mundo y Travesía no comparten salas.
 void main() {
   test('Mundo en 131 (93 equipo de oficios v2, 94 plano de bioma v4, 95 mapa de mazmorra, 96 botín en el suelo, 97 sin convocatoria, 98 interior de la tienda, 99 aviso de la fuente, 100 animales de granja, 101 reforma del Granjero, 105 casa propia, 107 mineros con reservas e interpolación, 108 cocina del pueblo, 109 auto-pesca por sala, 110 entradas sin arbustos, 111 hacha y marcas de rumores, 112 todo árbol interior se tala, 113 recoger de la vagoneta, pararrayos y venta de comidas, corrales que buscan entrada y azada que limpia, caminos solo de los jugadores, 121 ánimo del pueblo y tajo, 122 botín silencioso, 123 Coliseo, 124 equipos del Coliseo, 125 aprendices, 126 ayudas de los aprendices, 127 ayudas de los aprendices con espera, 128 el vecino investiga y se lo rescata, 129 entrenamiento diario de Kael, 130 eventos de oficio, 131 eventos de oficio en el mundo) y Travesía arranca su secuencia en 1', () {
-    expect(WireGame.mundo.protocol, 133);
-    expect(kProtocolVersion, 133);
+    expect(WireGame.mundo.protocol, 134);
+    expect(kProtocolVersion, 134);
     expect(WireGame.travesia.protocol, 6);
     expect(WireGame.mundo.id, isNot(WireGame.travesia.id));
   });

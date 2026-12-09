@@ -155,6 +155,8 @@ class AtlasRules {
       chests: i('chests'),
       extraEco: d('extraEco'),
       tierUp: d('tierUp'),
+      rift: d('rift'),
+      riftMajor: d('riftMajor') > 0,
     );
   }
 }

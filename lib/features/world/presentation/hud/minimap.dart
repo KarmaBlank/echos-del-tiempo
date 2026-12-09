@@ -611,6 +611,8 @@ class _MinimapPainter extends CustomPainter {
                   (it.secret == null || m.poiUsed.contains(it.secret)):
             dot(it.x, it.y, MapPalette.mark(MapMark.chest),
                 it.tier == ChestTier.oro ? 4 : 3);
+          case MissionItemKind.rift when !it.done:
+            dot(it.x, it.y, MapPalette.mark(MapMark.seal), 4);
           default:
             break;
         }

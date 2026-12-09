@@ -366,6 +366,15 @@ class SessionJson {
         if (m.windUntil != 0) 'wind': m.windUntil,
         // Protocol 100 (bosses.md § v0.50): Eco re-fight boss.
         if (m.bossEco) 'be': true,
+        // Protocol 134 (ecos_atlas.md § 5.4): active Time Rift.
+        if (m.rift case final r?)
+          'rf': {
+            'i': r.itemId,
+            if (r.major) 'm': true,
+            'c': r.clock,
+            'w': r.wave,
+            'e': r.enemyIds,
+          },
         // Protocol 95 (biome_exploration.md § 11.8): dungeon map discovery
         // as packed cell bits (`n,1,` + base64) and its revision.
         if (m.discovery.contains(1)) ...{
@@ -373,6 +382,24 @@ class SessionJson {
           'mdr': m.discoveryRev,
         },
       };
+
+  static RiftEvent? _rift(Object? raw) {
+    if (raw is! Map) return null;
+    final id = raw['i'];
+    if (id is! int) return null;
+    final c = raw['c'], w = raw['w'], e = raw['e'];
+    return RiftEvent(
+      itemId: id,
+      major: raw['m'] == true,
+      clock: c is num ? c.toDouble() : 0,
+      wave: w is int ? w : 0,
+      enemyIds: [
+        if (e is List)
+          for (final x in e)
+            if (x is int) x
+      ],
+    );
+  }
 
   static Uint8List? _discovery(Object? raw) {
     if (raw is! String) return null;
@@ -428,6 +455,7 @@ class SessionJson {
         blessing: j.enumOrNull('bl', BlessingKind.values),
         windUntil: j.dblOrNull('wind') ?? 0,
         bossEco: j['be'] == true,
+        rift: _rift(j['rf']),
         discovery: _discovery(j['md']),
         discoveryRev: j.intOrNull('mdr') ?? 0,
       );

@@ -280,8 +280,30 @@ class ActorPainter {
         final sy = (y - 16 + bob).roundToDouble();
         _rect(c, spark, x - 1, sy, 3, 1);
         _rect(c, spark, x, sy - 1, 1, 3);
+      case MissionItemKind.rift:
+        if (it.done) return;
+        // Time Rift (ecos_atlas.md § 5.4): the Echo sprite tinted violet
+        // with a pulsing halo (bigger for a Greater Rift).
+        final major = it.tier == ChestTier.oro;
+        final k = (0.25 + 0.15 * math.sin(t / 200 + it.id)).clamp(0.0, 1.0);
+        final r = major ? 16.0 : 12.0;
+        _oval(c, Color.fromRGBO(162, 155, 254, k), x, y - 6, r, r * 0.8);
+        _oval(c, _shadow, x, y + 3, 7, 2);
+        if (ChestSprites.image(ChestSprites.riftId) case final im?) {
+          final b = math.sin(t / 260 + it.id) * 1.5;
+          c.drawImageRect(
+              im,
+              Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()),
+              Rect.fromLTWH(x - 8, (y - 14 + b).roundToDouble(), 16, 16),
+              _riftTint);
+        }
     }
   }
+
+  static final _riftTint = Paint()
+    ..filterQuality = FilterQuality.none
+    ..colorFilter =
+        const ColorFilter.mode(Color(0xFFA29BFE), BlendMode.modulate);
 
   /// Reliquia perdida de una misión opcional (worldgen.md § 11.8): un
   /// fragmento ámbar que flota y brilla.

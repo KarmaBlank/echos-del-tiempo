@@ -85,6 +85,7 @@
   "ui.world.tools.no_fert_tip": "",
   "ui.world.tools.fert_tip_more": "",
   "ui.world.hud.optional": "",
+  "ui.world.hud.rift": "裂隙：第 {wave}/{waves} 波",
   "ui.world.quests.progress": "",
   "ui.world.lost_loot.title": "",
   "ui.world.lost_loot.close": "",

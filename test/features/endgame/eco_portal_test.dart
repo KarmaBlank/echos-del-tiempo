@@ -156,10 +156,11 @@ void main() {
     await tapVisible(tester, find.byKey(const ValueKey('atlas-node-potencia')));
     expect(plain(tester, 'atlas-detail'), contains('Potencia'));
     expect(button(tester, 'atlas-take').reason, 'No está unido a tu Atlas');
-    // Grietas: próximamente.
+    // Grietas (ecos_atlas.md § 5.4): ya no son "Próximamente".
     await tapVisible(tester, find.byKey(const ValueKey('atlas-node-grieta')));
-    expect(plain(tester, 'atlas-detail'), contains('Próximamente'));
-    expect(find.byKey(const ValueKey('atlas-take')), findsNothing);
+    expect(plain(tester, 'atlas-detail'), contains('Grieta'));
+    expect(plain(tester, 'atlas-detail'), isNot(contains('Próximamente')));
+    expect(button(tester, 'atlas-take').reason, 'No está unido a tu Atlas');
     // Tomar "Modificador Gratis".
     await tapVisible(tester, find.byKey(const ValueKey('atlas-node-gratis')));
     expect(button(tester, 'atlas-take').reason, isNull);
