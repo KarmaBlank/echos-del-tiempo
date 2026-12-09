@@ -1,5 +1,4 @@
 import 'package:echos_del_tiempo/game_engine/data/biomes_catalog.dart';
-import 'package:echos_del_tiempo/game_engine/rules/biome_regions.dart';
 import 'package:echos_del_tiempo/game_engine/rules/first_dungeon_guide_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 

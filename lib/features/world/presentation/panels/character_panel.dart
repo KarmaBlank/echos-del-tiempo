@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../../characters/presentation/character_colors_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -698,15 +700,20 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
     final left = prof.points - _allocSum;
     final gear = _gearAttrs(prof);
     final rowH = RetroType.width(context, 34);
-    final col = RetroType.em(context, 3.2, size: RetroType.body);
+    // Each column is as wide as its widest header (one line, never
+    // shrunk: R1), at least 3.2 em ("EQUI/PO" wrapped at 1456 px).
+    final heads = [
+      ref.t('ui.characters.attr.col_base'),
+      ref.t('ui.characters.attr.col_gear'),
+      ref.t('ui.characters.attr.col_total'),
+    ];
+    final headW = heads.map((h) => dsTextWidth(context, h, DsText.detail()));
+    final col = math.max(RetroType.em(context, 3.2, size: RetroType.body),
+        headW.reduce(math.max) + 2);
     Widget cell(Widget w) => SizedBox(
         width: col, child: Align(alignment: Alignment.centerRight, child: w));
-    // Column headers never wrap ("EQUI/PO"): one line, shrunk to fit.
-    Widget head(String key) => cell(FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerRight,
-        child: Text(ref.t(key),
-            maxLines: 1, softWrap: false, style: DsText.detail())));
+    Widget head(String text) => cell(Text(text,
+        maxLines: 1, softWrap: false, style: DsText.detail()));
     final plan = ref.watch(buildPlanProvider).planFor(_slot);
     return InitialFocus(
       enabled: left > 0,
@@ -715,9 +722,7 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
         children: [
           Row(children: [
             const Spacer(),
-            head('ui.characters.attr.col_base'),
-            head('ui.characters.attr.col_gear'),
-            head('ui.characters.attr.col_total'),
+            for (final h in heads) head(h),
             SizedBox(width: rowH * 2 + DsSpace.xs * 2),
           ]),
           for (final a in Attribute.values)

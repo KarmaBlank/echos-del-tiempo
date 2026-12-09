@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/i18n/catalog_text.dart';
@@ -72,6 +74,20 @@ class DsMark extends StatelessWidget {
   Widget build(BuildContext context) => Text(glyph,
       textAlign: TextAlign.center,
       style: DsText.title(DsColors.reward).copyWith(height: 1));
+}
+
+/// Width of [text] on one line in [style], with the context's text
+/// scaler (columns that must fit a label without wrapping or shrinking).
+double dsTextWidth(BuildContext context, String text, TextStyle style) {
+  final tp = TextPainter(
+      text: TextSpan(text: text, style: style),
+      maxLines: 1,
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context))
+    ..layout();
+  final w = tp.width;
+  tp.dispose();
+  return w;
 }
 
 /// Una pestaña: texto y, opcional, [badge] adentro a la derecha.
@@ -756,13 +772,13 @@ class DsStatLine extends StatelessWidget {
     final c = good ? DsColors.success : DsColors.danger;
     return Row(mainAxisSize: MainAxisSize.min, children: [
       SizedBox(
-          width: RetroType.em(context, labelWidth, size: RetroType.body),
-          // Never wraps mid-word ("CRÍ/T"): shrinks to fit instead.
-          child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(label,
-                  maxLines: 1, softWrap: false, style: DsText.detail()))),
+          // Never wraps mid-word ("CRÍ/T"): at least as wide as the
+          // label on one line (never shrunk, R1).
+          width: math.max(
+              RetroType.em(context, labelWidth, size: RetroType.body),
+              dsTextWidth(context, label, DsText.detail()) + 2),
+          child: Text(label,
+              maxLines: 1, softWrap: false, style: DsText.detail())),
       Text(f(from), style: DsText.detail()),
       if (changed) ...[
         const DsUiIcon(DsIcon.arrowRight),
