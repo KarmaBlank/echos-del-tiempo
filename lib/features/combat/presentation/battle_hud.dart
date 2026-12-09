@@ -1411,11 +1411,13 @@ class TargetBar extends StatelessWidget {
                         ? 'ui.combat.target.boss'
                         : 'ui.combat.target.elite'),
                     key: const ValueKey('target-rank'),
-                    color: DsColors.reward),
+                    color: DsColors.reward,
+                    dense: true),
               ],
               if (e.ultPending) ...[
                 const SizedBox(width: 4),
-                DsTag(s.t('ui.combat.target.ult'), color: DsColors.danger),
+                DsTag(s.t('ui.combat.target.ult'),
+                    color: DsColors.danger, dense: true),
               ],
             ]),
             // ULT v2 (ultimates_v2.md § 4.1): el nombre de la que avisa;
