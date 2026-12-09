@@ -82,22 +82,19 @@ abstract final class DsIconImages {
 
 /// Atom: a UI icon sprite at an integer scale of its 16 px art.
 class DsUiIcon extends StatelessWidget {
-  const DsUiIcon(this.icon, {super.key, this.size = 16});
+  const DsUiIcon(this.icon, {super.key, this.size = DsSizes.iconSm});
 
   final DsIcon icon;
   final double size;
 
-  /// Integer multiple of 16 closest to [fontSize] (never below 16).
-  static double sizeFor(double? fontSize) {
-    final k = ((fontSize ?? 16) / 16).round();
-    return 16.0 * (k < 1 ? 1 : k);
-  }
-
-  /// Inline in text, buttons and menus (v0.49.89): about the height of
-  /// a capital letter ([DsSizes.iconInlineRatio]), not the whole line.
+  /// Inline in text, buttons and menus (v0.49.89; design_system.md §
+  /// Íconos): never taller than the cap height of the text it sits by
+  /// ([DsSizes.iconInlineRatio] × [fontSize]), in whole multiples of
+  /// [DsSizes.iconSm] (never below it). Every icon next to text sizes
+  /// itself here: no ad-hoc sizes.
   static double inlineFor(double? fontSize) {
     final k = ((fontSize ?? 16) * DsSizes.iconInlineRatio / DsSizes.iconSm)
-        .round();
+        .floor();
     return DsSizes.iconSm * (k < 1 ? 1 : k);
   }
 

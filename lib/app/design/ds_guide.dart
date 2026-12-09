@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/retro_bar.dart';
 import '../theme/retro_text.dart';
-import '../theme/retro_theme.dart';
 import 'ds_focus.dart';
 import 'ds_tokens.dart';
 import 'ds_ui_icon.dart';
@@ -25,7 +24,7 @@ class DsStatusMark extends StatelessWidget {
         key: ValueKey(done ? 'ds-mark-done' : 'ds-mark-todo'),
         // Sprites (v0.49.88): icon_check / icon_box, never ✓ ☐ glyphs.
         child: DsUiIcon(done ? DsIcon.check : DsIcon.box,
-            size: DsUiIcon.sizeFor(RetroType.width(context, 16))),
+            size: DsUiIcon.inlineFor(DsText.body().fontSize)),
       );
 }
 
