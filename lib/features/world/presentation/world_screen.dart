@@ -736,6 +736,8 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
                   if (controller.hoverHelper != null) return;
                   final tile = game.tileAtScreen(e.localPosition);
                   if (tile != null && controller.clickAction(tile)) return;
+                  // Talking wins over the tool (rod included).
+                  if (tile != null && controller.clickTalk(tile)) return;
                   if (tile != null &&
                       (controller.residentAt(tile.$1, tile.$2) != null ||
                           controller.fisherAt(tile.$1, tile.$2) ||

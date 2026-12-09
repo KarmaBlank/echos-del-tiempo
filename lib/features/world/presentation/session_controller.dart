@@ -6469,6 +6469,32 @@ class SessionController extends StateNotifier<SessionView?> {
     return true;
   }
 
+  /// A click with a tool in hand (rod, hoe, pick) on or next to someone
+  /// to talk to: talking wins over the tool (controls.md § Cursor de
+  /// acción). Runs the NPC / shop action within one tile of [tile].
+  bool clickTalk((int, int) tile) {
+    final s = _s;
+    if (s == null || _panel != null || s.mode != SessionMode.lobby) {
+      return false;
+    }
+    _Act? best;
+    var bestD = 99;
+    for (final a in _actables()) {
+      final k = a.target.kind;
+      if (k != ActionTargetKind.npc && k != ActionTargetKind.shop) continue;
+      final d = math.max((a.target.x - tile.$1).abs(),
+          (a.target.y - tile.$2).abs());
+      if (d <= 1 && d < bestD) {
+        best = a;
+        bestD = d;
+      }
+    }
+    if (best == null) return false;
+    _holdInteracted = true;
+    best.run();
+    return true;
+  }
+
   /// E / Espacio.
   void interact() {
     final s = _s;

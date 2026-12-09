@@ -10,6 +10,7 @@ import 'package:echos_del_tiempo/game_engine/models/session_action.dart'
 import 'package:echos_del_tiempo/game_engine/models/game_map.dart';
 import 'package:echos_del_tiempo/game_engine/models/player_profile.dart';
 import 'package:echos_del_tiempo/game_engine/models/profile_store.dart';
+import 'package:echos_del_tiempo/game_engine/rules/biome_fisher_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/biome_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/mining_rules.dart';
 import 'package:flutter/services.dart';
@@ -154,6 +155,21 @@ void main() {
     await wait(c, 800);
     expect(c.view!.panel, isNull);
     c.holdRelease();
+  });
+
+  test('a click with the rod next to the native fisher talks, not fishes',
+      () async {
+    final c = await make();
+    expect(c.travelPlace(kBosque), isTrue);
+    c.closePanel();
+    final lay = biomeLayout(kBosque)!;
+    final (x, y) = BiomeFisherRules.position(lay, c.session!.time);
+    c.teleport(x + 12, y);
+    final t = ((x / 16).floor(), (y / 16).floor());
+    // The click lands on her head tile (one above her feet).
+    expect(c.clickTalk((t.$1, t.$2 - 1)), isTrue);
+    expect(c.view!.panel, WorldPanel.biomeFisher);
+    expect(c.isFishing, isFalse);
   });
 
   test('holding E across a row of tilled plots plants both', () async {
