@@ -154,6 +154,63 @@ abstract final class WorldRules {
     return false;
   }
 
+  /// Direction (radians) of the next step from ([fx], [fy]) towards
+  /// ([tx], [ty]) along walkable tiles (4-neighbour BFS from the target,
+  /// at most [depth] tiles); `null` if there is no way that short.
+  /// Field enemies chase and go home with it (exploration.md, playtest
+  /// v0.49.95: a straight line left them stuck behind trees).
+  static double? chaseAngle(
+      GameMap map, double fx, double fy, double tx, double ty,
+      {int depth = 10}) {
+    final from = ((fx / 16).floor(), (fy / 16).floor());
+    final to = ((tx / 16).floor(), (ty / 16).floor());
+    // Same or next tile: straight at it.
+    if ((from.$1 - to.$1).abs() + (from.$2 - to.$2).abs() <= 1) {
+      return math.atan2(ty - fy, tx - fx);
+    }
+    bool open((int, int) t) =>
+        !isSolid(map, t.$1, t.$2, blockVoid: true);
+    // Clear straight line (every half tile): straight at it, as before.
+    final len = math.sqrt((tx - fx) * (tx - fx) + (ty - fy) * (ty - fy));
+    final n = (len / 8).ceil();
+    var clear = true;
+    for (var i = 1; i < n && clear; i++) {
+      final x = fx + (tx - fx) * i / n, y = fy + (ty - fy) * i / n;
+      clear = open(((x / 16).floor(), (y / 16).floor()));
+    }
+    if (clear) return math.atan2(ty - fy, tx - fx);
+    const dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+    final dist = <(int, int), int>{to: 0};
+    var frontier = [to];
+    for (var d = 1; d <= depth && frontier.isNotEmpty; d++) {
+      final next = <(int, int)>[];
+      for (final (x, y) in frontier) {
+        for (final (dx, dy) in dirs) {
+          final n = (x + dx, y + dy);
+          if (dist.containsKey(n)) continue;
+          // The mover's own tile may be clipped by a solid corner.
+          if (n != from && !open(n)) continue;
+          dist[n] = d;
+          next.add(n);
+        }
+      }
+      if (dist.containsKey(from)) break;
+      frontier = next;
+    }
+    final here = dist[from];
+    if (here == null) return null;
+    (int, int)? step;
+    for (final (dx, dy) in dirs) {
+      final n = (from.$1 + dx, from.$2 + dy);
+      if (dist[n] == here - 1) {
+        step = n;
+        break;
+      }
+    }
+    if (step == null) return null;
+    return math.atan2(step.$2 * 16 + 8.0 - fy, step.$1 * 16 + 8.0 - fx);
+  }
+
   /// `moveEnt`: mueve primero en X y después en Y, cada eje por separado
   /// (así se desliza contra las paredes). Devuelve la posición nueva.
   static WorldPoint move(GameMap map, double x, double y, double dx, double dy,

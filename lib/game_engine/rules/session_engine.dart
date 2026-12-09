@@ -3547,6 +3547,31 @@ class _Op {
 
   /// `startMission` de una misión de zona: todos los pisos del atlas se
   /// pueblan al empezar (worldgen.md § 6.7).
+  /// Tiles reachable on foot from [from] (4-neighbour flood fill);
+  /// closed gates and breakable walls count as open.
+  static Set<(int, int)> _reachableFrom(GameMap map, WorldPoint from) {
+    bool open(int x, int y) {
+      if (!map.contains(x, y)) return false;
+      final c = map.tileAt(x, y);
+      if (c == Tile.cracked || c == Tile.secretFloor) return true;
+      return !WorldRules.isSolid(map, x, y, gateOpen: true, blockVoid: true);
+    }
+
+    final start = ((from.x / 16).floor(), (from.y / 16).floor());
+    final seen = <(int, int)>{start};
+    final queue = <(int, int)>[start];
+    for (var i = 0; i < queue.length; i++) {
+      final (x, y) = queue[i];
+      for (final (dx, dy) in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
+        final n = (x + dx, y + dy);
+        if (seen.contains(n) || !open(n.$1, n.$2)) continue;
+        seen.add(n);
+        queue.add(n);
+      }
+    }
+    return seen;
+  }
+
   void _startZoneMission(MissionDef m, ZoneDef z,
       {int? seed, GameMap? atlasMap, int extraChests = 0}) {
     seed ??= e._seeds();
@@ -3557,6 +3582,15 @@ class _Op {
         WorldRules.isSolid(map, tx, ty, blockVoid: true);
     List<String> res(List<String> g) => ZoneRules.resolveGroup(g, catalog);
     WorldPoint px((int, int) t) => WorldPoint(t.$1 * 16 + 8.0, t.$2 * 16 + 8.0);
+    // Tiles the party can walk to from each floor's spawn (gates and
+    // breakable walls count as open): no group, elite or item lands in a
+    // pocket closed by trees / rocks where nobody can reach it
+    // (worldgen.md § 6.9, playtest v0.49.95).
+    final reachCache = <int, Set<(int, int)>>{};
+    Set<(int, int)> reachOf(MapFloor fl) =>
+        reachCache[fl.index] ??= _reachableFrom(map, fl.spawn);
+    bool reachable(MapFloor fl, int tx, int ty) =>
+        reachOf(fl).contains((tx, ty));
 
     final enemies = <FieldEnemy>[];
     final goals = <int>[];
@@ -3585,6 +3619,7 @@ class _Op {
               !solid(tx, ty + 1) &&
               !solid(tx + 1, ty) &&
               !solid(tx - 1, ty) &&
+              reachable(fl, tx, ty) &&
               !enemies.any((o) => _dist(o.x, o.y, x, y) < minD)) {
             enemies.add(FieldEnemy(
               id: id++,
@@ -3628,7 +3663,9 @@ class _Op {
       final sp = fl.spawn;
       for (var t = 0; t < 200; t++) {
         final q = px(spots[pick(spots.length)]);
-        if (solid((q.x / 16).floor(), (q.y / 16).floor()) ||
+        final (qx, qy) = ((q.x / 16).floor(), (q.y / 16).floor());
+        if (solid(qx, qy) ||
+            !reachable(fl, qx, qy) ||
             _dist(q.x, q.y, sp.x, sp.y) < 120) {
           continue;
         }
@@ -3664,7 +3701,8 @@ class _Op {
     // Élites: uno opcional por piso (en la marca `e` de un vault si hay)
     // y otro en el último piso si salió el objetivo `elite`.
     FieldEnemy elite(MapFloor fl, int mark) {
-      final q = mark < fl.eliteMarks.length
+      final q = mark < fl.eliteMarks.length &&
+              reachable(fl, fl.eliteMarks[mark].$1, fl.eliteMarks[mark].$2)
           ? px(fl.eliteMarks[mark])
           : freeSpot(fl, 80);
       final groups = groupsOf(fl.index);
@@ -4528,16 +4566,23 @@ class _Op {
         near = p;
       }
     }
-    en.aggro = !calm &&
-        near != null &&
-        nd < SessionEngine.aggroRange &&
-        _dist(near.x, near.y, en.homeX, en.homeY) < SessionEngine.leash;
-    if (en.aggro) {
-      final a = math.atan2(near!.y - en.y, near.x - en.x);
-      en.vx = math.cos(a) * SessionEngine.chaseSpeed;
-      en.vy = math.sin(a) * SessionEngine.chaseSpeed;
+    // Chase along walkable tiles (playtest v0.49.95): a straight line
+    // left an alerted elite pushing against a row of trees. Behind an
+    // obstacle with no short way round, it does not get alerted.
+    final chase = !calm &&
+            near != null &&
+            nd < SessionEngine.aggroRange &&
+            _dist(near.x, near.y, en.homeX, en.homeY) < SessionEngine.leash
+        ? WorldRules.chaseAngle(map, en.x, en.y, near.x, near.y)
+        : null;
+    en.aggro = chase != null;
+    if (chase != null) {
+      en.vx = math.cos(chase) * SessionEngine.chaseSpeed;
+      en.vy = math.sin(chase) * SessionEngine.chaseSpeed;
     } else if (dh > SessionEngine.leash * 0.6) {
-      final a = math.atan2(en.homeY - en.y, en.homeX - en.x);
+      final a = WorldRules.chaseAngle(map, en.x, en.y, en.homeX, en.homeY,
+              depth: SessionEngine.leash ~/ 8) ??
+          math.atan2(en.homeY - en.y, en.homeX - en.x);
       en.vx = math.cos(a) * SessionEngine.returnSpeed;
       en.vy = math.sin(a) * SessionEngine.returnSpeed;
     } else {

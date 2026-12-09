@@ -836,6 +836,15 @@ resto al aire libre (`lobby = false`).
 - El aviso de barrera abierta (`busca al JEFE`) solo en el último piso;
   en los demás: `La escalera se abrió → bajá al piso N` mientras el
   jugador está a más de 140 px de la `>`.
+- **Alcanzables** (playtest v0.49.95): grupos, élites, fragmentos y
+  sellos se ponen solo en tiles a los que se llega caminando desde el
+  spawn del piso (relleno por vecinos; rejas y paredes rompibles cuentan
+  como abiertas); una marca `e` de vault encerrada cae en un lugar libre.
+- **Persecución** (`WorldRules.chaseAngle`): con línea libre va derecho
+  al jugador como siempre; si hay árboles o rocas en el medio sigue el
+  camino más corto por tiles (hasta 10); si no hay camino corto, no se
+  alerta (nada de `!` empujando contra una fila de árboles). La vuelta a
+  casa usa el mismo camino.
 
 ## Zonas 6–10 (v0.3.0, worldgen.md § 8 y § 9)
 
