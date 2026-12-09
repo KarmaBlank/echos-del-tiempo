@@ -287,8 +287,9 @@ class TownEditOverlay extends StatelessWidget {
           ]);
     }
     if (e.hire case final kind?) {
-      if (b == null || !SessionController.hireKindMatches(kind, b.kind))
+      if (b == null || !SessionController.hireKindMatches(kind, b.kind)) {
         return null;
+      }
       final why = c.hireWhy(b);
       return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
