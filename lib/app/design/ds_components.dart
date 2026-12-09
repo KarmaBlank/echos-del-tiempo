@@ -839,25 +839,46 @@ class DsChip extends StatelessWidget {
 }
 
 /// Etiqueta en mayúsculas con borde del color de su tipo.
+/// Atom: the help marker next to a label whose tooltip explains it — the
+/// pixel font's own `?` in the detail size and secondary text colour,
+/// centred in a ≥ 24 px hover target (the tooltip is the caller's).
+class DsHelpMark extends StatelessWidget {
+  const DsHelpMark({super.key});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: RetroType.width(context, 24),
+        height: RetroType.width(context, 24),
+        child: Center(
+            child: Text('?', style: DsText.detail(DsColors.textSecondary))),
+      );
+}
+
 class DsTag extends StatelessWidget {
-  const DsTag(this.text, {super.key, required this.color}) : textKey = null;
+  const DsTag(this.text,
+      {super.key, required this.color, this.dense = false})
+      : textKey = null;
 
   const DsTag.instant({super.key})
-      : text = 'INSTANTE',
+      : dense = false,
+        text = 'INSTANTE',
         textKey = 'ui.combat.tag.instant',
         color = DsColors.instant;
   const DsTag.canBreak({super.key})
-      : text = 'PUEDE QUEBRAR',
+      : dense = false,
+        text = 'PUEDE QUEBRAR',
         textKey = 'ui.combat.tag.can_break',
         color = DsColors.warning;
   /// Marca de traslado (build_planner.md § 9.6): verde si va con el
   /// plan, apagada si no.
   const DsTag.buildFit(bool fits, {super.key})
-      : text = fits ? 'PARA TU BUILD' : 'NO VA CON TU BUILD',
+      : dense = false,
+        text = fits ? 'PARA TU BUILD' : 'NO VA CON TU BUILD',
         textKey = fits ? 'ui.build.tag.fits' : 'ui.build.tag.not_fits',
         color = fits ? DsColors.success : ProtoColors.dim;
   const DsTag.isNew({super.key})
-      : text = 'NUEVO',
+      : dense = false,
+        text = 'NUEVO',
         textKey = 'ui.inventory.tag.new',
         color = DsColors.reward;
 
@@ -868,15 +889,24 @@ class DsTag extends StatelessWidget {
   final String? textKey;
   final Color color;
 
+  /// Compact badge next to a name (combat target card): detail-size
+  /// text, so an inline symbol icon stays at [DsSizes.iconSm] and the
+  /// tag never eats the name's width.
+  final bool dense;
+
   @override
   Widget build(BuildContext context) {
     final shown = textKey == null ? text : CatalogText.of(textKey!, text);
+    final style = dense ? DsText.detail(color) : DsText.subtitle(color);
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: DsSpace.xs + 2, vertical: 3),
-      decoration: BoxDecoration(border: Border.all(color: color, width: 2)),
+      padding: EdgeInsets.symmetric(
+          horizontal: dense ? DsSpace.xs : DsSpace.xs + 2,
+          vertical: dense ? 1 : 3),
+      decoration: BoxDecoration(
+          border: Border.all(color: color, width: dense ? 1 : 2)),
       child: DsGoldText.hasRich(shown)
-          ? DsGoldText(shown, style: DsText.subtitle(color))
-          : Text(retroText(shown), style: DsText.subtitle(color)),
+          ? DsGoldText(shown, style: style, maxLines: 1)
+          : Text(retroText(shown), style: style, maxLines: 1),
     );
   }
 }

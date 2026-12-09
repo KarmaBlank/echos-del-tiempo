@@ -188,7 +188,7 @@ Step "flutter build windows --release ($Target)"
 Run $Flutter @('build', 'windows', '--release', '-t', $Target,
   '--build-name', $Version, '--build-number', "$build")
 $bundle = Join-Path $Root 'build\windows\x64\runner\Release'
-if (-not (Test-Path (Join-Path $bundle 'echos_del_tiempo.exe'))) { Fail "No está el exe en $bundle" }
+if (-not (Test-Path (Join-Path $bundle 'EchoesOfTheUnwritten.exe'))) { Fail "No está el exe en $bundle" }
 
 # --- 4. Runtime MSVC app-local --------------------------------------------
 Step 'Runtime de MSVC (app-local)'

@@ -113,7 +113,7 @@ void main() {
     await _pumpTitle(tester,
         repo: repo, store: store, onStart: () => started++);
     expect(roundedUi(tester), isEmpty, reason: 'regla pixel: sin redondeos');
-    expect(find.text('ECOS DEL TIEMPO'), findsOneWidget);
+    expect(find.text('ECHOES OF THE UNWRITTEN'), findsOneWidget);
     expect(find.byKey(const ValueKey('title-settings')), findsOneWidget);
     expectButtonLook(tester, find.byKey(const ValueKey('title-settings')));
     await goToSoloCharacters(tester);

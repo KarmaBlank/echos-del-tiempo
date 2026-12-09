@@ -85,6 +85,7 @@ class SessionPlayer {
     this.stepX = 0,
     this.stepY = 0,
     this.inBed = false,
+    this.talkTo,
   })  : trail = trail ?? const [],
         stashAcks = stashAcks ?? {};
 
@@ -115,6 +116,11 @@ class SessionPlayer {
   /// Lying in a bed of the player house (`bd`, player_house.md § 3): the
   /// host skips the time once every human is in bed.
   bool inBed;
+
+  /// The NPC whose dialogue this player has open (`tk`,
+  /// overworld_biomes.md § 10.7): every client holds it still. Sent by
+  /// the player itself (`talk`); `null` = not talking.
+  String? talkTo;
 
   /// Steering a raft right now.
   bool get rafting => raftEpoch != 0 && raftEpoch == epoch;
@@ -214,6 +220,7 @@ class SessionPlayer {
         stepX: stepX,
         stepY: stepY,
         inBed: inBed,
+        talkTo: talkTo,
       );
 }
 

@@ -690,6 +690,9 @@ const Map<String, TuningDef> kTuningDefaults = {
     // town_loop.md § 2 (v0.21.0): cinemática de partida del pueblo a la
     // zona, en segundos (≤ 4, saltable).
     'departureSec': 3,
+    // combat.md § "Encounter initiative": hit stop on the field before
+    // a contact battle opens (who struck first), seconds.
+    'contactHitStopSec': 0.4,
   }),
   // worldgen.md § 6.8 (v0.20.22): misiones cortas. Tope de pisos por
   // misión, × de grupos normales por piso y × del área de cada piso.

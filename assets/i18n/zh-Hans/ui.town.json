@@ -453,8 +453,6 @@
   "ui.town.edit.cat_tree": "树木",
   "ui.town.edit.tree_seed_cost": "1颗种子（拥有{n}）",
   "ui.town.edit.missing_tree_seed": "缺少种子：请在该区域砍树",
-  "ui.town.edit.build_toggle": "",
-  "ui.town.edit.build_toggle_piece": "",
   "ui.town.edit.build_close": "",
   "ui.town.edit.palette_empty": "先点击一个物件，再点击地图放置。按 Esc 放下后，可选择已放置的物件。",
   "ui.town.edit.size": "",

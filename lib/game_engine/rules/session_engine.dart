@@ -1719,6 +1719,10 @@ class _Op {
             '${UltRules.levelOf(next, ultId)}.');
         return true;
 
+      case TalkAction(:final npc):
+        if (p.talkTo == npc) return false;
+        p.talkTo = npc;
+        return true;
       case WispAction(:final on):
         p.wisp = on;
         return true;

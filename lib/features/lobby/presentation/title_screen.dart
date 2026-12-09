@@ -578,7 +578,7 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
   // UI
   // ------------------------------------------------------------------
 
-  /// Grilla de los 8 lugares (los vacíos: NUEVO PERSONAJE punteado) y
+  /// Grilla de personajes más un NUEVO PERSONAJE punteado si hay lugar, y
   /// detalle del elegido con sus acciones (title_screen.md § 3,
   /// plantilla PICKER).
   (Widget, Widget) _selector(Account a, GameSprites? sprites) {
@@ -598,9 +598,10 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
           onKeyActivate: () =>
               c.id == a.selectedId ? unawaited(_play()) : _tapSlot(c.id),
         ),
-      for (var i = chars.length; i < Account.maxCharacters; i++)
+      // Un solo NUEVO PERSONAJE: el encabezado ya dice cuántos lugares quedan.
+      if (chars.length < Account.maxCharacters)
         DsAddCard(ref.t('ui.lobby.characters.new'),
-            key: ValueKey(i == chars.length ? 'char-new' : 'char-new-$i'),
+            key: const ValueKey('char-new'),
             height: RetroType.width(context, 96),
             onTap: _busy ? null : () => setState(_openCreator)),
     ]);

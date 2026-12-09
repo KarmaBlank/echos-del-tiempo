@@ -16,7 +16,7 @@ la página de Releases de GitHub
   marcada por defecto) en el escritorio, desinstalador en
   "Aplicaciones instaladas".
 - Lleva el bundle completo de `flutter build windows --release`
-  (`echos_del_tiempo.exe`, `flutter_windows.dll`, plugins, `data\`) menos
+  (`EchoesOfTheUnwritten.exe`, `flutter_windows.dll`, plugins, `data\`) menos
   `*.lib/*.exp/*.pdb`, y el **runtime de MSVC app-local**
   (`msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`, copiados del
   redist de VS 2022 Build Tools): el `.exe` y los plugins
@@ -66,7 +66,7 @@ game_edition.dart`), que instala el composition root con
   estrategia. Un tag de un canal nunca cuenta para el otro.
 - Los AppId no se cambian nunca y no se repiten: cada uno es lo que hace
   que la versión nueva de *ese* juego se instale encima de la anterior.
-- Ambos instalan `echos_del_tiempo.exe`, cada uno en su carpeta.
+- Ambos instalan `EchoesOfTheUnwritten.exe`, cada uno en su carpeta.
 - La carpeta de datos la resuelve un solo lugar
   (`JsonFileProfileStore.dataDirectory`, según `GameEdition.current`).
   Bajo `flutter test` (`FLUTTER_TEST`) apunta a un directorio temporal:
@@ -153,7 +153,7 @@ de título.
    `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /RELAUNCH
    /LOG=%TEMP%\EcosDelTiempo-update\install.log` y el juego se cierra
    (`exit(0)`). `/RELAUNCH` es un parámetro propio del `.iss`: en modo
-   silencioso abre `echos_del_tiempo.exe` al terminar.
+   silencioso abre `EchoesOfTheUnwritten.exe` al terminar.
 
 Fuera de Windows `ACTUALIZAR` queda deshabilitado ("Solo en Windows").
 

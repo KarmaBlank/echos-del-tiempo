@@ -102,6 +102,28 @@ class _UltRepertoireViewState extends State<UltRepertoireView> {
   bool _confirm = false;
   final _seenSent = <String>{};
 
+  /// The unseen ULT this page opened on (ultimates_v2.md § 2.1):
+  /// preselected, scrolled into view and marked seen.
+  String? _fresh;
+  final _freshKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    final fresh = widget.profile.ultNew.toList()..sort();
+    if (fresh.isEmpty) return;
+    _fresh = _selected = fresh.first;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _seen(_fresh!);
+      final ctx = _freshKey.currentContext;
+      if (ctx != null) {
+        Scrollable.ensureVisible(ctx,
+            alignment: 0.3, duration: const Duration(milliseconds: 200));
+      }
+    });
+  }
+
   void _seen(String id) {
     if (!widget.profile.ultNew.contains(id) || !_seenSent.add(id)) return;
     widget.onSeen?.call(['${UltRules.seenPrefix}$id']);
@@ -182,7 +204,12 @@ class _UltRepertoireViewState extends State<UltRepertoireView> {
                   if (shown.isEmpty)
                     Text(_s.t('ui.characters.ult.empty'),
                         style: DsText.detail()),
-                  for (final e in shown) _row(e, equipped, sel?.id),
+                  for (final e in shown)
+                    e.id == _fresh
+                        ? KeyedSubtree(
+                            key: _freshKey,
+                            child: _row(e, equipped, sel?.id))
+                        : _row(e, equipped, sel?.id),
                 ])),
         DsColumn(
             header: _s.t('ui.characters.ult.col_description'),

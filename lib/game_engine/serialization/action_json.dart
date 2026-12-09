@@ -211,6 +211,7 @@ abstract final class ActionJson {
           },
         // Protocolo 60 (v0.37.0): Llama errante.
         WispAction() => {'t': 'wisp', if (a.on) 'on': true},
+        TalkAction() => {'t': 'talk', if (a.npc != null) 'npc': a.npc},
         SleepAction() => {'t': 'sleep', if (a.on) 'on': true},
         HomeEditAction() => {
             't': 'hEd',
@@ -606,6 +607,8 @@ abstract final class ActionJson {
       case 'fLn':
         return FishLineAction(FishLine.fromJson(j['l']));
 
+      case 'talk':
+        return TalkAction(j['npc'] as String?);
       case 'wisp':
         return WispAction(j['on'] == true);
       case 'sleep':

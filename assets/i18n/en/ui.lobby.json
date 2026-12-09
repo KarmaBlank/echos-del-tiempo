@@ -1,7 +1,7 @@
 {
   "ui.lobby.keys_help.world": "Move: WASD/Arrows · Interact: E/Space · Turn-based combat: 1-9 or click · Switch target: Q or click an enemy · Chat: Enter\nMenus: arrows move · Enter picks (again on your character: play) · 1-9 pick · Esc goes back",
   "ui.lobby.keys_help.travesia": "Turn-based combat: 1-9 or click · Switch target: Q or click an enemy · Character: C · Inventory: I\nMenus: arrows move · Enter picks (again on your character: play) · 1-9 pick · Esc goes back",
-  "ui.lobby.game_title": "ECOS DEL TIEMPO",
+  "ui.lobby.game_title": "ECHOES OF THE UNWRITTEN",
   "ui.lobby.badge_new": "NEW",
   "ui.lobby.status.save_failed": "Could not save the account: {error}",
   "ui.lobby.status.max_characters": "Up to {max} characters.",

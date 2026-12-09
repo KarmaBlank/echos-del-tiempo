@@ -96,8 +96,11 @@ futuro o del pasado, futuro inmutable, pasado magitec).
     anota en `uk`, sale el mensaje de sesión «<jugador>: ¡Nueva ULT:
     <nombre>!» y queda con la marca **NUEVA** (`un` en el perfil) hasta
     hacerle clic a su fila en PERSONAJE → ULT (v0.20.18; antes, al
-    pasar el mouse, § 2.1.1); la pestaña ULT muestra
-    la insignia NUEVA mientras haya alguna. Se desmarca con
+    pasar el mouse, § 2.1.1); la pestaña ÁRBOL y su subpestaña ULT
+    (CLASE | ULT) muestran la insignia NUEVO mientras haya alguna (ya no
+    hay nodo ULT en el centro del árbol). Al abrir la subpestaña ULT
+    queda elegida la NUEVA (la primera por id), se desplaza hasta su
+    fila, se ve su detalle y se marca vista. Se desmarca con
     `SeenItemsAction` usando el id `ult:<id>` (sin acción nueva). La base
     nunca sale como NUEVA. Las de jefe/Ecos/hazañas también usan NUEVA.
   - **Combate** (`ultimateOf`): elegida (`ultSel`, solo la clase la

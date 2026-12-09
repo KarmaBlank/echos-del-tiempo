@@ -64,7 +64,8 @@ HUERTA de v0.23 (`farming.md` § 6). Código: `TownState` (modelo),
 ### 1.2 Pasos (clic sin arrastrar)
 
 **Panel al costado (v0.49.45; manda sobre lo que siga diciendo
-"ventana").** El botón `CONSTRUIR ▸`, arriba a la izquierda, abre un
+"ventana").** La pestaña `CONSTRUIR [1]` de la barra de herramientas
+(o la tecla 1) abre o cierra un panel; no hay otro botón aparte. Abre un
 panel pegado a la IZQUIERDA (`TownEditOverlay.dockWidth`); al entrar está
 cerrado. No oscurece ni bloquea el mapa: se sigue moviendo la cámara,
 poniendo y eligiendo cosas con el panel abierto. El menú y la info de lo
@@ -133,15 +134,14 @@ revés: clic en un tile libre y después la lista).
   (recorte), con margen, sin deformar y a escala entera si es ≥ 1; el
   faro (brasero + resplandor 11 px sobre su tile) se achica para entrar.
 - COLOCAR CIERRA la ventana: el mapa queda libre para poner la pieza.
-  En el borde derecho, arriba, queda un botón fijo `CONSTRUIR ▸` (con la
-  pieza en curso: `CONSTRUIR ▸ Huerta chica`) que la vuelve a abrir. El
-  jugador la abre o cierra cuando quiere: el botón, CERRAR, un clic
+  La pestaña `CONSTRUIR [1]` (o la tecla 1) la vuelve a abrir sin
+  soltar la pieza en curso. El jugador la abre o cierra cuando quiere:
+  la pestaña, CERRAR, un clic
   fuera de la ventana o Esc (Esc cierra primero la ventana; con la
   ventana cerrada vuelve un paso o sale, como siempre).
-- El botón va arriba de la columna de la derecha: el menú del paso y
-  el panel de info van debajo, así nunca lo tapan ni lo corren. LISTO
-  sigue en la barra; contratar y elegir casa no muestran ni ventana ni
-  botón. Poniendo, la columna no muestra menú (la ayuda y el motivo
+- El menú del paso y el panel de info van en la columna de la derecha.
+  LISTO sigue en la barra; contratar y elegir casa no muestran ni
+  ventana ni pestañas. Poniendo, la columna no muestra menú (la ayuda y el motivo
   del rojo van en la barra; se suelta con Esc o clic en la casilla).
 - Cada casilla muestra la MINIATURA de la pieza (v0.42.9,
   `TownPiecePreview`) con el mismo arte del mapa: la casa es su sprite

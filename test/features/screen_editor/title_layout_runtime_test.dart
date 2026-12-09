@@ -72,7 +72,7 @@ void main() {
     addTearDown(() => ExitGuard.unregister(#titleLayoutTest));
     final calls = await _pump(tester);
     expect(find.byKey(const ValueKey('title-screen-layout')), findsOneWidget);
-    expect(find.text('ECOS DEL TIEMPO'), findsOneWidget);
+    expect(find.text('ECHOES OF THE UNWRITTEN'), findsOneWidget);
     // Hueco "personajes": el selector real de la pantalla.
     expect(find.byKey(const ValueKey('title-start')), findsOneWidget);
     // Botón con acción por nombre: salirDelJuego.
@@ -91,6 +91,6 @@ void main() {
     await _pump(tester);
     expect(find.byKey(const ValueKey('title-screen-layout')), findsNothing);
     expect(find.byKey(const ValueKey('title-quit')), findsOneWidget);
-    expect(find.text('ECOS DEL TIEMPO'), findsOneWidget);
+    expect(find.text('ECHOES OF THE UNWRITTEN'), findsOneWidget);
   });
 }

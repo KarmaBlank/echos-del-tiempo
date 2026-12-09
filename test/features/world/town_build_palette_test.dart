@@ -13,7 +13,7 @@ import 'fishing_map_harness.dart';
 void main() {
   const screen = Size(1280, 720);
   final window = find.byKey(const ValueKey('town-build-window'));
-  final toggle = find.byKey(const ValueKey('town-build-toggle'));
+  final toggle = find.byKey(const ValueKey('town-edit-mode-build'));
   final cell = find.byKey(const ValueKey('town-edit-build-huerta_chica'));
 
   Future<FishingMapHarness> open(WidgetTester tester) async {
@@ -37,7 +37,6 @@ void main() {
       final h = await open(tester);
       tester.view.physicalSize = size;
       await h.frames(3);
-      expect(toggle, findsNothing);
       final r = tester.getRect(window);
       expect(r.left, lessThan(20));
       expect(r.width, lessThan(size.width * 0.4));
@@ -72,12 +71,11 @@ void main() {
     expect(h.c.townEdit!.step, TownEditStep.browse);
     await tester.tap(cell);
     await h.frames(2);
-    // CERRAR keeps the piece in hand; the button opens it again.
+    // CERRAR keeps the piece in hand; the CONSTRUIR tab opens it again.
     await tester.tap(find.byKey(const ValueKey('town-build-close')));
     await h.frames(2);
     expect(window, findsNothing);
     expect(h.c.townEdit!.step, TownEditStep.placing);
-    expect(tester.getRect(toggle).left, lessThan(40));
     await tester.tap(toggle);
     await h.frames(2);
 

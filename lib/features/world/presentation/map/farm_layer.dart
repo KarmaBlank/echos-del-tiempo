@@ -439,6 +439,7 @@ class MapFarmLayer {
       ui.Image? Function(String id) sprite, MapText text,
       {({TownBuild build, int index})? hover,
       String? selectedNpc,
+      (double, double)? Function(String npc, (double, double)? live)? npcAt,
       String? selectedChest,
       NpcMark Function(BiomeNpcDef n)? markOf,
       OverheadText? overhead,
@@ -577,7 +578,8 @@ class MapFarmLayer {
     for (final n in kBiomeNpcs) {
       final r = town.resident(n.id);
       if (!r.invited) continue;
-      final pos = ResidentRules.position(town, n.id, time, night: night);
+      final live = ResidentRules.position(town, n.id, time, night: night);
+      final pos = npcAt == null ? live : npcAt(n.id, live);
       if (pos == null) continue;
       final bob = (math.sin(t / 140) * 1).roundToDouble();
       // The one E / a click talks to: 1 px white outline (controls.md).

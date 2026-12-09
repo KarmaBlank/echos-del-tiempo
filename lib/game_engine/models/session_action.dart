@@ -961,6 +961,13 @@ class HomeEditAction extends SessionAction {
       {this.id, this.uid, this.x, this.y, this.n, this.weapons = const []});
 }
 
+/// `talk`: the NPC whose dialogue the player opened (`null` = closed;
+/// overworld_biomes.md § 10.7).
+class TalkAction extends SessionAction {
+  final String? npc;
+  const TalkAction(this.npc);
+}
+
 class WispAction extends SessionAction {
   final bool on;
   const WispAction(this.on);

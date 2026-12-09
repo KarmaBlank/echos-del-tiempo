@@ -31,7 +31,7 @@
 #define AppName "Echoes of the Unwritten"
 ; Carpeta de instalación: se conserva el nombre original (auto-update).
 #define AppDirName "Ecos del Tiempo"
-#define AppExe "echos_del_tiempo.exe"
+#define AppExe "EchoesOfTheUnwritten.exe"
 
 [Setup]
 AppId={{4C7488FB-DCDF-4DF1-B136-FAED0FDD2981}
@@ -76,6 +76,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; Una actualización reemplaza el bundle entero: sin restos de la versión
 ; anterior (assets renombrados, plugins que ya no están).
 Type: filesandordirs; Name: "{app}\data"
+; Ejecutable con el nombre anterior (hasta v0.49.91).
+Type: files; Name: "{app}\echos_del_tiempo.exe"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "*.lib,*.exp,*.pdb,*.ilk"; Flags: ignoreversion recursesubdirs createallsubdirs

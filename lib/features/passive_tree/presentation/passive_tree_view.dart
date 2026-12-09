@@ -48,20 +48,11 @@ class PassiveTreeView extends ConsumerStatefulWidget {
     this.onChooseMilestone,
     this.onUntake,
     this.untakeReason,
-    this.onOpenUlt,
-    this.ultBadge,
   });
 
   /// Quitar un nodo tomado (progression_v2.md § 6.1); `null` = no se
   /// ofrece.
   final ValueChanged<String>? onUntake;
-
-  /// The special ULT node at the centre of the tree (ux_journey.md § 4,
-  /// decision 3): opens ÁRBOL › ULT. `null` = no node.
-  final VoidCallback? onOpenUlt;
-
-  /// Badge on the ULT node (`NUEVA` for an unseen ULT).
-  final String? ultBadge;
 
   /// Motivo por el que no se puede quitar un nodo (`null` = se puede).
   final String? Function(String nodeId)? untakeReason;
@@ -883,42 +874,6 @@ class _PassiveTreeViewState extends ConsumerState<PassiveTreeView> {
                           nextLabel: ref.t('ui.passive_tree.plan.next_short'),
                         ),
                       ),
-                    ),
-                  ),
-                ),
-              // At the tree's centre; off screen it stays pinned to the
-              // nearest edge so it is always reachable.
-              if (widget.onOpenUlt case final open?)
-                Positioned.fill(
-                  child: LayoutBuilder(
-                    builder: (context, box) => AnimatedBuilder(
-                      animation: _transform,
-                      builder: (context, _) {
-                        final at = MatrixUtils.transformPoint(
-                            _transform.value,
-                            const Offset(PassiveTreeView.size / 2,
-                                PassiveTreeView.size / 2));
-                        final m = RetroType.width(context, 48);
-                        return Stack(children: [
-                          Positioned(
-                            left: at.dx.clamp(m, math.max(m, box.maxWidth - m)),
-                            top: at.dy
-                                .clamp(m / 2, math.max(m / 2, box.maxHeight - m / 2)),
-                            child: FractionalTranslation(
-                              translation: const Offset(-0.5, -0.5),
-                              child: DsButton(ref.t('ui.characters.tree_ult'),
-                                  key: const ValueKey('tree-ult-node'),
-                                  size: DsButtonSize.compact,
-                                  accent: ProtoColors.gold,
-                                  leading: const DsUiIcon(DsIcon.star),
-                                  trailing: widget.ultBadge == null
-                                      ? null
-                                      : DsBadge(widget.ultBadge!),
-                                  onPressed: open),
-                            ),
-                          ),
-                        ]);
-                      },
                     ),
                   ),
                 ),

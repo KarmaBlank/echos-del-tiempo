@@ -400,7 +400,7 @@ Principio: el MENÚ (banda superior) solo tiene lo que es **del personaje o de l
 | PERSONAJE › ATRIBUTOS | PERSONAJE › EQUIPO, panel derecho | FUSIONA |
 | PERSONAJE › EQUIPAMIENTO | PERSONAJE › EQUIPO | MANTIENE |
 | PERSONAJE › ÁRBOL | PERSONAJE › ÁRBOL | MANTIENE |
-| PERSONAJE › ULT | nodo ULT dentro de ÁRBOL + slot en barra rápida | FUSIONA |
+| PERSONAJE › ULT | subpestaña ULT de ÁRBOL (CLASE \| ULT, insignia NUEVO) + slot en barra rápida | FUSIONA |
 | PERSONAJE › OFICIOS › HABILIDADES | PERSONAJE › OFICIOS (filtro por oficio) | MUEVE (de subtab a filtro) |
 | PERSONAJE › OFICIOS › INVENTARIO | INVENTARIO, filtro "oficio" | MUEVE |
 | PERSONAJE › FILTRO | AJUSTES › JUEGO › Loot | MUEVE |

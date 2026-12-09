@@ -88,7 +88,7 @@ class _Scene extends StatelessWidget {
           const Positioned(
             left: 24,
             top: 24,
-            child: Text('ECOS DEL TIEMPO',
+            child: Text('ECHOES OF THE UNWRITTEN',
                 style: TextStyle(
                     fontFamily: RetroType.pixelFamily,
                     fontSize: 24,
