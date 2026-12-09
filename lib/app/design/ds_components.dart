@@ -839,6 +839,21 @@ class DsChip extends StatelessWidget {
 }
 
 /// Etiqueta en mayúsculas con borde del color de su tipo.
+/// Atom: the help marker next to a label whose tooltip explains it — the
+/// pixel font's own `?` in the detail size and secondary text colour,
+/// centred in a ≥ 24 px hover target (the tooltip is the caller's).
+class DsHelpMark extends StatelessWidget {
+  const DsHelpMark({super.key});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: RetroType.width(context, 24),
+        height: RetroType.width(context, 24),
+        child: Center(
+            child: Text('?', style: DsText.detail(DsColors.textSecondary))),
+      );
+}
+
 class DsTag extends StatelessWidget {
   const DsTag(this.text,
       {super.key, required this.color, this.dense = false})
