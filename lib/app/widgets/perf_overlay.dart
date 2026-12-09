@@ -189,6 +189,25 @@ class PerfOverlay extends ConsumerWidget {
   }
 }
 
+/// Empty band as tall as the readout when it is on at a top corner:
+/// full-width bars that start at the top of the window (EDITAR PUEBLO)
+/// put it first so their buttons never sit under the FPS line.
+class PerfTopGap extends ConsumerWidget {
+  const PerfTopGap({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final on = ref.watch(gameSettingsProvider.select((s) => s.perfOverlay));
+    final top =
+        ref.watch(gameSettingsProvider.select((s) => s.perfCorner.top));
+    if (!on || !top) return const SizedBox.shrink();
+    final h = MediaQuery.textScalerOf(context).scale(RetroType.label);
+    return SizedBox(
+        key: const ValueKey('perf-top-gap'),
+        height: (h * 1.4 + PerfOverlay.edge * 2).ceilToDouble());
+  }
+}
+
 /// Una línea: FPS y, en una sala, ping (cada uno con sus barras).
 class PerfReadout extends ConsumerWidget {
   const PerfReadout({super.key});
