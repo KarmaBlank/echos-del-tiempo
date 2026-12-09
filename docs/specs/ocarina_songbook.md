@@ -33,7 +33,7 @@ Notation: `note/steps`, one line per bar. A step is a sixteenth note in 4/4 (16 
 | E6 | high E (thumb note) |
 | F6 | high F (top note) |
 
-## Ecos del Tiempo (`title`)
+## Echoes of the Unwritten (`title`)
 
 - Mood: Epic folk opening: the journey begins.
 - Key: D dorian
