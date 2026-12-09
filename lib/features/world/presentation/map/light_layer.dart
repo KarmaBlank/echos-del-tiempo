@@ -53,13 +53,21 @@ class MapLightLayer {
       _rgb(LightPalette.tints[id] ?? LightPalette.fallback);
 
   /// Ambiente al aire libre.
+  /// [open]: an open-air dungeon, with its night floor (lighting.md
+  /// § 5.1.1).
   static (double, double, double) outdoorAmbient(double dark,
-          {double overcast = 0, double bolt = 0}) =>
-      LightRules.ambient(dark,
-          overcast: overcast,
-          bolt: bolt,
-          dusk: _rgb(LightPalette.dusk),
-          night: _rgb(LightPalette.night));
+          {double overcast = 0, double bolt = 0, bool open = false}) =>
+      open
+          ? LightRules.openDungeonAmbient(dark,
+              overcast: overcast,
+              bolt: bolt,
+              dusk: _rgb(LightPalette.dusk),
+              night: _rgb(LightPalette.night))
+          : LightRules.ambient(dark,
+              overcast: overcast,
+              bolt: bolt,
+              dusk: _rgb(LightPalette.dusk),
+              night: _rgb(LightPalette.night));
 
   static (double, double, double) get dungeonAmbient =>
       _rgb(LightPalette.darkDungeon);

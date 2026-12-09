@@ -41,6 +41,7 @@ import '../../../../game_engine/models/life_skills.dart';
 import '../../../../game_engine/rules/cozy_rules.dart';
 import '../../../../game_engine/rules/world_zoom_rules.dart';
 import 'world_frame.dart';
+import 'path_glow_layer.dart';
 import 'region_light_layer.dart';
 import '../../../../game_engine/rules/quest_track_rules.dart';
 import '../../../../game_engine/models/game_map.dart';
@@ -240,6 +241,7 @@ class MapGame extends Game {
 
   /// Cloud shadows, cave shade and light shafts (biome_regions.md § 7).
   final regionLight = RegionLightLayer();
+  late final pathGlow = PathGlowLayer((id) => sprites.lifeIcon(id, ''));
 
   /// Water reflections (water_reflections.md).
   late final reflections = WaterReflectionLayer(tileLayer);
@@ -2252,11 +2254,14 @@ class MapGame extends Game {
               Weather.snow => 0.25,
               Weather.despejado => 0.0,
             };
+      // Open-air dungeons stay readable at night (lighting.md § 5.1.1).
+      final openDungeon = !darkMap && !map.lobby && s.mission != null;
       final ambient = darkMap
           ? (inMine ? MapLightLayer.mineAmbient : MapLightLayer.dungeonAmbient)
           : MapLightLayer.outdoorAmbient(dk,
               overcast: overcast,
-              bolt: skyOpen ? sky.boltLight(t) * flashFactor : 0.0);
+              bolt: skyOpen ? sky.boltLight(t) * flashFactor : 0.0,
+              open: openDungeon);
       final lit = darkMap || dk > 0.05;
       if (lit && skyOpen) {
         for (final (o, b) in sky.fireflies(worldView, t, particleDensity)) {
@@ -2288,6 +2293,8 @@ class MapGame extends Game {
                     ...LightRules.tileEmitters(map, a, b, cx, cy,
                         dark: darkMap && !inMine, biome: map.place != null),
                     ...LightRules.ambientEmitters(map, a, b, cx, cy),
+                    if (openDungeon)
+                      ...LightRules.pathGlowEmitters(map, a, b, cx, cy),
                     for (final (fx, fy) in townLights)
                       LightSource(fx + ox + 0.5, fy + oy + 0.3,
                           kLightDefs[LightId.faro]!),
@@ -2308,6 +2315,11 @@ class MapGame extends Game {
             t: t,
             keep: darknessKeep,
             motion: !reduceMotion);
+      }
+      // Glowing plants on the path edges, over the night (§ 3.3.1).
+      if (openDungeon && lit) {
+        pathGlow.draw(c, map, worldView, dk,
+            t: reduceMotion ? 0.0 : t / 1000);
       }
       // Niebla del minimapa (lighting.md § 5.4): lo que ve el jugador.
       final lg = light.last;

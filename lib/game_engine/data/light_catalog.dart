@@ -76,6 +76,14 @@ abstract final class LightId {
 
   /// Wall lamp inside the players' shop (player_shop.md § 6.1).
   static const lamparaTienda = 'lampara_tienda';
+
+  /// Ember of an unlit dark-floor lantern (lighting.md § 5.5): just
+  /// enough to find it in the dark.
+  static const farolApagado = 'farol_apagado';
+
+  /// Glowing flora along the edges of the walkable shape of an open-air
+  /// dungeon at night (lighting.md § 3.3.1).
+  static const sendero = 'sendero';
 }
 
 /// Ceiling openings of an indoor place (biome_regions.md § 7): light
@@ -154,7 +162,33 @@ const Map<String, LightDef> kLightDefs = {
       LightDef(radius: 5, intensity: 0.9, tint: 'brasa', flicker: 0.12),
   LightId.lamparaTienda:
       LightDef(radius: 5, intensity: 0.85, tint: 'calida', flicker: 0.04),
+  LightId.farolApagado:
+      LightDef(radius: 1.8, intensity: 0.32, tint: 'brasa', flicker: 0.1),
+  LightId.sendero: LightDef(radius: 2.4, intensity: 0.4, tint: 'flora'),
 };
+
+/// Glowing flora on the path edges of an open-air dungeon at night
+/// (lighting.md § 3.3.1): theme → one glow every [PathGlow.every] edge
+/// tiles (walkable tiles next to a tree or wall), chosen by hash, and the
+/// sprite drawn there. Only mission maps whose theme has a night sky.
+class PathGlow {
+  const PathGlow(this.every, this.sprite);
+  final int every;
+
+  /// Life-icon id of the drawn plant (sprite manifest `vida_<id>`).
+  final String sprite;
+}
+
+const Map<String, PathGlow> kPathGlows = {
+  'pradera': PathGlow(7, 'decor_glow_plant'),
+  'bosque': PathGlow(8, 'decor_glow_mushroom'),
+};
+
+/// Lowest night ambient of an open-air dungeon (lighting.md § 5.1.1):
+/// paths and tree walls stay distinguishable. Rain darkens it at most
+/// [kOpenDungeonOvercast] (a slight tint).
+const double kOpenDungeonMinAmbient = 0.20;
+const double kOpenDungeonOvercast = 0.12;
 
 /// Luz natural de un tema (lighting.md § 3.3): una luz [light] en los
 /// tiles caminables elegidos por hash de la posición (uno cada [every]).
@@ -193,6 +227,7 @@ const Map<String, AmbientLight> kAmbientLights = {
 const Map<String, String> kTileLights = {
   Tile.brazierLit: LightId.brasero,
   Tile.lanternLit: LightId.farol,
+  Tile.lantern: LightId.farolApagado,
   Tile.fountain: LightId.fuente,
   Tile.portal: LightId.portal,
   Tile.house: LightId.ventana,
