@@ -453,8 +453,6 @@
   "ui.town.edit.cat_tree": "ÁRBOLES",
   "ui.town.edit.tree_seed_cost": "1 semilla (tenés {n})",
   "ui.town.edit.missing_tree_seed": "Falta la semilla: talá árboles de ese bioma",
-  "ui.town.edit.build_toggle": "CONSTRUIR ▸",
-  "ui.town.edit.build_toggle_piece": "CONSTRUIR ▸ {name}",
   "ui.town.edit.build_close": "CERRAR",
   "ui.town.edit.palette_empty": "Hacé clic en una pieza y después en el mapa para ponerla. Con Esc la soltás y podés elegir algo ya puesto.",
   "ui.town.edit.size": "Tamaño {w}×{h}",

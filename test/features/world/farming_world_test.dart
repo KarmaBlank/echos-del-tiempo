@@ -102,7 +102,7 @@ void main() {
     expect(find.byType(WorldHud), findsNothing);
     // CONSTRUIR abre el panel del costado; Esc lo cierra (§ 1.2).
     expect(find.byKey(const ValueKey('town-build-window')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('town-build-toggle')));
+    await tester.tap(find.byKey(const ValueKey('town-edit-mode-build')));
     await h.frames(2);
     expect(find.byKey(const ValueKey('town-build-window')), findsOneWidget);
     expect(c.handleKey(LogicalKeyboardKey.escape), isTrue);

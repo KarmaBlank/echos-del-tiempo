@@ -453,8 +453,6 @@
   "ui.town.edit.cat_tree": "TREES",
   "ui.town.edit.tree_seed_cost": "1 seed (you have {n})",
   "ui.town.edit.missing_tree_seed": "Seed missing: chop trees in that biome",
-  "ui.town.edit.build_toggle": "BUILD ▸",
-  "ui.town.edit.build_toggle_piece": "BUILD ▸ {name}",
   "ui.town.edit.build_close": "CLOSE",
   "ui.town.edit.palette_empty": "Click a piece, then the map to place it. Esc drops it so you can pick something already placed.",
   "ui.town.edit.size": "Size {w}×{h}",

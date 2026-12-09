@@ -4726,11 +4726,17 @@ class SessionController extends StateNotifier<SessionView?> {
   }
 
   /// Switch the editor tool (town_editor.md § 1.7): drops what was in
-  /// progress; CONSTRUIR opens its window unless [open] is false;
+  /// progress; CONSTRUIR opens its window unless [open] is false (and toggles it
+  /// when already on CONSTRUIR);
   /// CAMINOS starts on the best material the town level unlocks.
   void setEditMode(TownEditMode m, {bool open = true}) {
     final e = _edit;
     if (e == null || e.pick != null) return;
+    // The CONSTRUIR tab (or key 1) again toggles its palette, keeping
+    // the piece in hand (town_editor.md § 1.2).
+    if (m == TownEditMode.build && e.mode == m && open) {
+      return setBuildOpen();
+    }
     e
       ..reset()
       ..mode = m

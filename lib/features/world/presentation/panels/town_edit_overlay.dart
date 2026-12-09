@@ -243,29 +243,6 @@ class TownEditOverlay extends StatelessWidget {
                     controller: c, onClose: () => c.setBuildOpen(false)),
               ),
             )
-          else if (e.buildAvailable && window == null)
-            Align(
-              alignment: Alignment.topLeft,
-              child: Padding(
-                padding: EdgeInsets.all(DsSpace.sm),
-                child: DsButton(
-                    switch (e.placeDef) {
-                      final id? when e.step == TownEditStep.placing =>
-                        s.t('ui.town.edit.build_toggle_piece', {
-                          'name': TownBuildPalette.pieces(s, c)
-                                  .where((p) => p.id == id)
-                                  .firstOrNull
-                                  ?.name ??
-                              id
-                        }),
-                      _ => s.t('ui.town.edit.build_toggle'),
-                    },
-                    key: const ValueKey('town-build-toggle'),
-                    size: DsButtonSize.compact,
-                    kind: DsButtonKind.primary,
-                    onPressed: () => c.setBuildOpen(true)),
-              ),
-            ),
         ]),
       ),
     ]);

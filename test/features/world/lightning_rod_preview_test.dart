@@ -91,7 +91,7 @@ void main() {
             life: LifeSkills(farm: FarmSkills(xp: 5000))));
     expect(h.c.enterTownEdit(), isTrue);
     await h.frames(3);
-    await tester.tap(find.byKey(const ValueKey('town-build-toggle')));
+    await tester.tap(find.byKey(const ValueKey('town-edit-mode-build')));
     await h.frames(3);
     final cell = find.byKey(const ValueKey('town-edit-build-lightning_rod'));
     await tester.ensureVisible(cell);
