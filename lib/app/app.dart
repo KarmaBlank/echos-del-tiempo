@@ -7,6 +7,7 @@ import '../core/settings/crt_filter.dart';
 import '../core/settings/game_settings.dart';
 import '../core/settings/settings_providers.dart';
 import '../features/lobby/presentation/title_screen.dart';
+import 'input/gamepad_scope.dart';
 import 'theme/retro_theme.dart';
 import 'theme/text_detail_scope.dart';
 import 'theme/ui_theme.dart';
@@ -79,7 +80,8 @@ class EcosApp extends StatelessWidget {
                       child: CrtFilter(
                         level: ref
                             .watch(gameSettingsProvider.select((s) => s.crt)),
-                        child: child ?? const SizedBox.shrink(),
+                        child: GamepadScope(
+                            child: child ?? const SizedBox.shrink()),
                       ),
                     ),
                   ),
