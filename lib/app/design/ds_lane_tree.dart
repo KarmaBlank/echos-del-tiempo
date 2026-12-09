@@ -59,8 +59,10 @@ class DsLaneRow {
 /// Organism: a tree drawn as named columns (lanes) read bottom to top
 /// (ui_oficios mockup). Rows are given top first. Taken nodes: green
 /// box; available: subtitle border; locked: grey dashed border; the
-/// selected one gets a gold ring. Purely visual.
-class DsLaneTree extends StatelessWidget {
+/// selected one gets a gold ring. Purely visual. Inside a scroll view it
+/// scrolls itself so the highest reached row (else the bottom one) is
+/// centred when it opens.
+class DsLaneTree extends StatefulWidget {
   const DsLaneTree({
     super.key,
     required this.headers,
@@ -81,6 +83,50 @@ class DsLaneTree extends StatelessWidget {
 
   // Wide enough for "Nv 28" / "Lv 28" at the largest text scale.
   static double get _labelWidth => DsSizes.itemCell * 2;
+
+  @override
+  State<DsLaneTree> createState() => _DsLaneTreeState();
+}
+
+class _DsLaneTreeState extends State<DsLaneTree> {
+  final _current = GlobalKey();
+
+  List<DsLaneHeader> get headers => widget.headers;
+  List<DsLaneRow> get rows => widget.rows;
+  String? get selected => widget.selected;
+  ValueChanged<String> get onSelect => widget.onSelect;
+  String get keyPrefix => widget.keyPrefix;
+  static double get _labelWidth => DsLaneTree._labelWidth;
+
+  int get _currentRow {
+    final i = rows.indexWhere((r) => r.reached);
+    return i < 0 ? rows.length - 1 : i;
+  }
+
+  void _centre() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        final c = _current.currentContext;
+        if (!mounted || c == null) return;
+        Scrollable.ensureVisible(c, alignment: 0.5);
+      });
+
+  @override
+  void initState() {
+    super.initState();
+    _centre();
+  }
+
+  @override
+  void didUpdateWidget(DsLaneTree old) {
+    super.didUpdateWidget(old);
+    // Another trade (other lanes): centre again.
+    if (old.keyPrefix != widget.keyPrefix ||
+        old.headers.length != widget.headers.length ||
+        (old.headers.isNotEmpty &&
+            widget.headers.isNotEmpty &&
+            old.headers.first.title != widget.headers.first.title)) {
+      _centre();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -113,8 +159,10 @@ class DsLaneTree extends StatelessWidget {
       children: [
         head,
         SizedBox(height: DsSpace.xs),
-        for (final r in rows) ...[
-          _row(r),
+        for (final (i, r) in rows.indexed) ...[
+          i == _currentRow
+              ? KeyedSubtree(key: _current, child: _row(r))
+              : _row(r),
           if (r.mark) const _DashedLine(),
         ],
       ],
@@ -184,8 +232,7 @@ class DsLaneTree extends StatelessWidget {
         padding: const EdgeInsets.all(2),
         decoration: BoxDecoration(
             border: Border.all(
-                color: sel ? DsColors.selected : Colors.transparent,
-                width: 2)),
+                color: sel ? DsColors.selected : Colors.transparent, width: 2)),
         child: box(s.hot),
       ),
     );
@@ -272,8 +319,8 @@ class DsBranchTreeTemplate extends StatelessWidget {
       );
 
   Widget _frame(BuildContext context, BoxConstraints box, DsRegions r) {
-    final box2 = BoxDecoration(
-        border: Border.all(color: DsColors.border, width: 2));
+    final box2 =
+        BoxDecoration(border: Border.all(color: DsColors.border, width: 2));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -300,8 +347,8 @@ class DsBranchTreeTemplate extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Expanded(
-                        child: SingleChildScrollView(
-                            child: r.region('detail'))),
+                        child:
+                            SingleChildScrollView(child: r.region('detail'))),
                     if (!r.isEmpty('actions')) ...[
                       SizedBox(height: DsSpace.sm),
                       r.region('actions'),
