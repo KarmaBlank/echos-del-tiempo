@@ -8,6 +8,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   firebase_core
   cloud_firestore
   flutter_webrtc
+  gamepads_windows
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST

@@ -1,3 +1,4 @@
+import '../../../../app/input/gamepad_bridge.dart';
 import '../../../inventory/domain/item_names.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -516,6 +517,8 @@ class MapGame extends Game {
         k.contains(LogicalKeyboardKey.arrowDown)) {
       vy++;
     }
+    // Controller (D-pad / left stick; controls.md § "Mando").
+    if (vx == 0 && vy == 0) return GamepadBridge.instance.move;
     return (vx, vy);
   }
 
@@ -527,7 +530,8 @@ class MapGame extends Game {
   static bool pickupHeld() {
     final k = HardwareKeyboard.instance.logicalKeysPressed;
     return k.contains(LogicalKeyboardKey.keyE) ||
-        k.contains(LogicalKeyboardKey.space);
+        k.contains(LogicalKeyboardKey.space) ||
+        GamepadBridge.instance.confirmHeld;
   }
 
   /// Nombre para mostrar de un drop (arma o pila).

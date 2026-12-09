@@ -43,6 +43,7 @@ dependencies:
   # de archivos del área Visuales.
   archive: ^3.6.1
   file_selector: ^1.0.3
+  gamepads: 0.1.15
 
 dev_dependencies:
   flutter_test:

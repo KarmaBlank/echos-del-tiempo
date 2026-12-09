@@ -1557,6 +1557,19 @@ class _ControlsTab extends StatelessWidget {
       'inventory',
     ],
     'chat': ['open', 'close'],
+    // Controller (lib/app/input/gamepad_input.dart, kPadActions).
+    'pad': [
+      'move',
+      'a',
+      'b',
+      'x',
+      'y',
+      'bumpers',
+      'triggers',
+      'start',
+      'select',
+      'cursor',
+    ],
   };
 
   static List<(String, List<(String, String)>)> sections(Strings t) => [

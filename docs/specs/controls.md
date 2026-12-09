@@ -103,3 +103,39 @@ Teclas de EDITAR PUEBLO (town_editor.md § 1.7):
 | Arrastrar | mueve la cámara; en CAMINOS pinta |
 | Shift o botón derecho (CAMINOS) | borra el camino dibujado |
 | Rueda | zoom |
+
+## Mando
+
+Soporte de mando (XInput / GameInput en Windows) con el plugin
+`gamepads`. La entrada es local: no cambia el protocolo. Piezas:
+
+- `lib/app/input/gamepad_input.dart` (Dart puro): `PadState` (botones
+  apretados, ejes, zona muerta 0,25 reescalada, gatillos analógicos
+  como botón desde 0,5), `PadRepeat` (dirección de menú: un paso al
+  apretar, repetición a los 0,35 s y luego cada 0,11 s) y `kPadActions`.
+- `lib/app/input/gamepad_bridge.dart`: traduce a las teclas que ya
+  existen. Los botones mandan eventos de tecla sintéticos por la cadena
+  de foco (el mismo camino que una tecla real: paneles, grillas,
+  `WorldScreen`, batalla). Al usar el mando el aro de foco se fuerza
+  visible (`FocusHighlightStrategy.alwaysTraditional`) y los tooltips
+  por foco se abren como con el teclado; mover el mouse real vuelve al
+  modo automático.
+- `lib/app/input/gamepad_scope.dart`: escucha el plugin y dibuja el
+  cursor virtual (flecha pixel art) sobre toda la app.
+
+| Mando | Equivale a | Acción |
+|---|---|---|
+| Cruz / stick izquierdo | WASD / flechas | Moverse (el mapa lee el estado sostenido); en menús, flechas con repetición |
+| A | Espacio | Interactuar / elegir; mantener = mantener E |
+| B | Esc | Volver un paso; sin nada abierto, pausa. Suelta un tooltip fijado |
+| X | R | Herramienta del mapa; si nadie usa la R, clic derecho en el centro del elemento con foco (menú de acciones del inventario, tiendas) |
+| Y | I | Inventario |
+| LB / RB | Q / E | Pestaña anterior / siguiente |
+| LT / RT | Shift+Tab / Tab | Sección anterior / siguiente (`NavSection.jump`; si no hay, foco anterior / siguiente) |
+| Start | Esc | Pausa |
+| Back / View | C | Personaje |
+| Stick derecho | mouse | Cursor en pantalla: A clic (mantener: arrastrar), X clic derecho, B lo oculta; la cruz / stick izquierdo en un menú también lo ocultan |
+
+El cursor virtual cubre lo que solo se hace con el mouse (árbol de
+pasivas: arrastrar para mover; editor del pueblo: elegir casilla;
+tooltips por hover). Sin reasignación (fuera de alcance).

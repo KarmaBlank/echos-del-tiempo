@@ -465,8 +465,11 @@ del cliente.
 
 Lista de solo lectura (exploration.md § "Teclado"): MAPA (WASD/flechas,
 E/Espacio, Alt, C, I, J, H (v0.8.2), M, rueda sobre el minimapa, Y/N), BATALLA (1-9/clic, Q/Tab/clic, P pasar
-turno (v0.8.3), Esc del submenú), MENÚS (Esc, Tab/flechas, Enter/Espacio) y CHAT (Enter, Esc).
-No se pueden reasignar (fuera de alcance).
+turno (v0.8.3), Esc del submenú), MENÚS (Esc, Tab/flechas, Enter/Espacio), CHAT (Enter, Esc)
+y MANDO (cruz/stick, A, B, X, Y, LB/RB, LT/RT, Start, Back, stick derecho;
+ver controls.md § "Mando"). Textos en `ui.settings.controls.pad.*`; sin
+íconos de botones en el manifiesto todavía: etiquetas de texto (nunca
+emojis). No se pueden reasignar (fuera de alcance).
 
 ## 6. Pausa
 
