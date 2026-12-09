@@ -243,9 +243,6 @@ class _LifeSkillsViewState extends State<LifeSkillsView> {
                 }),
                 key: const ValueKey('life-points'),
                 style: DsText.detail()),
-            if (free > 0)
-              DsBadge(context.t('ui.town.trades.free', {'n': free}),
-                  key: ValueKey('life-free-${k.name}')),
           ],
         ),
         SizedBox(height: DsSpace.xs),

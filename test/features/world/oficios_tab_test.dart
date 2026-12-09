@@ -43,8 +43,8 @@ void main() {
         expect(p.didExceedMaxLines, isFalse);
       }
     }
-    // 3 puntos libres: en la fila y en la insignia de la pestaña.
-    expect(find.byKey(const ValueKey('life-free-pesca')), findsOneWidget);
+    // 3 puntos libres: en el encabezado y en la insignia de la pestaña.
+    expect(find.byKey(const ValueKey('life-points')), findsOneWidget);
     expect(
         find.descendant(
             of: find.byKey(ValueKey('tab-badge-${CharacterTab.oficios.index}')),

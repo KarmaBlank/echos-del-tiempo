@@ -314,7 +314,7 @@ abstract final class DsSizes {
   /// UI icon sizes (v0.49.89): the 16 px art at integer scales. Inline
   /// in text, buttons and menus an icon is cap-height ([iconInlineRatio]
   /// of the font size), never the whole line height.
-  static const iconSm = 16.0, iconMd = 32.0, iconLg = 48.0;
+  static const iconXs = 8.0, iconSm = 16.0, iconMd = 32.0, iconLg = 48.0;
   static const iconInlineRatio = 0.7;
 
   /// Every item grid is exactly this many columns wide.
