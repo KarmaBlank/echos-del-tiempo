@@ -108,15 +108,15 @@ class DsTabBar extends StatefulWidget {
       required this.tabs,
       required this.index,
       required this.onChanged,
-      this.wrap = false});
+      this.dense = false});
 
   final List<DsTab> tabs;
   final int index;
   final ValueChanged<int> onChanged;
 
-  /// Narrow columns (EDITAR PUEBLO › CONSTRUIR): the tabs go down to a
-  /// second line instead of scrolling with the last one cut at the edge.
-  final bool wrap;
+  /// Narrow columns (EDITAR PUEBLO › CONSTRUIR): half the side padding
+  /// per tab so the whole row fits instead of cutting the last one.
+  final bool dense;
 
   @override
   State<DsTabBar> createState() => _DsTabBarState();
@@ -157,41 +157,8 @@ class _DsTabBarState extends State<DsTabBar>
         ],
       ]);
 
-  Widget _wrapped(BuildContext context) => Wrap(
-        children: [
-          for (final (i, t) in widget.tabs.indexed)
-            DsPressable(
-              key: t.key,
-              onTap: () => widget.onChanged(i),
-              builder: (context, st) {
-                final on = i == widget.index;
-                return Container(
-                  // Compact: a second line must not eat the grid.
-                  height: RetroType.width(context, DsMetrics.minHeightCompact),
-                  padding: EdgeInsets.symmetric(horizontal: DsSpace.sm),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                      color: st.hovered || st.focused
-                          ? DsColors.hover
-                          : Colors.transparent,
-                      border: Border(
-                          bottom: BorderSide(
-                              color:
-                                  on ? DsColors.selected : Colors.transparent,
-                              width: 3))),
-                  child: DefaultTextStyle.merge(
-                      style: DsText.subtitle(
-                          on ? DsColors.selected : DsColors.text),
-                      child: _label(t)),
-                );
-              },
-            ),
-        ],
-      );
-
   @override
   Widget build(BuildContext context) {
-    if (widget.wrap) return _wrapped(context);
     return TabBar(
       controller: _c,
       isScrollable: true,
@@ -220,7 +187,8 @@ class _DsTabBarState extends State<DsTabBar>
         for (final t in widget.tabs)
           Padding(
               key: t.key,
-              padding: EdgeInsets.symmetric(horizontal: DsSpace.md),
+              padding: EdgeInsets.symmetric(
+                  horizontal: widget.dense ? DsSpace.xs : DsSpace.md),
               child: Tab(
                 height: RetroType.width(context, DsMetrics.minHeight),
                 child: _label(t),
