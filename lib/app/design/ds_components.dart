@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/i18n/catalog_text.dart';
@@ -74,6 +76,20 @@ class DsMark extends StatelessWidget {
       style: DsText.title(DsColors.reward).copyWith(height: 1));
 }
 
+/// Width of [text] on one line in [style], with the context's text
+/// scaler (columns that must fit a label without wrapping or shrinking).
+double dsTextWidth(BuildContext context, String text, TextStyle style) {
+  final tp = TextPainter(
+      text: TextSpan(text: text, style: style),
+      maxLines: 1,
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context))
+    ..layout();
+  final w = tp.width;
+  tp.dispose();
+  return w;
+}
+
 /// Una pestaña: texto y, opcional, [badge] adentro a la derecha.
 class DsTab {
   const DsTab(this.label, {this.badge, this.key, this.badgeKey});
@@ -91,11 +107,16 @@ class DsTabBar extends StatefulWidget {
       {super.key,
       required this.tabs,
       required this.index,
-      required this.onChanged});
+      required this.onChanged,
+      this.dense = false});
 
   final List<DsTab> tabs;
   final int index;
   final ValueChanged<int> onChanged;
+
+  /// Narrow columns (EDITAR PUEBLO › CONSTRUIR): half the side padding
+  /// per tab so the whole row fits instead of cutting the last one.
+  final bool dense;
 
   @override
   State<DsTabBar> createState() => _DsTabBarState();
@@ -128,6 +149,14 @@ class _DsTabBarState extends State<DsTabBar>
     super.dispose();
   }
 
+  Widget _label(DsTab t) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Text(retroText(t.label)),
+        if (t.badge != null) ...[
+          SizedBox(width: DsSpace.sm),
+          DsBadge(t.badge!, key: t.badgeKey),
+        ],
+      ]);
+
   @override
   Widget build(BuildContext context) {
     return TabBar(
@@ -158,16 +187,11 @@ class _DsTabBarState extends State<DsTabBar>
         for (final t in widget.tabs)
           Padding(
               key: t.key,
-              padding: EdgeInsets.symmetric(horizontal: DsSpace.md),
+              padding: EdgeInsets.symmetric(
+                  horizontal: widget.dense ? DsSpace.xs : DsSpace.md),
               child: Tab(
                 height: RetroType.width(context, DsMetrics.minHeight),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text(retroText(t.label)),
-                  if (t.badge != null) ...[
-                    SizedBox(width: DsSpace.sm),
-                    DsBadge(t.badge!, key: t.badgeKey),
-                  ],
-                ]),
+                child: _label(t),
               )),
       ],
     );
@@ -715,9 +739,18 @@ class DsStatLine extends StatelessWidget {
     final good = higherIsBetter ? d > 0 : d < 0;
     final c = good ? DsColors.success : DsColors.danger;
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      SizedBox(
-          width: RetroType.em(context, labelWidth, size: RetroType.body),
-          child: Text(label, style: DsText.detail())),
+      Flexible(
+          child: SizedBox(
+          // Never wraps mid-word ("CRÍ/T"): at least as wide as the
+          // label on one line (never shrunk, R1); with no room, "…".
+          width: math.max(
+              RetroType.em(context, labelWidth, size: RetroType.body),
+              dsTextWidth(context, label, DsText.detail()) + DsSpace.sm),
+          child: Text(label,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              style: DsText.detail()))),
       Text(f(from), style: DsText.detail()),
       if (changed) ...[
         const DsUiIcon(DsIcon.arrowRight),

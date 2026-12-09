@@ -3,6 +3,7 @@ import 'package:echos_del_tiempo/game_engine/data/farming_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/models/life_skills.dart';
 import 'package:echos_del_tiempo/game_engine/models/player_profile.dart';
 import 'package:echos_del_tiempo/game_engine/models/world_save.dart';
+import 'package:echos_del_tiempo/game_engine/rules/first_dungeon_guide_rules.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -88,5 +89,23 @@ void main() {
     await set(0, order: false);
     expect(toast, findsNothing);
     await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('guía de la primera mazmorra: paso actual y siguiente',
+      (tester) async {
+    final base = PlayerProfile(name: 'Ana', classId: 'guerrero');
+    await pumpPanel(tester,
+        profile: base,
+        build: (v, c) => TrackedQuestsHud(
+            profile: base,
+            town: const TownState(),
+            guide: FirstDungeonStep.travel,
+            onOpen: (_) {}));
+    expect(find.byKey(const ValueKey('hud-guide')), findsOneWidget);
+    expect(find.byKey(const ValueKey('hud-guide-travel')), findsOneWidget);
+    expect(find.byKey(const ValueKey('hud-guide-enter')), findsOneWidget);
+    expect(find.byKey(const ValueKey('hud-guide-fountain')), findsNothing);
+    // With the guide, no "nothing tracked" line.
+    expect(find.byKey(const ValueKey('hud-tracked-none')), findsNothing);
   });
 }

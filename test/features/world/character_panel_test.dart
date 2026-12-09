@@ -7,6 +7,7 @@ import 'package:echos_del_tiempo/game_engine/models/attributes.dart';
 import 'package:echos_del_tiempo/game_engine/models/player_profile.dart';
 import 'package:echos_del_tiempo/game_engine/rules/inventory_rules.dart';
 import 'package:echos_del_tiempo/features/inventory/presentation/inventory_action_menu.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -234,10 +235,49 @@ void main() {
             .widget<ProtoText>(find.byKey(const ValueKey('attr-value-vit')))
             .markup,
         contains(protoColor(ProtoColors.orange, '61')));
-    // El tooltip: qué da, el tope y que pasado el tope rinde ½.
-    final tip = tester.widget<RetroTooltip>(
-        find.ancestor(of: row, matching: find.byType(RetroTooltip)).first);
-    expect(tip.message, contains('Tope 60: pasado el tope rinde ½'));
-    expect(tip.message, contains('+3 Vitalidad'));
+    // v0.49.95: no hover box over the rows (it pinned and covered
+    // ESP..DES); DETALLE explains the selected attribute and its cap.
+    expect(
+        find.ancestor(of: row, matching: find.byType(RetroTooltip)),
+        findsNothing);
+    final detail = find.byKey(const ValueKey('attr-detail-panel'));
+    expect(
+        find.descendant(
+            of: detail, matching: find.textContaining('Tope blando 60')),
+        findsOneWidget);
+  });
+
+  testWidgets('personaje: ATRIBUTOS a ventana media no tapa filas ni corta '
+      'textos', (tester) async {
+    final p = progression
+        .normalize(PlayerProfile(name: 'Ana', classId: 'guerrero', level: 5));
+    await pumpPanel(tester,
+        profile: p,
+        build: (v, c) => CharacterPanel(
+            view: v, controller: c, initialTab: CharacterTab.attributes));
+    tester.view.physicalSize = const Size(1456, 819);
+    await tester.pumpAndSettle();
+    // Hover + click on VIT: the other rows stay reachable.
+    final g = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await g.addPointer(location: Offset.zero);
+    addTearDown(g.removePointer);
+    final vit = find.byKey(const ValueKey('attr-row-vit'));
+    await g.moveTo(tester.getCenter(vit));
+    await tester.pumpAndSettle();
+    await tester.tap(vit);
+    await tester.pumpAndSettle();
+    for (final a in Attribute.values) {
+      final r = find.byKey(ValueKey('attr-row-${a.name}'));
+      expect(r.hitTestable(), findsOneWidget, reason: a.name);
+    }
+    // Headers and stat labels: one line each (no "EQUI/PO", "CRÍ/T").
+    double lineH(Finder f) =>
+        tester.widget<Text>(f).style?.fontSize ?? 14;
+    for (final t in ['BASE', 'EQUIPO', 'TOTAL', 'CRÍT', 'REGEN', 'DEF %']) {
+      final f = find.text(t).first;
+      expect(tester.getSize(f).height, lessThan(lineH(f) * 1.9),
+          reason: t);
+    }
+    expect(tester.takeException(), isNull);
   });
 }

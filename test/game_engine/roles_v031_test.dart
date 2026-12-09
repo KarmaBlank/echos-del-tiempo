@@ -53,6 +53,22 @@ void main() {
         'Ya le entregaste hoy');
   });
 
+  test('pescador nativo: el pedido queda fijo el día aunque suba Pesca',
+      () {
+    final p = newProfile('Ana', 'guerrero');
+    final town = BiomeFisherRules.lock(p, const TownState(), 4);
+    final before = BiomeFisherRules.request(
+        kBosque, 4, BiomeFisherRules.level(p, town, 4));
+    final up = p.copyWith(life: p.life.copyWith(fishXp: 999999));
+    expect(BiomeFisherRules.level(up, town, 4),
+        BiomeFisherRules.level(p, town, 4));
+    expect(BiomeFisherRules.request(
+            kBosque, 4, BiomeFisherRules.level(up, town, 4)),
+        before);
+    // Locking again keeps the first level.
+    expect(BiomeFisherRules.lock(up, town, 4), same(town));
+  });
+
   test('órdenes de pescado con tamaño usan el récord', () {
     final sp = kForestFish.first;
     final cm = ResidentRules.orderCm(sp, 2);

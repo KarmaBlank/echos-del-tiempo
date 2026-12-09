@@ -151,6 +151,10 @@ extension _FarmingOp on _Op {
         for (final e in s.town.daily.entries)
           if (e.key.endsWith(':${sky.day}')) e.key: e.value,
       });
+      // Fisher requests stay fixed for the day (fishing.md § 12).
+      for (final h in worldHumans) {
+        s.town = BiomeFisherRules.lock(h.profile, s.town, sky.day);
+      }
       _worldEventsDay(sky.day);
       stallDay(sky.day);
       animalsDay(sky.day);

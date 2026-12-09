@@ -26,6 +26,9 @@ propio rango de antes (px):
   de lore, lugar de la estación).
 - Huerta: la parcela; cofres de oficio. Entradas de misión (arcos).
 - Los ayudantes siguen con G / clic (E queda para la huerta).
+- Con una herramienta en la mano (caña, azada, pico), el clic sobre un
+  NPC o comerciante en alcance, o a un tile de él (la cabeza del sprite),
+  habla: hablar gana a la herramienta (`clickTalk`, playtest v0.49.95).
 
 Alcance de la elección: 3 tiles (cada candidato ya pasó su propio rango).
 **No hay prioridad fija entre tipos**: dos cosas de tipos distintos una al

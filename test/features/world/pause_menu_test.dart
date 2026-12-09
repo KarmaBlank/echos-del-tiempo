@@ -163,6 +163,24 @@ void main() {
     expect(_menu, findsOneWidget);
   });
 
+  testWidgets('batalla: Enter confirma acciones y no abre el chat',
+      (tester) async {
+    final w = await _pumpWorld(tester);
+    w.c.proposeMission(w.c.engine.catalog.missions.first.id);
+    w.c.advance(0.1);
+    w.c.setReady(true);
+    w.c.advance(0.1);
+    startBattleWithFirstGroup(w.c);
+    waitForMyTurn(w.c);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(w.c.view!.mode, SessionMode.battle);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(w.c.typing, isFalse);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('batalla: Esc abre la pausa (sin submenú); ajustes en la escena',
       (tester) async {
     final w = await _pumpWorld(tester);

@@ -47,6 +47,10 @@ HUERTA de v0.23 (`farming.md` § 6). Código: `TownState` (modelo),
   menú o cancela lo que se mueve; en MOVER, BORRAR o CAMINOS vuelve a
   CONSTRUIR (§ 1.7); en CONSTRUIR cierra el panel y después sale.
   LISTO [ESC] sale siempre.
+  Con FPS Y PING prendido en una esquina de arriba, la barra deja una
+  franja del alto de esa línea (`PerfTopGap`) para que LISTO [ESC] nunca
+  quede debajo (playtest v0.49.95). Las pestañas de CONSTRUIR van ajustadas
+  (`DsTabBar(dense: true)`, medio aire por lado) para que entren todas.
 - Los demás siguen jugando. Cada cambio es una acción al anfitrión, que
   lo valida y lo manda en el estado: todos ven el pueblo nuevo al toque.
 

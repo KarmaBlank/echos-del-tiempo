@@ -330,6 +330,8 @@ class _TownBuildPaletteState extends State<TownBuildPalette> {
           ],
           index: cats.indexOf(_filter).clamp(0, cats.length - 1),
           onChanged: (i) => setState(() => _filter = cats[i]),
+          // Narrow dock: tight tabs so AGUA / LUZ fit (scrolls if not).
+          dense: true,
         ),
         SizedBox(height: DsSpace.sm),
         Expanded(

@@ -47,6 +47,13 @@ extension _BiomeOp on _Op {
         : MineStoneRules.arrival(s.place, stone, worldId: s.worldId);
     s.place = next;
     e.fishing.pending.clear();
+    // Fisher requests stay fixed for the day (fishing.md § 12).
+    final day = math.max(1, s.town.sky.day);
+    for (final q in players) {
+      if (!q.isCompanion) {
+        s.town = BiomeFisherRules.lock(q.profile, s.town, day);
+      }
+    }
     var i = 0;
     for (final q in players) {
       var pos = spawnPos(i);

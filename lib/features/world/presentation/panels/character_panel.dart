@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../../characters/presentation/character_colors_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -342,7 +344,7 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
                 stash: stashWeapons(c.stash),
                 onTakeNode: view.session.battle == null ? c.takeNode : null,
                 onOpenAttributes: () =>
-                    setState(() => _tab = CharacterTab.inventory),
+                    setState(() => _tab = CharacterTab.attributes),
                 onOpenTree: () => setState(() => _tab = CharacterTab.tree),
                 onOpenUlt: () => setState(() {
                   _tab = CharacterTab.tree;
@@ -551,16 +553,27 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // Title and note on one line each, "…" when narrow, never
+              // wrapped mid-word ("ESTADÍSTICA/S").
               Row(children: [
-                Expanded(
-                    child:
-                        Text(title, style: DsText.subtitle(DsColors.reward))),
+                Flexible(
+                    flex: 3,
+                    child: Text(title,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        style: DsText.subtitle(DsColors.reward))),
+                SizedBox(width: DsSpace.sm),
                 if (note != null)
                   Flexible(
+                      flex: 2,
                       child: Text(note,
                           maxLines: 1,
+                          textAlign: TextAlign.end,
                           overflow: TextOverflow.ellipsis,
-                          style: DsText.detail())),
+                          style: DsText.detail()))
+                else
+                  const Spacer(),
               ]),
               SizedBox(height: DsSpace.xs),
               if (scroll)
@@ -695,161 +708,175 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
   /// green), EQUIPO, TOTAL, − and +; a thin soft-cap line under it.
   Widget _attrTable(Attribute sel) {
     final prof = widget.view.actor!.profile;
-    final rules = widget.controller.engine.progression;
     final left = prof.points - _allocSum;
     final gear = _gearAttrs(prof);
     final rowH = RetroType.width(context, 34);
-    final col = RetroType.em(context, 3.2, size: RetroType.body);
-    Widget cell(Widget w) => SizedBox(
-        width: col, child: Align(alignment: Alignment.centerRight, child: w));
-    final now = _allocSum == 0
-        ? rules.derivedStats(prof)
-        : rules.previewAllocation(prof, _alloc);
+    // Each column is as wide as its widest header (one line, never
+    // shrunk: R1), at least 3.2 em ("EQUI/PO" wrapped at 1456 px).
+    final heads = [
+      ref.t('ui.characters.attr.col_base'),
+      ref.t('ui.characters.attr.col_gear'),
+      ref.t('ui.characters.attr.col_total'),
+    ];
+    final headW = heads.map((h) => dsTextWidth(context, h, DsText.detail()));
+    final minCol = RetroType.em(context, 3.2, size: RetroType.body);
+    final wantCol = math.max(minCol, headW.reduce(math.max) + DsSpace.sm);
     final plan = ref.watch(buildPlanProvider).planFor(_slot);
-    return InitialFocus(
-      enabled: left > 0,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(children: [
-            const Spacer(),
-            cell(Text(ref.t('ui.characters.attr.col_base'),
-                style: DsText.detail())),
-            cell(Text(ref.t('ui.characters.attr.col_gear'),
-                style: DsText.detail())),
-            cell(Text(ref.t('ui.characters.attr.col_total'),
-                style: DsText.detail())),
-            SizedBox(width: rowH * 2 + DsSpace.xs * 2),
-          ]),
-          for (final a in Attribute.values)
-            () {
-              final (short, name, desc) = kAttributeInfo[a]!;
-              final base = prof.attributes[a];
-              final add = _alloc[a] ?? 0;
-              final shown = base + add * kAttrPerPoint;
-              final total = shown + gear[a]!;
-              final cap = kAttrSoftCap[a]!;
-              final next =
-                  rules.previewAllocation(prof, {..._alloc, a: add + 1});
-              final impact = battleImpactMarkup(rules, now, next,
-                  weapon: rules.equippedItem(prof));
-              final addText = add > 0
-                  ? ' ${protoColor(ProtoColors.green, '+${add * kAttrPerPoint}')}'
-                  : '';
-              final baseText = shown > cap
-                  ? protoColor(ProtoColors.orange, '$base')
-                  : '$base';
-              final target = plan.attributes[a];
-              final on = a == sel;
-              return RetroTooltip(
-                message:
-                    '+$kAttrPerPoint ${retroText(name)}: ${retroText(desc)}'
-                    '<br>Tope $cap: pasado el tope rinde ½'
-                    '${impact == null ? '' : '<br>$impact'}',
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => setState(() => _selAttr = a),
-                  child: Container(
-                    key: ValueKey('attr-row-${a.name}'),
-                    decoration: BoxDecoration(
-                        border: Border.all(
-                            color: on ? DsColors.selected : Colors.transparent,
-                            width: 2)),
-                    padding: EdgeInsets.symmetric(horizontal: DsSpace.xs),
-                    child: Column(children: [
-                      SizedBox(
-                        height: rowH,
-                        child: Row(children: [
-                          DsUiIcon(_attrIcons[a]!,
-                              size: DsUiIcon.inlineFor(DsText.body().fontSize)),
-                          SizedBox(width: DsSpace.xs),
-                          Expanded(
-                              child: Row(children: [
-                            Flexible(
-                                child: Text(short,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.clip,
-                                    style:
-                                        DsText.subtitle(DsColors.textPrimary))),
-                            // Build plan target (build_planner.md § 4.1).
-                            if (target != null) ...[
-                              SizedBox(width: DsSpace.xs),
+    return LayoutBuilder(builder: (context, box) {
+      // Room left after icon, abbreviation and the − / + buttons; with too
+      // little, the header ends in "…" (one line, never shrunk).
+      final fixed = DsUiIcon.inlineFor(DsText.body().fontSize) +
+          RetroType.em(context, 2.5, size: RetroType.body) +
+          rowH * 2 +
+          DsSpace.xs * 6 +
+          4;
+      final col = box.hasBoundedWidth
+          ? math.min(wantCol, math.max(minCol, (box.maxWidth - fixed) / 3))
+          : wantCol;
+      Widget cell(Widget w) => SizedBox(
+          width: col, child: Align(alignment: Alignment.centerRight, child: w));
+      Widget head(String text) => cell(Text(text,
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.ellipsis,
+          style: DsText.detail()));
+      return InitialFocus(
+        enabled: left > 0,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(children: [
+              const Spacer(),
+              for (final h in heads) head(h),
+              SizedBox(width: rowH * 2 + DsSpace.xs * 2),
+            ]),
+            for (final a in Attribute.values)
+              () {
+                final (short, _, _) = kAttributeInfo[a]!;
+                final base = prof.attributes[a];
+                final add = _alloc[a] ?? 0;
+                final shown = base + add * kAttrPerPoint;
+                final total = shown + gear[a]!;
+                final cap = kAttrSoftCap[a]!;
+                final addText = add > 0
+                    ? ' ${protoColor(ProtoColors.green, '+${add * kAttrPerPoint}')}'
+                    : '';
+                final baseText = shown > cap
+                    ? protoColor(ProtoColors.orange, '$base')
+                    : '$base';
+                final target = plan.attributes[a];
+                final on = a == sel;
+                // No hover box over the rows (it pinned on click and hid
+                // ESP..DES): the selected attribute's explanation lives in
+                // DETALLE.
+                return KeyedSubtree(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() => _selAttr = a),
+                    child: Container(
+                      key: ValueKey('attr-row-${a.name}'),
+                      decoration: BoxDecoration(
+                          border: Border.all(
+                              color:
+                                  on ? DsColors.selected : Colors.transparent,
+                              width: 2)),
+                      padding: EdgeInsets.symmetric(horizontal: DsSpace.xs),
+                      child: Column(children: [
+                        SizedBox(
+                          height: rowH,
+                          child: Row(children: [
+                            DsUiIcon(_attrIcons[a]!,
+                                size:
+                                    DsUiIcon.inlineFor(DsText.body().fontSize)),
+                            SizedBox(width: DsSpace.xs),
+                            Expanded(
+                                child: Row(children: [
                               Flexible(
-                                  child: DsGoldText.auto('★ $shown/$target',
-                                      key: ValueKey('build-attr-${a.name}'),
-                                      style: DsText.detail(shown >= target
-                                          ? ProtoColors.green
-                                          : kPlanColor))),
-                            ],
-                          ])),
-                          cell(FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: ProtoText('$baseText$addText',
-                                  key: ValueKey('attr-value-${a.name}')))),
-                          cell(Text('+${gear[a]}',
-                              key: ValueKey('attr-gear-${a.name}'),
-                              style: DsText.body(DsColors.textSubtitle))),
-                          cell(Text('$total',
-                              key: ValueKey('attr-total-${a.name}'),
-                              style: DsText.body(DsColors.textTitle))),
-                          SizedBox(width: DsSpace.xs),
-                          SizedBox(
-                            width: rowH,
-                            child: DsButton.icon(
-                                Text('-',
-                                    style: DsText.subtitle(add > 0
-                                        ? DsColors.textPrimary
-                                        : DsColors.textDisabled)),
-                                key: ValueKey('dec-${a.name}'),
-                                tooltip: add > 0
-                                    ? 'Quitar $short (+$kAttrPerPoint sin confirmar)'
-                                    : 'Solo quita puntos sin confirmar. Para reasignar '
-                                        'los confirmados: REINICIAR PUNTOS',
-                                size: DsButtonSize.compact,
-                                onPressed: add > 0
-                                    ? () => setState(() {
-                                          _alloc[a] = add - 1;
-                                          _selAttr = a;
-                                        })
-                                    : null),
-                          ),
-                          SizedBox(width: DsSpace.xs),
-                          SizedBox(
-                            width: rowH,
-                            child: DsButton.icon(
-                                Text('+',
-                                    style: DsText.subtitle(left > 0
-                                        ? DsColors.statusOk
-                                        : DsColors.textDisabled)),
-                                key: ValueKey('inc-${a.name}'),
-                                tooltip: '+$kAttrPerPoint $short',
-                                size: DsButtonSize.compact,
-                                onPressed: left > 0
-                                    ? () => setState(() {
-                                          _alloc[a] = add + 1;
-                                          _selAttr = a;
-                                        })
-                                    : null),
-                          ),
-                        ]),
-                      ),
-                      // Soft cap (progression_v2.md § 2.2).
-                      RetroBar(
-                          key: ValueKey('attr-cap-${a.name}'),
-                          value: shown,
-                          max: cap,
-                          height: 3,
-                          color: shown > cap
-                              ? ProtoColors.orange
-                              : DsColors.textSubtitle),
-                    ]),
+                                  child: Text(short,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.clip,
+                                      style: DsText.subtitle(
+                                          DsColors.textPrimary))),
+                              // Build plan target (build_planner.md § 4.1).
+                              if (target != null) ...[
+                                SizedBox(width: DsSpace.xs),
+                                Flexible(
+                                    child: DsGoldText.auto('★ $shown/$target',
+                                        key: ValueKey('build-attr-${a.name}'),
+                                        style: DsText.detail(shown >= target
+                                            ? ProtoColors.green
+                                            : kPlanColor))),
+                              ],
+                            ])),
+                            cell(FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: ProtoText('$baseText$addText',
+                                    key: ValueKey('attr-value-${a.name}')))),
+                            cell(Text('+${gear[a]}',
+                                key: ValueKey('attr-gear-${a.name}'),
+                                style: DsText.body(DsColors.textSubtitle))),
+                            cell(Text('$total',
+                                key: ValueKey('attr-total-${a.name}'),
+                                style: DsText.body(DsColors.textTitle))),
+                            SizedBox(width: DsSpace.xs),
+                            SizedBox(
+                              width: rowH,
+                              child: DsButton.icon(
+                                  Text('-',
+                                      style: DsText.subtitle(add > 0
+                                          ? DsColors.textPrimary
+                                          : DsColors.textDisabled)),
+                                  key: ValueKey('dec-${a.name}'),
+                                  tooltip: add > 0
+                                      ? 'Quitar $short (+$kAttrPerPoint sin confirmar)'
+                                      : 'Solo quita puntos sin confirmar. Para reasignar '
+                                          'los confirmados: REINICIAR PUNTOS',
+                                  size: DsButtonSize.compact,
+                                  onPressed: add > 0
+                                      ? () => setState(() {
+                                            _alloc[a] = add - 1;
+                                            _selAttr = a;
+                                          })
+                                      : null),
+                            ),
+                            SizedBox(width: DsSpace.xs),
+                            SizedBox(
+                              width: rowH,
+                              child: DsButton.icon(
+                                  Text('+',
+                                      style: DsText.subtitle(left > 0
+                                          ? DsColors.statusOk
+                                          : DsColors.textDisabled)),
+                                  key: ValueKey('inc-${a.name}'),
+                                  tooltip: '+$kAttrPerPoint $short',
+                                  size: DsButtonSize.compact,
+                                  onPressed: left > 0
+                                      ? () => setState(() {
+                                            _alloc[a] = add + 1;
+                                            _selAttr = a;
+                                          })
+                                      : null),
+                            ),
+                          ]),
+                        ),
+                        // Soft cap (progression_v2.md § 2.2).
+                        RetroBar(
+                            key: ValueKey('attr-cap-${a.name}'),
+                            value: shown,
+                            max: cap,
+                            height: 3,
+                            color: shown > cap
+                                ? ProtoColors.orange
+                                : DsColors.textSubtitle),
+                      ]),
+                    ),
                   ),
-                ),
-              );
-            }(),
-        ],
-      ),
-    );
+                );
+              }(),
+          ],
+        ),
+      );
+    });
   }
 
   /// ESTADÍSTICAS: HP / MP bars and the derived stats the engine
