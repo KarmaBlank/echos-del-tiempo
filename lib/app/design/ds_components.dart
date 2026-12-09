@@ -739,14 +739,18 @@ class DsStatLine extends StatelessWidget {
     final good = higherIsBetter ? d > 0 : d < 0;
     final c = good ? DsColors.success : DsColors.danger;
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      SizedBox(
+      Flexible(
+          child: SizedBox(
           // Never wraps mid-word ("CRÍ/T"): at least as wide as the
-          // label on one line (never shrunk, R1).
+          // label on one line (never shrunk, R1); with no room, "…".
           width: math.max(
               RetroType.em(context, labelWidth, size: RetroType.body),
-              dsTextWidth(context, label, DsText.detail()) + 2),
+              dsTextWidth(context, label, DsText.detail()) + DsSpace.sm),
           child: Text(label,
-              maxLines: 1, softWrap: false, style: DsText.detail())),
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              style: DsText.detail()))),
       Text(f(from), style: DsText.detail()),
       if (changed) ...[
         const DsUiIcon(DsIcon.arrowRight),

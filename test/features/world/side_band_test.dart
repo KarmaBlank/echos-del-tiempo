@@ -18,7 +18,9 @@ void main() {
       }
       expect(map.top, greaterThanOrEqualTo(party.bottom));
       expect(goals.top, greaterThanOrEqualTo(map.bottom));
-      expect(find.byKey(const ValueKey('hud-tracked-none')), findsOneWidget);
+      // New character: the first-dungeon guide instead of "nothing
+      // tracked" (onboarding_guide.md § 3).
+      expect(find.byKey(const ValueKey('hud-guide')), findsOneWidget);
     });
   }
 }

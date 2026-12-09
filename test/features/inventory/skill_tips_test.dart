@@ -188,7 +188,7 @@ void main() {
     expect(battleImpactLines(progression, b, b), isEmpty);
   });
 
-  testWidgets('atributos: el tooltip de cada atributo dice qué cambia en '
+  testWidgets('atributos: DETALLE del atributo elegido dice qué cambia en '
       'batalla', (tester) async {
     await pumpPanel(tester,
         profile: progression.normalize(
@@ -196,7 +196,9 @@ void main() {
         build: (v, c) => CharacterPanel(
             view: v, controller: c, initialTab: CharacterTab.attributes));
     expect(_count('Tu turno llega cada'), 0);
-    await _hover(tester, find.byKey(const ValueKey('attr-row-agi')));
+    // v0.49.95: no row tooltip; elegir la fila lo explica en DETALLE.
+    await tester.tap(find.byKey(const ValueKey('attr-row-agi')));
+    await tester.pumpAndSettle();
     expect(_count('Tu turno llega cada'), greaterThan(0));
   });
 }
