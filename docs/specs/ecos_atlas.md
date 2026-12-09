@@ -223,7 +223,10 @@ Primera vez **de la cuenta** que se completa un Eco de:
 Un Eco nuevo puede dar hasta 4 puntos. Máximo total 44 (8 + 16 + 10 +
 10); los nodos cuestan 51 → no se puede tomar todo. **v0.8**: los Jefes
 del Abismo suman sus primeras veces `x1`…`x5` (1 punto cada uno, 2 el
-secreto; abyss_bosses.md § 1.3): máximo 50, todavía menos que 51. Se aplica en el
+secreto; abyss_bosses.md § 1.3): máximo 50, todavía menos que 51.
+**Grietas**: con `grieta` (2) y `grietamayor` (3) los 26 nodos cuestan
+56 en total; el máximo sigue en 50 → siempre quedan 6 puntos sin poder
+gastar (hay que elegir). Se aplica en el
 cliente de cada jugador al recibir `EcoCompletedEvent` (si su id está
 en la lista), sobre su propia cuenta.
 
@@ -265,8 +268,53 @@ en la lista), sobre su propia cuenta.
 | `templado` | Dominio | Templado | 2 | la dificultad de los mods ×0.75 |
 | `gratis2` | Dominio | Otro Modificador (notable) | 3 | +1 mod más al abrir |
 | `maestro` | Dominio | Maestro del Eco (notable) | 3 | +20% XP en Ecos |
-| `grieta` | — | Grieta del Tiempo | — | **Próximamente** (bloqueado) |
-| `grietamayor` | — | Grieta Mayor | — | **Próximamente** (bloqueado) |
+| `grieta` | Grietas | Grieta del Tiempo | 2 | 50% de que el Eco tenga una Grieta (§ 5.4) |
+| `grietamayor` | Grietas | Grieta Mayor (notable) | 3 | +25% de chance de Grieta y la Grieta es Mayor (§ 5.4) |
+
+`grieta` cuelga de `templado` (Dominio) y `grietamayor` de `grieta`.
+Ningún nodo queda bloqueado: el campo `locked` sigue existiendo por si
+vuelve a hacer falta, pero no lo usa ninguno.
+
+### 5.4 Grietas del Tiempo
+
+Evento dentro del Eco: **oleadas por tiempo con loot extra**.
+
+- **Aparición** (host, al empezar el Eco, con `ecoRandom`): con chance
+  `AtlasEffects.rift` (0.5 con `grieta`, 0.75 con las dos) el Eco trae
+  **una** Grieta: un `MissionItem` de tipo `rift` en un piso al azar,
+  en la casa de un grupo normal de ese piso (lugar caminable seguro).
+  Sin `grieta` nunca hay Grietas. Solo en Ecos (no en misiones de zona).
+- **Activar**: tocarla (como un cofre). Arranca el evento
+  (`MissionRun.rift`, `RiftEvent`): reloj en 0 y sale la 1.ª oleada.
+- **Oleadas por tiempo**: el reloj del evento avanza solo en el campo y
+  con el grupo en el piso de la Grieta (en batalla o en otro piso se
+  pausa). Cada `interval` s sale la oleada siguiente aunque la anterior
+  siga viva. Cada oleada son `groups` grupos copiados de los grupos
+  normales del piso (mismo nivel de piso), nacen sobre la Grieta y van
+  directo al grupo (`aggro`). Usan el combate de siempre.
+- **Cierre**: salió la última oleada y murieron todos sus enemigos → la
+  Grieta se cierra (`item.done`), suelta sus cofres sobre ella (el loot
+  de cofre de siempre, cada jugador su tirada) y avisa por el log.
+- Las oleadas no bloquean la barrera del piso ni la del jefe (la Grieta
+  es opcional); sus grupos muertos sí cuentan como kills.
+
+| | Grieta (`grieta`) | Grieta Mayor (+`grietamayor`) |
+|---|---|---|
+| Chance por Eco | 50% | 75% |
+| Oleadas | 3 | 5 |
+| Cada | 12 s | 10 s |
+| Grupos por oleada | 1 | 2 |
+| Última oleada | normal | un grupo **élite** (+ los normales) |
+| Cofres al cerrar | plata + oro | oro × 3 |
+
+Reglas puras en `RiftRules` (`lib/game_engine/rules/rift_rules.dart`),
+números en `kRiftNormal` / `kRiftMajor` (`eco_catalog.dart`).
+
+- **Visual**: el sprite `items.eco` del manifiesto teñido de violeta con
+  un halo que late (más grande la Mayor); en el minimapa un punto
+  violeta. Activa: la caja de objetivos muestra `Grieta: oleada n/N`.
+- **Red**: protocolo 134 (`MissionItemKind.rift`, `MissionRun.rift` →
+  clave `rf` de la misión). Todo lo decide el host.
 
 Posiciones en una grilla 9 × 7 (centro `origen`; Cartografía arriba,
 Tesoro a la derecha, Caza abajo, Dominio a la izquierda): ver
@@ -312,8 +360,8 @@ pedido) y el panel ECOS muestra `DEV: +ECO T1 / T8 / T16`. En
 
 ## 9. Ganchos para lo que sigue (no implementado)
 
-- **Grietas** (Atlas): nodos `grieta`/`grietamayor` bloqueados; el
-  evento iría como un `MissionItemKind` nuevo dentro del Eco.
+- **Grietas** (Atlas): **implementado** (§ 5.4) como
+  `MissionItemKind.rift` dentro del Eco.
 - **Jefes del Abismo / Fragmentos** (endgame.md § 3): **implementado en
   v0.8.0** (abyss_bosses.md): desde T10, con su propio azar
   (`SessionEngine.abyssRandom`) en vez de `ecoRandom`, en `AbyssRules`.

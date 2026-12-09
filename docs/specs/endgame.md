@@ -8,8 +8,8 @@
 > mini-árboles, kit) y § 8 completos, con las reglas co-op de § 7 que les
 > tocan: detalle con números en docs/specs/ascension.md.
 > **v0.8.0:** § 3 Jefes del Abismo completo (docs/specs/abyss_bosses.md).
-> Pendientes: § 6 (Temporadas) y las Grietas del Atlas (nodos bloqueados
-> "Próximamente").
+> **Grietas del Atlas:** implementadas (ecos_atlas.md § 5.4).
+> Pendiente: § 6 (Temporadas).
 
 Pregunta del dueño: "si llegaste a nivel 50, ¿qué más podrías hacer con el
 personaje? ¿O ya terminaste y te creás otro? ¿Cómo sería el endgame? Revisá
@@ -60,7 +60,8 @@ probar otra build en otro personaje → nueva **Temporada**.
 - **Implementado (v0.4.0)**: ecos_atlas.md § 5 (26 nodos, 51 de costo,
   44 puntos máximos; puntos por la primera vez de cada tier, zona y
   jefe — no por combinación, para que el árbol tenga decisiones). Las
-  Grietas quedan como nodos "Próximamente".
+  Grietas quedaron como nodos "Próximamente" hasta que se implementaron
+  (ecos_atlas.md § 5.4): hoy los 26 nodos se pueden tomar y cuestan 56.
 
 ## 3. Jefes del Abismo (pináculo)
 

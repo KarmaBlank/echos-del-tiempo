@@ -9,6 +9,7 @@ import '../../../../game_engine/data/exploration_catalog.dart';
 import '../../../../game_engine/models/game_map.dart';
 import '../../../../game_engine/models/game_session.dart';
 import '../../../../game_engine/rules/exploration_rules.dart';
+import '../../../../game_engine/rules/rift_rules.dart';
 import '../world_strings.dart';
 import '../../../../app/design/ds_gold.dart';
 
@@ -57,6 +58,17 @@ List<Widget> explorationLines(MissionRun m, MapFloor? f, double time) {
         mark: '',
         color: MapPalette.mark(MapMark.wind),
         key: const ValueKey('hud-wind')));
+  }
+  // Active Time Rift (ecos_atlas.md § 5.4): its wave count.
+  if (m.rift case final r?) {
+    final spec = RiftRules.specOf(major: r.major);
+    out.add(Builder(
+        key: const ValueKey('hud-rift'),
+        builder: (context) => objectiveLine(
+            context.t('ui.world.hud.rift',
+                {'wave': '${r.wave}', 'waves': '${spec.waves}'}),
+            mark: '',
+            color: MapPalette.mark(MapMark.seal))));
   }
   if (f.quests.isNotEmpty) {
     out.add(Padding(

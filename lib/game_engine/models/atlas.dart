@@ -127,6 +127,8 @@ class AtlasEffects {
     this.chests = 0,
     this.extraEco = 0,
     this.tierUp = 0,
+    this.rift = 0,
+    this.riftMajor = false,
   });
 
   static const none = AtlasEffects();
@@ -163,4 +165,10 @@ class AtlasEffects {
   /// Fin del Eco: chance de un 2.º Eco y +chance de subir de tier.
   final double extraEco;
   final double tierUp;
+
+  /// Chance that an Echo brings a Time Rift (ecos_atlas.md § 5.4).
+  final double rift;
+
+  /// Rifts are Greater Rifts.
+  final bool riftMajor;
 }

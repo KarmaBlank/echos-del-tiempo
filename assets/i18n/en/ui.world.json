@@ -85,6 +85,7 @@
   "ui.world.tools.no_fert_tip": "No fertilizer: buy some at the farm supply",
   "ui.world.tools.fert_tip_more": "{name} · click the icon: another fertilizer",
   "ui.world.hud.optional": "Optional",
+  "ui.world.hud.rift": "Rift: wave {wave}/{waves}",
   "ui.world.quests.progress": "You have {have}/{need} {item}",
   "ui.world.lost_loot.title": "LOST LOOT",
   "ui.world.lost_loot.close": "CLOSE",

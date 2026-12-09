@@ -85,6 +85,7 @@
   "ui.world.tools.no_fert_tip": "Sin abono: comprá en el agropecuario",
   "ui.world.tools.fert_tip_more": "{name} · clic en el ícono: otro abono",
   "ui.world.hud.optional": "Opcional",
+  "ui.world.hud.rift": "Grieta: oleada {wave}/{waves}",
   "ui.world.quests.progress": "Tenés {have}/{need} {item}",
   "ui.world.lost_loot.title": "LOOT PERDIDO",
   "ui.world.lost_loot.close": "CERRAR",

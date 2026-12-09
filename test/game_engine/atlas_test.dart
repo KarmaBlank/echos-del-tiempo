@@ -19,7 +19,7 @@ AtlasProgress withPoints(int points, {List<String> nodes = const []}) {
 }
 
 void main() {
-  test('catálogo: ~25 nodos, ids únicos, uniones válidas, 51 de costo', () {
+  test('catálogo: 26 nodos, ids únicos, uniones válidas, 56 de costo', () {
     expect(kAtlasNodes.length, inInclusiveRange(20, 30));
     expect(kAtlasById, hasLength(kAtlasNodes.length));
     final cells = <(int, int)>{};
@@ -31,13 +31,14 @@ void main() {
         expect(kAtlasById.containsKey(l), isTrue, reason: '${n.id} → $l');
       }
     }
-    final cost =
-        kAtlasNodes.where((n) => !n.locked).fold(0, (a, n) => a + n.cost);
-    expect(cost, 51);
+    expect(kAtlasNodes, hasLength(26));
+    final cost = kAtlasNodes.fold(0, (a, n) => a + n.cost);
+    // Grietas (ecos_atlas.md § 5.4): 51 + 2 + 3.
+    expect(cost, 56);
     // v0.8: +6 de los Jefes del Abismo (x1..x5), sigue sin alcanzar.
     expect(AtlasRules.maxPoints, 50, reason: 'no alcanza para todo');
-    expect(kAtlasNodes.where((n) => n.locked).map((n) => n.id),
-        ['grieta', 'grietamayor']);
+    expect(kAtlasNodes.where((n) => n.locked), isEmpty,
+        reason: 'ningún nodo queda "Próximamente"');
   });
 
   test('puntos: primera vez de cada tier, zona y jefe', () {
@@ -59,7 +60,7 @@ void main() {
   test('tomar: unido, con puntos y no bloqueado', () {
     var p = withPoints(4);
     expect(rules.cannotTake(p, 'potencia'), 'No está unido a tu Atlas');
-    expect(rules.cannotTake(p, 'grieta'), 'Próximamente');
+    expect(rules.cannotTake(p, 'grieta'), 'No está unido a tu Atlas');
     expect(rules.cannotTake(p, 'nada'), 'Nodo desconocido');
     p = rules.take(p, 'gratis')!;
     p = rules.take(p, 'potencia')!;
@@ -127,7 +128,13 @@ void main() {
     expect(fx.chests, 1);
     expect(fx.extraEco, 0.3);
     expect(fx.tierUp, 0.15);
+    expect(fx.rift, 0.5);
+    expect(fx.riftMajor, isFalse);
+    final major = rules.effects(['grieta', 'grietamayor']);
+    expect(major.rift, 0.75);
+    expect(major.riftMajor, isTrue);
     expect(rules.effects(const []).freeMods, 0);
+    expect(rules.effects(const []).rift, 0);
   });
 
   test('JSON: ida y vuelta, tolerante', () {

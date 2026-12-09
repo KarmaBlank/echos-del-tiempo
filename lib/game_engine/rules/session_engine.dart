@@ -61,6 +61,7 @@ import 'resident_milestone_rules.dart';
 import 'dungeon_rules.dart';
 import 'eco_portal_rules.dart';
 import 'eco_rules.dart';
+import 'rift_rules.dart';
 import 'exploration_rules.dart';
 import 'wild_loot_rules.dart';
 import 'cozy_rules.dart';
@@ -3898,9 +3899,130 @@ class _Op {
     s.eco = run;
     _startZoneMission(ecos.missionDef(run), ecos.zoneDef(run),
         seed: run.seed, atlasMap: e._ecoMap(run), extraChests: _atlas.chests);
+    _placeRift();
     if (run.mods.length > have.mods.length) {
       say('Atlas: +${run.mods.length - have.mods.length} modificador'
           '${run.mods.length - have.mods.length == 1 ? '' : 'es'} gratis.');
+    }
+  }
+
+  /// Time Rift of the Atlas (ecos_atlas.md § 5.4): with its chance the
+  /// Echo brings one, at the home of a normal group of a random floor.
+  void _placeRift() {
+    final m = s.mission;
+    final atlas = _atlas;
+    if (m == null || !RiftRules.appears(atlas, _ecoRand())) return;
+    final homes = [
+      for (final en in m.enemies)
+        if (!en.boss && !en.elite) en
+    ];
+    if (homes.isEmpty) return;
+    final at = homes[(_ecoRand() * homes.length).floor() % homes.length];
+    final id = m.items.fold(-1, (a, i) => math.max(a, i.id)) + 1;
+    m.items.add(MissionItem(
+        id: id,
+        kind: MissionItemKind.rift,
+        x: at.homeX,
+        y: at.homeY,
+        floor: at.floor,
+        tier: atlas.riftMajor ? ChestTier.oro : ChestTier.madera));
+    say(atlas.riftMajor
+        ? 'Atlas: una Grieta Mayor se abrió en el piso ${at.floor + 1}.'
+        : 'Atlas: una Grieta del Tiempo se abrió en el piso ${at.floor + 1}.');
+  }
+
+  /// Touching a rift starts its waves; the clock runs on its floor and
+  /// each wave comes by time; clearing them drops its chests (§ 5.4).
+  void _riftTick(MissionRun m, double dt) {
+    final active = m.rift;
+    if (active == null) {
+      for (final it in m.items) {
+        if (it.done || it.kind != MissionItemKind.rift || it.floor != m.floor) {
+          continue;
+        }
+        final pl = _touching(it.x, it.y, SessionEngine.pickupRange);
+        if (pl == null) continue;
+        m.rift = RiftEvent(itemId: it.id, major: it.tier == ChestTier.oro);
+        say('${pl.name} activó la Grieta: ¡llegan oleadas!');
+        _riftWaves(m, m.rift!, it);
+        return;
+      }
+      return;
+    }
+    MissionItem? item;
+    for (final it in m.items) {
+      if (it.id == active.itemId) item = it;
+    }
+    if (item == null || item.done) {
+      m.rift = null;
+      return;
+    }
+    if (!RiftRules.clockRuns(
+        field: true, partyFloor: m.floor, riftFloor: item.floor)) {
+      return;
+    }
+    active.clock += dt;
+    _riftWaves(m, active, item);
+    final spec = RiftRules.specOf(major: active.major);
+    if (!RiftRules.cleared(
+        active, spec, (id) => m.enemy(id)?.alive ?? false)) {
+      return;
+    }
+    item.done = true;
+    m.rift = null;
+    var id = m.items.fold(-1, (a, i) => math.max(a, i.id)) + 1;
+    for (var i = 0; i < spec.chests.length; i++) {
+      m.items.add(MissionItem(
+          id: id++,
+          kind: MissionItemKind.chest,
+          x: item.x + (i - (spec.chests.length - 1) / 2) * 14,
+          y: item.y,
+          floor: item.floor,
+          tier: spec.chests[i]));
+    }
+    say('¡La Grieta se cerró! Dejó ${spec.chests.length} cofres.');
+  }
+
+  /// Spawns the waves due at the rift's clock: groups copied from the
+  /// normal (and elite) groups of its floor, already chasing the party.
+  void _riftWaves(MissionRun m, RiftEvent r, MissionItem it) {
+    final spec = RiftRules.specOf(major: r.major);
+    final due = RiftRules.wavesDue(spec, r.clock);
+    final normals = [
+      for (final en in m.enemies)
+        if (en.floor == it.floor && !en.boss && !en.elite) en.group
+    ];
+    final elites = [
+      for (final en in m.enemies)
+        if (en.floor == it.floor && en.elite && !en.boss) en.group
+    ];
+    if (normals.isEmpty) return;
+    var id = m.enemies.fold(-1, (a, en) => math.max(a, en.id)) + 1;
+    while (r.wave < due) {
+      final w = RiftRules.waveOf(spec, r.wave);
+      final groups = [
+        for (var i = 0; i < w.normal; i++)
+          (normals[(_ecoRand() * normals.length).floor() % normals.length],
+              false),
+        if (w.elite && elites.isNotEmpty)
+          (elites[(_ecoRand() * elites.length).floor() % elites.length], true),
+      ];
+      for (final (g, elite) in groups) {
+        m.enemies.add(FieldEnemy(
+          id: id,
+          x: it.x,
+          y: it.y,
+          homeX: it.x,
+          homeY: it.y,
+          group: [...g],
+          elite: elite,
+          aggro: true,
+          floor: it.floor,
+        ));
+        r.enemyIds.add(id++);
+      }
+      r.wave++;
+      say('Grieta: oleada ${r.wave}/${spec.waves}.');
     }
   }
 
@@ -4485,6 +4607,7 @@ class _Op {
       it.done = true;
       openChest(pl, it);
     }
+    if (s.result == null) _riftTick(m, dt);
     _autoPickup();
     // Tras la victoria: sin peleas, escaleras ni reloj; se espera el LISTO
     // de todos (quien se desconectó ya no cuenta).

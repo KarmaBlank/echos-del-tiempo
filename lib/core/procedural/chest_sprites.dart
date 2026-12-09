@@ -25,6 +25,9 @@ abstract final class ChestSprites {
   /// Padlock drawn over a guarded chest.
   static const padlockId = 'chest_padlock';
 
+  /// Time Rift (ecos_atlas.md § 5.4): the Echo item sprite, tinted.
+  static const riftId = 'eco';
+
   static String _tierKey(ChestTier tier) => switch (tier) {
         ChestTier.madera => 'wood',
         ChestTier.plata => 'silver',
@@ -46,6 +49,7 @@ abstract final class ChestSprites {
           id(ChestKind.dungeon, tier: t, open: true),
         ],
         padlockId,
+        riftId,
       ];
 
   static final _images = <String, ui.Image>{};

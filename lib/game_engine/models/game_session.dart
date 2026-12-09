@@ -40,7 +40,8 @@ enum ObjectiveKind {
 }
 
 /// Objeto del campo (`S.items`).
-enum MissionItemKind { fragment, seal, chest }
+/// `rift`: Time Rift of the Atlas (ecos_atlas.md § 5.4).
+enum MissionItemKind { fragment, seal, chest, rift }
 
 /// Rango final de una misión.
 enum MissionRank { s, a, b, d }
@@ -355,6 +356,39 @@ class MissionItem {
       secret: secret);
 }
 
+/// An active Time Rift (ecos_atlas.md § 5.4): its waves by time.
+class RiftEvent {
+  RiftEvent({
+    required this.itemId,
+    this.major = false,
+    this.clock = 0,
+    this.wave = 0,
+    List<int>? enemyIds,
+  }) : enemyIds = enemyIds ?? [];
+
+  /// The `MissionItemKind.rift` item that started it.
+  final int itemId;
+
+  /// Greater Rift (`grietamayor`).
+  final bool major;
+
+  /// Event clock (s): runs only in the field, on the rift's floor.
+  double clock;
+
+  /// Waves already out.
+  int wave;
+
+  /// Field enemies spawned by the waves.
+  final List<int> enemyIds;
+
+  RiftEvent copy() => RiftEvent(
+      itemId: itemId,
+      major: major,
+      clock: clock,
+      wave: wave,
+      enemyIds: [...enemyIds]);
+}
+
 class MissionObjective {
   MissionObjective(this.kind, this.goal, {this.count = 0});
 
@@ -408,6 +442,7 @@ class MissionRun {
     this.blessing,
     this.windUntil = 0,
     this.bossEco = false,
+    this.rift,
     Uint8List? discovery,
     this.discoveryRev = 0,
   })  : discovery = discovery ?? Uint8List(0),
@@ -449,6 +484,9 @@ class MissionRun {
   /// The revived boss is the Eco re-fight (bosses.md § v0.50).
   bool bossEco;
 
+  /// Active Time Rift (ecos_atlas.md § 5.4), `null` if none.
+  RiftEvent? rift;
+
   final String missionId;
   final int seed;
 
@@ -484,7 +522,10 @@ class MissionRun {
   /// Cuota de grupos y fragmentos/sellos del piso [f] cumplidos.
   bool floorCleared(int f) =>
       floorKills(f) >= (f < floorGoals.length ? floorGoals[f] : 0) &&
-      itemsOn(f).every((i) => i.kind == MissionItemKind.chest || i.done);
+      itemsOn(f).every((i) =>
+          i.kind == MissionItemKind.chest ||
+          i.kind == MissionItemKind.rift ||
+          i.done);
 
   /// La barrera del piso [f] está abierta (escalera o jefe).
   bool floorOpen(int f) => f >= floors - 1 ? open : opened.contains(f);
@@ -554,6 +595,7 @@ class MissionRun {
         blessing: blessing,
         windUntil: windUntil,
         bossEco: bossEco,
+        rift: rift?.copy(),
         discovery: Uint8List.fromList(discovery),
         discoveryRev: discoveryRev,
       );
