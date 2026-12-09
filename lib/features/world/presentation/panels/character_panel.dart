@@ -695,16 +695,18 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
   /// green), EQUIPO, TOTAL, − and +; a thin soft-cap line under it.
   Widget _attrTable(Attribute sel) {
     final prof = widget.view.actor!.profile;
-    final rules = widget.controller.engine.progression;
     final left = prof.points - _allocSum;
     final gear = _gearAttrs(prof);
     final rowH = RetroType.width(context, 34);
     final col = RetroType.em(context, 3.2, size: RetroType.body);
     Widget cell(Widget w) => SizedBox(
         width: col, child: Align(alignment: Alignment.centerRight, child: w));
-    final now = _allocSum == 0
-        ? rules.derivedStats(prof)
-        : rules.previewAllocation(prof, _alloc);
+    // Column headers never wrap ("EQUI/PO"): one line, shrunk to fit.
+    Widget head(String key) => cell(FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerRight,
+        child: Text(ref.t(key),
+            maxLines: 1, softWrap: false, style: DsText.detail())));
     final plan = ref.watch(buildPlanProvider).planFor(_slot);
     return InitialFocus(
       enabled: left > 0,
@@ -713,26 +715,19 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
         children: [
           Row(children: [
             const Spacer(),
-            cell(Text(ref.t('ui.characters.attr.col_base'),
-                style: DsText.detail())),
-            cell(Text(ref.t('ui.characters.attr.col_gear'),
-                style: DsText.detail())),
-            cell(Text(ref.t('ui.characters.attr.col_total'),
-                style: DsText.detail())),
+            head('ui.characters.attr.col_base'),
+            head('ui.characters.attr.col_gear'),
+            head('ui.characters.attr.col_total'),
             SizedBox(width: rowH * 2 + DsSpace.xs * 2),
           ]),
           for (final a in Attribute.values)
             () {
-              final (short, name, desc) = kAttributeInfo[a]!;
+              final (short, _, _) = kAttributeInfo[a]!;
               final base = prof.attributes[a];
               final add = _alloc[a] ?? 0;
               final shown = base + add * kAttrPerPoint;
               final total = shown + gear[a]!;
               final cap = kAttrSoftCap[a]!;
-              final next =
-                  rules.previewAllocation(prof, {..._alloc, a: add + 1});
-              final impact = battleImpactMarkup(rules, now, next,
-                  weapon: rules.equippedItem(prof));
               final addText = add > 0
                   ? ' ${protoColor(ProtoColors.green, '+${add * kAttrPerPoint}')}'
                   : '';
@@ -741,11 +736,10 @@ class _CharacterPanelState extends ConsumerState<CharacterPanel> {
                   : '$base';
               final target = plan.attributes[a];
               final on = a == sel;
-              return RetroTooltip(
-                message:
-                    '+$kAttrPerPoint ${retroText(name)}: ${retroText(desc)}'
-                    '<br>Tope $cap: pasado el tope rinde ½'
-                    '${impact == null ? '' : '<br>$impact'}',
+              // No hover box over the rows (it pinned on click and hid
+              // ESP..DES): the selected attribute's explanation lives in
+              // DETALLE.
+              return KeyedSubtree(
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => setState(() => _selAttr = a),

@@ -402,6 +402,11 @@ Lo que quedó:
   usa el tope. v0.10.1 (pedido del dueño): cada fila es una sola línea
   (nombre, valor, ★ del plan, `-` y `+3 X`), sin la línea `tope N` ni la
   descripción (están en el tooltip). Con texto ENORME, solo la sigla.
+  Playtest v0.49.95: las filas ya no tienen tooltip (se fijaba con el
+  clic y tapaba ESP..DES); qué da por punto, el impacto y el tope van en
+  la columna DETALLE del atributo elegido. Encabezados BASE/EQUIPO/TOTAL
+  y etiquetas de ESTADÍSTICAS (`DsStatLine`) en una línea, achicándose
+  antes que cortar la palabra.
 - Árbol v7 (`passive_tree_v7.dart`, armado desde el v6 con reglas
   determinísticas): **422 nodos** (v6: 597): 132 chicos dobles, 17
   chicos simples, 207 notables + 24 notables menores, 38 keystones, 4

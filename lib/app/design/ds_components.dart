@@ -717,7 +717,12 @@ class DsStatLine extends StatelessWidget {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       SizedBox(
           width: RetroType.em(context, labelWidth, size: RetroType.body),
-          child: Text(label, style: DsText.detail())),
+          // Never wraps mid-word ("CRÍ/T"): shrinks to fit instead.
+          child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(label,
+                  maxLines: 1, softWrap: false, style: DsText.detail()))),
       Text(f(from), style: DsText.detail()),
       if (changed) ...[
         const DsUiIcon(DsIcon.arrowRight),
