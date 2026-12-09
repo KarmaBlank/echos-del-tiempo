@@ -65,6 +65,7 @@ import '../../../game_engine/rules/helper_rules.dart';
 import '../../../game_engine/rules/sky_rules.dart';
 import '../../../game_engine/rules/resident_rules.dart';
 import '../../../game_engine/rules/biome_fisher_rules.dart';
+import '../../../game_engine/rules/first_dungeon_guide_rules.dart';
 import '../../../game_engine/models/custom_npc.dart';
 import '../../../game_engine/rules/custom_npc_rules.dart';
 import '../../../game_engine/rules/npc_camp_rules.dart';
@@ -2233,6 +2234,35 @@ class SessionController extends StateNotifier<SessionView?> {
   void markTradeEvent(TradeEvent e) {
     tradeMarked.add(e.kind);
     _emit();
+  }
+
+  /// The first-dungeon guide step of the local player (onboarding_guide.md),
+  /// or `null` once the Rey Limo is beaten.
+  FirstDungeonStep? get guideStep {
+    final s = _s;
+    final me = s?.players[localId];
+    if (s == null || me == null) return null;
+    final m = s.mission;
+    return FirstDungeonGuide.step(
+        me.profile,
+        GuideWhere(
+          place: m == null ? s.place : null,
+          missionId: m?.missionId,
+          floor: m?.floor ?? 0,
+          floors: m == null ? 1 : engine.mapFor(s).floors.length,
+          travelOpen: _panel == WorldPanel.travel,
+        ));
+  }
+
+  /// Map mark of the guide in [biome]: the first dungeon's entrance.
+  List<(int, int)> guideMarkSpots(String biome) {
+    if (guideStep != FirstDungeonStep.enter) return const [];
+    final lay = biomeLayout(biome);
+    if (lay == null) return const [];
+    return [
+      for (final (z, x, y) in lay.entrances)
+        if (z == FirstDungeonGuide.zone.index) (x, y),
+    ];
   }
 
   /// Map marks (tiles) of the marked trade events in [biome]: the lake

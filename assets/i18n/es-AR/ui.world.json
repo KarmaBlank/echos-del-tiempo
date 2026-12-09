@@ -504,5 +504,13 @@
   "ui.world.hud.quick.ult": "ULT: ver en PERSONAJE › ÁRBOL",
   "ui.world.hud.quick.empty": "Vacío: arrastrá otra casilla acá",
   "ui.world.ctl.fish.legend": "¡El legendario! Mantené [E o clic] y aguantá sus tirones: cada barra llena lo cansa",
-  "ui.world.ctl.fish.legend_won": "¡Sacaste al legendario!"
+  "ui.world.ctl.fish.legend_won": "¡Sacaste al legendario!",
+  "ui.world.guide.title": "Primera mazmorra",
+  "ui.world.guide.who": "Guía · Pradera Esmeralda",
+  "ui.world.guide.step.fountain": "Andá a la Fuente rúnica del pueblo y abrí MAPA DE VIAJE",
+  "ui.world.guide.step.travel": "En MAPA DE VIAJE elegí el Bosque",
+  "ui.world.guide.step.enter": "En el Bosque, entrá a Pradera Esmeralda (marcada en el mapa)",
+  "ui.world.guide.step.stairs": "Despejá el piso y bajá por la escalera",
+  "ui.world.guide.step.boss": "Vencé al Rey Limo",
+  "ui.world.guide.tip": "Guía de tu primera mazmorra: avanza sola con lo que hacés y termina al vencer al Rey Limo."
 }

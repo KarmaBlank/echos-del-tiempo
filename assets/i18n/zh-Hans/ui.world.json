@@ -786,5 +786,13 @@
   "ui.world.ctl.fish.legend_won": {
     "text": "你钓起了传说之鱼！",
     "status": "draft"
-  }
+  },
+  "ui.world.guide.title": "第一座地下城",
+  "ui.world.guide.who": "指引 · 翡翠草原",
+  "ui.world.guide.step.fountain": "前往镇上的符文泉，打开旅行地图",
+  "ui.world.guide.step.travel": "在旅行地图中选择森林",
+  "ui.world.guide.step.enter": "在森林中进入翡翠草原（已在地图上标记）",
+  "ui.world.guide.step.stairs": "清理本层并走楼梯下去",
+  "ui.world.guide.step.boss": "击败史莱姆王",
+  "ui.world.guide.tip": "第一座地下城的指引：随你的行动自动推进，击败史莱姆王后结束。"
 }

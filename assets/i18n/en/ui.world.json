@@ -504,5 +504,13 @@
   "ui.world.hud.quick.ult": "ULT: view in CHARACTER › TREE",
   "ui.world.hud.quick.empty": "Empty: drag another slot here",
   "ui.world.ctl.fish.legend": "The legendary! Hold [E or click] and ride out its pulls: each full bar tires it",
-  "ui.world.ctl.fish.legend_won": "You landed the legendary!"
+  "ui.world.ctl.fish.legend_won": "You landed the legendary!",
+  "ui.world.guide.title": "First dungeon",
+  "ui.world.guide.who": "Guide · Emerald Meadow",
+  "ui.world.guide.step.fountain": "Go to the town's Rune Fountain and open TRAVEL MAP",
+  "ui.world.guide.step.travel": "In TRAVEL MAP, pick the Forest",
+  "ui.world.guide.step.enter": "In the Forest, enter Emerald Meadow (marked on the map)",
+  "ui.world.guide.step.stairs": "Clear the floor and take the stairs down",
+  "ui.world.guide.step.boss": "Defeat the Slime King",
+  "ui.world.guide.tip": "Your first dungeon guide: it moves on by itself as you play and ends when the Slime King falls."
 }

@@ -100,7 +100,9 @@ class _QuestLogPanelState extends State<QuestLogPanel> {
           DsTabBar(
             tabs: [
               DsTab(context.t('ui.town.journal.tracked'),
-                  badge: tracked.isEmpty ? null : '${tracked.length}',
+                  badge: tracked.isEmpty && c.guideStep == null
+                      ? null
+                      : '${tracked.length + (c.guideStep == null ? 0 : 1)}',
                   key: const ValueKey('quest-log-tab-seguidos')),
               DsTab(context.t('ui.town.journal.events'),
                   badge: town.events.active.isEmpty
@@ -219,6 +221,9 @@ class _QuestLogPanelState extends State<QuestLogPanel> {
                   if (events)
                     for (final a in town.events.active)
                       cellEntry(worldEventCell(context, a, town)),
+                  if (n == null && !events)
+                    if (c.guideStep case final g?)
+                      guideEntry(worldStrings(context), g),
                   if (n == null && !events)
                     for (final a in tracked)
                       trackedEntry(worldStrings(context), a,

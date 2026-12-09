@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../app/design/design.dart';
 import '../../../../game_engine/models/player_profile.dart';
 import '../../../../game_engine/models/world_save.dart';
+import '../../../../game_engine/rules/first_dungeon_guide_rules.dart';
 import '../../../../game_engine/rules/quest_track_rules.dart';
 import '../../../../game_engine/rules/resident_rules.dart';
 import '../../domain/quest_text.dart';
@@ -41,6 +42,10 @@ String activeQuestTitle(Strings s, ActiveQuest a) => a.item != null
         a.title,
       ].first;
 
+/// Text of a first-dungeon guide step (onboarding_guide.md § 2).
+String guideStepText(BuildContext context, FirstDungeonStep st) =>
+    context.t('ui.world.guide.step.${st.name}');
+
 /// Quests shown at most in the side band; the rest is "+N más".
 const kTrackedQuestsShown = 3;
 
@@ -64,7 +69,12 @@ class TrackedQuestsHud extends StatefulWidget {
       required this.profile,
       required this.town,
       required this.onOpen,
+      this.guide,
       this.maxLines = 4});
+
+  /// First-dungeon guide step (onboarding_guide.md), auto-tracked first;
+  /// `null` once the Rey Limo is beaten.
+  final FirstDungeonStep? guide;
 
   final PlayerProfile profile;
   final TownState town;
@@ -205,7 +215,43 @@ class _TrackedQuestsHudState extends State<TrackedQuestsHud> {
               ),
             ),
           ),
-          if (tracked.isEmpty) ...[
+          if (widget.guide case final g?) ...[
+            SizedBox(height: DsSpace.xs),
+            MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => widget.onOpen(null),
+                child: Column(
+                  key: const ValueKey('hud-guide'),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(context.t('ui.world.guide.who'),
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        style: DsText.detail(DsColors.textTitle)),
+                    // The current step and the next one.
+                    for (final st in FirstDungeonStep.values
+                        .skip(g.index)
+                        .take(2))
+                      Padding(
+                        padding: EdgeInsets.only(left: DsSpace.sm),
+                        child: Text(guideStepText(context, st),
+                            key: ValueKey('hud-guide-${st.name}'),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: DsText.detail(st == g
+                                ? DsColors.textPrimary
+                                : DsColors.textMuted)),
+                      ),
+                  ],
+                ).tip(context.t('ui.world.guide.tip')),
+              ),
+            ),
+          ],
+          if (tracked.isEmpty && widget.guide == null) ...[
             SizedBox(height: DsSpace.xs),
             Text(context.t('ui.world.quests.none'),
                 key: const ValueKey('hud-tracked-none'),

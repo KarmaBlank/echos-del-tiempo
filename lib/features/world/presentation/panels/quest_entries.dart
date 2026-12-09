@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/design/design.dart';
+import '../../../../game_engine/rules/first_dungeon_guide_rules.dart';
 import '../../../../game_engine/data/biomes_catalog.dart';
 import '../../../../game_engine/models/player_profile.dart';
 import '../../../../game_engine/models/world_save.dart';
@@ -208,6 +209,22 @@ DsQuestEntry trackedEntry(Strings s, ActiveQuest a, List<Widget> actions) {
     done: a.ready,
   );
 }
+
+/// The first-dungeon guide (onboarding_guide.md) as a tracked quest of
+/// SEGUIDOS: every step, the ones behind ticked.
+DsQuestEntry guideEntry(Strings s, FirstDungeonStep cur) => DsQuestEntry(
+      id: 'tracked-guide',
+      title: s.t('ui.world.guide.who'),
+      status: s.t('ui.world.guide.title'),
+      statusColor: DsColors.textKey,
+      flavor: s.t('ui.world.guide.tip'),
+      objectives: [
+        for (final st in FirstDungeonStep.values)
+          DsQuestObjective(s.t('ui.world.guide.step.${st.name}'),
+              done: st.index < cur.index,
+              key: ValueKey('quest-obj-guide-${st.name}')),
+      ],
+    );
 
 /// A generic cell (world events) shown in the quest template: its data
 /// lines become meta notes.

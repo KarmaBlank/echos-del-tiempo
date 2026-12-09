@@ -837,6 +837,7 @@ class HudObjectives extends HudPiece {
           profile: view.me!.profile,
           town: s.town,
           maxLines: lines,
+          guide: controller.guideStep,
           onOpen: controller.openQuest);
       // With a bounded height (last piece of the side band) the list is
       // cut at the bottom instead of overflowing with big text.
@@ -1428,6 +1429,9 @@ OverworldOverlay? overworldOverlayFor(
       for (final (x, y) in controller.rumorSpots)
         OverworldMark(OverworldMarkKind.rumor, x, y),
       for (final (x, y) in controller.tradeMarkSpots(lay.id))
+        OverworldMark(OverworldMarkKind.rumor, x, y),
+      // First-dungeon guide (onboarding_guide.md § 3).
+      for (final (x, y) in controller.guideMarkSpots(lay.id))
         OverworldMark(OverworldMarkKind.rumor, x, y),
     ],
     entranceOpen: _entranceOpen(view, controller),
