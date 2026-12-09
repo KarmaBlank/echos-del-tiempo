@@ -17,7 +17,8 @@ import '../../../../app/widgets/pixel_icon.dart';
 import '../../../../core/layout/layout_doc.dart';
 import '../../../../game_engine/models/battle_command.dart' show BattleItem;
 import '../../../../game_engine/rules/quest_track_rules.dart';
-import '../../../../game_engine/data/biomes_catalog.dart' show biomeLayout, kBiomes;
+import '../../../../game_engine/data/biomes_catalog.dart'
+    show biomeLayout, kBiomes;
 import '../../../../game_engine/rules/biome_regions.dart' show BiomeLayout;
 import '../../../../game_engine/rules/map_discovery_rules.dart';
 import '../../../../game_engine/rules/mining_rules.dart';
@@ -316,7 +317,8 @@ class HudMenu extends HudPiece {
               onPressed: onExit),
           gap,
         ],
-        if (onMenu != null) PauseMenuButton(onPressed: onMenu, size: DsButtonSize.band),
+        if (onMenu != null)
+          PauseMenuButton(onPressed: onMenu, size: DsButtonSize.band),
         // INVENTARIO [I]: its own MENU entry (ux_journey decision 1).
         if (s.mode != SessionMode.battle) ...[
           gap,
@@ -358,7 +360,8 @@ class HudMenu extends HudPiece {
         if (controller.canEditParty) ...[
           gap,
           DsButton(
-              context.t('ui.world.hud.party', {'n': view.companions.length + 1}),
+              context
+                  .t('ui.world.hud.party', {'n': view.companions.length + 1}),
               key: const ValueKey('hud-party'),
               size: DsButtonSize.band,
               onPressed: controller.toggleParty),
@@ -369,8 +372,8 @@ class HudMenu extends HudPiece {
         Consumer(
           builder: (context, ref, _) => UnusedPointsButton(
             points: hudUnused(view, controller),
-            reduceMotion: ref.watch(
-                gameSettingsProvider.select((g) => g.reduceMotion)),
+            reduceMotion:
+                ref.watch(gameSettingsProvider.select((g) => g.reduceMotion)),
             onPressed: controller.toggleCharacter,
             size: DsButtonSize.band,
           ),
@@ -392,7 +395,9 @@ class HudMenu extends HudPiece {
 /// preparación; en misión, zona, piso y objetivos van en la banda del
 /// costado.
 String? missionBarText(SessionView view, Strings str) =>
-    view.session.mode == SessionMode.prep ? str.t('ui.missions.hud.prep') : null;
+    view.session.mode == SessionMode.prep
+        ? str.t('ui.missions.hud.prep')
+        : null;
 
 /// StatusChips (ui_reform.md § 4.1): gold, the mission time, the
 /// preparation, the room's turn timer and the room code.
@@ -525,8 +530,13 @@ class HudParty extends HudPiece {
           p.profile.ascension.id,
         ),
       for (final a in s.away)
-        (a.id, a.name, a.where, controller.canJoinPlayer(a),
-            controller.joinPlayerBlock(a)),
+        (
+          a.id,
+          a.name,
+          a.where,
+          controller.canJoinPlayer(a),
+          controller.joinPlayerBlock(a)
+        ),
     ]);
   }
 
@@ -541,8 +551,8 @@ class HudParty extends HudPiece {
     });
   }
 
-  Widget _rows(BuildContext context, SessionView view, bool mana,
-      GameSprites? sprites) {
+  Widget _rows(
+      BuildContext context, SessionView view, bool mana, GameSprites? sprites) {
     final s = view.session;
     final rows = hud.knob(WorldHudLayout.partyRows).round();
     final progression = controller.engine.progression;
@@ -627,8 +637,14 @@ class HudParty extends HudPiece {
       '${p.name}${asc == null ? '' : ', ${asc.name}'} · $cls '
           '${context.t('ui.world.hud.level', {'n': prof.level})}',
       weapon,
-      '${context.t('ui.world.hud.hp_value', {'hp': p.hp.ceil(), 'max': p.maxHp})}'
-          ' · ${context.t('ui.world.hud.mp_value', {'mp': p.mp.floor(), 'max': p.maxMp})}',
+      '${context.t('ui.world.hud.hp_value', {
+            'hp': p.hp.ceil(),
+            'max': p.maxHp
+          })}'
+          ' · ${context.t('ui.world.hud.mp_value', {
+            'mp': p.mp.floor(),
+            'max': p.maxMp
+          })}',
       if (xpProgress(prof) != null) xpProgressText(prof, next: true),
       '₵${prof.credits}',
     ].map(retroText).join('\n');
@@ -696,10 +712,8 @@ class HudMinimap extends HudPiece {
             ? setMinimapZoom(ref, z)
             : ref.read(biomeMinimapZoomProvider.notifier).state =
                 z.clamp(1, GameSettings.minimapZooms);
-        final place = mapPlaceTitle(view, controller, worldStrings(context));
-        // Square, as wide as the band (ui_reform.md § 4.2, v0.49.90): the
-        // place name on top, small zoom buttons in the corner and an
-        // `M mapa` tag; a click anywhere on it opens the big map.
+        // Square, as wide as the band (ui_reform.md § 4.2, v0.49.90): small zoom buttons in the corner and an
+        // `M mapa` tag (no title: the big map shows it); a click anywhere on it opens the big map.
         return Listener(
           onPointerSignal: (e) {
             if (e is PointerScrollEvent) {
@@ -725,25 +739,6 @@ class HudMinimap extends HudPiece {
                   ),
                 ),
               ),
-              if (place.isNotEmpty)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 0,
-                  child: IgnorePointer(
-                    child: Container(
-                      color: DsColors.background.withValues(alpha: 0.7),
-                      padding: EdgeInsets.symmetric(horizontal: DsSpace.xs),
-                      child: Text(retroText(place),
-                          key: const ValueKey('minimap-place'),
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
-                          style: DsText.detail(DsColors.textSubtitle)),
-                    ),
-                  ),
-                ),
               // Los botones no toman el foco (el teclado sigue en el juego).
               Positioned(
                 right: DsSpace.xs,
@@ -874,8 +869,12 @@ class HudChat extends HudPiece {
       v.messages,
       me == null
           ? null
-          : (me.name, me.profile.classId, me.profile.ascension.id,
-              me.profile.champion),
+          : (
+              me.name,
+              me.profile.classId,
+              me.profile.ascension.id,
+              me.profile.champion
+            ),
     );
   }
 
@@ -976,8 +975,15 @@ class HudSelfBars extends HudPiece {
     final p = v.session.players[v.localId];
     if (p == null) return null;
     final x = xpProgress(p.profile);
-    return (p.hp.ceil(), p.maxHp, p.mp.floor(), p.maxMp, x?.value, x?.max,
-        x?.mastery);
+    return (
+      p.hp.ceil(),
+      p.maxHp,
+      p.mp.floor(),
+      p.maxMp,
+      x?.value,
+      x?.max,
+      x?.mastery
+    );
   }
 
   @override
@@ -1002,10 +1008,16 @@ class HudSelfBars extends HudPiece {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          bar(RetroBar(value: p.hp, max: p.maxHp, height: 6, color: ProtoColors.hp),
-              '${p.hp.ceil()}/${p.maxHp}', const ValueKey('hud-self-hp')),
-          bar(RetroBar(value: p.mp, max: p.maxMp, height: 6, color: ProtoColors.mp),
-              '${p.mp.floor()}/${p.maxMp}', const ValueKey('hud-self-mp')),
+          bar(
+              RetroBar(
+                  value: p.hp, max: p.maxHp, height: 6, color: ProtoColors.hp),
+              '${p.hp.ceil()}/${p.maxHp}',
+              const ValueKey('hud-self-hp')),
+          bar(
+              RetroBar(
+                  value: p.mp, max: p.maxMp, height: 6, color: ProtoColors.mp),
+              '${p.mp.floor()}/${p.maxMp}',
+              const ValueKey('hud-self-mp')),
           // XP: línea fina; el detalle (cuánto falta) al pasar el mouse.
           if (x != null)
             RetroBar(
@@ -1116,8 +1128,8 @@ class HudNotices extends HudPiece {
               // input.
               if (_inviteBox(context, view) case final invite?)
                 ConstrainedBox(
-                  constraints: BoxConstraints(
-                      maxWidth: RetroType.width(context, 360)),
+                  constraints:
+                      BoxConstraints(maxWidth: RetroType.width(context, 360)),
                   child: invite,
                 ),
             ],
@@ -1223,8 +1235,7 @@ class HudNotices extends HudPiece {
       }
       // Contextual [E] ring (decision 9): the object's other 1–4 actions
       // grouped around the prompt, half on each side.
-      Widget side(Iterable<(String, void Function())> acts) =>
-          IntrinsicWidth(
+      Widget side(Iterable<(String, void Function())> acts) => IntrinsicWidth(
               child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1368,7 +1379,6 @@ String? turnTimerNote(SessionView view) {
   return 'Turnos: ${s.turnTimer.label}$host';
 }
 
-
 /// Texto dibujado en el canvas del prototipo sobre una caja `#000a`.
 class _CanvasLabel extends StatelessWidget {
   const _CanvasLabel(this.text,
@@ -1489,8 +1499,8 @@ double biomeMinimapCell(BiomeLayout lay,
   }
   final bw = (x1 - x0 + 1 + 2 * margin).toDouble();
   final bh = (y1 - y0 + 1 + 2 * margin).toDouble();
-  final need = [window.width / bw, window.height / bh]
-      .reduce((a, b) => a < b ? a : b);
+  final need =
+      [window.width / bw, window.height / bh].reduce((a, b) => a < b ? a : b);
   final fit = [
     Minimap.baseCell,
     window.width / BiomeLayout.width,
@@ -1812,13 +1822,13 @@ class _Objectives extends StatelessWidget {
           alignment: Alignment.topCenter,
           maxHeight: double.infinity,
           child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            header,
-            if (!collapsed) ...lines.take(maxLines),
-          ],
-        ),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              header,
+              if (!collapsed) ...lines.take(maxLines),
+            ],
+          ),
         ),
       ),
     );
@@ -1872,8 +1882,8 @@ class _LevelUpBanner extends StatelessWidget {
         child: DsAnnounceBanner(
           title: context.t('ui.world.hud.level_up'),
           color: DsColors.textTitle,
-          body: retroText(
-              context.t('ui.world.hud.waiting', {'names': waiting})),
+          body:
+              retroText(context.t('ui.world.hud.waiting', {'names': waiting})),
         ),
       ),
     );

@@ -36,7 +36,7 @@
 #define AppName "Echoes of the Unwritten Paradox"
 ; Sin ":" (no vale en rutas de Windows).
 #define AppDirName "Ecos del Tiempo Travesia"
-#define AppExe "echos_del_tiempo.exe"
+#define AppExe "EchoesOfTheUnwritten.exe"
 
 [Setup]
 AppId={{BD419CB8-AA4F-41B8-95A1-89B11543044E}
@@ -81,6 +81,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; Una actualización reemplaza el bundle entero: sin restos de la versión
 ; anterior (assets renombrados, plugins que ya no están).
 Type: filesandordirs; Name: "{app}\data"
+; Ejecutable con el nombre anterior (hasta v0.49.91).
+Type: files; Name: "{app}\echos_del_tiempo.exe"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "*.lib,*.exp,*.pdb,*.ilk"; Flags: ignoreversion recursesubdirs createallsubdirs

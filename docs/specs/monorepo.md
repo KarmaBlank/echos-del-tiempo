@@ -32,7 +32,7 @@ Flutter porque no lo declara.
 | Editor | `apps/echoes_editor` | `apps/paradox_editor` |
 | Reglas | `packages/echoes_rules` | `packages/paradox_rules` |
 | Tags | `vX.Y.Z` | `paradox-vX.Y.Z` |
-| Ejecutable | `echos_del_tiempo.exe` (sin cambio) | `echoes_paradox.exe` |
+| Ejecutable | `EchoesOfTheUnwritten.exe` | `echoes_paradox.exe` |
 
 - **Todo el monorepo se nombra en inglés**: carpetas, paquetes,
   identificadores, tags, scripts. Los identificadores en español que ya
@@ -305,7 +305,7 @@ Shaders (`crt.frag`) también se declaran en el paquete.
 runner actual: nombre del exe, icono, `Runner.rc`, manifest). El
 registrant se regenera solo; los plugins (`flutter_webrtc`,
 `audioplayers`, `file_selector`) solo aparecen en las apps que los
-dependen. Hoy ambos juegos instalan `echos_del_tiempo.exe`; se puede
+dependen. Hoy ambos juegos instalan `EchoesOfTheUnwritten.exe`; se puede
 mantener o pasar a `echoes_paradox.exe` (pregunta § 10).
 
 ### 5.7 Goldens y tests

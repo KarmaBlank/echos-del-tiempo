@@ -66,7 +66,7 @@ izquierda, también Esc) y la acción para seguir (abajo a la derecha).
   saltea el paso.
 - Personaje: los 8 lugares siempre a la vista en una grilla 4 × 2 con el
   sprite de la clase (el de su ascensión), nombre y clase · nivel; los
-  vacíos son tarjetas punteadas NUEVO PERSONAJE que abren el creador.
+  libres se muestran con una sola tarjeta punteada NUEVO PERSONAJE (si queda lugar) que abre el creador.
   Detalle: sprite grande, nombre, ascensión · clase y nivel, build (si
   tiene plan con nombre), zona alcanzada, arma, última partida y la party
   (solitario). Acciones: BUILD, ALIJO (solo el Mundo), COLORES,

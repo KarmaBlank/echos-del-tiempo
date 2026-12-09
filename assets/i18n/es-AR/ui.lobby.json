@@ -1,7 +1,7 @@
 {
   "ui.lobby.keys_help.world": "Mover: WASD/Flechas · Interactuar: E/Espacio · Combate por turnos: 1-9 o clic · Cambiar objetivo: Q o clic en enemigo · Chat: Enter\nMenús: flechas mueven · Enter elige (otra vez sobre tu personaje: jugar) · 1-9 eligen · Esc vuelve",
   "ui.lobby.keys_help.travesia": "Combate por turnos: 1-9 o clic · Cambiar objetivo: Q o clic en enemigo · Personaje: C · Inventario: I\nMenús: flechas mueven · Enter elige (otra vez sobre tu personaje: jugar) · 1-9 eligen · Esc vuelve",
-  "ui.lobby.game_title": "ECOS DEL TIEMPO",
+  "ui.lobby.game_title": "ECHOES OF THE UNWRITTEN",
   "ui.lobby.badge_new": "NUEVO",
   "ui.lobby.status.save_failed": "No se pudo guardar la cuenta: {error}",
   "ui.lobby.status.max_characters": "Máximo {max} personajes.",

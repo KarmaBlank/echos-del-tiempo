@@ -113,7 +113,7 @@ Song titleTheme() {
 
   return Song(
     id: 'title',
-    title: 'Ecos del Tiempo',
+    title: 'Echoes of the Unwritten',
     bpm: 80,
     stepsPerBeat: 8,
     beatsPerBar: 3,
