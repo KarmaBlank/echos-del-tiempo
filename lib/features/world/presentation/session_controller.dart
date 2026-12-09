@@ -25,6 +25,7 @@ import '../../../game_engine/models/travesia_meta.dart';
 import '../../../game_engine/rules/goods_rules.dart';
 import '../../../game_engine/rules/meta_progress_rules.dart';
 import '../../../game_engine/rules/run_rules.dart';
+import '../../../game_engine/rules/npc_hold_rules.dart';
 import '../../../game_engine/rules/npc_talk_rules.dart';
 import '../../../game_engine/models/atlas.dart';
 import '../../../game_engine/models/atlas_store.dart';
@@ -1860,6 +1861,38 @@ class SessionController extends StateNotifier<SessionView?> {
   /// Por qué el bioma [id] sigue cerrado en este mundo.
   String? travelLocked(String id) => BiomeRules.lockedReason(id, worldZone);
 
+  /// Holds NPCs still while someone talks to them (overworld_biomes.md
+  /// § 10.7).
+  final _npcHold = NpcHold();
+
+  /// The `talk` last sent for the local player (`''` = none yet).
+  String? _talkSent = '';
+
+  /// Tell the host whose dialogue the local player has open.
+  void _syncTalk(GameSession s) {
+    final want = _panel == WorldPanel.biomeNpc ? talkNpc?.id : null;
+    if (want == _talkSent) return;
+    if (_talkSent == '' && want == null &&
+        s.players[localId]?.talkTo == null) {
+      _talkSent = null;
+      return;
+    }
+    _talkSent = want;
+    _apply(TalkAction(want));
+  }
+
+  /// Where to draw / target [npc], given its [live] clock position: held
+  /// still while a player has its dialogue open.
+  (double, double)? npcAt(String npc, (double, double)? live) {
+    final s = _s;
+    if (s == null) return live;
+    return _npcHold.apply(npc, live,
+        held: NpcHold.talking(s, npc), time: s.time);
+  }
+
+  /// Whether [npc] stands still for a dialogue (no walking hop).
+  bool npcHeld(String npc) => _npcHold.isHeld(npc);
+
   /// El habitante con el que se abrió la pantalla (los del pueblo
   /// caminan: la pantalla sigue con él aunque se aleje).
   BiomeNpcDef? talkNpc;
@@ -1898,15 +1931,17 @@ class SessionController extends StateNotifier<SessionView?> {
       if (s.place != null) return null;
       final night = SkyRules.isNight(s.town.sky);
       for (final n in ResidentRules.living(s.town)) {
-        final pos = ResidentRules.position(s.town, n.id, s.time, night: night);
+        final pos = npcAt(n.id,
+            ResidentRules.position(s.town, n.id, s.time, night: night));
         if (pos != null && near(pos.$1, pos.$2)) return n;
       }
       return null;
     }
     // In town, unless researching back in its camp (apprentices.md § 9).
     if (!ApprenticeRules.inCamp(s.town, lay.npc.id)) return null;
-    final at = NpcCampRules.state(lay.npc, s.time);
-    return near(at.x, at.y) ? lay.npc : null;
+    final st = NpcCampRules.state(lay.npc, s.time);
+    final at = npcAt(lay.npc.id, (st.x, st.y))!;
+    return near(at.$1, at.$2) ? lay.npc : null;
   }
 
   /// Abre la pantalla de [n] (clic o E).
@@ -6231,7 +6266,8 @@ class SessionController extends StateNotifier<SessionView?> {
       final night = SkyRules.isNight(s.town.sky);
       final out = <(ActionTarget, BiomeNpcDef)>[];
       for (final n in ResidentRules.living(s.town)) {
-        final pos = ResidentRules.position(s.town, n.id, s.time, night: night);
+        final pos = npcAt(n.id,
+            ResidentRules.position(s.town, n.id, s.time, night: night));
         if (pos == null) continue;
         if (WorldRules.distance(local.x, local.y, pos.$1, pos.$2) >= 26) {
           continue;
@@ -6248,13 +6284,14 @@ class SessionController extends StateNotifier<SessionView?> {
     // Already lives in town: no longer in its biome (§ 10.1).
     if (!ApprenticeRules.inCamp(s.town, lay.npc.id)) return const [];
     // Walking around its camp (§ 9.2).
-    final at = NpcCampRules.state(lay.npc, s.time);
-    if (WorldRules.distance(local.x, local.y, at.x, at.y) >= 26) {
+    final st = NpcCampRules.state(lay.npc, s.time);
+    final (ax, ay) = npcAt(lay.npc.id, (st.x, st.y))!;
+    if (WorldRules.distance(local.x, local.y, ax, ay) >= 26) {
       return const [];
     }
     return [
       (
-        ActionTarget((at.x / 16).floor(), (at.y / 16).floor(),
+        ActionTarget((ax / 16).floor(), (ay / 16).floor(),
             ActionTargetKind.npc,
             key: 'npc:${lay.npc.id}'),
         lay.npc
@@ -8301,6 +8338,7 @@ class SessionController extends StateNotifier<SessionView?> {
       _panel = null;
     }
     _lastMode = mode;
+    _syncTalk(s);
     if ((_panel == WorldPanel.missionBoard ||
             _panel == WorldPanel.armory ||
             _panel == WorldPanel.workshop ||

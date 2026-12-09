@@ -1439,6 +1439,7 @@ class MapGame extends Game {
             (txt, x, y, col, size) => _placeText(c, txt, x, y, col, size, 900),
             hover: controller.hoverHelper,
             selectedNpc: controller.selectedOf('npc:'),
+            npcAt: controller.npcAt,
             selectedChest: controller.selectedOf('chest:'),
             markOf: _npcMark,
             overhead: (name, mark, x, y) => _overhead(c, name, mark, x, y),
@@ -1468,7 +1469,11 @@ class MapGame extends Game {
         // pueblo, solo está allá (§ 10.1).
         // Campamento y paseo (§ 9.2): todo sale del reloj de la sala.
         _drawCamp(c, lay.npc, t);
-        final at = NpcCampRules.state(lay.npc, s.time);
+        final st = NpcCampRules.state(lay.npc, s.time);
+        // Stands still while someone talks to it (§ 10.7).
+        final held = controller.npcHeld(lay.npc.id);
+        final (ax, ay) = controller.npcAt(lay.npc.id, (st.x, st.y))!;
+        final at = (x: ax, y: ay, walking: st.walking && !held, busy: st.busy);
         final im = sprites.lifeIcon(lay.npc.sprite, 'herramienta');
         final cx = at.x, bottom = at.y + ts / 2;
         if (im != null) {

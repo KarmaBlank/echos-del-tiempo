@@ -496,6 +496,18 @@ de Brann).
   misión.
 - La Travesía y el tutorial no los usan.
 
+### 10.7 Quieto mientras se habla
+
+Mientras un jugador tiene abierta la pantalla de un habitante (del
+pueblo o de su campamento de bioma), ese habitante se queda quieto donde
+estaba, sin el saltito de caminar. Al cerrarla vuelve a su paseo: en
+0,6 s se desliza desde donde quedó hasta donde lo pone el reloj de la
+sala (sin saltar). El paseo sigue siendo función del reloj; lo que viaja
+es quién habla con quién: el jugador manda `talk` (`npc` o nada al
+cerrar) y el snapshot lo lleva en `tk`, así todos ven al habitante
+detenido (protocolo 133). Lógica pura en `NpcHold`
+(`game_engine/rules/npc_hold_rules.dart`).
+
 ## 11. Mazmorras oscuras (v0.32.0)
 
 Las mazmorras de CAVERNAS (tema `cavernas`) son oscuras siempre y las de

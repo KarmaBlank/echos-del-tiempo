@@ -267,6 +267,7 @@ class SessionJson {
         if (p.fishLine case final l?) 'fl': l.toJson(),
         // Protocolo 60: Llama errante (lighting.md § 3.1.1).
         if (p.wisp) 'wi': true,
+        if (p.talkTo != null) 'tk': p.talkTo,
         // Protocolo 83: balsa de los lagos grandes (fishing.md § 15).
         if (p.rafting) 'rf': p.raftEpoch,
         // Protocol 105: in bed in the player house (player_house.md § 3).
@@ -317,6 +318,7 @@ class SessionJson {
         stashAcks: _stashAcks(j['sk']),
         fishLine: FishLine.fromJson(j['fl']),
         wisp: j['wi'] == true,
+        talkTo: j['tk'] as String?,
         raftEpoch: j.intOrNull('rf') ?? 0,
         inBed: j['bd'] == true,
       );
