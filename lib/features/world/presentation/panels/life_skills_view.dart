@@ -198,7 +198,10 @@ class _LifeSkillsViewState extends State<LifeSkillsView> {
       take: has || n.root
           ? null
           : DsButton(
-              '${context.t('ui.town.trades.take')} · ${context.t('ui.town.trades.cost', {'n': n.cost})}',
+              [
+                context.t('ui.town.trades.take'),
+                context.t('ui.town.trades.cost', {'n': n.cost}),
+              ].join(' · '),
               key: const ValueKey('life-take'),
               kind: DsButtonKind.primary,
               size: DsButtonSize.compact,

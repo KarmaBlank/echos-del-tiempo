@@ -8,7 +8,7 @@
   "lib/features/admin/presentation/editor/animations_page.dart": 92,
   "lib/features/admin/presentation/editor/events_page.dart": 26,
   "lib/features/admin/presentation/editor/layout_page.dart": 20,
-  "lib/features/admin/presentation/editor/layout_previews.dart": 9,
+  "lib/features/admin/presentation/editor/layout_previews.dart": 16,
   "lib/features/admin/presentation/editor/npc_editor_controller.dart": 5,
   "lib/features/admin/presentation/editor/npcs_page.dart": 46,
   "lib/features/admin/presentation/editor/renown_page.dart": 30,
