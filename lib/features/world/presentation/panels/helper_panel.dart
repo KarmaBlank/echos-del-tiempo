@@ -21,12 +21,15 @@ import '../../../inventory/presentation/smith_bench.dart'
 import 'item_source_text.dart';
 import 'life_icon.dart';
 import 'life_item_grid.dart';
+import 'transfer_labels.dart';
 import 'ranch_shop_rows.dart' show qualityColor;
 import '../world_strings.dart';
 
-/// Pantalla de un ayudante (farming.md § 8, v0.25.5; tecla G al lado del
-/// NPC). Granjero: SEMILLAS (plantilla TRASPASO: las tuyas a la
-/// izquierda, las de la huerta a la derecha), TAREAS (plantar, regar, cosechar) y COFRE.
+/// Pantalla de un ayudante (farming.md § 8.8, ui_ayudantes; tecla G al
+/// lado del NPC). Una sola plantilla para todos: cabecera (retrato,
+/// nombre, nivel con barra, qué hace ahora y aviso si le falta algo) y
+/// pestañas. Granjero: SEMILLAS (TRASPASO: tu bolsa y la huerta con el
+/// detalle a la derecha), TAREAS (tres tarjetas y AHORA) y COFRE.
 /// Pescador: MEJORAS y COFRE. Granjero de corral: COFRE (animals.md § 6). MEJORAS (v0.27.0, farming.md § 8.5): grilla
 /// de mejoras de este ayudante con su rango, costo y MEJORAR. Todo lo valida el anfitrión.
 class HelperPanel extends StatefulWidget {
@@ -72,7 +75,7 @@ class _HelperPanelState extends State<HelperPanel> {
           : farm
               ? context.t('ui.town.helper.farmer_n', {'n': i + 1})
               : context.t('ui.town.helper.fisher_n', {'n': i + 1}),
-      width: 820,
+      width: DsTransferTemplate.minWidth + 2 * DsSpace.lg,
       onClose: c.closePanel,
       actions: [
         PanelButton(context.t('ui.town.helper.close'),
@@ -82,27 +85,7 @@ class _HelperPanelState extends State<HelperPanel> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Bloqueado (farming.md § 8.6): "!" dorado y los motivos.
-          if (HelperRules.blockers(b, i,
-              season: WeatherRules.season(c.town.sky.day)) case final why when why.isNotEmpty)
-            Padding(
-              padding: EdgeInsets.only(bottom: DsSpace.xs),
-              child: DsToast(why.join(' · '),
-                  key: const ValueKey('helper-blocked'),
-                  kind: DsToastKind.reward,
-                  leading: Text('!', style: DsText.title(DsColors.reward))),
-            ),
-          Text(TownRules.helperLine(b), style: DsText.detail()),
-          Builder(builder: (_) {
-            final st = b.stat(i);
-            final (xp, need) = HelperRules.progress(st);
-            return Text(
-                need > 0
-                    ? context.t('ui.town.helper.level_xp', {'level': HelperRules.level(st), 'xp': xp, 'need': need})
-                    : context.t('ui.town.helper.level_max', {'level': HelperRules.level(st)}),
-                key: const ValueKey('helper-level'),
-                style: DsText.body());
-          }),
+          _header(b, i),
           SizedBox(height: DsSpace.xs),
           if (tabs.length > 1)
             DsTabBar(
@@ -133,6 +116,97 @@ class _HelperPanelState extends State<HelperPanel> {
         _ => 'ui.town.helper.tab.chest',
       });
 
+  // ---------------- CABECERA ----------------
+
+  String _portrait(TownBuild b) =>
+      b.kind == BuildKind.lago ? 'npc_pescador' : 'npc_granjero';
+
+  /// What the helper is doing now ("Ahora: plantar · próxima vuelta…").
+  String _activity(TownBuild b, int i) {
+    final secs = c.helperRoundIn.ceil();
+    if (b.kind != BuildKind.huerta) {
+      return context.t('ui.town.helper.doing',
+          {'task': context.t('ui.town.helper.working'), 's': secs});
+    }
+    final next = TownRules.farmerNext(b, i,
+        season: WeatherRules.season(c.town.sky.day));
+    return context.t('ui.town.helper.doing', {
+      'task': next == null
+          ? context.t('ui.town.helper.rests')
+          : context.t('ui.town.helper_task.${next.name}').toLowerCase(),
+      's': secs,
+    });
+  }
+
+  Widget _header(TownBuild b, int i) {
+    final st = b.stat(i);
+    final lvl = HelperRules.level(st);
+    final (xp, need) = HelperRules.progress(st);
+    final why = HelperRules.blockers(b, i,
+        season: WeatherRules.season(c.town.sky.day));
+    return Row(
+      key: const ValueKey('helper-header'),
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Container(
+          width: DsSizes.iconLg,
+          height: DsSizes.iconLg,
+          decoration: BoxDecoration(
+              color: DsColors.surfaceSunken,
+              border: Border.all(color: DsColors.border)),
+          child: LifeIcon(_portrait(b), LifeIconKind.herramienta,
+              size: DsSizes.iconMd),
+        ),
+        SizedBox(width: DsSpace.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Wrap(spacing: DsSpace.sm, children: [
+                Text(context.t('ui.town.helper.level', {'n': lvl}),
+                    key: const ValueKey('helper-level'),
+                    style: DsText.subtitle()),
+                Text(TownRules.helperLine(b), style: DsText.detail()),
+              ]),
+              SizedBox(height: DsSpace.xs),
+              Row(children: [
+                SizedBox(
+                    width: DsSizes.gridWidth(),
+                    child: DsMeter(need > 0 ? xp : 1, need > 0 ? need : 1,
+                        key: const ValueKey('helper-xp-bar'),
+                        color: DsColors.textSubtitle)),
+                SizedBox(width: DsSpace.sm),
+                Flexible(
+                  child: Text(
+                      need > 0
+                          ? context.t('ui.town.helper.xp',
+                              {'xp': xp, 'need': need})
+                          : context.t('ui.town.helper.xp_max'),
+                      style: DsText.detail()),
+                ),
+              ]),
+              SizedBox(height: DsSpace.xs),
+              Text(_activity(b, i),
+                  key: const ValueKey('helper-next'), style: DsText.body()),
+            ],
+          ),
+        ),
+        // Bloqueado (farming.md § 8.6): chip dorado con "!" y los motivos.
+        if (why.isNotEmpty) ...[
+          SizedBox(width: DsSpace.md),
+          Flexible(
+            child: DsChip.status(
+                key: const ValueKey('helper-blocked'),
+                icon: const DsMark(),
+                text: why.join(' · '),
+                tone: DsColors.reward),
+          ),
+        ],
+      ],
+    );
+  }
+
   // ---------------- SEMILLAS ----------------
 
   List<DsTransferFilter> get _rarityFilters => [
@@ -154,6 +228,11 @@ class _HelperPanelState extends State<HelperPanel> {
       count: n,
       tag: d.rarity.name,
       info: context.t('ui.town.helper.seed_info', {'rarity': d.rarity.text, 'mine': mine, 'there': there}),
+      lines: [
+        context.t('ui.town.helper.seed_gives', {'crop': d.name}),
+        context.t('ui.town.helper.seed_grows',
+            {'m': (d.growSec / 60).ceil()}),
+      ],
     );
   }
 
@@ -182,6 +261,11 @@ class _HelperPanelState extends State<HelperPanel> {
       searchHint: context.t('ui.town.helper.search_seed'),
       leftEmpty: context.t('ui.town.helper.no_seeds'),
       rightEmpty: context.t('ui.town.helper.farm_no_seeds'),
+      labels: transferLabels(worldStrings(context)),
+      // No shortcut to walk to the shop exists: point the player there.
+      leftEmptyAction: Text(context.t('ui.town.helper.go_shop'),
+          key: const ValueKey('helper-go-shop'),
+          style: DsText.body(DsColors.reward)),
       onMove: (from, id, q) => from == DsTransferSide.left
           ? c.giveSeeds(b.id, id, q)
           : c.takeSeeds(b.id, id, q),
@@ -190,31 +274,82 @@ class _HelperPanelState extends State<HelperPanel> {
 
   // ---------------- TAREAS ----------------
 
+  static const _taskIcons = {
+    HelperTask.plantar: 'azada_rama',
+    HelperTask.regar: 'regadera_lata',
+    HelperTask.cosechar: 'cosecha',
+  };
+
   Widget _tasks(TownBuild b, int i) {
     final mask = b.taskMask(i);
-    final next = TownRules.farmerNext(b, i,
-        season: WeatherRules.season(c.town.sky.day));
+    final season = WeatherRules.season(c.town.sky.day);
+    final pending = TownRules.farmerPending(b, i, season: season);
+    final why = HelperRules.blockers(b, i, season: season);
+    Widget card(HelperTask t) {
+      final on = mask & t.bit != 0;
+      return Expanded(
+        child: DsCard(
+          key: ValueKey('helper-task-${t.name}'),
+          selected: on,
+          onTap: () => c.setHelperTasks(b.id, i, mask ^ t.bit),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(children: [
+                LifeIcon(_taskIcons[t]!,
+                    t == HelperTask.cosechar
+                        ? LifeIconKind.cosecha
+                        : LifeIconKind.herramienta,
+                    size: DsSizes.iconMd),
+                SizedBox(width: DsSpace.sm),
+                Flexible(
+                  child: Text(
+                      '${t.index + 1} ${context.t('ui.town.helper_task.${t.name}').toUpperCase()}',
+                      style: DsText.title()),
+                ),
+              ]),
+              SizedBox(height: DsSpace.xs),
+              Text(
+                  context.t('ui.town.helper.pending.${t.name}',
+                      {'n': pending[t] ?? 0}),
+                  key: ValueKey('helper-task-n-${t.name}'),
+                  style: DsText.body()),
+              SizedBox(height: DsSpace.xs),
+              DsChip(
+                  on
+                      ? context.t('ui.town.helper.task_on')
+                      : context.t('ui.town.helper.task_off'),
+                  color: on ? DsColors.statusOk : DsColors.textSecondary),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-            context.t('ui.town.helper.tasks_text'),
-            style: DsText.detail()),
-        SizedBox(height: DsSpace.xs),
-        Wrap(spacing: DsSpace.sm, runSpacing: DsSpace.xs, children: [
-          for (final t in HelperTask.values)
-            DsButton('${t.index + 1}. ${t.text.toUpperCase()}',
-                key: ValueKey('helper-task-${t.name}'),
-                selected: mask & t.bit != 0,
-                onPressed: () =>
-                    c.setHelperTasks(b.id, i, mask ^ t.bit)),
+        Text(context.t('ui.town.helper.tasks_text'), style: DsText.detail()),
+        SizedBox(height: DsSpace.sm),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (final t in HelperTask.values) ...[
+            if (t.index > 0) SizedBox(width: DsSpace.sm),
+            card(t),
+          ],
         ]),
         SizedBox(height: DsSpace.sm),
+        DsSectionHeader(context.t('ui.town.helper.now')),
+        SizedBox(height: DsSpace.xs),
+        Text(_activity(b, i),
+            key: const ValueKey('helper-now'), style: DsText.body()),
         Text(
-            context.t('ui.town.helper.next_cycle', {'task': next?.text.toLowerCase() ?? context.t('ui.town.helper.rests'), 's': c.helperRoundIn.ceil()}),
-            key: const ValueKey('helper-next'),
-            style: DsText.body()),
+            why.isEmpty
+                ? context.t('ui.town.helper.all_good')
+                : context.t('ui.town.helper.needs', {'why': why.join(' · ')}),
+            key: const ValueKey('helper-needs'),
+            style: DsText.detail(why.isEmpty ? null : DsColors.statusBad)),
       ],
     );
   }
@@ -252,6 +387,8 @@ class _HelperPanelState extends State<HelperPanel> {
             if (cost != null)
               context.t('ui.town.helper.costs', {'cost': HelperRules.costText(cost)}),
             if (cost != null) context.t('ui.town.helper.needs_level', {'n': cost.level}),
+            if (!max && why != null)
+              context.t('ui.town.helper.missing', {'why': why}),
           ],
           cost: cost == null || cost.mats.isEmpty
               ? null
@@ -387,6 +524,7 @@ class _HelperPanelState extends State<HelperPanel> {
           allowRightToLeft: false,
           leftEmpty: lake ? context.t('ui.town.helper.no_fish') : context.t('ui.town.helper.collect_to_bag'),
           rightEmpty: context.t('ui.town.helper.chest_empty'),
+          labels: transferLabels(worldStrings(context)),
           extraActions: [
             DsButton(context.t('ui.town.helper.collect_all'),
                 key: const ValueKey('helper-collect'),

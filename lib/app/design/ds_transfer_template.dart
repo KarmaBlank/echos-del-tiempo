@@ -6,10 +6,12 @@ import 'ds_components.dart';
 import 'ds_tokens.dart';
 
 /// Plantilla TRASPASO (docs/specs/ui_minimal.md § 9): dos grillas de
-/// casillas (izquierda = lo tuyo, derecha = el otro contenedor), filtros
-/// y búsqueda compartidos arriba, botones de pasar en el medio y una línea
-/// con el ítem elegido abajo. Solo dibuja: los datos y las acciones
-/// llegan por parámetros y callbacks.
+/// casillas (izquierda = lo tuyo, derecha = el otro contenedor) y una
+/// columna de DETALLE a la derecha con el ítem elegido y los botones de
+/// pasar (sin columna de flechas en el medio, ui_ayudantes v0.13.5).
+/// Buscador y filtros solo con más de [DsTransferTemplate.filterThreshold]
+/// ítems. Solo dibuja: los datos y las acciones llegan por parámetros y
+/// callbacks.
 
 /// De qué lado está una casilla.
 enum DsTransferSide { left, right }
@@ -25,6 +27,7 @@ class DsTransferItem {
     this.search,
     this.tag,
     this.info,
+    this.lines = const [],
   });
 
   /// Clave estable (también arma la `ValueKey` de la casilla).
@@ -44,8 +47,28 @@ class DsTransferItem {
   /// Valor que miran los filtros (p. ej. la rareza).
   final String? tag;
 
-  /// Dato corto en la línea de abajo ("La huerta tiene 3").
+  /// Dato corto del detalle ("La huerta tiene 3").
   final String? info;
+
+  /// Extra detail lines (what it gives, how long it takes...).
+  final List<String> lines;
+}
+
+/// Texts of a [DsTransferTemplate] (the caller passes them translated).
+/// `{q}` in [give] / [take] is replaced by the quantity or [all].
+class DsTransferLabels {
+  const DsTransferLabels({
+    this.give = 'PASAR {q} →',
+    this.take = '← DEVOLVER {q}',
+    this.all = 'TODO',
+    this.detail = 'DETALLE',
+    this.pick = 'Elegí un ítem de cualquiera de los dos lados.',
+  });
+  final String give;
+  final String take;
+  final String all;
+  final String detail;
+  final String pick;
 }
 
 /// Filtro de chip: [tag] `null` = todas.
@@ -136,7 +159,13 @@ class DsTransferTemplate extends StatefulWidget {
     this.allowRightToLeft = true,
     this.extraActions = const [],
     this.gridHeight = 240,
+    this.labels = const DsTransferLabels(),
+    this.leftEmptyAction,
+    this.filterThreshold = defaultFilterThreshold,
   });
+
+  /// Search and filters show only above this many items (both sides).
+  static const defaultFilterThreshold = 12;
 
   /// Prefijo de las claves: `<p>-cell-l-<id>`, `<p>-give-1`,
   /// `<p>-give-TODO`, `<p>-take-1`, `<p>-take-TODO`, `<p>-search`,
@@ -165,6 +194,17 @@ class DsTransferTemplate extends StatefulWidget {
   /// Botones extra abajo (RECOGER TODO...).
   final List<Widget> extraActions;
   final double gridHeight;
+  final DsTransferLabels labels;
+
+  /// Under [leftEmpty] when the left side has nothing (e.g. go buy).
+  final Widget? leftEmptyAction;
+  final int filterThreshold;
+
+  /// Minimum width the template needs: two grids plus the detail column.
+  static double get minWidth =>
+      2 * (DsSizes.gridWidth() + DsSizes.gridScrollbar + 2 * DsSpace.xs + 4) +
+      DsSizes.detailPaneWidth +
+      2 * DsSpace.sm;
 
   @override
   State<DsTransferTemplate> createState() => _DsTransferTemplateState();
@@ -187,7 +227,13 @@ class _DsTransferTemplateState extends State<DsTransferTemplate> {
     super.dispose();
   }
 
+  bool get _tools =>
+      widget.left.where((i) => i.count > 0).length +
+          widget.right.where((i) => i.count > 0).length >
+      widget.filterThreshold;
+
   bool _pass(DsTransferItem it) {
+    if (!_tools) return true;
     if (widget.filters.isNotEmpty) {
       final t = widget.filters[_filter.clamp(0, widget.filters.length - 1)].tag;
       if (t != null && it.tag != t) return false;
@@ -229,7 +275,19 @@ class _DsTransferTemplateState extends State<DsTransferTemplate> {
                   color: DsColors.border, width: RetroTheme.thinBorderWidth)),
           padding: EdgeInsets.all(DsSpace.xs),
           child: items.isEmpty
-              ? Text(empty, style: DsText.detail())
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(empty,
+                        key: ValueKey(_p('empty-$tag')),
+                        style: DsText.detail()),
+                    if (s == DsTransferSide.left &&
+                        widget.leftEmptyAction != null) ...[
+                      const Spacer(),
+                      widget.leftEmptyAction!,
+                    ],
+                  ],
+                )
               : Scrollbar(
                   key: ValueKey(_p('scroll-$tag')),
                   controller: _scrollOf(s),
@@ -270,55 +328,117 @@ class _DsTransferTemplateState extends State<DsTransferTemplate> {
 
   Widget _moveButton(DsTransferSide from, int q) {
     final right = from == DsTransferSide.left;
-    final allowed = right ? widget.allowLeftToRight : widget.allowRightToLeft;
     final ql = q == 0 ? 'TODO' : '$q';
     final sel = _selected();
-    String? why;
-    if (!allowed) {
-      why = null;
-    } else if (sel == null || _side != from) {
-      why = null;
-    } else {
-      why = widget.canMove?.call(from, sel.id);
-    }
-    final enabled = allowed && sel != null && _side == from && why == null;
-    return SizedBox(
-      width: 132,
-      child: DsButton(right ? 'PASAR $ql →' : '← PASAR $ql',
-          key: ValueKey(_p('${right ? 'give' : 'take'}-$ql')),
-          size: DsButtonSize.compact,
-          kind: right ? DsButtonKind.primary : DsButtonKind.secondary,
-          tooltip: why,
-          onPressed: enabled ? () => widget.onMove(from, sel.id, q) : null),
-    );
+    final why = sel == null || _side != from
+        ? null
+        : widget.canMove?.call(from, sel.id);
+    final enabled = sel != null && _side == from && why == null;
+    final label = (right ? widget.labels.give : widget.labels.take)
+        .replaceAll('{q}', q == 0 ? widget.labels.all : '$q');
+    return DsButton(label,
+        key: ValueKey(_p('${right ? 'give' : 'take'}-$ql')),
+        size: DsButtonSize.compact,
+        kind: right ? DsButtonKind.primary : DsButtonKind.secondary,
+        tooltip: why,
+        onPressed: enabled ? () => widget.onMove(from, sel.id, q) : null);
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _detail() {
     final sel = _selected();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(children: [
-          DsSearchField(
-              key: ValueKey(_p('search')),
-              hint: widget.searchHint,
-              width: 200,
-              onChanged: (v) => setState(() => _query = v)),
-          SizedBox(width: DsSpace.sm),
-          Expanded(
-            child: Wrap(spacing: DsSpace.xs, runSpacing: DsSpace.xs, children: [
-              for (var i = 0; i < widget.filters.length; i++)
-                DsButton(widget.filters[i].label,
-                    key: ValueKey(_p('filter-$i')),
-                    size: DsButtonSize.compact,
-                    selected: _filter == i,
-                    onPressed: () => setState(() => _filter = i)),
-            ]),
+        DsSectionHeader(widget.labels.detail, key: ValueKey(_p('title-d'))),
+        SizedBox(height: DsSpace.xs),
+        Container(
+          height: widget.gridHeight,
+          decoration: BoxDecoration(
+              border: Border.all(
+                  color: DsColors.border, width: RetroTheme.thinBorderWidth)),
+          padding: EdgeInsets.all(DsSpace.xs),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  child: sel == null
+                      ? Text(widget.labels.pick,
+                          key: ValueKey(_p('info')), style: DsText.detail())
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(children: [
+                              DsItemCell(
+                                  icon: sel.icon,
+                                  border: sel.border,
+                                  count: sel.count),
+                              SizedBox(width: DsSpace.sm),
+                              Expanded(
+                                child: Text('${sel.name} ×${sel.count}',
+                                    key: ValueKey(_p('info')),
+                                    style: DsText.body(sel.border)),
+                              ),
+                            ]),
+                            if (sel.info != null)
+                              Text(sel.info!, style: DsText.detail()),
+                            for (final l in sel.lines)
+                              Text(l, style: DsText.body()),
+                          ],
+                        ),
+                ),
+              ),
+              SizedBox(height: DsSpace.xs),
+              Wrap(
+                spacing: DsSpace.xs,
+                runSpacing: DsSpace.xs,
+                children: [
+                  if (widget.allowLeftToRight)
+                    for (final q in widget.quantities)
+                      _moveButton(DsTransferSide.left, q),
+                  if (widget.allowRightToLeft)
+                    for (final q in widget.quantities)
+                      _moveButton(DsTransferSide.right, q),
+                  ...widget.extraActions,
+                ],
+              ),
+            ],
           ),
-        ]),
-        SizedBox(height: DsSpace.sm),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tools = _tools;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (tools) ...[
+          Row(children: [
+            DsSearchField(
+                key: ValueKey(_p('search')),
+                hint: widget.searchHint,
+                width: 200,
+                onChanged: (v) => setState(() => _query = v)),
+            SizedBox(width: DsSpace.sm),
+            Expanded(
+              child:
+                  Wrap(spacing: DsSpace.xs, runSpacing: DsSpace.xs, children: [
+                for (var i = 0; i < widget.filters.length; i++)
+                  DsButton(widget.filters[i].label,
+                      key: ValueKey(_p('filter-$i')),
+                      size: DsButtonSize.compact,
+                      selected: _filter == i,
+                      onPressed: () => setState(() => _filter = i)),
+              ]),
+            ),
+          ]),
+          SizedBox(height: DsSpace.sm),
+        ],
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -326,39 +446,12 @@ class _DsTransferTemplateState extends State<DsTransferTemplate> {
                 child: _pane(
                     DsTransferSide.left, widget.leftTitle, widget.leftEmpty)),
             SizedBox(width: DsSpace.sm),
-            Padding(
-              padding: EdgeInsets.only(top: DsSpace.xl),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                if (widget.allowLeftToRight)
-                  for (final q in widget.quantities) ...[
-                    _moveButton(DsTransferSide.left, q),
-                    SizedBox(height: DsSpace.xs),
-                  ],
-                if (widget.allowRightToLeft)
-                  for (final q in widget.quantities) ...[
-                    _moveButton(DsTransferSide.right, q),
-                    SizedBox(height: DsSpace.xs),
-                  ],
-                for (final w in widget.extraActions) ...[
-                  SizedBox(width: 132, child: w),
-                  SizedBox(height: DsSpace.xs),
-                ],
-              ]),
-            ),
-            SizedBox(width: DsSpace.sm),
             Expanded(
                 child: _pane(DsTransferSide.right, widget.rightTitle,
                     widget.rightEmpty)),
+            SizedBox(width: DsSpace.sm),
+            SizedBox(width: DsSizes.detailPaneWidth, child: _detail()),
           ],
-        ),
-        SizedBox(height: DsSpace.xs),
-        Text(
-          sel == null
-              ? 'Elegí un ítem de cualquiera de los dos lados.'
-              : '${sel.name} ×${sel.count}'
-                  '${sel.info == null ? '' : ' · ${sel.info}'}',
-          key: ValueKey(_p('info')),
-          style: sel == null ? DsText.detail() : DsText.body(sel.border),
         ),
       ],
     );

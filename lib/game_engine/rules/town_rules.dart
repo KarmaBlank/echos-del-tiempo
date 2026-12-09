@@ -1119,6 +1119,29 @@ abstract final class TownRules {
   /// Lo que hará el granjero [i] de [b] en la próxima vuelta: la primera
   /// tarea prendida, en orden fijo (plantar, regar, cosechar), que tenga
   /// algo para hacer en su área. `null` = descansa.
+  /// Pending work per task in the area of farmer [i] of [b] (TAREAS
+  /// cards, farming.md § 8.2): empty plots, dry growing plots and plots
+  /// ready for the helper to harvest.
+  static Map<HelperTask, int> farmerPending(TownBuild b, int i,
+      {Season? season}) {
+    var empty = 0, dry = 0, ripe = 0;
+    for (final (x, y) in helperArea(b, i)) {
+      final p = b.plots[plotKey(x, y)];
+      if (p == null || !p.planted) {
+        empty++;
+      } else if (FarmingRules.helperHarvestable(p, season)) {
+        ripe++;
+      } else if (!p.watered && !FarmingRules.ripe(p)) {
+        dry++;
+      }
+    }
+    return {
+      HelperTask.plantar: empty,
+      HelperTask.regar: dry,
+      HelperTask.cosechar: ripe,
+    };
+  }
+
   static HelperTask? farmerNext(TownBuild b, int i, {Season? season}) {
     final m = b.taskMask(i);
     bool on(HelperTask t) => m & t.bit != 0;

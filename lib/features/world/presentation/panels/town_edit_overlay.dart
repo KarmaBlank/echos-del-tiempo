@@ -19,6 +19,7 @@ import 'item_source_text.dart' show itemCostGrid;
 import 'animal_buy_view.dart';
 import 'life_icon.dart';
 import 'life_item_grid.dart';
+import 'transfer_labels.dart';
 import 'town_build_palette.dart';
 import 'town_path_picker.dart';
 import '../world_strings.dart';
@@ -44,7 +45,8 @@ class TownEditOverlay extends StatelessWidget {
   static double dockWidth(double w) => (w * 0.3).clamp(340.0, 440.0);
 
   /// Widest a centered window gets (AGREGAR ESPECIES, § 1.3).
-  static const windowWidth = 860.0;
+  static double get windowWidth =>
+      DsTransferTemplate.minWidth + 2 * DsSpace.lg;
 
   /// Steps that need a wide centered window: two grids side by side do
   /// not fit in the side column.
@@ -215,7 +217,7 @@ class TownEditOverlay extends StatelessWidget {
             Center(
               child: Container(
                 key: const ValueKey('town-edit-window'),
-                constraints: const BoxConstraints(maxWidth: windowWidth),
+                constraints: BoxConstraints(maxWidth: windowWidth),
                 margin: EdgeInsets.all(DsSpace.sm),
                 decoration: BoxDecoration(
                   color: DsColors.background,
@@ -736,6 +738,7 @@ class TownEditOverlay extends StatelessWidget {
                 DsTransferFilter(r.label.toUpperCase(), r.name),
             ],
             searchHint: s.t('ui.town.edit.search_fish'),
+            labels: transferLabels(s),
             quantities: const [1],
             gridHeight: 180,
             allowRightToLeft: false,

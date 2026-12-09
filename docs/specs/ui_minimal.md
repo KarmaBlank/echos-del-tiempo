@@ -349,23 +349,32 @@ jugador; no mezclar.
   átomo de casilla `DsItemCell`. Solo dibuja: los ítems (`DsTransferItem`),
   los filtros (`DsTransferFilter`) y las acciones (`onMove`, `canMove`)
   llegan por parámetros.
-- Arriba: buscador y chips de filtro (rareza); se aplican a las dos grillas.
-- IZQUIERDA = lo del jugador; DERECHA = el otro contenedor (huerta, cofre,
-  lago, alijo). Cada grilla tiene título con el total de unidades.
-- En el medio, botones `PASAR 1 →`, `PASAR TODO →`, `← PASAR 1`,
-  `← PASAR TODO` (las cantidades son configurables). Solo se habilitan los
-  del lado del ítem elegido; si no se puede, quedan grises (tooltip con el
-  motivo solo si es raro, p. ej. "El lago está lleno"). Un sentido que no
-  existe (peces soltados, cofre que se recoge entero) no muestra botones.
-- Botones extra (RECOGER TODO) van debajo de los de pasar.
-- Abajo: una línea con el ítem elegido (nombre ×cantidad · dato corto).
+- Arriba: buscador y chips de filtro (rareza), solo con más de
+  `filterThreshold` (12) ítems entre los dos lados; se aplican a las dos
+  grillas.
+- IZQUIERDA = lo del jugador; CENTRO = el otro contenedor (huerta, cofre,
+  lago, alijo); DERECHA = columna DETALLE (`detailPaneWidth`). Cada grilla
+  tiene título con el total de unidades.
+- Sin columna de flechas en el medio (v0.13.5, ui_ayudantes): el DETALLE
+  muestra el ítem elegido (casilla, nombre ×cantidad, dato corto y
+  `lines`) y abajo los botones `PASAR 1 →`, `PASAR TODO →`,
+  `← DEVOLVER 1`, `← DEVOLVER TODO` (cantidades configurables; textos
+  por `DsTransferLabels`, traducidos por quien la usa). Solo se habilitan
+  los del lado del ítem elegido; si no, grises con borde punteado
+  (tooltip con el motivo solo si es raro, p. ej. "El lago está lleno").
+  Un sentido que no existe no muestra botones.
+- Botones extra (RECOGER TODO) van en el DETALLE, después de los de pasar.
+- Lado izquierdo vacío: `leftEmptyAction` debajo del texto (p. ej. dónde
+  comprar).
+- Ancho mínimo: `DsTransferTemplate.minWidth` (dos grillas + detalle).
 - Altura de grilla fija (240 por defecto, con scroll): todo entra sin
   cortar botones a 1280×720.
 - Casos: SEMILLAS y COFRE del ayudante, AGREGAR ESPECIES del lago.
   El alijo (`StashBoard`) sigue con su layout propio (ver tech_debt).
 - Claves de test: `<prefijo>-cell-l-<id>` / `-cell-r-<id>`,
   `<prefijo>-give-1|TODO`, `<prefijo>-take-1|TODO`, `<prefijo>-search`,
-  `<prefijo>-filter-<i>`, `<prefijo>-info`.
+  `<prefijo>-filter-<i>`, `<prefijo>-info`, `<prefijo>-title-d` (DETALLE),
+  `<prefijo>-empty-l|r`.
 - Galería: página TRASPASO.
 
 ### 9.3 Columnas (v0.32.5)
