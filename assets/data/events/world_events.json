@@ -487,7 +487,8 @@
       },
       "params": {
         "gold": 250,
-        "rep": 3
+        "rep": 3,
+        "preEnding": 1
       },
       "objective": "explore",
       "target": "abismo",

@@ -333,7 +333,7 @@ import '../../game_engine/serialization/session_json.dart';
 /// a player has its dialogue open (overworld_biomes.md § 10.7).
 /// 134: Time Rifts of the Atlas (ecos_atlas.md § 5.4): item kind
 /// `rift` and the mission's `rf` (active rift event).
-const kProtocolVersion = 134;
+const kProtocolVersion = 135;
 
 /// Protocolo de Ecos del Tiempo: Travesía (secuencia propia). 1: `run` en
 /// el snapshot, acciones `runStart` / `runVote` / `runReward` /

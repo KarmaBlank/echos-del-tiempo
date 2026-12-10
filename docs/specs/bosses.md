@@ -1,5 +1,8 @@
 # Spec (aprobada; los 10 jefes implementados: zonas 1-5 en la v0.2, 6-10 en la v0.3): 10 jefes
 
+> **Final (v0.50):** vencer al Devorador por primera vez en un mundo
+> muestra HÉROES DE LA ERA, créditos y la estatua: docs/specs/ending.md.
+
 Pedido del dueño: "que haya más bosses, unos 10". Hoy hay 3 (Rey Limo,
 Gólem Reloj, Devorador de Eras). Se agregan 7 para tener **uno por zona**
 del mundo nuevo (worldgen.md), repartidos en los niveles 1–50. Cada jefe

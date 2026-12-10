@@ -300,7 +300,8 @@ final WorldEventsConfig kWorldEventsDefaults = WorldEventsConfig(
       resident: 'oren',
       objective: LoreObjective.explore,
       target: 'abismo',
-      params: const {'gold': 250, 'rep': 3},
+      // An echo of the turning point (ending.md § 4): gone after the end.
+      params: const {'gold': 250, 'rep': 3, 'preEnding': 1},
       title: _t('Lo que tiene que pasar', 'What has to happen', '必须发生的事'),
       notice: _t('Oren vio el final. No se puede cambiar.',
           'Oren saw the ending. It cannot be changed.',

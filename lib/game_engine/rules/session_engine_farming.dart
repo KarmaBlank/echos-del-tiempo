@@ -217,7 +217,8 @@ extension _FarmingOp on _Op {
           if (r.invited) r.npc
       },
       extraCondition: WorldEventRules.climateCondition(s.town.sky.seed, day),
-      renown: RenownRules.score(s.town));
+      renown: RenownRules.score(s.town),
+      eraEnded: s.town.ending != null);
 
   void _worldEventsDay(int day) {
     var ev = s.town.events;

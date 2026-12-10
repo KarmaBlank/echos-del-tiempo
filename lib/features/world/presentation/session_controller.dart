@@ -7031,6 +7031,13 @@ class SessionController extends StateNotifier<SessionView?> {
   /// LISTO para volver al pueblo tras la victoria (missions.md).
   bool setLeaveReady(bool ready) => _apply(LeaveReadyAction(ready));
 
+  /// Bumped to watch the end of the era again (DIARIO › COLECCIÓN,
+  /// docs/specs/ending.md § 6.4); the world screen listens.
+  final endingReplay = ValueNotifier<int>(0);
+
+  /// Plays the end of the era again (only a world whose era ended).
+  void replayEnding() => endingReplay.value++;
+
   /// Toma la pieza [id] del pozo Loot perdido.
   bool takeLostLoot(int id) => _apply(TakeLostLootAction(id));
 

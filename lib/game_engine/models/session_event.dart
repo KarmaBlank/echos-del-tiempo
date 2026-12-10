@@ -1,6 +1,7 @@
 import 'ascension.dart' show TrapKind;
 import 'battle_command.dart';
 import 'battle_event.dart';
+import 'era_ending.dart';
 import 'fish_line.dart' show AutoFishStop;
 import 'game_map.dart' show PoiKind, QuestKind;
 import 'game_session.dart';
@@ -178,6 +179,14 @@ class FellIntoVoidEvent extends SessionEvent {
 }
 
 /// [playerId] desbloqueó la zona [zone] (1..10).
+/// The era ended (docs/specs/ending.md § 2.1): the Devorador fell for
+/// the first time in this world. Host side; clients see it through
+/// `TownState.ending`.
+class EraEndedEvent extends SessionEvent {
+  final EraEnding ending;
+  const EraEndedEvent(this.ending);
+}
+
 class ZoneUnlockedEvent extends SessionEvent {
   final String playerId;
   final int zone;

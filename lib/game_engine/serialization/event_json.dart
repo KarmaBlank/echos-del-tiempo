@@ -12,6 +12,7 @@ import '../models/session_event.dart';
 import '../models/status.dart';
 import 'action_json.dart';
 import 'json_read.dart';
+import '../models/era_ending.dart';
 import 'session_json.dart';
 
 /// `SessionEvent` (y los `BattleEvent` de un paso de batalla) ⇄ JSON,
@@ -158,6 +159,7 @@ class EventJson {
             'k': e.kind.name,
           },
         FellIntoVoidEvent() => {'t': 'fall', 'id': e.playerId, 'f': e.floor},
+        EraEndedEvent() => {'t': 'eraEnded', 'end': e.ending.toJson()},
         ZoneUnlockedEvent() => {'t': 'zoneUnlocked', 'id': e.playerId, 'z': e.zone},
         LootDropEvent() => {
             't': 'loot',
@@ -333,6 +335,9 @@ class EventJson {
         return FellIntoVoidEvent(j.str('id'), j.integer('f'));
       case 'zoneUnlocked':
         return ZoneUnlockedEvent(j.str('id'), j.integer('z'));
+      case 'eraEnded':
+        return EraEndedEvent(EraEnding.fromJson(j['end']) ??
+            const EraEnding(day: 0, heroes: []));
       case 'loot':
         return LootDropEvent(j.str('id'), _drop(j['d']),
             j.enumByName('src', LootSource.values),

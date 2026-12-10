@@ -1173,7 +1173,12 @@ class MapGame extends Game {
     // Vacío de las zonas de abismo: fondo con paralaje bajo los tiles.
     final abyss = kAbyssThemes.contains(map.theme);
     if (abyss) {
-      voidBg.draw(c, map.theme, vw.toDouble(), vh.toDouble(),
+      // After the end of the era the final zone's sky calms down
+      // (ending.md § 5).
+      final sky = map.theme == 'corazon' && s.town.ending != null
+          ? kCalmCorazon
+          : map.theme;
+      voidBg.draw(c, sky, vw.toDouble(), vh.toDouble(),
           camX: camX, camY: camY, t: t, density: particleDensity);
     }
     c.save();
@@ -1338,6 +1343,21 @@ class MapGame extends Game {
             alert && l.spot == TownSpot.fountain ? kFootprintNameLift : 0.0;
         _placeText(c, l.name, l.center.x + ox * ts,
             (l.y + oy) * ts - 8 - lift, TownPalette.label, 6, rank++);
+        // The plaque of the heroes statue (ending.md § 3).
+        final end = l.spot == TownSpot.heroes ? s.town.ending : null;
+        if (end != null) {
+          _placeText(
+              c,
+              controller.strings.t('ui.endgame.ending.plaque', {
+                'day': end.day,
+                'names': end.heroes.map((h) => h.name).join(', '),
+              }),
+              l.center.x + ox * ts,
+              (l.y + oy + l.h) * ts + 6,
+              TownPalette.label,
+              5,
+              rank++);
+        }
       }
       // Onboarding (town_editor.md § 1.5): gold "!" on top of the rune
       // fountain's footprint until this player opens its panel once.
@@ -1577,6 +1597,23 @@ class MapGame extends Game {
       // World event actors (world_events.md § 3): visitors, wanderers,
       // caravans and echo rift portals, for their days.
       _drawWorldEvents(c, s, map.place ?? kPueblo, t);
+      // Heroes statue (ending.md § 3): the party in stone on its plinth.
+      final end = map.lobby ? s.town.ending : null;
+      if (end != null) {
+        final (ox, oy) = map.townOrigin;
+        for (final l in map.townMarks ?? const <TownLandmark>[]) {
+          if (l.spot != TownSpot.heroes) continue;
+          final n = end.heroes.length;
+          for (var i = 0; i < n; i++) {
+            final h = end.heroes[i];
+            actors.stoneHero(c,
+                classId: h.classId,
+                ascensionId: h.ascensionId,
+                x: (l.x + ox) * ts + (i + 0.5) * l.w * ts / n,
+                y: (l.y + oy) * ts + 6);
+          }
+        }
+      }
       // Rumors I heard (world_events.md § 3.6.1): over the mine's mouth,
       // and inside over the find or the way there.
       for (final MapEntry(key: (rx, ry), value: lv)

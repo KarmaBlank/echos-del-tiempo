@@ -18,6 +18,7 @@ import '../models/zone_def.dart';
 import 'js_math.dart';
 import 'mulberry32.dart';
 import 'quest_track_rules.dart' show NpcMark;
+import 'ending_rules.dart';
 import 'weather_rules.dart';
 
 /// What the roll needs to know about the world (world_events.md § 2).
@@ -26,7 +27,12 @@ class WorldEventContext {
       {this.residents = const {},
       this.openBiomes,
       this.extraCondition,
-      this.renown = 0});
+      this.renown = 0,
+      this.eraEnded = false});
+
+  /// The world's era ended (ending.md § 4): the echoes of the turning
+  /// point (`preEnding` events) no longer roll.
+  final bool eraEnded;
 
   /// World renown (renown_town_growth.md § 4.3): events with a higher
   /// `minRenown` stay out of the roll.
@@ -125,6 +131,7 @@ abstract final class WorldEventRules {
     // Deep exploration actors have their own daily roll (exploreRoll).
     if (isDeep(d)) return false;
     if (d.minRenown > ctx.renown) return false;
+    if (!EndingRules.eventAllowed(d, ended: ctx.eraEnded)) return false;
     if (d.resident != null && !ctx.residents.contains(d.resident)) return false;
     if (s.active.any((a) => a.def == d.id)) return false;
     if (d.category == WorldEventCategory.lore && s.seen.contains(d.id)) {

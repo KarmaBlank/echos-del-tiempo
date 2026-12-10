@@ -83,6 +83,10 @@ abstract final class Tile {
   /// Estatua del Tiempo del pueblo (sólida): abre el panel ASCENSIÓN.
   static const statue = 'S';
 
+  /// Heroes statue of the town (solid; docs/specs/ending.md § 3): a
+  /// stone plinth, the heroes in stone are drawn on top of it.
+  static const heroStatue = 'E';
+
   /// Torrecita del Loot perdido del pueblo (sólida, v0.20.22): abre el
   /// pozo compartido de la sala (missions.md § "Loot perdido").
   static const lostTower = 'L';
@@ -186,7 +190,7 @@ abstract final class Tile {
   /// ni las entradas de zona).
   static const solidTiles = {
     wall, water, counter, armory, merchant, tree, rock, lava, tombstone, gear,
-    portal, statue, lostTower, fountain, fishing, sign, cracked, secretFloor, shrine, shrineUsed, waystone,
+    portal, statue, heroStatue, lostTower, fountain, fishing, sign, cracked, secretFloor, shrine, shrineUsed, waystone,
     waystoneOn, wind,
     shortcut, brazier, brazierLit, lantern, lanternLit, forage, forageUsed, house,
     homeDoor,

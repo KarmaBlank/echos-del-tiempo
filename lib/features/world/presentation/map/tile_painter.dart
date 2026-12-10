@@ -335,6 +335,16 @@ class TilePainter {
           _rect(c, const Color(0xCC0B0E1A), px, py - 8, ts, 8);
           _rect(c, glow, px + 6, py - 6 + (k * 2).round(), 4, 3);
         }
+      case Tile.heroStatue:
+        // Heroes statue (ending.md § 3): a grey stone plinth; the heroes
+        // in stone are drawn on top by the map (ActorPainter.stoneHero).
+        floor();
+        _rect(c, const Color(0xFF5E5C68), px, py + 4, ts, ts - 4);
+        _rect(c, const Color(0xFF8A8894), px, py + 4, ts, 2);
+        if (tx % 3 == 1) {
+          // The plaque with the names and day.
+          _rect(c, const Color(0xFFB8A060), px + 3, py + 8, ts - 6, 5);
+        }
       case Tile.statue:
         // Estatua del Tiempo (ascension.md § 1): pedestal y, en el tile
         // del medio, la figura con un reloj de arena que brilla.
@@ -711,6 +721,7 @@ class TilePainter {
         Tile.counter,
         Tile.portal,
         Tile.statue,
+        Tile.heroStatue,
         Tile.lostTower,
         Tile.fountain,
         Tile.fishing,

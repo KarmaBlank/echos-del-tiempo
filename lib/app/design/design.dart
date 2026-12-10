@@ -7,6 +7,7 @@ export 'ds_boss_bar.dart';
 export 'ds_bracket.dart';
 export 'ds_button.dart';
 export 'ds_carousel.dart';
+export 'ds_ceremony_template.dart';
 export 'ds_collection_template.dart';
 export 'ds_columns_template.dart';
 export 'ds_components.dart';

@@ -30,6 +30,7 @@ class VoidPainter {
   static Color starTint(String themeId) => switch (themeId) {
         'cementerio' => const Color(0xFFC8A8FF),
         'corazon' => const Color(0xFFFFE6A0),
+        'corazon_calm' => const Color(0xFFFFFFFF),
         _ => const Color(0xFF9FC4FF),
       };
 

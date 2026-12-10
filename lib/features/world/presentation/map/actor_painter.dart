@@ -166,6 +166,29 @@ class ActorPainter {
     c.restore();
   }
 
+  /// Stone version of a hero sprite (the heroes statue, ending.md § 3):
+  /// the same manifest sprite through a grey colour filter, feet on
+  /// ([x], [y]).
+  void stoneHero(Canvas c,
+      {required String classId,
+      String? ascensionId,
+      required double x,
+      required double y}) {
+    final img = sprites.heroFor(classId, ascensionId);
+    if (img == null) return;
+    c.drawImage(img, Offset(x.roundToDouble() - 7, y.roundToDouble() - 17),
+        _stone);
+  }
+
+  /// Luminance to a warm stone grey, alpha kept.
+  static final _stone = SpriteCatalog.pixelPaint()
+    ..colorFilter = const ColorFilter.matrix([
+      0.25, 0.5, 0.1, 0, 30, //
+      0.25, 0.5, 0.1, 0, 28, //
+      0.22, 0.45, 0.1, 0, 26, //
+      0, 0, 0, 1, 0,
+    ]);
+
   // ------------------------------------------------------------------
   // Enemigo (`drawEnemy`)
   // ------------------------------------------------------------------

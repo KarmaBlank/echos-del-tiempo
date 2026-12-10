@@ -2,6 +2,7 @@
 /// pueblo; los personajes siguen aparte y entran a cualquier mundo.
 library;
 
+import 'era_ending.dart';
 import 'trade_events.dart';
 import '../rules/path_rules.dart' show PathRules;
 import 'dungeon_save.dart';
@@ -76,7 +77,12 @@ class TownState {
       this.openZone = 0,
       this.dressed = 0,
       this.cleared = const {},
-      this.trade = const TradeEventsState()});
+      this.trade = const TradeEventsState(),
+      this.ending});
+
+  /// The end of the era (docs/specs/ending.md, JSON `end`): set the
+  /// first time the party beats the Devorador de Eras; never cleared.
+  final EraEnding? ending;
 
   /// Trade events of the world (trade_events.md, JSON `tev`).
   final TradeEventsState trade;
@@ -351,6 +357,7 @@ class TownState {
     int? dressed,
     Set<(int, int)>? cleared,
     TradeEventsState? trade,
+    EraEnding? ending,
   }) {
     final next = TownState(
         upgrades: upgrades ?? this.upgrades,
@@ -384,7 +391,8 @@ class TownState {
         openZone: openZone ?? this.openZone,
         dressed: dressed ?? this.dressed,
         cleared: cleared ?? this.cleared,
-        trade: trade ?? this.trade);
+        trade: trade ?? this.trade,
+        ending: ending ?? this.ending);
     return plots == null
         ? next
         : next.copyWith(builds: next._withPlots(plots));
@@ -443,6 +451,7 @@ class TownState {
         if (daily.isNotEmpty) 'dy': daily,
         if (!events.isEmpty) 'wev': events.toJson(),
         if (!trade.isEmpty) 'tev': trade.toJson(),
+        if (ending != null) 'end': ending!.toJson(),
         if (!renown.isEmpty) 'rn': renown.toJson(),
         ..._tourneyJson(public: true),
         if (openZone > 0) 'oz': openZone,
@@ -588,6 +597,7 @@ class TownState {
       sky: SkyState.fromJson(raw['sky']),
       events: WorldEventsState.fromJson(raw['wev']),
       trade: TradeEventsState.fromJson(raw['tev']),
+      ending: EraEnding.fromJson(raw['end']),
       renown: RenownState.fromJson(raw['rn']),
       tournament: TournamentState.fromJson(raw['to']),
       tournamentTest: TournamentState.fromJson(raw['tot']),

@@ -320,7 +320,12 @@ const kAbyssThemes = {'abismo', 'cementerio', 'corazon'};
 
 /// Fondo del vacío por tema: arriba y abajo del degradado
 /// (exploration.md § "Fondo del vacío").
+/// Void backdrop of the final zone once the era ended (ending.md § 5):
+/// a calm dawn instead of the crimson night.
+const kCalmCorazon = 'corazon_calm';
+
 (Color, Color) voidGradient(String themeId) => switch (themeId) {
+      kCalmCorazon => (const Color(0xFF1A2A4A), const Color(0xFF6C8CC0)),
       'cementerio' => (const Color(0xFF0A0614), const Color(0xFF22123A)),
       'corazon' => (const Color(0xFF0A0818), const Color(0xFF2A1C3A)),
       _ => (const Color(0xFF04061A), const Color(0xFF0C1838)),
