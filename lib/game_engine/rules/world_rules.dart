@@ -7,6 +7,7 @@ import 'map_generator.dart';
 import '../data/home_furniture_catalog.dart';
 import 'home_interior_rules.dart';
 import 'shop_interior_rules.dart';
+import 'trailer_cheats.dart';
 
 /// Colisión y movimiento en el mapa — puerto de `solidT`, `hit`,
 /// `moveEnt` y de los helpers de interacción del cliente (`nearSeal`,
@@ -231,6 +232,10 @@ abstract final class WorldRules {
     final l = math.sqrt(ix * ix + iy * iy);
     if (l == 0) return WorldPoint(x, y);
     final v = playerSpeed * speedMult * dt;
+    // Modo tráiler: atravesar todo (trailer_mode.md § 3.2).
+    if (TrailerCheats.noclip) {
+      return WorldPoint(x + ix / l * v, y + iy / l * v);
+    }
     // Already inside something solid (a fence placed on top of the
     // player): walk out freely instead of freezing.
     if (collides(map, x, y, gateOpen: gateOpen)) {

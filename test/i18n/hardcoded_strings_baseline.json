@@ -74,6 +74,7 @@
   "lib/features/world/presentation/panels/life_item_grid.dart": 1,
   "lib/features/world/presentation/panels/life_items_view.dart": 1,
   "lib/features/world/presentation/panels/town_edit_overlay.dart": 1,
+  "lib/features/world/presentation/panels/trailer_panel.dart": 13,
   "lib/features/world/presentation/world_loading.dart": 1,
   "lib/game_engine/data/abyss_catalog.dart": 30,
   "lib/game_engine/data/achievements_catalog.dart": 39,

@@ -99,6 +99,8 @@ import 'panels/animal_panel.dart';
 import '../../../core/i18n/i18n_providers.dart';
 import '../domain/player_locations.dart';
 import 'hud/tutorial_invite.dart';
+import 'panels/trailer_panel.dart';
+import '../../../app/feature_flags.dart';
 
 /// Pantalla raíz del juego: dibuja lo que pide `session.mode` (mapa +
 /// HUD + paneles, batalla o resultado) y reparte el teclado. Ver
@@ -361,6 +363,13 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
     // Con la pausa abierta, sus teclas las maneja el menú; nada llega al
     // juego (ni atajos de batalla).
     if (_pauseOpen) return KeyEventResult.ignored;
+    // Modo tráiler: F9 abre y cierra su panel (trailer_mode.md § 2).
+    if (FeatureFlags.instance.trailerMode &&
+        event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.f9) {
+      TrailerUi.open.value = !TrailerUi.open.value;
+      return KeyEventResult.handled;
+    }
     // The end of the era: its buttons take the keys (ending.md § 6).
     if (_era != _EraStep.none) return KeyEventResult.ignored;
     // Cinemática de ascensión: Esc / Enter / Espacio la saltan.
@@ -701,6 +710,13 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
                 behavior: HitTestBehavior.translucent,
                 onPointerDown: (e) {
                   if (e.buttons != kPrimaryMouseButton) return;
+                  // Modo tráiler: clic = teletransportar (§ 3.3).
+                  if (FeatureFlags.instance.trailerMode &&
+                      TrailerUi.clickTeleport) {
+                    final t = game.tileAtScreen(e.localPosition);
+                    if (t != null) controller.trailerTeleportTile(t.$1, t.$2);
+                    return;
+                  }
                   if (view.prompt == null || view.prompt == WorldPrompt.attack) {
                     controller.slash();
                   }
@@ -1228,7 +1244,10 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
           // § 1); el HUD normal se oculta para que nada se pise.
           if (!controller.editingTown && !controller.editingHome)
             Positioned.fill(
-                child: CozyHudDim(
+                child: ValueListenableBuilder<bool>(
+              valueListenable: TrailerUi.hideHud,
+              builder: (_, hide, hud) => Offstage(offstage: hide, child: hud),
+              child: CozyHudDim(
               calm: controller.isFishing,
               // Built once: each piece listens to the controller and
               // rebuilds on its own (ui_reform.md § "Rendimiento").
@@ -1241,7 +1260,21 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
                       chatFocus: _chatFocus,
                       onChatDone: _chatDone,
                     ),
-            )),
+            ))),
+          if (FeatureFlags.instance.trailerMode)
+            Positioned(
+              right: 16,
+              top: 48,
+              bottom: 48,
+              child: ValueListenableBuilder<bool>(
+                valueListenable: TrailerUi.open,
+                builder: (_, open, __) => open
+                    ? Align(
+                        alignment: Alignment.topRight,
+                        child: TrailerPanel(controller: controller, game: _game))
+                    : const SizedBox.shrink(),
+              ),
+            ),
           if (view.panel case final panel?)
             Positioned.fill(child: _panel(panel, view, controller)),
           if (s.victoryLap) ...[

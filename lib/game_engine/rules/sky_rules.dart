@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import '../data/tuning_catalog.dart';
 import 'shop_interior_rules.dart' show ShopInteriorRules;
 import 'weather_rules.dart';
+import 'trailer_cheats.dart';
 
 export '../models/sky.dart';
 
@@ -100,6 +101,7 @@ abstract final class SkyRules {
 
   /// El clima que hace ahora (fuera de su tramo, despejado).
   static Weather now(SkyState s) {
+    if (s.started && TrailerCheats.weather != null) return TrailerCheats.weather!;
     if (!s.started || s.weather == Weather.despejado) return Weather.despejado;
     final p = phase(s);
     return p >= s.from && p < s.to ? s.weather : Weather.despejado;
