@@ -1,5 +1,4 @@
 import 'package:echos_del_tiempo/app/feature_flags.dart';
-import 'package:echos_del_tiempo/game_engine/models/sky.dart';
 import 'package:echos_del_tiempo/game_engine/rules/sky_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/trailer_cheats.dart';
 import 'package:echos_del_tiempo/game_engine/rules/weather_rules.dart';
