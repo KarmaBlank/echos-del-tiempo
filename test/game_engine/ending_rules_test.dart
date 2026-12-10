@@ -1,3 +1,4 @@
+import 'package:echos_del_tiempo/game_engine/models/game_map.dart';
 import 'package:echos_del_tiempo/game_engine/data/town_layout.dart';
 import 'package:echos_del_tiempo/game_engine/data/world_events_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/models/battle_event.dart';
@@ -109,7 +110,7 @@ void main() {
       final l = TownPlan.landmarkOf(ended, TownSpot.heroes);
       final f = TownPlan.landmarkOf(ended, TownSpot.fountain);
       expect((l.x - f.x).abs() + (l.y - f.y).abs(), lessThan(8));
-      expect(TownPlan.of(ended).tiles.any((r) => r.contains('E')), isTrue);
+      expect(TownPlan.of(ended).tiles.any((r) => r.contains(Tile.heroStatue)), isTrue);
     });
 
     test('movable with EDITAR PUEBLO, never deleted', () {

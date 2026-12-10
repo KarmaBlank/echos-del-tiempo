@@ -85,7 +85,7 @@ abstract final class Tile {
 
   /// Heroes statue of the town (solid; docs/specs/ending.md § 3): a
   /// stone plinth, the heroes in stone are drawn on top of it.
-  static const heroStatue = 'E';
+  static const heroStatue = 'I';
 
   /// Torrecita del Loot perdido del pueblo (sólida, v0.20.22): abre el
   /// pozo compartido de la sala (missions.md § "Loot perdido").
