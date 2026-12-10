@@ -9,6 +9,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../build_planner/presentation/build_feed.dart';
 import '../../../app/design/design.dart';
+import '../../../game_engine/models/era_ending.dart';
+import '../../endgame/presentation/era_ending_screens.dart';
 import '../../../app/widgets/menu_focus.dart';
 import '../../../app/theme/proto_colors.dart';
 import '../../../app/theme/retro_theme.dart';
@@ -111,6 +113,9 @@ class WorldScreen extends ConsumerStatefulWidget {
   ConsumerState<WorldScreen> createState() => _WorldScreenState();
 }
 
+/// Which part of the end of the era is on screen (ending.md § 6).
+enum _EraStep { none, heroes, credits, notice }
+
 class _WorldScreenState extends ConsumerState<WorldScreen> {
   /// Parcela bajo el mouse (tile, posición en pantalla).
   ((int, int), Offset)? _hover;
@@ -203,7 +208,83 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
   /// La elección de ascensión abierta sobre el resultado de una Prueba.
   bool _choosing = false;
 
+  /// The end of the era on screen (docs/specs/ending.md § 6).
+  _EraStep _era = _EraStep.none;
+
+  /// Watched again from the journal (no town return, no notice).
+  bool _eraReplay = false;
+
+  /// What plays once the party is back in town: the credits (VER
+  /// CRÉDITOS) and then LA ERA CAMBIÓ.
+  bool _eraCreditsDue = false, _eraNoticeDue = false;
+
+  /// The ending this screen shows (from the event or the town).
+  EraEnding? _eraEnding;
+  SessionController? _eraCtl;
+
+  void _eraReplayAsked() {
+    final c = ref.read(sessionControllerProvider.notifier);
+    final end = c.session?.town.ending;
+    if (!mounted || end == null) return;
+    setState(() {
+      _eraEnding = end;
+      _eraReplay = true;
+      _era = _EraStep.heroes;
+    });
+  }
+
+  /// HÉROES DE LA ERA's buttons: the first time both go back to town
+  /// (LISTO of the victory lap) and the rest plays there.
+  void _eraLeave({required bool credits}) {
+    final c = ref.read(sessionControllerProvider.notifier);
+    if (_eraReplay) {
+      setState(() => _era = credits ? _EraStep.credits : _EraStep.none);
+      return;
+    }
+    c.setLeaveReady(true);
+    setState(() {
+      _era = _EraStep.none;
+      _eraCreditsDue = credits;
+      _eraNoticeDue = true;
+    });
+  }
+
+  /// Back in town: the credits and the notice that were waiting.
+  void _eraInTown(SessionMode mode) {
+    if (_era != _EraStep.none || mode != SessionMode.lobby) return;
+    if (!_eraCreditsDue && !_eraNoticeDue) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _era != _EraStep.none) return;
+      setState(() {
+        if (_eraCreditsDue) {
+          _eraCreditsDue = false;
+          _era = _EraStep.credits;
+        } else {
+          _eraNoticeDue = false;
+          _era = _EraStep.notice;
+        }
+      });
+    });
+  }
+
+  void _eraCreditsDone() => setState(() {
+        if (_eraReplay || !_eraNoticeDue) {
+          _era = _EraStep.none;
+        } else {
+          _eraNoticeDue = false;
+          _era = _EraStep.notice;
+        }
+      });
+
   void _onSessionEvent(SessionEvent e) {
+    if (e is EraEndedEvent && mounted) {
+      setState(() {
+        _eraEnding = e.ending;
+        _eraReplay = false;
+        _era = _EraStep.heroes;
+      });
+      return;
+    }
     if (e is AscensionChosenEvent && mounted) {
       final c = ref.read(sessionControllerProvider.notifier);
       final p = c.session?.players[e.playerId];
@@ -256,6 +337,7 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
   @override
   void dispose() {
     unawaited(_events?.cancel());
+    _eraCtl?.endingReplay.removeListener(_eraReplayAsked);
     _resumedTimer?.cancel();
     _chatFocus.dispose();
     _focus.dispose();
@@ -279,6 +361,8 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
     // Con la pausa abierta, sus teclas las maneja el menú; nada llega al
     // juego (ni atajos de batalla).
     if (_pauseOpen) return KeyEventResult.ignored;
+    // The end of the era: its buttons take the keys (ending.md § 6).
+    if (_era != _EraStep.none) return KeyEventResult.ignored;
     // Cinemática de ascensión: Esc / Enter / Espacio la saltan.
     if (_cinematics.isNotEmpty) {
       if (event is KeyDownEvent &&
@@ -424,6 +508,10 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
     final sprites = ref.watch(gameSpritesProvider);
     final controller = ref.read(sessionControllerProvider.notifier);
     _events ??= controller.events.listen(_onSessionEvent);
+    if (_eraCtl == null) {
+      _eraCtl = controller;
+      controller.endingReplay.addListener(_eraReplayAsked);
+    }
     // Sonido: escucha los eventos de la sesión mientras la pantalla vive.
     ref.watch(sessionSfxProvider);
     // Avisos del plan de build: viven toda la sesión (no solo el HUD).
@@ -905,6 +993,35 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
                 },
               ),
             ),
+          // The end of the era (docs/specs/ending.md § 6).
+          ...() {
+            _eraInTown(view.mode);
+            final end = _eraEnding;
+            final motion =
+                ref.watch(gameSettingsProvider.select((s) => s.reduceMotion));
+            return [
+              if (_era == _EraStep.heroes && end != null)
+                Positioned.fill(
+                  child: EraHeroesScreen(
+                    ending: end,
+                    sprites: sprites.value,
+                    replay: _eraReplay,
+                    onCredits: () => _eraLeave(credits: true),
+                    onClose: () => _eraLeave(credits: false),
+                  ),
+                ),
+              if (_era == _EraStep.credits)
+                Positioned.fill(
+                  child: EraCredits(
+                      reduceMotion: motion, onDone: _eraCreditsDone),
+                ),
+              if (_era == _EraStep.notice)
+                Positioned.fill(
+                  child: EraChangedNotice(
+                      onContinue: () => setState(() => _era = _EraStep.none)),
+                ),
+            ];
+          }(),
           // El progreso no llegó a disco (se reintenta solo): aviso en
           // rojo, nunca en silencio (docs/specs/characters.md § 1.4).
           if (view.saveError case final err?)

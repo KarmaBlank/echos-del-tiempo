@@ -117,6 +117,7 @@ import '../data/smithing_catalog.dart';
 import 'sky_rules.dart';
 import 'town_mood_rules.dart';
 import 'town_plan.dart';
+import 'ending_rules.dart';
 import 'town_props_rules.dart';
 import 'tree_rules.dart';
 import 'rumor_rules.dart';
@@ -216,6 +217,10 @@ class SessionEngine {
 
   /// Last pooled trade-event hit per `<player>|<kind>` (trade_events.md).
   final tradeLastHit = <String, double>{};
+
+  /// Host only: who did what in the current fight (ending.md § 2.2), so
+  /// the end of the era can name the heroes of the final one.
+  FightTally? fightTally;
 
   /// Versión del juego (docs/specs/roguelike.md § 9): la inyecta el
   /// composition root. En [GameModeKind.travesia] la sala juega la run.
@@ -5014,6 +5019,14 @@ class _Op {
     }
     b.state = step.state;
     if (evs.isNotEmpty) events.add(BattleStepEvent(evs));
+    var tally = e.fightTally;
+    if (tally == null || tally.battleId != b.id) {
+      tally = e.fightTally = FightTally(b.id);
+    }
+    tally.add(step.events, {
+      for (final c in step.state.party)
+        if (s.players.containsKey(c.id)) c.id
+    });
     final m = s.mission;
     final partyIds = {for (final c in step.state.party) c.id};
     for (final ev in step.events) {
@@ -5377,6 +5390,7 @@ class _Op {
       if (rift != null) _riftCompleted(rift.$1, rift.$2);
       // El jefe final activa el Portal del Eco (ecos_atlas.md § 1).
       if (zone != null && zone.index == ZoneRules.maxZone) _unlockEcos();
+      if (zone != null) _endOfEra(zone.index);
       if (zone != null) residentWin(zone.index);
       // Renown (renown_town_growth.md § 1): the zone and its boss.
       if (zone != null) {
@@ -5444,6 +5458,32 @@ class _Op {
     if (lap) {
       say('¡Victoria! Junten el botín y toquen LISTO para volver al pueblo.');
     }
+  }
+
+  /// The end of the era (docs/specs/ending.md § 2.1): the first win
+  /// over the Devorador of this world records its heroes and raises the
+  /// statue in the plaza. Once per world; the save goes on.
+  void _endOfEra(int zone) {
+    if (!EndingRules.due(s.town, zone, won: true)) return;
+    final ending = EndingRules.record(
+        s.town.sky.day,
+        [
+          for (final p in players)
+            (
+              id: p.id,
+              name: p.name,
+              classId: p.profile.classId,
+              level: p.profile.level,
+              ascensionId: p.profile.ascension.id,
+            ),
+        ],
+        tally: e.fightTally);
+    var town = EndingRules.apply(s.town, ending);
+    final l = TownPlan.landmarkOf(town, TownSpot.heroes);
+    town = town.copyWith(
+        marks: {...town.marks, EndingRules.statueId: (l.x, l.y)});
+    s.town = town;
+    events.add(EraEndedEvent(ending));
   }
 
   /// LISTO para volver tras la victoria ([ready] `false` lo saca).

@@ -1,5 +1,8 @@
 # Spec (aprobada): Endgame — qué hacer después del nivel 50
 
+> **Final (v0.50):** vencer al Devorador por primera vez en un mundo
+> muestra HÉROES DE LA ERA, créditos y la estatua: docs/specs/ending.md.
+
 > **Estado (v0.4.0):** implementados § 1 (Ecos), § 2 (Atlas del
 > Tiempo), § 4 primer punto (Maestría), § 5 (varios personajes) y las
 > reglas de § 7 que les tocan. Detalle con números:

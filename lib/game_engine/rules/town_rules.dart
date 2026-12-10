@@ -467,6 +467,12 @@ abstract final class TownRules {
       TownState s, String id, int mx, int my) {
     final def = TownLayout.byId(id);
     if (def == null) return (town: null, id: null, error: 'No existe');
+    // The heroes statue only stands in a world whose era ended
+    // (ending.md § 3); it always keeps its own mark.
+    final heroes = def.spot == TownSpot.heroes;
+    if (heroes && s.ending == null) {
+      return (town: null, id: null, error: 'No existe');
+    }
     final (ox, oy) = s.origin;
     final x = mx - ox, y = my - oy;
     final carts = def.spot == TownSpot.carts;
@@ -478,7 +484,7 @@ abstract final class TownRules {
         ..[CartStationRules.yardMark] = (x, y);
     } else {
       marks.remove(id);
-      if ((x, y) != (def.x, def.y)) marks[id] = (x, y);
+      if (heroes || (x, y) != (def.x, def.y)) marks[id] = (x, y);
     }
     final next = s.copyWith(marks: marks);
     final err = _invalidLandmarks(next, id) ??

@@ -168,6 +168,15 @@ class _QuestLogPanelState extends State<QuestLogPanel> {
                         size: DsButtonSize.compact,
                         selected: _deeds,
                         onPressed: () => setState(() => _deeds = true)),
+                    // The end of the era, again (ending.md § 6.4).
+                    DsButton(context.t('ui.endgame.ending.replay'),
+                        key: const ValueKey('quest-log-coll-ending'),
+                        size: DsButtonSize.compact,
+                        tooltip: town.ending == null
+                            ? context.t('ui.endgame.ending.replay_locked')
+                            : null,
+                        onPressed:
+                            town.ending == null ? null : c.replayEnding),
                   ]),
                   SizedBox(height: DsSpace.sm),
                   Expanded(

@@ -86,6 +86,7 @@ class TownPlan {
         for (final b in s.builds)
           '${b.id}:${b.kind.name}:${b.parts.map((p) => p.toJson().join('.')).join('/')}',
         for (final (x, y) in s.lights) 'f$x.$y',
+        if (s.ending != null) 'end',
         // Until its station is settled, what it must not cover.
         if (!CartStationRules.settled(s)) ...[
           for (final d in s.decor) 'd${d.$1}${d.$2}.${d.$3}',
@@ -103,6 +104,16 @@ class TownPlan {
       final (x, y) = _freeSpot(s, raw, def);
       raw = [...raw]..[i] = def.at(x, y);
     }
+    // The heroes statue (ending.md § 3): its mark, or north of the
+    // fountain (the nearest free place if that one is taken).
+    if (s.ending != null && !s.marks.containsKey(TownLayout.heroStatue.id)) {
+      final f = raw.firstWhere((l) => l.spot == TownSpot.fountain);
+      final def = TownLayout.heroStatue.at(f.x - 1, f.y - 3);
+      final i = raw.indexWhere((l) => l.spot == TownSpot.heroes);
+      final (x, y) =
+          _blocked(s, raw, def.x, def.y, def) ? _freeSpot(s, raw, def) : (def.x, def.y);
+      raw = [...raw]..[i] = def.at(x, y);
+    }
     // Everything else stays where it was with the old 2 × 1 station; the
     // 4 × 3 one fits in around it (mining_smithing.md § 1.8).
     final station = CartStationRules.station(s, raw);
@@ -113,7 +124,10 @@ class TownPlan {
 
   /// The places by mark, with the old 2 × 1 cart station.
   static List<TownLandmark> _rawLandmarks(TownState s) => [
-        for (final l in TownLayout.landmarks)
+        for (final l in [
+          ...TownLayout.landmarks,
+          if (s.ending != null) TownLayout.heroStatue,
+        ])
           if (s.marks[l.id] case (final x, final y))
             _old(l).at(x, y)
           else

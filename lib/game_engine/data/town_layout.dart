@@ -77,6 +77,10 @@ enum TownSpot {
 
   /// A weapon rack of the house: pick the weapons it shows.
   homeRack,
+
+  /// The heroes statue (docs/specs/ending.md § 3): only in a world whose
+  /// era ended; movable with EDITAR PUEBLO, never deleted.
+  heroes,
 }
 
 /// Un lugar del pueblo: rectángulo de tiles, el tile que lo dibuja y su
@@ -145,6 +149,13 @@ abstract final class TownLayout {
     TownLandmark(TownSpot.shop, 'TIENDA', Tile.shop, 20, 13, w: 3, h: 3),
   ];
 
+  /// The heroes statue (ending.md § 3). Not in [landmarks]: `TownPlan`
+  /// adds it once the world has an ending, next to the fountain. This
+  /// corner is only its fallback.
+  static const heroStatue = TownLandmark(
+      TownSpot.heroes, 'ESTATUA DE LOS HÉROES', Tile.heroStatue, 15, 7,
+      w: 3);
+
   /// The 2 × 1 station of towns before the 4 × 3 one
   /// (mining_smithing.md § 1.8).
   static const oldCarts =
@@ -191,7 +202,8 @@ abstract final class TownLayout {
 
   /// El lugar cuyo id de edición es [id] (`@forge`, …), o `null`.
   static TownLandmark? byId(String id) =>
-      landmarks.where((l) => l.id == id).firstOrNull;
+      landmarks.where((l) => l.id == id).firstOrNull ??
+      (id == heroStatue.id ? heroStatue : null);
 
   static TownLandmark landmark(TownSpot s) =>
       landmarks.firstWhere((l) => l.spot == s);
