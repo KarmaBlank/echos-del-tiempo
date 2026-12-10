@@ -26,10 +26,14 @@ import 'firebase_bootstrap.dart';
 /// las feature flags "experimentales" prendidas (roster completo,
 /// personajes/features en prueba, debug overlay). Es el build en el
 /// que vos probás cosas antes de que lleguen al resto.
-Future<void> main() async {
+Future<void> main() => runDevApp();
+
+/// Arranque de desarrollo compartido con `main_trailer.dart`
+/// ([trailerMode]: panel F9 de grabación; docs/specs/trailer_mode.md).
+Future<void> runDevApp({bool trailerMode = false}) async {
   // Binding con límite de FPS (docs/specs/settings.md § 3.4).
   EcosBinding.ensureInitialized();
-  FeatureFlags.instance = const FeatureFlags(
+  FeatureFlags.instance = FeatureFlags(
     unlockAllCharacters: true,
     showDebugOverlay: true,
     enableExperimentalFeatures: true,
@@ -38,6 +42,7 @@ Future<void> main() async {
     allowMachineText: true,
     soloParty: true,
     useLocalOverrides: true,
+    trailerMode: trailerMode,
   );
   // Arte de prueba del Editor (docs/specs/game_editor.md § 4.2).
   final local = await createLocalSpriteOverrides();

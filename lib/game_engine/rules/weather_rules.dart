@@ -4,6 +4,7 @@ import '../data/biomes_catalog.dart';
 import '../data/climate_catalog.dart';
 import '../data/tuning_catalog.dart';
 import '../models/sky.dart';
+import 'trailer_cheats.dart';
 
 export '../models/sky.dart';
 export '../data/climate_catalog.dart' show Exposure, BiomeClimate, GroundFx, climateOf;
@@ -108,6 +109,8 @@ abstract final class WeatherRules {
   /// the stored sky so old saves keep their day).
   static Weather current(SkyState sky, {String? biome}) {
     if (!sky.started || !hasSky(biome)) return Weather.despejado;
+    final tw = TrailerCheats.weather;
+    if (tw != null) return tw;
     final Weather w;
     final double from, to;
     if (biome == null || biome == kPueblo) {

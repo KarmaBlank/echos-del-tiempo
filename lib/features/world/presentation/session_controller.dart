@@ -144,6 +144,7 @@ import 'local_player.dart';
 import 'session_view.dart';
 import 'world_text.dart';
 import 'world_strings.dart';
+import '../../../game_engine/rules/trailer_cheats.dart';
 
 /// Ritmo del host local. El prototipo corre `hostTick` cada 50 ms; los
 /// tests suben [timeScale] (más segundos de juego por tick) o apagan el
@@ -1384,7 +1385,8 @@ class SessionController extends StateNotifier<SessionView?> {
     // The 0.1 px rounding must not push the box into a fence the step
     // itself stopped short of: the host would refuse every move after.
     final fm = engine.mapFor(s);
-    if (WorldRules.hitsFence(fm, rx, ry) &&
+    if (!TrailerCheats.noclip &&
+        WorldRules.hitsFence(fm, rx, ry) &&
         !WorldRules.hitsFence(fm, local.x, local.y)) {
       rx = local.x;
       ry = local.y;
@@ -1412,6 +1414,113 @@ class SessionController extends StateNotifier<SessionView?> {
     final s = _s;
     if (s == null || isClient) return;
     _setAll((x) => x.copy()..town = f(x.town));
+    _emit();
+  }
+
+  // ---- Modo tráiler (docs/specs/trailer_mode.md § 3) ----
+  // Solo con FeatureFlags.trailerMode y como anfitrión (solitario).
+
+  bool get _trailer => FeatureFlags.instance.trailerMode && !isClient;
+
+  /// Salta a [season] conservando el día dentro de la estación (§ 3.1).
+  void trailerSeason(Season season) {
+    if (!_trailer) return;
+    debugTown((t) {
+      final d = WeatherRules.seasonDay(t.sky.day);
+      return t.copyWith(
+          sky: t.sky.copyWith(
+              day: season.index * WeatherRules.seasonDays + d));
+    });
+  }
+
+  /// Fija la hora como fracción del día completo (`null` = vuelve a correr).
+  void trailerHoldClock(double? phase) {
+    if (!_trailer) return;
+    TrailerCheats.holdClock = phase;
+    if (phase != null) {
+      debugTown((t) =>
+          t.copyWith(sky: t.sky.copyWith(clock: phase * SkyRules.length)));
+    }
+  }
+
+  /// Da [n] semillas de cada cultivo de la estación actual (§ 3.5).
+  void trailerGiveSeeds({int n = 10}) {
+    if (!_trailer) return;
+    final season = WeatherRules.season(town.sky.day);
+    _trailerProfile((pr) {
+      var out = pr;
+      for (final c in kCrops.entries) {
+        if (!c.value.seasons.contains(season)) continue;
+        out = GoodsRules.give(out, GoodsRules.seed(c.key, n)) ?? out;
+      }
+      return out;
+    });
+  }
+
+  /// Da [n] de oro (comprar animales, establo, mejoras; § 3.5).
+  void trailerGiveGold(int n) {
+    if (!_trailer) return;
+    _trailerProfile((pr) => GoodsRules.give(pr, GoodsRules.goldDrop(n)) ?? pr);
+  }
+
+  /// Todas las parcelas sembradas quedan listas para cosechar (§ 3.5).
+  void trailerGrowAll() {
+    if (!_trailer) return;
+    debugTown((t) => t.copyWith(builds: [
+          for (final b in t.builds)
+            b.plots.isEmpty
+                ? b
+                : b.copyWith(plots: {
+                    for (final e in b.plots.entries)
+                      e.key: e.value.seed == null
+                          ? e.value
+                          : e.value.copyWith(
+                              grow: FarmingRules.growSec(e.value.seed!)),
+                  }),
+        ]));
+  }
+
+  /// ULT al 100 % de toda la party en la pelea actual (§ 3.6).
+  void trailerFullUlt() {
+    if (!_trailer) return;
+    _setAll((x) {
+      final b = x.battle;
+      if (b == null) return x;
+      for (final c in b.state.party) {
+        c.ult = 100;
+      }
+      return x;
+    });
+    _emit();
+  }
+
+  /// Teletransporta al tile ([tx], [ty]) del mapa actual (§ 3.3).
+  void trailerTeleportTile(int tx, int ty) {
+    if (!_trailer) return;
+    const t = WorldRules.tileSize;
+    teleport(tx * t + t / 2, ty * t + t / 2);
+  }
+
+  /// Lugares del exterior actual para "IR A" (§ 3.3): lago gigante
+  /// (muelle de balsas), mina y portal de mazmorra. Vacío en el pueblo.
+  Map<String, (int, int)> get trailerSpots {
+    final lay = biomeLayout(place);
+    if (lay == null) return const {};
+    return {
+      if (lay.raftDocks.isNotEmpty)
+        'LAGO GIGANTE': (lay.raftDocks.first.x, lay.raftDocks.first.y),
+      if (lay.mines.isNotEmpty) 'MINA': (lay.mines.first.$1, lay.mines.first.$2 + 1),
+      if (lay.entrances.isNotEmpty)
+        'MAZMORRA': (lay.entrances.first.$1, lay.entrances.first.$2 + 1),
+    };
+  }
+
+  void _trailerProfile(PlayerProfile Function(PlayerProfile) f) {
+    _setAll((x) {
+      final me = x.players[localId];
+      if (me != null) me.profile = f(me.profile);
+      return x;
+    });
     _emit();
   }
 
@@ -5484,6 +5593,11 @@ class SessionController extends StateNotifier<SessionView?> {
   }
 
   void _tickFishing(MapFishing f, double dt) {
+    // Modo tráiler (trailer_mode.md § 3.4): clava la picada solo.
+    if (TrailerCheats.autoLand && f.phase == FishPhase.bite) {
+      f.press();
+      f.release();
+    }
     f.tick(dt);
     if (f.game.legend && f.phase == FishPhase.reel) {
       for (final won in f.game.legendResults) {

@@ -4,6 +4,7 @@ import '../data/fishing_catalog.dart';
 import '../data/tuning_catalog.dart';
 import 'fishing_rules.dart';
 import 'trade_event_rules.dart';
+import 'trailer_cheats.dart';
 
 /// Fases del minijuego (docs/specs/fishing.md § 4).
 enum FishPhase {
@@ -211,6 +212,14 @@ class FishingMinigame {
       nibbles.add(biteAt * (0.15 + 0.7 * _rand()));
     }
     nibbles.sort();
+    // Modo tráiler (trailer_mode.md § 3.4): pica enseguida.
+    if (TrailerCheats.instantBite) {
+      biteAt = 1.2;
+      dud = false;
+      nibbles
+        ..clear()
+        ..add(0.5);
+    }
   }
 
   void _reel(double dt) {
@@ -220,6 +229,11 @@ class FishingMinigame {
     zoneVel = (zoneVel + (_holding ? lift : -gravity) * dt).clamp(-maxV, maxV);
     zonePos += zoneVel * dt;
     final top = 1 - zoneSize;
+    // Modo tráiler: la zona sigue al pez (se ve la pelea, siempre gana).
+    if (TrailerCheats.autoLand) {
+      zonePos = zonePos + ((fishPos - zoneSize / 2) - zonePos) * math.min(1, dt * 6);
+      zoneVel = 0;
+    }
     if (zonePos <= 0) {
       zonePos = 0;
       zoneVel = math.max(0, zoneVel);

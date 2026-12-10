@@ -133,6 +133,7 @@ import '../models/world_save.dart'
     show TownState, TownSide, BuildKind, TownBuild, HelperUpgrade, Weather;
 import '../models/ult_def.dart';
 import '../fx/cinematic_durations.dart';
+import 'trailer_cheats.dart';
 
 part 'session_engine_tutorial.dart';
 part 'session_engine_run.dart';
@@ -1475,7 +1476,8 @@ class _Op {
         var ny = a.y.isFinite && a.y != 0 ? a.y : p.y;
         {
           final fm = e.mapFor(s);
-          if (WorldRules.hitsFence(fm, nx, ny) &&
+          if (!TrailerCheats.noclip &&
+              WorldRules.hitsFence(fm, nx, ny) &&
               !WorldRules.hitsFence(fm, ox, oy)) {
             // Slide along the fence instead of freezing in place: keep the
             // axis that stays clear (a refused move left the host behind

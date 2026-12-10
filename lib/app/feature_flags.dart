@@ -46,7 +46,13 @@ class FeatureFlags {
     this.useLocalOverrides = false,
     this.showHiddenLocales = false,
     this.allowMachineText = false,
+    this.trailerMode = false,
   });
+
+  /// Modo tráiler: panel F9 con trucos de grabación (estación, clima,
+  /// atravesar, pesca, granja, ULT; docs/specs/trailer_mode.md). Solo
+  /// `main_trailer`; nunca en el build publicado.
+  final bool trailerMode;
 
   /// Offers `hidden` languages (zh-Hans today) in OPCIONES → IDIOMA
   /// (docs/specs/i18n.md § 3.1). Solo `main_dev`.

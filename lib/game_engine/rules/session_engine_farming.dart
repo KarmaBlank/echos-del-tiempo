@@ -130,7 +130,12 @@ extension _FarmingOp on _Op {
   /// El reloj del mundo y los rayos de la tormenta (day_night_weather.md
   /// § 1 y § 3.3). Solo el anfitrión: el cielo viaja en el pueblo.
   void _skyTick(double dt) {
-    final sky = SkyRules.advance(s.town.sky, dt, _fa.bgRand.nextDouble);
+    var sky = SkyRules.advance(s.town.sky, dt, _fa.bgRand.nextDouble);
+    // Modo tráiler: hora fija (trailer_mode.md § 3.1).
+    final hold = TrailerCheats.holdClock;
+    if (hold != null) {
+      sky = sky.copyWith(day: s.town.sky.day, clock: hold * SkyRules.length);
+    }
     s.town = s.town.copyWith(sky: sky);
     // Habitantes (overworld_biomes.md § 10.4 y 10.5): pedidos, ánimo y
     // órdenes al cambiar el día del mundo.
