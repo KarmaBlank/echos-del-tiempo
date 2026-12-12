@@ -1448,6 +1448,12 @@ class SessionController extends StateNotifier<SessionView?> {
   }
 
   /// Da [n] semillas de cada cultivo de la estación actual (§ 3.5).
+  void trailerGiveMineSupplies({int n = 10}) {
+    if (!_trailer) return;
+    _trailerProfile((pr) =>
+        MiningRules.give(pr, {for (final k in kMineSupplies) k: n}));
+  }
+
   void trailerGiveSeeds({int n = 10}) {
     if (!_trailer) return;
     final season = WeatherRules.season(town.sky.day);

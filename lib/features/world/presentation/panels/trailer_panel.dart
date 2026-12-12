@@ -206,6 +206,7 @@ class _TrailerPanelState extends State<TrailerPanel> {
           _btn('SEMILLAS', c.trailerGiveSeeds),
           _btn('CRECER YA', c.trailerGrowAll),
           _btn('+5000 ORO', () => c.trailerGiveGold(5000)),
+          _btn('BOMBAS', c.trailerGiveMineSupplies),
         ]),
       ];
 
