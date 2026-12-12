@@ -13,6 +13,7 @@ import '../../../game_engine/models/item_def.dart';
 import '../../../game_engine/models/weapon.dart';
 import '../../../game_engine/models/weapon_passive.dart';
 import '../../../game_engine/rules/item_rules.dart';
+import '../../../game_engine/rules/loot_rules.dart';
 import '../../../game_engine/models/player_profile.dart';
 import '../../../game_engine/rules/life_craft_rules.dart';
 import '../../../game_engine/rules/progression_rules.dart';
@@ -104,8 +105,34 @@ extension FarmToolDefText on FarmToolDef {
   String get text => CatalogText.of(ItemKeys.farmToolName(id), name);
 }
 
+/// Key of one part of a rolled Rare / Epic name ("Sin Fin" →
+/// `data.items.rolled.sin_fin`).
+String rolledPartKey(String part) {
+  const plain = {'á': 'a', 'é': 'e', 'í': 'i', 'ó': 'o', 'ú': 'u', 'ñ': 'n'};
+  final low = part.toLowerCase().split('').map((c) => plain[c] ?? c).join();
+  return 'data.items.rolled.${low.replaceAll(' ', '_')}';
+}
+
+/// A rolled Rare / Epic name ([LootRules.rareName], es-AR text kept in
+/// the save) in the active language: each part is looked up and joined
+/// with `data.items.rolled_pattern` (en: "{b} {a}" → "Distant Lament").
+/// A name that is not a known roll (renamed, old save) stays as is.
+String? rolledNameText(String? name) {
+  if (name == null || !CatalogText.isTranslated) return name;
+  for (final a in LootRules.rareNameA) {
+    if (!name.startsWith('$a ')) continue;
+    final b = name.substring(a.length + 1);
+    if (!LootRules.rareNameB.contains(b)) continue;
+    return CatalogText.of('data.items.rolled_pattern', '{a} {b}', {
+      'a': CatalogText.of(rolledPartKey(a), a),
+      'b': CatalogText.of(rolledPartKey(b), b),
+    });
+  }
+  return name;
+}
+
 /// [ItemRules.displayName] in the active language. Rare and Epic names
-/// are rolled text stored in the save, so they stay as rolled.
+/// are rolled es-AR text stored in the save: [rolledNameText] shows them.
 String localItemName(ItemRules items, ItemInstance i) {
   if (!CatalogText.isTranslated) return items.displayName(i);
   if (_gearName(i) case final gear?) {
@@ -125,8 +152,9 @@ String localItemName(ItemRules items, ItemInstance i) {
           'prefixes': mods(AffixSlot.prefix),
           'suffixes': mods(AffixSlot.suffix),
         }).replaceAll(RegExp(r' {2,}'), ' ').trim(),
-    Rarity.raro || Rarity.epico => i.name ?? base,
-    Rarity.legendario => items.uniqueOf(i)?.text ?? i.name ?? base,
+    Rarity.raro || Rarity.epico => rolledNameText(i.name) ?? base,
+    Rarity.legendario =>
+      items.uniqueOf(i)?.text ?? rolledNameText(i.name) ?? base,
   };
   final t = i.forgeLevel;
   return '$name${t > 0 ? ' +$t' : ''}';

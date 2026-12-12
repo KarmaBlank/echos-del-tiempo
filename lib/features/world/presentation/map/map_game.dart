@@ -536,7 +536,7 @@ class MapGame extends Game {
 
   /// Nombre para mostrar de un drop (arma o pila).
   static String lootName(SessionController c, LootDrop d) =>
-      lootDropName(c.engine.progression.items.displayName, d,
+      lootDropName((i) => localItemName(c.engine.progression.items, i), d,
           ecoName: (e) => ecoFullText(c.engine.progression.ecos, e));
 
   /// Veredicto del filtro del jugador local para [g].
@@ -1956,7 +1956,7 @@ class MapGame extends Game {
           add(b.homeY, () {
             actors.relic(c, b.homeX, b.homeY, t);
             actors.text(
-                c, 'OFRENDA', b.homeX, b.homeY - 22, ProtoColors.gold, 6);
+                c, controller.strings.t('ui.world.offering.title'), b.homeX, b.homeY - 22, ProtoColors.gold, 6);
           });
         }
       }
