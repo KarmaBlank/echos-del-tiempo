@@ -208,6 +208,13 @@ class _TrailerPanelState extends State<TrailerPanel> {
           _btn('+5000 ORO', () => c.trailerGiveGold(5000)),
           _btn('BOMBAS', c.trailerGiveMineSupplies),
         ]),
+        const DsSectionHeader('MINA'),
+        _grid([
+          _toggle('MINA CLARA', TrailerCheats.mineLit,
+              (v) => TrailerCheats.mineLit = v),
+          _toggle('PICA RAPIDO', TrailerCheats.instantDig,
+              (v) => TrailerCheats.instantDig = v),
+        ]),
       ];
 
   List<Widget> _battle() => [

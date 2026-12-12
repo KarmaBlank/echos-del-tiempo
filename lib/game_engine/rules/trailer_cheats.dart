@@ -13,6 +13,12 @@ abstract final class TrailerCheats {
   /// Clava la picada y sigue al pez solo hasta sacarlo (§ 3.4).
   static bool autoLand = false;
 
+  /// Mina iluminada entera, sin oscuridad (§ 3.4).
+  static bool mineLit = false;
+
+  /// Cada golpe de pico rompe la roca o la veta de una (§ 3.4).
+  static bool instantDig = false;
+
   /// Clima forzado en todo lugar con cielo (`null` = el normal; § 3.1).
   static Weather? weather;
 
@@ -24,6 +30,8 @@ abstract final class TrailerCheats {
     noclip = false;
     instantBite = false;
     autoLand = false;
+    mineLit = false;
+    instantDig = false;
     weather = null;
     holdClock = null;
   }

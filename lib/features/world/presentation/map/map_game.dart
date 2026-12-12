@@ -1,5 +1,6 @@
 import '../../../../app/input/gamepad_bridge.dart';
 import '../../../inventory/domain/item_names.dart';
+import '../../../../game_engine/rules/trailer_cheats.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -2298,7 +2299,11 @@ class MapGame extends Game {
       // Open-air dungeons stay readable at night (lighting.md § 5.1.1).
       final openDungeon = !darkMap && !map.lobby && s.mission != null;
       final ambient = darkMap
-          ? (inMine ? MapLightLayer.mineAmbient : MapLightLayer.dungeonAmbient)
+          ? (inMine
+              ? (TrailerCheats.mineLit
+                  ? (1.0, 1.0, 1.0)
+                  : MapLightLayer.mineAmbient)
+              : MapLightLayer.dungeonAmbient)
           : MapLightLayer.outdoorAmbient(dk,
               overcast: overcast,
               bolt: skyOpen ? sky.boltLight(t) * flashFactor : 0.0,
