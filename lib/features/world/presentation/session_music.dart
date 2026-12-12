@@ -294,7 +294,10 @@ class SessionMusic {
 
   void _jingles(SessionView view) {
     final s = view.session;
-    if (s.mode == SessionMode.field || s.mode == SessionMode.lobby) {
+    // En la vuelta de la victoria (modo campo con resultado) el desenlace
+    // sigue vigente: si no, el resultado repetiría el jingle.
+    if ((s.mode == SessionMode.field && s.result == null) ||
+        s.mode == SessionMode.lobby) {
       _lastOutcome = null;
     }
     final b = s.battle;
