@@ -7,7 +7,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import '../../inventory/domain/item_names.dart';
+import '../../../core/i18n/battle_log_text.dart';
 import '../../../core/i18n/catalog_text.dart';
+import '../../../core/i18n/data_text.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -1005,7 +1007,8 @@ class SessionController extends StateNotifier<SessionView?> {
     lastUnlocked = before.newIn(kills);
     _bestiary = next;
     for (final t in lastUnlocked) {
-      final name = engine.battles.catalog.enemies[t]?.name ?? t;
+      final name = strings.data(
+          DataKeys.enemyName(t), engine.battles.catalog.enemies[t]?.name ?? t);
       _addChat(ChatLine.system(strings.t('ui.world.ctl.bestiary_added', {'name': name})));
     }
     if (!_persist) return;
@@ -8186,10 +8189,12 @@ class SessionController extends StateNotifier<SessionView?> {
     List<BattleEvent>? stepBattleEvents;
     for (final e in step.events) {
       switch (e) {
-        case SystemMessageEvent(:final text):
-          _messages.add(text);
+        case SystemMessageEvent(:final text, :final line):
+          final shown =
+              line == null ? text : battleLogText(line, strings: strings);
+          _messages.add(shown);
           if (_messages.length > maxMessages) _messages.removeAt(0);
-          _addChat(ChatLine.system(text));
+          _addChat(ChatLine.system(shown));
         case ChatMessageEvent(:final playerId, :final from, :final text):
           // Título de la ascensión en el chat: "Ana, Cronomante" (§ 5).
           final prof = _s!.players[playerId]?.profile;
@@ -8201,9 +8206,11 @@ class SessionController extends StateNotifier<SessionView?> {
               text));
         // Pausa de grupo: aviso en el chat (jugando solo no hace falta).
         case PausedEvent(:final name) when net != null:
-          _addChat(ChatLine.system('$name pausó el juego'));
+          _addChat(ChatLine.system(
+              strings.t('ui.world.ctl.paused', {'name': name})));
         case ResumedEvent(:final name) when net != null:
-          _addChat(ChatLine.system('$name reanudó el juego'));
+          _addChat(ChatLine.system(
+              strings.t('ui.world.ctl.resumed', {'name': name})));
         case BattleStepEvent(:final events):
           (stepBattleEvents ??= []).addAll(events);
         case BattleStartedEvent():

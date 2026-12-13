@@ -22,23 +22,23 @@ const _timeWarp =
     AbyssMoveDef(AbyssMoveKind.timeWarp, value: 0.5, soloValue: 0.3);
 
 const _diluvio = AbyssMoveDef(AbyssMoveKind.strike,
-    name: 'Diluvio',
+    name: 'Diluvio', labelKey: 'ui.combat.boss_bar.label.diluvio',
     power: 0.6,
     element: _agua,
     status: StatusApplication(StatusKind.wet, 1));
 const _descarga = AbyssMoveDef(AbyssMoveKind.strike,
-    name: 'Descarga',
+    name: 'Descarga', labelKey: 'ui.combat.boss_bar.label.descarga',
     power: 0.9,
     element: _electro,
     status: StatusApplication(StatusKind.charged, 1));
 const _lamento = AbyssMoveDef(AbyssMoveKind.strike,
-    name: 'Lamento',
+    name: 'Lamento', labelKey: 'ui.combat.boss_bar.label.lamento',
     power: 0.8,
     element: _hielo,
     status: StatusApplication(StatusKind.freeze, 1));
 const _colapso = AbyssMoveDef(AbyssMoveKind.strike,
-    name: 'Colapso Temporal', power: 0.7, delay: 0.4);
-const _era = AbyssMoveDef(AbyssMoveKind.strike, name: 'Era', power: 0.9);
+    name: 'Colapso Temporal', labelKey: 'ui.combat.boss_bar.label.colapso_temporal', power: 0.7, delay: 0.4);
+const _era = AbyssMoveDef(AbyssMoveKind.strike, name: 'Era', labelKey: 'ui.combat.boss_bar.label.era', power: 0.9);
 const _devour =
     AbyssMoveDef(AbyssMoveKind.devour, value: 0.05, soloValue: 0.05, cap: 0.5);
 
@@ -119,7 +119,7 @@ const Map<int, AbyssBossDef> kAbyssBosses = {
                 turns: 3,
                 reaction: ReactionKind.derretir),
             AbyssMoveDef(AbyssMoveKind.strike,
-                name: 'Nova',
+                name: 'Nova', labelKey: 'ui.combat.boss_bar.label.nova',
                 power: 0.8,
                 element: _hielo,
                 status: StatusApplication(StatusKind.freeze, 2)),
@@ -153,7 +153,7 @@ const Map<int, AbyssBossDef> kAbyssBosses = {
           statusImmuneWhileAdds: true,
           moves: [
             AbyssMoveDef(AbyssMoveKind.strike,
-                name: 'Llanto',
+                name: 'Llanto', labelKey: 'ui.combat.boss_bar.label.llanto',
                 power: 0.7,
                 element: _agua,
                 status: StatusApplication(StatusKind.wet, 1)),
@@ -168,7 +168,7 @@ const Map<int, AbyssBossDef> kAbyssBosses = {
           statusImmuneWhileAdds: true,
           moves: [
             AbyssMoveDef(AbyssMoveKind.strike,
-                name: 'Lamento',
+                name: 'Lamento', labelKey: 'ui.combat.boss_bar.label.lamento',
                 power: 1.0,
                 element: _hielo,
                 status: StatusApplication(StatusKind.freeze, 1)),
@@ -199,7 +199,7 @@ const Map<int, AbyssBossDef> kAbyssBosses = {
           moves: [
             _devour,
             AbyssMoveDef(AbyssMoveKind.strike,
-                name: 'Colapso Temporal', power: 0.8, delay: 0.4),
+                name: 'Colapso Temporal', labelKey: 'ui.combat.boss_bar.label.colapso_temporal', power: 0.8, delay: 0.4),
             _attack,
             _attack,
           ]),
@@ -231,7 +231,7 @@ const Map<int, AbyssBossDef> kAbyssBosses = {
           gate: 1,
           aspects: [_fuego, _agua, _electro, _hielo, _veneno],
           moves: [
-            AbyssMoveDef(AbyssMoveKind.strike, name: 'Era', power: 0.8),
+            AbyssMoveDef(AbyssMoveKind.strike, name: 'Era', labelKey: 'ui.combat.boss_bar.label.era', power: 0.8),
             AbyssMoveDef(AbyssMoveKind.seal,
                 value: 0.75,
                 soloValue: 0.6,
@@ -259,7 +259,7 @@ const Map<int, AbyssBossDef> kAbyssBosses = {
           immuneWhileAdds: true,
           aspects: [_fuego, _agua, _electro, _hielo, _veneno],
           moves: [
-            AbyssMoveDef(AbyssMoveKind.strike, name: 'Era', power: 1.0),
+            AbyssMoveDef(AbyssMoveKind.strike, name: 'Era', labelKey: 'ui.combat.boss_bar.label.era', power: 1.0),
             _summon,
             _devour,
             AbyssMoveDef(AbyssMoveKind.seal,

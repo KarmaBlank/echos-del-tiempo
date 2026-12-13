@@ -330,5 +330,12 @@
   "ui.battle_log.stun_to_break": "填充破防槽",
   "ui.battle_log.player_break": "",
   "ui.battle_log.mod.meal": "料理",
-  "ui.battle_log.boss_rebound": "{a} · {m}击中{b}：{d}（攻击 {n} × {x}）"
+  "ui.battle_log.boss_rebound": "{a} · {m}击中{b}：{d}（攻击 {n} × {x}）",
+  "ui.battle_log.sys.abyss_cancel_left": "深渊首领已取消：{a} 离开了。",
+  "ui.battle_log.sys.abyss_cancel_fragments": "碎片不足：深渊首领已取消。",
+  "ui.battle_log.sys.boss_gate_open": "目标达成！首领的屏障已开启。",
+  "ui.battle_log.sys.victory_loot": "胜利！收集战利品，然后点击“就绪”返回城镇。",
+  "ui.battle_log.sys.boss_material": "首领掉落了 {n} 个{item}。",
+  "ui.battle_log.sys.victory_gold": "胜利！+{n} 金币。选择你们的奖励。",
+  "ui.battle_log.elite_name": "精英{name}"
 }

@@ -1090,6 +1090,13 @@ class _Op {
 
   void say(String text) => events.add(SystemMessageEvent(text));
 
+  /// [say] with a key (`ui.battle_log.sys.<key>`) so the chat shows it in
+  /// the active language; [text] is the es-AR line.
+  void sayLine(String key, String text,
+          [Map<String, Object?> args = const {}]) =>
+      events.add(SystemMessageEvent(
+          text, LogLine('ui.battle_log.sys.$key', args)));
+
   /// " ¡Voten!" only where the vote is still used (not in the Mundo with
   /// free movement: there it goes straight in, § 2.1).
   String get _voteCall =>
@@ -1379,7 +1386,8 @@ class _Op {
     }
     if (s.abyssOwner == id && s.mission == null) {
       if (s.vote != null || s.prep != null) {
-        say('Se canceló el Jefe del Abismo: ${p.name} salió.');
+        sayLine('abyss_cancel_left',
+            'Se canceló el Jefe del Abismo: ${p.name} salió.', {'a': p.name});
       }
       _clearAbyssVote();
     }
@@ -2339,7 +2347,8 @@ class _Op {
         ? null
         : e.abyssRules.consume(owner.profile, d);
     if (d == null || owner == null || paid == null) {
-      say('Faltan los Fragmentos: se canceló el Jefe del Abismo.');
+      sayLine('abyss_cancel_fragments',
+          'Faltan los Fragmentos: se canceló el Jefe del Abismo.');
       _clearAbyssVote();
       s.mode = SessionMode.lobby;
       return;
@@ -4078,7 +4087,8 @@ class _Op {
     if (m.objectives.every((o) => o.done)) {
       m.open = true;
       events.add(const GateOpenedEvent());
-      say('¡Objetivos cumplidos! La barrera del jefe se abrió.');
+      sayLine('boss_gate_open',
+          '¡Objetivos cumplidos! La barrera del jefe se abrió.');
     }
   }
 
@@ -5458,7 +5468,8 @@ class _Op {
     events.add(MissionEndedEvent(result));
     if (ok && s.run == null && s.tutorial == null) farmMissionWon();
     if (lap) {
-      say('¡Victoria! Junten el botín y toquen LISTO para volver al pueblo.');
+      sayLine('victory_loot',
+          '¡Victoria! Junten el botín y toquen LISTO para volver al pueblo.');
     }
   }
 

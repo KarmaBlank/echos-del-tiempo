@@ -34,7 +34,6 @@ import '../../../game_engine/rules/battle_engine.dart';
 import '../../../game_engine/rules/cooking_rules.dart'
     show CookingRules, MealBuff, MealDef, MealStat, mealTierOf;
 import '../../inventory/domain/item_names.dart' show MealDefText;
-import '../../../game_engine/rules/display_names.dart';
 import '../../../game_engine/rules/enemy_combo_rules.dart';
 import '../../../game_engine/rules/js_math.dart';
 import '../domain/element_text.dart';
@@ -598,7 +597,7 @@ Widget bossMechanicRow(Strings s, BattleState b) {
 /// cada uno dice su origen y los turnos que le quedan.
 List<StatusChip> treeEffectChips(Strings s, Combatant p) {
   final chips = <StatusChip>[];
-  String src(TimedEffect e) => displayName(e.sourceId);
+  String src(TimedEffect e) => displayNameTr(e.sourceId);
   String turns(TimedEffect e) => s.t('ui.combat.turns', {'n': e.turns});
   for (final e in p.effects) {
     final pct = jsRound(e.value.abs() * 100);
