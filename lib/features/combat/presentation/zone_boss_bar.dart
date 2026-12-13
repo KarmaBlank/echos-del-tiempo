@@ -21,11 +21,30 @@ String _label(Strings s, String label) {
 }
 
 /// Name of a boss move, translated when it has a key.
-String bossMoveLabel(Strings s, AbyssMoveDef m) => m.labelKey != null
-    ? s.t(m.labelKey!)
-    : m.name != null
-        ? m.name!
-        : bossMoveKindLabel(s, m.kind);
+///
+/// The Abyss strikes keep no `labelKey` in the catalog (the battle log
+/// and the recorded reference fights carry their plain name), so their
+/// key comes from [_abyssMoveKeys] here, on the UI side.
+String bossMoveLabel(Strings s, AbyssMoveDef m) {
+  final key = m.labelKey ??
+      switch (_abyssMoveKeys[m.name]) {
+        final k? => 'ui.combat.boss_bar.label.$k',
+        _ => null,
+      };
+  if (key != null) return s.t(key);
+  return m.name ?? bossMoveKindLabel(s, m.kind);
+}
+
+/// Text key of each named Abyss strike (`ui.combat.boss_bar.label.*`).
+const _abyssMoveKeys = {
+  'Diluvio': 'diluvio',
+  'Descarga': 'descarga',
+  'Lamento': 'lamento',
+  'Colapso Temporal': 'colapso_temporal',
+  'Era': 'era',
+  'Nova': 'nova',
+  'Llanto': 'llanto',
+};
 
 /// Generic name of a boss move kind (`ui.combat.abyss.move_kind.*`).
 String bossMoveKindLabel(Strings s, AbyssMoveKind k) =>

@@ -23,11 +23,20 @@ void main() {
     ];
     expect(moves, isNotEmpty);
     for (final m in moves) {
-      // A named move needs its own key; an unnamed one uses its kind.
-      expect(m.name == null || m.labelKey != null, isTrue,
-          reason: '${m.name} has no labelKey');
-      final key = m.labelKey ?? 'ui.combat.abyss.move_kind.${m.kind.name}';
-      expect(en.lookup(key), isNotNull, reason: key);
+      // A named move shows its English name; an unnamed one, its kind.
+      if (m.name != null) {
+        // Same word in both languages (Era, Nova) is fine; a missing key
+        // would come back as the key itself.
+        expect(bossMoveLabel(en, m), isNot(startsWith('ui.')),
+            reason: '${m.name} has no English label');
+        if (!const {'Era', 'Nova'}.contains(m.name)) {
+          expect(bossMoveLabel(en, m), isNot(m.name),
+              reason: '${m.name} has no English label');
+        }
+      } else {
+        final key = 'ui.combat.abyss.move_kind.${m.kind.name}';
+        expect(en.lookup(key), isNotNull, reason: key);
+      }
       expect(bossMoveLabel(en, m), isNot(contains('Golpe a todos')));
     }
     expect(bossMoveKindLabel(en, AbyssMoveKind.strike), 'Strike all');
