@@ -4,7 +4,6 @@ import 'package:echos_del_tiempo/core/i18n/string_tables.dart';
 import 'package:echos_del_tiempo/features/combat/presentation/zone_boss_bar.dart';
 import 'package:echos_del_tiempo/game_engine/data/abyss_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/data/zone_bosses_catalog.dart';
-import 'package:echos_del_tiempo/game_engine/models/abyss.dart';
 import 'package:echos_del_tiempo/game_engine/models/battle_log.dart';
 import 'package:flutter_test/flutter_test.dart';
 
