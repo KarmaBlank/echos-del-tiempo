@@ -846,12 +846,12 @@ class BattleViewState extends State<BattleView>
         if (healCanTargetFoe(sk, e))
           BattleAction(
             id: 'heal-foe-${e.id}',
-            name: protoEsc(e.name),
+            name: protoEsc(combatantName(e, strings: _s)),
             value: hexSpan('#ff6b81', '−${healOnFoeDamage(a, e, mult: mult)}'),
             cost: hexSpan('#9fb4ff', '${e.hp}/${e.maxHp} HP'),
             description: _s.t('ui.combat.heal.foe_desc', {
               'skill': protoEsc(sk.tr),
-              'who': protoEsc(e.name),
+              'who': protoEsc(combatantName(e, strings: _s)),
               'n': healOnFoeDamage(a, e, mult: mult)
             }),
             onSelect: () => _send(SkillCommand(sk.id, targetId: e.id)),
@@ -1807,7 +1807,7 @@ class BattleViewState extends State<BattleView>
     };
     final targetLine = tg == null
         ? ''
-        : '${_s.t('ui.combat.target.line', {'name': protoEsc(tg.name)})} '
+        : '${_s.t('ui.combat.target.line', {'name': protoEsc(combatantName(tg, strings: _s))})} '
             '<span class="k">${tg.hp}/${tg.maxHp} HP</span>'
             '${breakInfoMarkup(tg)}'
             // Familia y debilidades, solo si ya se lo mató (bestiary.md).

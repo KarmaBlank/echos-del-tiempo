@@ -28,6 +28,11 @@ extension RarityText on Rarity {
   String get text => CatalogText.of(ItemKeys.rarity(this), label);
 }
 
+extension StackKindText on StackKind {
+  /// [label] in the active language (`data.items.stack.*`).
+  String get text => CatalogText.of('data.items.stack.$name', label);
+}
+
 extension WeaponDefText on WeaponDef {
   String get text => CatalogText.of(ItemKeys.weaponName(id), name);
 }

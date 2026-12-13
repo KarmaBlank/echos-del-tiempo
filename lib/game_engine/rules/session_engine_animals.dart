@@ -38,8 +38,17 @@ extension _AnimalOp on _Op {
     _profileChange(
         p, MiningRules.give(p.profile, delta, source: 'ranch', day: _animalDay),
         gain: true);
-    say('${p.name} encontró '
-        '${parts.map((x) => kSmithMaterials[x]?.name ?? x).join(', ')}.');
+    sayLine(
+        'found',
+        '${p.name} encontró '
+            '${parts.map((x) => kSmithMaterials[x]?.name ?? x).join(', ')}.',
+        {
+          'a': p.name,
+          'list': LogLine.join([
+            for (final x in parts)
+              nameLine('data.materials.smith.$x.name', kSmithMaterials[x]?.name ?? x)
+          ], ', ')
+        });
   }
 
   /// One ranch helper round on [b] (animals.md § 6).
@@ -68,7 +77,8 @@ extension _AnimalOp on _Op {
     _profileChange(p, AnimalRules.grantXp(p.profile, n), gain: true);
     final lvl1 = FarmingRules.level(p.profile);
     if (lvl1 > lvl0) {
-      say('${p.name} subió Granjero a nivel $lvl1.');
+      sayLine('level_farmer', '${p.name} subió Granjero a nivel $lvl1.',
+          {'a': p.name, 'n': lvl1});
       lifeLevelXp(p, lvl1);
     }
   }
@@ -84,7 +94,12 @@ extension _AnimalOp on _Op {
         if (r == null) return false;
         _profileChange(p, r.$1);
         s.town = r.$2;
-        say('${p.name} compró ${(kAnimals[sp]?.name ?? sp).toLowerCase()}.');
+        sayLine(
+            'bought', '${p.name} compró ${(kAnimals[sp]?.name ?? sp).toLowerCase()}.', {
+          'a': p.name,
+          'item': nameLine(
+              ItemKeys.animalName(sp), (kAnimals[sp]?.name ?? sp).toLowerCase())
+        });
         return true;
       case TownOp.depositHay:
         final id = a.target;
@@ -151,7 +166,11 @@ extension _AnimalOp on _Op {
         if (id == null || !_profileChange(p, AnimalRules.buyTool(prof, id))) {
           return false;
         }
-        say('${p.name} compró ${RanchTool.fromId(id)!.sourceName}.');
+        sayLine('bought', '${p.name} compró ${RanchTool.fromId(id)!.sourceName}.', {
+          'a': p.name,
+          'item': nameLine(
+              ItemKeys.ranchToolName(id), RanchTool.fromId(id)!.sourceName)
+        });
         return true;
       case FarmShopOp.makeHay:
         final id = a.id;
@@ -170,8 +189,11 @@ extension _AnimalOp on _Op {
         final r = AnimalRules.sell(prof, a.id);
         if (r == null) return false;
         _profileChange(p, r.profile);
-        say('${p.name} vendió ${r.sold} producto${r.sold == 1 ? '' : 's'} '
-            'de granja por ${r.gold} de oro.');
+        sayLine(
+            'farm_sold',
+            '${p.name} vendió ${r.sold} producto${r.sold == 1 ? '' : 's'} '
+                'de granja por ${r.gold} de oro.',
+            {'a': p.name, 'n': r.sold, 'gold': r.gold});
         return true;
       default:
         return false;

@@ -515,5 +515,9 @@
   "ui.world.guide.step.boss": "Vencé al Rey Limo",
   "ui.world.guide.tip": "Guía de tu primera mazmorra: avanza sola con lo que hacés y termina al vencer al Rey Limo.",
   "ui.world.ctl.paused": "{name} pausó el juego",
-  "ui.world.ctl.resumed": "{name} reanudó el juego"
+  "ui.world.ctl.resumed": "{name} reanudó el juego",
+  "ui.world.ctl.stash.split": "{n} {item} se guardó en el alijo y {box} en Objetos sin recoger",
+  "ui.world.ctl.stash.to_box": "{item} se guardó en Objetos sin recoger",
+  "ui.world.ctl.stash.to_stash": "{item} se guardó en el alijo",
+  "ui.world.ctl.stash.eco": "Eco"
 }

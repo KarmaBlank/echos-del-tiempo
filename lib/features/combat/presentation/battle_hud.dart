@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../../../core/i18n/battle_log_text.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/i18n/catalog_names.dart';
@@ -286,13 +287,13 @@ List<StatusChip> bossMechanicChips(Strings s, BattleState b) {
       chips.add(StatusChip(
           s.t('ui.combat.tank.ward.short', {'t': t}),
           s.t('ui.combat.tank.ward.long',
-              {'a': e.name, 't': t, 'n': e.wardTurns}),
+              {'a': combatantName(e, strings: s), 't': t, 'n': e.wardTurns}),
           immuneColor,
           '<b style="color:#b8c6ff">${protoEsc(s.t('ui.combat.tank.ward.short', {
-                'a': e.name,
+                'a': combatantName(e, strings: s),
                 't': t
               }))}</b> '
-              '<span class="k">(${protoEsc(e.name)})</span><br>'
+              '<span class="k">(${protoEsc(combatantName(e, strings: s))})</span><br>'
               '${protoEsc(s.t('ui.combat.tank.ward.tip', {
                 'pct': pct,
                 't': t,
@@ -311,7 +312,7 @@ List<StatusChip> bossMechanicChips(Strings s, BattleState b) {
                   })}' : ''}',
             const Color(0xFFEDEFF5),
             '<b style="color:#edeff5">${_mn(s, m)}</b> '
-                '<span class="k">(${protoEsc(e.name)})</span><br>${_mc(s, m)}'));
+                '<span class="k">(${protoEsc(combatantName(e, strings: s))})</span><br>${_mc(s, m)}'));
       case BossMechanicKind.frost:
         final n =
             b.enemies.where((c) => c.alive && c.enemyType == m.addType).length;
@@ -396,7 +397,7 @@ List<StatusChip> bossMechanicChips(Strings s, BattleState b) {
             long,
             col,
             '<b style="color:$hex">${_mn(s, m)}</b> '
-            '<span class="k">(${protoEsc(e.name)} · $n/$max)</span><br>${_mc(s, m)}'));
+            '<span class="k">(${protoEsc(combatantName(e, strings: s))} · $n/$max)</span><br>${_mc(s, m)}'));
       case BossMechanicKind.lava:
         final up = e.lava > 0;
         final next = m.every - e.actions % m.every;
@@ -429,11 +430,11 @@ List<StatusChip> bossMechanicChips(Strings s, BattleState b) {
                 ? s.t('ui.combat.boss.mark.next_long',
                     {'name': _mn(s, m), 'n': next})
                 : s.t('ui.combat.boss.mark.on_long',
-                    {'name': _mn(s, m), 'who': marked.name, 'x': x}),
+                    {'name': _mn(s, m), 'who': combatantName(marked, strings: s), 'x': x}),
             const Color(0xFFB57BFF),
             '<b style="color:#b57bff">${_mn(s, m)}</b> '
             '<span class="k">(${marked == null ? s.t('ui.combat.boss.mark.nobody') : s.t('ui.combat.boss.mark.marked', {
-                    'who': protoEsc(marked.name)
+                    'who': protoEsc(combatantName(marked, strings: s))
                   })})</span>'
             '<br>${_mc(s, m)}'));
       case BossMechanicKind.phases:
@@ -1434,7 +1435,7 @@ class TargetBar extends StatelessWidget {
           children: [
             Row(children: [
               Flexible(
-                child: Text(e.name,
+                child: Text(combatantName(e),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: DsText.body(DsColors.danger)),

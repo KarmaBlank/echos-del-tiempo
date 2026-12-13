@@ -112,7 +112,8 @@ extension _MiningOp on _Op {
         if (p.profile.life.ore(kVeinOil) <= 0) return false;
         _profileChange(p, MiningRules.give(p.profile, {kVeinOil: -1}));
         _mh.boost[p.id] = s.time + _mt.d('boostSec');
-        say('${p.name} untó su pico con Aceite de veta.');
+        sayLine('vein_oil', '${p.name} untó su pico con Aceite de veta.',
+            {'a': p.name});
         return true;
       case MineOp.use:
         return _useTile(p, place, lvl, st, a.x, a.y);
@@ -164,7 +165,9 @@ extension _MiningOp on _Op {
         final miners = [...ws.miners]..[k] = m.copyWith(tier: m.tier + 1);
         s.town = s.town.withMine(where, ws.copyWith(miners: miners));
         _mh.rest.remove(m.id);
-        say('${p.name} mejoró el pico de un minero (nivel ${m.tier + 1}).');
+        sayLine('miner_upgrade',
+            '${p.name} mejoró el pico de un minero (nivel ${m.tier + 1}).',
+            {'a': p.name, 'n': m.tier + 1});
         return true;
       case MineOp.fire:
         final out =
@@ -294,9 +297,11 @@ extension _MiningOp on _Op {
           final ws = GearRules.rollSeed(_rand, ancientBonus: relic ? 0.25 : 0);
           drops.add(GoodsRules.wseed(ws));
         }
-        say(relic
-            ? '${p.name} abrió un cofre reliquia magitec.'
-            : '${p.name} abrió un cofre de la mina.');
+        relic
+            ? sayLine('relic_chest', '${p.name} abrió un cofre reliquia magitec.',
+                {'a': p.name})
+            : sayLine('mine_chest', '${p.name} abrió un cofre de la mina.',
+                {'a': p.name});
         // Spills on the ground like a dungeon chest (mining_smithing.md
         // § 1.3, loot.md § 4c).
         _spill(p, drops, (x + 0.5) * 16, (y + 0.5) * 16);
@@ -524,6 +529,16 @@ extension _MiningOp on _Op {
           '${e.value} ${kSmithMaterials[e.key]?.name ?? e.key}'
       ].join(', ');
 
+  /// [_oreText] as a [LogLine] (each material by its key).
+  LogLine _oreLine(Map<String, int> got) => LogLine.join([
+        for (final e in got.entries)
+          LogLine('ui.battle_log.sys.count_item', {
+            'n': e.value,
+            'item': nameLine('data.materials.smith.${e.key}.name',
+                kSmithMaterials[e.key]?.name ?? e.key)
+          })
+      ], ', ');
+
   bool _smith(SessionPlayer p, SmithAction a) {
     // At the town FORGE only (not the Travesía, not a biome or a mine).
     if (!_inTown(p) || s.place != null) return false;
@@ -533,14 +548,24 @@ extension _MiningOp on _Op {
             day: s.town.sky.day);
         if (next == null) return false;
         _profileChange(p, next);
-        say('${p.name} fundió ${a.n} '
-            '${kSmithMaterials[ingotOf(a.material)]?.name ?? a.material}.');
+        final ingot = ingotOf(a.material);
+        sayLine(
+            'smelted',
+            '${p.name} fundió ${a.n} '
+                '${kSmithMaterials[ingot]?.name ?? a.material}.',
+            {
+              'a': p.name,
+              'n': a.n,
+              'item': nameLine('data.materials.smith.$ingot.name',
+                  kSmithMaterials[ingot]?.name ?? a.material)
+            });
         // Fundición sub-path A (life_trees_v2.md § 2.1): double ingots.
         final dbl = GearRules.smeltDouble(p.profile);
         if (dbl > 0 && _rand() < dbl) {
           if (ingotOf(a.material) case final ing?) {
             _profileChange(p, MiningRules.give(p.profile, {ing: a.n}));
-            say('La fundición de ${p.name} rindió el doble.');
+            sayLine('smelt_double', 'La fundición de ${p.name} rindió el doble.',
+                {'a': p.name});
           }
         }
         smithXp(p, SmithCraftRules.smeltXp(a.material, a.n));
@@ -551,8 +576,15 @@ extension _MiningOp on _Op {
             GearRules.fishForge(rules.loot, _rand, p.profile, a.material);
         if (r == null) return false;
         _profileChange(p, r.$1);
-        say('Brann forjó para ${p.name} un arma de '
-            '${kFish[a.material]?.name ?? a.material}.');
+        sayLine(
+            'brann_forged_from',
+            'Brann forjó para ${p.name} un arma de '
+                '${kFish[a.material]?.name ?? a.material}.',
+            {
+              'a': p.name,
+              'item': nameLine(ItemKeys.fishName(a.material),
+                  kFish[a.material]?.name ?? a.material)
+            });
         smithXp(p, SmithRules.t.i('smithXpCommission'));
         _deliver(p, [LootDrop.item(r.$2)], LootSource.mission, p.x, p.y,
             stashOverflow: true);
@@ -565,9 +597,17 @@ extension _MiningOp on _Op {
             [a.material, ...a.parts]);
         if (r == null) return false;
         _profileChange(p, r.$1);
-        say('${p.name} forjó por piezas: '
-            '${r.$2.rarity.label.toLowerCase()} de nivel ${r.$2.itemLevel}'
-            '${r.$2.masterwork ? ' (obra maestra)' : ''}.');
+        sayLine(
+            r.$2.masterwork ? 'forged_parts_master' : 'forged_parts',
+            '${p.name} forjó por piezas: '
+                '${r.$2.rarity.label.toLowerCase()} de nivel ${r.$2.itemLevel}'
+                '${r.$2.masterwork ? ' (obra maestra)' : ''}.',
+            {
+              'a': p.name,
+              'rarity': nameLine(ItemKeys.rarity(r.$2.rarity),
+                  r.$2.rarity.label.toLowerCase()),
+              'n': r.$2.itemLevel
+            });
         smithXp(p, SmithCraftRules.forgeXp(r.$2.rarity));
         _deliver(p, [LootDrop.item(r.$2)], LootSource.mission, p.x, p.y,
             stashOverflow: true);
@@ -578,8 +618,15 @@ extension _MiningOp on _Op {
             GearRules.animalForge(rules.loot, _rand, p.profile, a.material);
         if (r == null) return false;
         _profileChange(p, r.$1);
-        say('Brann forjó para ${p.name} un arma de '
-            '${kAnimalProducts[a.material]?.name ?? a.material}.');
+        sayLine(
+            'brann_forged_from',
+            'Brann forjó para ${p.name} un arma de '
+                '${kAnimalProducts[a.material]?.name ?? a.material}.',
+            {
+              'a': p.name,
+              'item': nameLine(ItemKeys.animalProductName(a.material),
+                  kAnimalProducts[a.material]?.name ?? a.material)
+            });
         smithXp(p, SmithRules.t.i('smithXpCommission'));
         _deliver(p, [LootDrop.item(r.$2)], LootSource.mission, p.x, p.y,
             stashOverflow: true);
@@ -589,8 +636,15 @@ extension _MiningOp on _Op {
         final next = GearV2Rules.split(p.profile, a.material);
         if (next == null) return false;
         _profileChange(p, next);
-        say('Brann desarmó un ${kFish[a.material]?.name ?? a.material} '
-            'para ${p.name}.');
+        sayLine(
+            'brann_dismantled',
+            'Brann desarmó un ${kFish[a.material]?.name ?? a.material} '
+                'para ${p.name}.',
+            {
+              'a': p.name,
+              'item': nameLine(ItemKeys.fishName(a.material),
+                  kFish[a.material]?.name ?? a.material)
+            });
         return true;
       case SmithOp.forge || SmithOp.brann:
         if (a.rarity < 0 || a.rarity >= Rarity.values.length) return false;
@@ -630,8 +684,17 @@ extension _MiningOp on _Op {
           // Forja sub-path B: one more affix, or one rarity up.
           item = GearRules.forgeAffix(rules.loot, _rand, p.profile, item);
         }
-        say('${brann ? 'Brann' : p.name} forjó para ${p.name}: '
-            '${item.rarity.label.toLowerCase()} de nivel ${item.itemLevel}.');
+        sayLine(
+            'forged_for',
+            '${brann ? 'Brann' : p.name} forjó para ${p.name}: '
+                '${item.rarity.label.toLowerCase()} de nivel ${item.itemLevel}.',
+            {
+              'smith': brann ? 'Brann' : p.name,
+              'a': p.name,
+              'rarity': nameLine(ItemKeys.rarity(item.rarity),
+                  item.rarity.label.toLowerCase()),
+              'n': item.itemLevel
+            });
         smithXp(
             p,
             brann
@@ -652,7 +715,8 @@ extension _MiningOp on _Op {
         MiningRules.give(p.profile, got,
             source: MiningRules.dungeonSource(zone), day: s.town.sky.day),
         gain: true);
-    say('${p.name} picó una veta rara (${_oreText(got)}).');
+    sayLine('rare_vein', '${p.name} picó una veta rara (${_oreText(got)}).',
+        {'a': p.name, 'list': _oreLine(got)});
     smithXp(p, MiningRules.t.i('mineXp') * 2);
   }
 
@@ -689,6 +753,11 @@ extension _MiningOp on _Op {
               source: 'boss', day: s.town.sky.day),
           gain: true);
     }
-    say('El guardián dejó $n ${kSmithMaterials[kGuardianCore]!.name}.');
+    sayLine('guardian_drop',
+        'El guardián dejó $n ${kSmithMaterials[kGuardianCore]!.name}.', {
+      'n': n,
+      'item': nameLine('data.materials.smith.$kGuardianCore.name',
+          kSmithMaterials[kGuardianCore]!.name)
+    });
   }
 }

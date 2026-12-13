@@ -75,7 +75,8 @@ extension _TutorialOp on _Op {
         ..moving = false;
     }
     events.add(BattleStartedEvent(s.seq, -1, boss: true, elite: false));
-    say('${TutorialRules.name}: empieza el entrenamiento.');
+    sayLine('tutorial_start', '${TutorialRules.name}: empieza el entrenamiento.',
+        {'name': TutorialRules.name});
     _enterStage();
   }
 
@@ -155,7 +156,7 @@ extension _TutorialOp on _Op {
         switch (t.phase) {
           case TutorialPhase.script:
             _enterStage();
-            say('Se repite la etapa.');
+            sayLine('tutorial_repeat', 'Se repite la etapa.');
           case TutorialPhase.train || TutorialPhase.trainOver:
             _startTraining();
           case TutorialPhase.menu:
@@ -174,7 +175,7 @@ extension _TutorialOp on _Op {
           fromVersion: t.fromVersion,
         ));
       case TutorialControl.exit:
-        say('Saliste del TUTORIAL sin completarlo.');
+        sayLine('tutorial_quit_early', 'Saliste del TUTORIAL sin completarlo.');
         _endTutorial();
     }
     return true;
@@ -415,7 +416,7 @@ extension _TutorialOp on _Op {
       ..phase = TutorialPhase.trainOver
       ..picks.clear();
     s.battle!.state.currentId = null;
-    say('¡El autómata de entrenamiento cayó!');
+    sayLine('tutorial_dummy_down', '¡El autómata de entrenamiento cayó!');
     return true;
   }
 
@@ -448,7 +449,7 @@ extension _TutorialOp on _Op {
     b.wait = 0;
     t.narration.add('ENTRENAR: cada uno tiene un kit de entrenamiento. '
         'Probá combos; el autómata ahora puede caer.');
-    say('ENTRENAR: empieza.');
+    sayLine('tutorial_train', 'ENTRENAR: empieza.');
   }
 
   /// `TutorialChoiceAction`: el voto de [p] en la votación abierta.
@@ -486,7 +487,7 @@ extension _TutorialOp on _Op {
       case 'train' || 'restart':
         _startTraining();
       case 'exit':
-        say('Saliste del TUTORIAL.');
+        sayLine('tutorial_quit', 'Saliste del TUTORIAL.');
         _endTutorial();
     }
   }
@@ -504,7 +505,7 @@ extension _TutorialOp on _Op {
       h.tutorialVersion = math.max(h.tutorialVersion, _tut.version);
     }
     events.add(TutorialDoneEvent([for (final h in done) h.id], _tut.version));
-    say('¡Guion completo!');
+    sayLine('tutorial_script_done', '¡Guion completo!');
     t
       ..phase = TutorialPhase.menu
       ..picks.clear()

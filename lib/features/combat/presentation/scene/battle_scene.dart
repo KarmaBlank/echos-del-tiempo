@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../../../../core/i18n/battle_log_text.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../game_engine/data/enemies_catalog.dart';
@@ -250,7 +251,7 @@ class BattleSceneController extends ChangeNotifier {
       if (state.boss && boss != null) {
         final d = kEnemies[boss.enemyType];
         intro =
-            BossIntro(boss.enemyType ?? '', boss.name, d?.title ?? text.t('ui.combat.scene.boss'), t);
+            BossIntro(boss.enemyType ?? '', combatantName(boss, strings: text), d?.title ?? text.t('ui.combat.scene.boss'), t);
       }
       return;
     }
