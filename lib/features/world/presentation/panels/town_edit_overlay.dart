@@ -22,6 +22,7 @@ import 'life_item_grid.dart';
 import 'transfer_labels.dart';
 import 'town_build_palette.dart';
 import 'town_path_picker.dart';
+import '../town_edit_text.dart';
 import '../world_strings.dart';
 import '../../../../app/widgets/perf_overlay.dart' show PerfTopGap;
 
@@ -296,11 +297,11 @@ class TownEditOverlay extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             DsSectionHeader(b.kind.text),
-            Text(TownRules.helperLine(b), style: DsText.detail()),
+            Text(TownEditText.helperLine(s, b), style: DsText.detail()),
             DsGoldText(
                 why ??
                     s.t('ui.town.edit.hire_info', {
-                      'cost': HelperRules.costText(HelperRules.hireCost(b.kind))
+                      'cost': TownEditText.helperCost(s, HelperRules.hireCost(b.kind))
                     }),
                 key: const ValueKey('town-hire-info'),
                 style:
@@ -486,7 +487,8 @@ class TownEditOverlay extends StatelessWidget {
           DsGoldText(
               s.t('ui.town.edit.expand_text', {
                 'tiles': kTownStrip,
-                'cost': TownRules.costText(TownRules.cost(town.expansions + 1))
+                'cost': TownEditText.expansionCost(
+                    s, TownRules.cost(town.expansions + 1))
               }),
               style: DsText.detail()),
           SizedBox(height: DsSpace.xs),
@@ -625,20 +627,22 @@ class TownEditOverlay extends StatelessWidget {
                   s.t('ui.town.edit.count_of',
                       {'n': b.helper, 'max': TownRules.helperCap(b)}),
                   key: const ValueKey('town-edit-helpers'))),
-          Text(TownRules.helperLine(b), style: DsText.detail()),
+          Text(TownEditText.helperLine(s, b), style: DsText.detail()),
           Builder(builder: (_) {
             final p = c.view?.me?.profile;
             final why = p == null
                 ? s.t('ui.town.edit.no_character')
                 : (c.hireLevelWhy(b.kind) ??
-                    TownRules.cannotHire(p, town, b.id));
+                    TownEditText.reasonOrNull(
+                        s, TownRules.cannotHire(p, town, b.id)));
             return Wrap(spacing: DsSpace.xs, runSpacing: DsSpace.xs, children: [
               DsButton(s.t('ui.town.edit.hire_helper'),
                   key: const ValueKey('town-edit-hire'),
                   size: DsButtonSize.compact,
                   kind: DsButtonKind.primary,
                   tooltip:
-                      why ?? HelperRules.costText(HelperRules.hireCost(b.kind)),
+                      why ??
+                      TownEditText.helperCost(s, HelperRules.hireCost(b.kind)),
                   onPressed: why == null ? () => c.hireHelper(b.id) : null),
               DsButton(s.t('ui.town.edit.fire'),
                   key: const ValueKey('town-edit-fire'),

@@ -13,6 +13,7 @@ import '../../../../game_engine/rules/home_interior_rules.dart';
 import '../../../../game_engine/rules/resident_rules.dart';
 import '../../../../game_engine/rules/town_rules.dart';
 import '../session_controller.dart';
+import '../town_edit_text.dart';
 import '../world_strings.dart';
 import 'item_source_text.dart';
 import 'town_piece_preview.dart';
@@ -170,11 +171,12 @@ class TownBuildPalette extends StatefulWidget {
             w: d.w,
             h: d.h,
             detail: s.t('ui.town.build.${d.id}.info'),
-            cost: HelperRules.costText(ResidentRules.placeCost()),
+            cost: TownEditText.helperCost(s, ResidentRules.placeCost()),
             costItems: ResidentRules.placeCost().mats,
             why: p == null
                 ? s.t('ui.town.edit.no_character')
-                : HelperRules.cannotPay(p, ResidentRules.placeCost()),
+                : TownEditText.reasonOrNull(
+                    s, HelperRules.cannotPay(p, ResidentRules.placeCost())),
           )
         else
           TownPiece(

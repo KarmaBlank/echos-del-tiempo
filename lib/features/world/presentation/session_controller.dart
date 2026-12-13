@@ -143,6 +143,7 @@ import '../../../core/audio/sfx_catalog.dart';
 import 'local_player.dart';
 import 'session_view.dart';
 import 'world_text.dart';
+import 'town_edit_text.dart';
 import 'world_strings.dart';
 import '../../../game_engine/rules/trailer_cheats.dart';
 
@@ -4921,8 +4922,10 @@ class SessionController extends StateNotifier<SessionView?> {
   /// Por qué no se puede contratar en [b] en el modo de elegir (o `null`).
   String? hireWhy(TownBuild b) {
     final p = _s?.players[localId]?.profile;
-    if (p == null) return 'Sin personaje';
-    return hireLevelWhy(b.kind) ?? TownRules.cannotHire(p, town, b.id);
+    if (p == null) return strings.t('ui.town.edit.no_character');
+    return hireLevelWhy(b.kind) ??
+        TownEditText.reasonOrNull(
+            strings, TownRules.cannotHire(p, town, b.id));
   }
 
   void exitTownEdit() {
@@ -5019,12 +5022,16 @@ class SessionController extends StateNotifier<SessionView?> {
     final e = _edit;
     if (e == null) return null;
     final (ox, oy) = town.origin;
-    if (erase || e.pathErase) return PathRules.eraseError(town, tx, ty);
+    if (erase || e.pathErase) {
+      return TownEditText.reasonOrNull(
+          strings, PathRules.eraseError(town, tx, ty));
+    }
     final d = townPath(e.pathMat);
     if (d == null) return null;
     if (pathLockText(d) case final why?) return why;
     if (town.paths[(tx - ox, ty - oy)] == d.id) return null;
-    return PathRules.tileError(town, tx - ox, ty - oy);
+    return TownEditText.reasonOrNull(
+        strings, PathRules.tileError(town, tx - ox, ty - oy));
   }
 
   /// CAMINOS brush on map tile ([tx], [ty]): paints the chosen material
@@ -5063,8 +5070,9 @@ class SessionController extends StateNotifier<SessionView?> {
   /// Por qué no se puede ampliar hacia [side] ahora (o `null`).
   String? cannotExpandTown(TownSide side) {
     final p = _s?.players[localId]?.profile;
-    if (p == null) return 'Sin personaje';
-    return TownRules.cannotExpand(p, town, side);
+    if (p == null) return strings.t('ui.town.edit.no_character');
+    return TownEditText.reasonOrNull(
+        strings, TownRules.cannotExpand(p, town, side));
   }
 
   bool expandTown(TownSide side) {
@@ -5108,8 +5116,12 @@ class SessionController extends StateNotifier<SessionView?> {
     _emit();
   }
 
-  /// Por qué el fantasma no se puede dejar donde está (o `null`).
-  String? get editGhostError {
+  /// Por qué el fantasma no se puede dejar donde está (o `null`), en el
+  /// idioma activo (i18n.md § 3.10).
+  String? get editGhostError =>
+      TownEditText.reasonOrNull(strings, _editGhostError);
+
+  String? get _editGhostError {
     final e = _edit;
     final g = e?.ghost;
     if (e == null || g == null) return null;
@@ -5125,7 +5137,8 @@ class SessionController extends StateNotifier<SessionView?> {
         return strings.t('ui.town.edit.missing_tree_seed');
       }
       if (p != null && p.credits < cost) {
-        return 'Falta oro (${p.credits}/$cost)';
+        return strings.t(
+            'ui.town.edit.missing_gold', {'have': p.credits, 'need': cost});
       }
       return CozyRules.decorError(town, g.$1 - ox, g.$2 - oy,
           id: e.placeDef);
@@ -5142,7 +5155,8 @@ class SessionController extends StateNotifier<SessionView?> {
     if (e.step == TownEditStep.placing && e.placeDef == kFaroId) {
       final p = _s?.players[localId]?.profile;
       if (p != null && p.credits < TownRules.faroCost) {
-        return 'Falta oro (${p.credits}/${TownRules.faroCost})';
+        return strings.t('ui.town.edit.missing_gold',
+            {'have': p.credits, 'need': TownRules.faroCost});
       }
       return TownRules.lightError(town, g.$1 - ox, g.$2 - oy);
     }

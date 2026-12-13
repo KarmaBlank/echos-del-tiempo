@@ -1,3 +1,4 @@
+import '../town_edit_text.dart';
 import '../../../inventory/domain/item_names.dart';
 import '../../domain/town_names.dart';
 import 'package:material_ui/material_ui.dart';
@@ -167,7 +168,8 @@ class _HelperPanelState extends State<HelperPanel> {
                 Text(context.t('ui.town.helper.level', {'n': lvl}),
                     key: const ValueKey('helper-level'),
                     style: DsText.subtitle()),
-                Text(TownRules.helperLine(b), style: DsText.detail()),
+                Text(TownEditText.helperLine(worldStrings(context), b),
+                    style: DsText.detail()),
               ]),
               SizedBox(height: DsSpace.xs),
               Row(children: [
@@ -385,7 +387,7 @@ class _HelperPanelState extends State<HelperPanel> {
           lines: [
             context.t('ui.town.helper.per_rank', {'effect': HelperRules.effectText(u)}),
             if (cost != null)
-              context.t('ui.town.helper.costs', {'cost': HelperRules.costText(cost)}),
+              context.t('ui.town.helper.costs', {'cost': TownEditText.helperCost(worldStrings(context), cost)}),
             if (cost != null) context.t('ui.town.helper.needs_level', {'n': cost.level}),
             if (!max && why != null)
               context.t('ui.town.helper.missing', {'why': why}),
