@@ -9,6 +9,7 @@ import '../../../../game_engine/rules/town_rules.dart';
 import '../map/map_game.dart';
 import '../map/town_edit_layer.dart';
 import '../session_controller.dart';
+import '../town_edit_text.dart';
 import '../world_strings.dart';
 
 /// Tarjetas de las franjas fantasma de la edición (town_editor.md §
@@ -154,7 +155,7 @@ class _TownStripCardsState extends State<TownStripCards>
           SizedBox(height: DsSpace.xs),
           Text(
               why ??
-                  context.t('ui.town.strip.hire_line', {'cost': HelperRules.costText(HelperRules.hireCost(b.kind))}),
+                  context.t('ui.town.strip.hire_line', {'cost': TownEditText.helperCost(worldStrings(context), HelperRules.hireCost(b.kind))}),
               key: ValueKey('town-hire-${b.id}-line'),
               softWrap: true,
               style: DsText.subtitle(ok ? DsColors.reward : DsColors.textDisabled)),
@@ -184,13 +185,13 @@ class _TownStripCardsState extends State<TownStripCards>
           SizedBox(height: DsSpace.xs),
           // Al tope: gris con el motivo, sin costo (town_editor.md § 1.3).
           if (full != null)
-            Text(full,
+            Text(TownEditText.reason(worldStrings(context), full),
                 key: ValueKey('town-strip-${side.code}-full'),
                 softWrap: true,
                 style: DsText.subtitle(DsColors.textDisabled)),
           if (full == null)
             for (final l in lines)
-            Text(context.t('ui.town.strip.need_line', {'name': l.name, 'need': l.need, 'have': l.have}),
+            Text(context.t('ui.town.strip.need_line', {'name': TownEditText.costLineName(worldStrings(context), l.name), 'need': l.need, 'have': l.have}),
                 key: ValueKey('town-strip-${side.code}-${l.name}'),
                 softWrap: true,
                 style: DsText.subtitle(
