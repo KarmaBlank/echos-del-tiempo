@@ -852,5 +852,18 @@
   "ui.inventory.tip.forge_stat.pow": "",
   "ui.inventory.tip.forge_stat.crit": "",
   "ui.inventory.tip.forge_stat.spd": "",
-  "ui.inventory.tip.forge_stat.def": ""
+  "ui.inventory.tip.forge_stat.def": "",
+  "ui.inventory.skill.kind.physical": "物理",
+  "ui.inventory.skill.kind.magical": "魔法",
+  "ui.inventory.skill.kind.heal": "治疗",
+  "ui.inventory.skill.kind.support": "辅助",
+  "ui.inventory.skill.ult_cost": "ULT 槽",
+  "ui.inventory.skill.target.all_foes": "所有敌人",
+  "ui.inventory.skill.target.one_foe": "1 名敌人",
+  "ui.inventory.skill.target.lowest_ally": "伤势最重的队友",
+  "ui.inventory.skill.target.whole_party": "全队",
+  "ui.inventory.skill.target.self": "自己",
+  "ui.inventory.skill.target.party": "队伍",
+  "ui.inventory.skill.crit": " · 暴击 {pct}%",
+  "ui.inventory.skill.kind_line": "{kind} · 目标：{target}{crit}"
 }

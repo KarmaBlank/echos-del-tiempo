@@ -269,6 +269,12 @@ List<StatusChip> combatantChips(Strings s, Combatant p,
 
 /// Chips de las mecánicas de los jefes vivos (docs/specs/bosses.md
 /// § "v0.2"): qué hacen ahora y cómo contrarrestarlas.
+/// Boss mechanic name/counter in the active language.
+String _mn(Strings s, BossMechanicDef m) =>
+    s.data(DataKeys.mechanicName(m.id), m.name);
+String _mc(Strings s, BossMechanicDef m) =>
+    s.data(DataKeys.mechanicCounter(m.id), m.counter);
+
 List<StatusChip> bossMechanicChips(Strings s, BattleState b) {
   final chips = <StatusChip>[];
   for (final e in b.enemies) {
@@ -300,13 +306,13 @@ List<StatusChip> bossMechanicChips(Strings s, BattleState b) {
       case BossMechanicKind.web:
         final n = b.party.where((p) => p.alive && p.webbed).length;
         chips.add(StatusChip(
-            '${m.name}${n > 0 ? ' ×$n' : ''}',
-            '${m.name}${n > 0 ? ' · ${s.t('ui.combat.boss.web_caught', {
+            '${_mn(s, m)}${n > 0 ? ' ×$n' : ''}',
+            '${_mn(s, m)}${n > 0 ? ' · ${s.t('ui.combat.boss.web_caught', {
                     'n': n
                   })}' : ''}',
             const Color(0xFFEDEFF5),
-            '<b style="color:#edeff5">${m.name}</b> '
-                '<span class="k">(${protoEsc(e.name)})</span><br>${m.counter}'));
+            '<b style="color:#edeff5">${_mn(s, m)}</b> '
+                '<span class="k">(${protoEsc(e.name)})</span><br>${_mc(s, m)}'));
       case BossMechanicKind.frost:
         final n =
             b.enemies.where((c) => c.alive && c.enemyType == m.addType).length;
@@ -319,13 +325,13 @@ List<StatusChip> bossMechanicChips(Strings s, BattleState b) {
         chips.add(StatusChip(
             s.t('ui.combat.boss.frost.short', {'n': n, 'slow': slowPct}),
             s.t('ui.combat.boss.frost.long',
-                {'name': m.name, 'n': n, 'slow': slowPct}),
+                {'name': _mn(s, m), 'n': n, 'slow': slowPct}),
             const Color(0xFF9FE3F0),
-            '<b style="color:#9fe3f0">${m.name}</b> '
+            '<b style="color:#9fe3f0">${_mn(s, m)}</b> '
             '<span class="k">(${s.t('ui.combat.boss.frost.alive', {
                   'n': n
                 })})</span>'
-            '<br>${m.counter}'));
+            '<br>${_mc(s, m)}'));
       case BossMechanicKind.stance:
         final shield = e.stance == 1;
         final pct = jsRound(m.value * 100);
@@ -352,7 +358,7 @@ List<StatusChip> bossMechanicChips(Strings s, BattleState b) {
             '<b style="color:$hex">${s.t('ui.combat.boss.stance.tip_title', {
                   'stance': stance
                 })}</b> '
-            '<span class="k">($when)</span><br>${m.counter}'));
+            '<span class="k">($when)</span><br>${_mc(s, m)}'));
 
       // ---- v0.3 (docs/specs/bosses.md § "v0.3") ----
       case BossMechanicKind.echo || BossMechanicKind.summon:
@@ -390,8 +396,8 @@ List<StatusChip> bossMechanicChips(Strings s, BattleState b) {
             short,
             long,
             col,
-            '<b style="color:$hex">${m.name}</b> '
-            '<span class="k">(${protoEsc(e.name)} · $n/$max)</span><br>${m.counter}'));
+            '<b style="color:$hex">${_mn(s, m)}</b> '
+            '<span class="k">(${protoEsc(e.name)} · $n/$max)</span><br>${_mc(s, m)}'));
       case BossMechanicKind.lava:
         final up = e.lava > 0;
         final next = m.every - e.actions % m.every;
@@ -402,15 +408,15 @@ List<StatusChip> bossMechanicChips(Strings s, BattleState b) {
             up
                 ? s.t('ui.combat.boss.lava.up_long', {'n': e.lava})
                 : s.t('ui.combat.boss.lava.down_long',
-                    {'name': m.name, 'n': next}),
+                    {'name': _mn(s, m), 'n': next}),
             up ? const Color(0xFFFF7B29) : const Color(0xFFFFB142),
-            '<b style="color:#ff7b29">${m.name}</b> '
+            '<b style="color:#ff7b29">${_mn(s, m)}</b> '
             '<span class="k">(${up ? s.t('ui.combat.boss.lava.up_tip', {
                     'n': e.lava
                   }) : s.t('ui.combat.boss.lava.down_tip', {
                     'n': next
                   })})</span>'
-            '<br>${m.counter}'));
+            '<br>${_mc(s, m)}'));
       case BossMechanicKind.mark:
         final marked =
             b.party.where((p) => p.alive && p.voidMarked).firstOrNull;
@@ -422,15 +428,15 @@ List<StatusChip> bossMechanicChips(Strings s, BattleState b) {
                 : s.t('ui.combat.boss.mark.on_short', {'x': x}),
             marked == null
                 ? s.t('ui.combat.boss.mark.next_long',
-                    {'name': m.name, 'n': next})
+                    {'name': _mn(s, m), 'n': next})
                 : s.t('ui.combat.boss.mark.on_long',
-                    {'name': m.name, 'who': marked.name, 'x': x}),
+                    {'name': _mn(s, m), 'who': marked.name, 'x': x}),
             const Color(0xFFB57BFF),
-            '<b style="color:#b57bff">${m.name}</b> '
+            '<b style="color:#b57bff">${_mn(s, m)}</b> '
             '<span class="k">(${marked == null ? s.t('ui.combat.boss.mark.nobody') : s.t('ui.combat.boss.mark.marked', {
                     'who': protoEsc(marked.name)
                   })})</span>'
-            '<br>${m.counter}'));
+            '<br>${_mc(s, m)}'));
       case BossMechanicKind.phases:
         final two = e.phase >= 2;
         final next = m.every - e.actions % m.every;
@@ -442,10 +448,10 @@ List<StatusChip> bossMechanicChips(Strings s, BattleState b) {
                 : s.t('ui.combat.boss.phase.one_long',
                     {'pct': jsRound(m.value * 100)}),
             two ? ProtoColors.crimson : ProtoColors.pink,
-            '<b style="color:#d63031">${m.name}</b> '
+            '<b style="color:#d63031">${_mn(s, m)}</b> '
             '<span class="k">(${s.t('ui.combat.boss.phase.tip', {
                   'n': two ? 2 : 1
-                })})</span><br>${m.counter}'));
+                })})</span><br>${_mc(s, m)}'));
 
       // ---- Jefes del Abismo v0.8 (docs/specs/abyss_bosses.md § 4) ----
       case BossMechanicKind.abyss:
@@ -453,6 +459,33 @@ List<StatusChip> bossMechanicChips(Strings s, BattleState b) {
     }
   }
   return chips;
+}
+
+/// Abyss / zone boss phase names (`ui.combat.abyss.phase_name.*`).
+const _phaseKeys = {
+  'Engranajes': 'gears',
+  'Sobrecarga': 'overload',
+  'Cuenta Final': 'final_count',
+  'Voces': 'voices',
+  'Coro Roto': 'broken_choir',
+  'Séquito': 'retinue',
+  'Corona Inmune': 'immune_crown',
+  'Último Lamento': 'last_lament',
+  'Eras': 'eras',
+  'Hambre': 'hunger',
+  'Ciclo de las Eras': 'cycle_of_eras',
+  'Origen': 'origin',
+  'Reflejo': 'reflection',
+  'Primordial': 'primordial',
+  'Corte de Gel': 'gel_court',
+  'División': 'division',
+  'Marea Real': 'royal_tide',
+};
+
+/// [name] of a boss phase in the active language.
+String abyssPhaseName(Strings s, String name) {
+  final k = _phaseKeys[name];
+  return k == null ? name : s.data('ui.combat.abyss.phase_name.$k', name);
 }
 
 /// Chips de un Jefe del Abismo: fase, próximo movimiento, furia, sello,
@@ -464,13 +497,15 @@ List<StatusChip> abyssChips(
   final ph = AbyssRules.phaseOf(d, e);
   final n = AbyssRules.phaseIndex(d, e) + 1;
   final of = d.phases.length;
-  final tip = '<b style="color:#c39bff">${protoEsc(d.name)}</b> '
+  final boss = s.data(DataKeys.enemyName(d.enemyId), d.name);
+  final phase = abyssPhaseName(s, ph.name);
+  final tip = '<b style="color:#c39bff">${protoEsc(boss)}</b> '
       '<span class="k">(${s.t('ui.combat.abyss.tip_phase', {
         'n': n,
         'of': of,
-        'name': protoEsc(ph.name)
+        'name': protoEsc(phase)
       })})</span>'
-      '<br>${m.counter}';
+      '<br>${_mc(s, m)}';
   const violet = Color(0xFFC39BFF);
   final next = AbyssRules.nextMove(d, e);
   final enrage = AbyssRules.enrageIn(d, e);
@@ -487,7 +522,7 @@ List<StatusChip> abyssChips(
         immune
             ? s.t('ui.combat.abyss.immune_long', {'n': n, 'of': of})
             : s.t('ui.combat.abyss.phase_long',
-                {'n': n, 'of': of, 'name': ph.name}),
+                {'n': n, 'of': of, 'name': phase}),
         immune
             ? immuneColor
             : n >= d.phases.length
@@ -504,7 +539,7 @@ List<StatusChip> abyssChips(
       () {
         final r = ReactionKind
             .values[(e.abyssSeal - 1).clamp(0, ReactionKind.values.length - 1)];
-        final need = solo ? s.t('ui.combat.abyss.any_reaction') : r.label;
+        final need = solo ? s.t('ui.combat.abyss.any_reaction') : r.tr;
         return StatusChip(
             s.t('ui.combat.abyss.seal_short', {'n': e.abyssSealTurns}),
             s.t('ui.combat.abyss.seal_long',
@@ -681,15 +716,16 @@ List<StatusChip> treeEffectChips(Strings s, Combatant p) {
         p.hp >= p.maxHp * m.threshold) {
       continue;
     }
+    final name = m.tr;
     chips.add(StatusChip(
-        m.name,
-        m.name,
+        name,
+        name,
         ProtoColors.crimson,
-        '<b style="color:#ff4757">${m.name}</b> '
+        '<b style="color:#ff4757">$name</b> '
         '<span class="k">(${s.t('ui.combat.tree.low_life', {
               'pct': jsRound(m.threshold * 100)
             })})</span>'
-        '<br>${m.description}'));
+        '<br>${s.data(CatalogKeys.mechDesc(m.id), m.description)}'));
   }
   return chips;
 }

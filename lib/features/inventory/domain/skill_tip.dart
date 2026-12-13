@@ -2,6 +2,8 @@ import '../../../game_engine/models/battle_state.dart';
 import '../../../game_engine/models/player_state.dart';
 import '../../../game_engine/models/skill.dart';
 import '../../../game_engine/rules/js_math.dart';
+import '../../../core/i18n/catalog_names.dart';
+import '../../../core/i18n/catalog_text.dart';
 import '../../../core/text/text_detail.dart';
 import '../../combat/domain/skill_text.dart';
 
@@ -14,22 +16,33 @@ import '../../combat/domain/skill_text.dart';
 
 /// `Físico` / `Mágico` / `Curación` / `Apoyo`.
 String skillKindLabel(SkillDef s) => switch (s.kind) {
-      SkillKind.physical => 'Físico',
-      SkillKind.magical => 'Mágico',
-      SkillKind.heal || SkillKind.regen => 'Curación',
-      _ => 'Apoyo',
+      SkillKind.physical => _t('kind.physical', 'Físico'),
+      SkillKind.magical => _t('kind.magical', 'Mágico'),
+      SkillKind.heal || SkillKind.regen => _t('kind.heal', 'Curación'),
+      _ => _t('kind.support', 'Apoyo'),
     };
+
+/// Skill tooltip text in the active language (`ui.inventory.skill.*`).
+String _t(String key, String src, [Map<String, Object?> args = const {}]) =>
+    CatalogText.of('ui.inventory.skill.$key', src, args);
+
+/// `barra ULT` (the ultimate's cost).
+String _ultCost() => _t('ult_cost', 'barra ULT');
 
 /// A quién apunta (una palabra o dos).
 String skillTargetLabel(SkillDef s) => switch (s.kind) {
       SkillKind.physical ||
       SkillKind.magical =>
-        s.allTargets ? 'todos los enemigos' : '1 enemigo',
+        s.allTargets
+            ? _t('target.all_foes', 'todos los enemigos')
+            : _t('target.one_foe', '1 enemigo'),
       SkillKind.heal ||
       SkillKind.regen =>
-        s.lowestAlly ? 'el aliado más herido' : 'todo el grupo',
-      SkillKind.taunt || SkillKind.protect => 'tú',
-      _ => 'el grupo',
+        s.lowestAlly
+            ? _t('target.lowest_ally', 'el aliado más herido')
+            : _t('target.whole_party', 'todo el grupo'),
+      SkillKind.taunt || SkillKind.protect => _t('target.self', 'tú'),
+      _ => _t('target.party', 'el grupo'),
     };
 
 /// Un combatiente "de mentira" con los stats de quien mira, para que
@@ -56,6 +69,9 @@ Combatant? tipUser(DerivedStats? s) => s == null
         statusBonus: s.statusBonus,
       );
 
+/// ` · crítico 18%`.
+String _crit(int pct) => _t('crit', ' · crítico $pct%', {'pct': pct});
+
 /// Ficha completa (markup): la de batalla + `Tipo · Objetivo · Crítico`.
 String skillTipMarkup(SkillDef s,
     {DerivedStats? stats, bool ultimate = false, String? note}) {
@@ -70,10 +86,12 @@ String skillTipMarkup(SkillDef s,
   }
   final crit = stats != null &&
           (s.kind == SkillKind.physical || s.kind == SkillKind.magical)
-      ? ' · crítico ${jsRound(stats.critChance * 100 + s.critBonus * 100)}%'
+      ? _crit(jsRound(stats.critChance * 100 + s.critBonus * 100))
       : '';
-  return '$head<br><span class="k">${skillKindLabel(s)} · a '
-      '${skillTargetLabel(s)}$crit</span>'
+  final kind = skillKindLabel(s), target = skillTargetLabel(s);
+  final line = _t('kind_line', '$kind · a $target$crit',
+      {'kind': kind, 'target': target, 'crit': crit});
+  return '$head<br><span class="k">$line</span>'
       '${note == null ? '' : '<br>$note'}$rest';
 }
 
@@ -87,9 +105,9 @@ String skillOneLineMarkup(SkillDef s,
           .skip(1)
           .toList();
   final name = ultimate
-      ? '<b style="color:#e84393">ULT ${s.name}</b>'
-      : '<b>${s.name}</b>';
-  final cost = ultimate ? 'barra ULT' : '${s.mp} MP';
+      ? '<b style="color:#e84393">ULT ${s.tr}</b>'
+      : '<b>${s.tr}</b>';
+  final cost = ultimate ? _ultCost() : '${s.mp} MP';
   return '$name <span class="k">($cost · ${skillKindLabel(s)})</span>'
       '${lines.isEmpty ? '' : ': ${lines.join(' · ')}'}';
 }
@@ -105,9 +123,9 @@ String skillOneLineMarkup(SkillDef s,
           .skip(1)
           .toList();
   final name = ultimate
-      ? '<b style="color:#e84393">ULT ${s.name}</b>'
-      : '<b>${s.name}</b>';
-  final cost = ultimate ? 'barra ULT' : '${s.mp} MP';
+      ? '<b style="color:#e84393">ULT ${s.tr}</b>'
+      : '<b>${s.tr}</b>';
+  final cost = ultimate ? _ultCost() : '${s.mp} MP';
   return (
     '$name <span class="k">($cost)</span>'
         '${lines.isEmpty ? '' : ' ${lines.first}'}',

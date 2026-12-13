@@ -648,5 +648,18 @@
   "ui.inventory.tip.forge_stat.pow": "Poder",
   "ui.inventory.tip.forge_stat.crit": "Crítico",
   "ui.inventory.tip.forge_stat.spd": "Velocidad",
-  "ui.inventory.tip.forge_stat.def": "Defensa"
+  "ui.inventory.tip.forge_stat.def": "Defensa",
+  "ui.inventory.skill.kind.physical": "Físico",
+  "ui.inventory.skill.kind.magical": "Mágico",
+  "ui.inventory.skill.kind.heal": "Curación",
+  "ui.inventory.skill.kind.support": "Apoyo",
+  "ui.inventory.skill.ult_cost": "barra ULT",
+  "ui.inventory.skill.target.all_foes": "todos los enemigos",
+  "ui.inventory.skill.target.one_foe": "1 enemigo",
+  "ui.inventory.skill.target.lowest_ally": "el aliado más herido",
+  "ui.inventory.skill.target.whole_party": "todo el grupo",
+  "ui.inventory.skill.target.self": "tú",
+  "ui.inventory.skill.target.party": "el grupo",
+  "ui.inventory.skill.crit": " · crítico {pct}%",
+  "ui.inventory.skill.kind_line": "{kind} · a {target}{crit}"
 }
