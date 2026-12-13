@@ -632,5 +632,20 @@
   "ui.combat.short.stat.speed": "速度",
   "ui.combat.short.stat.crit": "暴击",
   "ui.combat.short.stat.damage": "伤害",
-  "ui.combat.short.stat.guard": "防御"
+  "ui.combat.short.stat.guard": "防御",
+  "ui.combat.boss_bar.label.diluvio": "洪流",
+  "ui.combat.boss_bar.label.descarga": "放电",
+  "ui.combat.boss_bar.label.lamento": "哀歌",
+  "ui.combat.boss_bar.label.colapso_temporal": "时间崩塌",
+  "ui.combat.boss_bar.label.era": "纪元",
+  "ui.combat.boss_bar.label.nova": "新星",
+  "ui.combat.boss_bar.label.llanto": "哭嚎",
+  "ui.combat.abyss.move_kind.attack": "攻击",
+  "ui.combat.abyss.move_kind.strike": "全体打击",
+  "ui.combat.abyss.move_kind.rewind": "倒带",
+  "ui.combat.abyss.move_kind.timeWarp": "时间扭曲",
+  "ui.combat.abyss.move_kind.mirror": "镜像",
+  "ui.combat.abyss.move_kind.seal": "封印",
+  "ui.combat.abyss.move_kind.summon": "召唤",
+  "ui.combat.abyss.move_kind.devour": "吞噬"
 }

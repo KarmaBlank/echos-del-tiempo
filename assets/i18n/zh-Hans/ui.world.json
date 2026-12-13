@@ -795,5 +795,7 @@
   "ui.world.guide.step.enter": "在森林中进入翡翠草原（已在地图上标记）",
   "ui.world.guide.step.stairs": "清理本层并走楼梯下去",
   "ui.world.guide.step.boss": "击败史莱姆王",
-  "ui.world.guide.tip": "第一座地下城的指引：随你的行动自动推进，击败史莱姆王后结束。"
+  "ui.world.guide.tip": "第一座地下城的指引：随你的行动自动推进，击败史莱姆王后结束。",
+  "ui.world.ctl.paused": "{name} 暂停了游戏",
+  "ui.world.ctl.resumed": "{name} 继续了游戏"
 }

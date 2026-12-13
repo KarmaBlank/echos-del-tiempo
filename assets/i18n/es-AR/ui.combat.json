@@ -632,5 +632,20 @@
   "ui.combat.short.stat.speed": "la velocidad",
   "ui.combat.short.stat.crit": "el crítico",
   "ui.combat.short.stat.damage": "el daño",
-  "ui.combat.short.stat.guard": "la defensa"
+  "ui.combat.short.stat.guard": "la defensa",
+  "ui.combat.boss_bar.label.diluvio": "Diluvio",
+  "ui.combat.boss_bar.label.descarga": "Descarga",
+  "ui.combat.boss_bar.label.lamento": "Lamento",
+  "ui.combat.boss_bar.label.colapso_temporal": "Colapso Temporal",
+  "ui.combat.boss_bar.label.era": "Era",
+  "ui.combat.boss_bar.label.nova": "Nova",
+  "ui.combat.boss_bar.label.llanto": "Llanto",
+  "ui.combat.abyss.move_kind.attack": "Ataque",
+  "ui.combat.abyss.move_kind.strike": "Golpe a todos",
+  "ui.combat.abyss.move_kind.rewind": "Rebobinar",
+  "ui.combat.abyss.move_kind.timeWarp": "Distorsión",
+  "ui.combat.abyss.move_kind.mirror": "Reflejo",
+  "ui.combat.abyss.move_kind.seal": "Sello",
+  "ui.combat.abyss.move_kind.summon": "Invocación",
+  "ui.combat.abyss.move_kind.devour": "Devorar"
 }

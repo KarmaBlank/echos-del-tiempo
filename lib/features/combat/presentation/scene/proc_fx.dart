@@ -1,7 +1,7 @@
 import 'dart:ui';
 
 import '../../../../game_engine/data/passive_tree_catalog.dart';
-import '../../../../game_engine/rules/display_names.dart';
+import '../../../../core/i18n/catalog_names.dart';
 import 'fx_style.dart';
 import 'ult_cinematic.dart';
 
@@ -95,7 +95,7 @@ Color procTagColor(String id) =>
     kKeystoneMechanics.contains(id) ? procKeystoneColor : procNotableColor;
 
 /// Nombre que muestra el cartel: siempre legible (`displayName`).
-String procName(String id) => displayName(id);
+String procName(String id) => displayNameTr(id);
 
 /// Color y elemento del daño secundario de [sourceId] (rebotes,
 /// estallido, reflejo, sagrado). `null`: el de la acción (Eco Arcano).

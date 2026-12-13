@@ -1,6 +1,7 @@
 import 'ascension.dart' show TrapKind;
 import 'battle_command.dart';
 import 'battle_event.dart';
+import 'battle_log.dart' show LogLine;
 import 'era_ending.dart';
 import 'fish_line.dart' show AutoFishStop;
 import 'game_map.dart' show PoiKind, QuestKind;
@@ -17,8 +18,13 @@ sealed class SessionEvent {
 
 /// Mensaje de sistema para el chat (`sysChatAll`).
 class SystemMessageEvent extends SessionEvent {
+  /// The es-AR text (also the fallback).
   final String text;
-  const SystemMessageEvent(this.text);
+
+  /// The same message as a key + args, for the UI to show in the active
+  /// language (`null`: only [text]).
+  final LogLine? line;
+  const SystemMessageEvent(this.text, [this.line]);
 }
 
 /// Mensaje de chat de un jugador (`{t:'chat', from, txt}` del host).

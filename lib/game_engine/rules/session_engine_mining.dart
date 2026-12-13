@@ -672,7 +672,11 @@ extension _MiningOp on _Op {
               source: 'boss', day: s.town.sky.day),
           gain: true);
     }
-    say('El jefe dejó $n ${kSmithMaterials[id]?.name ?? id}.');
+    final mat = kSmithMaterials[id]?.name ?? id;
+    sayLine('boss_material', 'El jefe dejó $n $mat.', {
+      'n': n,
+      'item': LogLine.named('data.materials.smith.$id.name', mat),
+    });
   }
 
   /// Guardian cores for everyone who beat a zone boss (§ 1.5).

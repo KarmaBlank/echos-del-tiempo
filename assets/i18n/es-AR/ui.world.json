@@ -513,5 +513,7 @@
   "ui.world.guide.step.enter": "En el Bosque, entrá a Pradera Esmeralda (marcada en el mapa)",
   "ui.world.guide.step.stairs": "Despejá el piso y bajá por la escalera",
   "ui.world.guide.step.boss": "Vencé al Rey Limo",
-  "ui.world.guide.tip": "Guía de tu primera mazmorra: avanza sola con lo que hacés y termina al vencer al Rey Limo."
+  "ui.world.guide.tip": "Guía de tu primera mazmorra: avanza sola con lo que hacés y termina al vencer al Rey Limo.",
+  "ui.world.ctl.paused": "{name} pausó el juego",
+  "ui.world.ctl.resumed": "{name} reanudó el juego"
 }

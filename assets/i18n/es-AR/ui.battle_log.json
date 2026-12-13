@@ -330,5 +330,12 @@
   "ui.battle_log.stun_to_break": "llena la barra de quiebre",
   "ui.battle_log.player_break": "¡{a} QUEBRADO! Pierde su próximo turno y recibe +{p}% de daño",
   "ui.battle_log.mod.meal": "COMIDA",
-  "ui.battle_log.boss_rebound": "{a} · {m} a {b}: {d} (ATQ {n} × {x})"
+  "ui.battle_log.boss_rebound": "{a} · {m} a {b}: {d} (ATQ {n} × {x})",
+  "ui.battle_log.sys.abyss_cancel_left": "Se canceló el Jefe del Abismo: {a} salió.",
+  "ui.battle_log.sys.abyss_cancel_fragments": "Faltan los Fragmentos: se canceló el Jefe del Abismo.",
+  "ui.battle_log.sys.boss_gate_open": "¡Objetivos cumplidos! La barrera del jefe se abrió.",
+  "ui.battle_log.sys.victory_loot": "¡Victoria! Junten el botín y toquen LISTO para volver al pueblo.",
+  "ui.battle_log.sys.boss_material": "El jefe dejó {n} {item}.",
+  "ui.battle_log.sys.victory_gold": "¡Victoria! +{n} de oro. Elijan su recompensa.",
+  "ui.battle_log.elite_name": "{name} Élite"
 }

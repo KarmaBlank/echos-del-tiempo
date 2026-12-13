@@ -330,5 +330,12 @@
   "ui.battle_log.stun_to_break": "fills the break bar",
   "ui.battle_log.player_break": "{a} BROKEN! Loses their next turn and takes +{p}% damage",
   "ui.battle_log.mod.meal": "MEAL",
-  "ui.battle_log.boss_rebound": "{a} · {m} on {b}: {d} (ATK {n} × {x})"
+  "ui.battle_log.boss_rebound": "{a} · {m} on {b}: {d} (ATK {n} × {x})",
+  "ui.battle_log.sys.abyss_cancel_left": "The Abyss Boss was called off: {a} left.",
+  "ui.battle_log.sys.abyss_cancel_fragments": "Fragments missing: the Abyss Boss was called off.",
+  "ui.battle_log.sys.boss_gate_open": "Objectives complete! The boss's barrier is open.",
+  "ui.battle_log.sys.victory_loot": "Victory! Gather the loot and press READY to return to town.",
+  "ui.battle_log.sys.boss_material": "The boss dropped {n} {item}.",
+  "ui.battle_log.sys.victory_gold": "Victory! +{n} gold. Choose your reward.",
+  "ui.battle_log.elite_name": "Elite {name}"
 }

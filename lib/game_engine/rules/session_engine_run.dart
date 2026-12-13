@@ -597,7 +597,8 @@ extension _RunOp on _Op {
     }
     r.phase = RunPhase.reward;
     s.mode = SessionMode.run;
-    say('¡Victoria! +$gold de oro. Elijan su recompensa.');
+    sayLine('victory_gold', '¡Victoria! +$gold de oro. Elijan su recompensa.',
+        {'n': gold});
   }
 
   /// Después de la recompensa o del LISTO: al mapa (o al piso siguiente

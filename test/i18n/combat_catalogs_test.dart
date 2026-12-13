@@ -67,7 +67,7 @@ void main() {
     final es = battleLogText(line, strings: tables.strings(LocaleId.source));
     expect(es, contains('¡QUIEBRE! Limo'));
     final en = battleLogText(line, strings: tables.strings(LocaleId.en));
-    expect(en, contains('BREAK! Limo'));
+    expect(en, contains('BREAK! Slime'));
     expect(en, contains('Dagger Fan'));
   });
 }

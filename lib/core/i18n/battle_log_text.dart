@@ -1,5 +1,6 @@
 import '../../game_engine/data/ascension_catalog.dart';
 import '../../game_engine/data/branch_ults_catalog.dart';
+import '../../game_engine/data/enemies_catalog.dart';
 import '../../game_engine/data/game_catalog.dart';
 import '../../game_engine/data/skills_catalog.dart';
 import '../../game_engine/data/summoner_catalog.dart';
@@ -8,6 +9,7 @@ import '../../game_engine/models/elements.dart';
 import '../../game_engine/models/skill.dart';
 import '../../game_engine/models/status.dart';
 import 'catalog_names.dart';
+import 'data_text.dart';
 import 'game_text.dart';
 import 'strings.dart';
 
@@ -58,6 +60,7 @@ String battleLogText(LogLine line, {Strings? strings}) {
               for (final x in v)
                 if (x is LogLine) fmt(x),
             ].where((t) => t.isNotEmpty).join(' · '),
+          final String v => combatantNameTr(s, v),
           final v => v,
         },
     };
@@ -81,3 +84,26 @@ final Map<String, SkillDef> _skillsById = {
   ...kWeaponUltSkills,
   for (final u in kAscensionUltimates.values) u.id: u,
 };
+
+/// Enemy names by their es-AR text, longest first (combatants carry the
+/// engine's es-AR name, maybe with " Élite").
+final List<MapEntry<String, String>> _enemyNames = [
+  for (final e in kEnemies.entries) MapEntry(e.value.name, e.key),
+]..sort((a, b) => b.key.length.compareTo(a.key.length));
+
+/// [name] of a combatant in the active language: an enemy's es-AR name
+/// (and its " Élite" tag) is translated; anything else stays as is.
+String combatantNameTr(Strings s, String name) {
+  if (s.isSource || name.isEmpty) return name;
+  for (final e in _enemyNames) {
+    if (!name.startsWith(e.key)) continue;
+    final rest = name.substring(e.key.length);
+    final tr = s.data(DataKeys.enemyName(e.value), e.key);
+    if (rest.isEmpty) return tr;
+    if (rest == ' Élite') {
+      return s.t('ui.battle_log.elite_name', {'name': tr});
+    }
+    return '$tr$rest';
+  }
+  return name;
+}

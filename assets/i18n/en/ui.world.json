@@ -513,5 +513,7 @@
   "ui.world.guide.step.enter": "In the Forest, enter Emerald Meadow (marked on the map)",
   "ui.world.guide.step.stairs": "Clear the floor and take the stairs down",
   "ui.world.guide.step.boss": "Defeat the Slime King",
-  "ui.world.guide.tip": "Your first dungeon guide: it moves on by itself as you play and ends when the Slime King falls."
+  "ui.world.guide.tip": "Your first dungeon guide: it moves on by itself as you play and ends when the Slime King falls.",
+  "ui.world.ctl.paused": "{name} paused the game",
+  "ui.world.ctl.resumed": "{name} resumed the game"
 }

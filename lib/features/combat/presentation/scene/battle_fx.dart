@@ -4,6 +4,7 @@ import 'dart:ui';
 import '../../../../game_engine/data/elements_catalog.dart'
     show GameElement, ReactionKind, kElementStatuses;
 import '../../../../game_engine/models/abyss.dart' show AbyssMoveKind;
+import '../zone_boss_bar.dart' show bossMoveKindLabel;
 import '../../../../game_engine/data/passive_mechanics.dart';
 import '../../../../game_engine/models/battle_event.dart';
 import '../../../../game_engine/models/battle_state.dart';
@@ -1789,7 +1790,7 @@ List<BattleFx> mapBattleEvents(
       case BossMechanicPhase.abyssTelegraph:
         final k = AbyssMoveKind.values[
             e.value.round().clamp(0, AbyssMoveKind.values.length - 1)];
-        txt(e.actorId, -66, s.t('ui.combat.abyss.next_long', {'move': k.label.toUpperCase()}), abyssColor,
+        txt(e.actorId, -66, s.t('ui.combat.abyss.next_long', {'move': bossMoveKindLabel(s, k).toUpperCase()}), abyssColor,
             dl: lateBase() + 200);
       case BossMechanicPhase.enrage:
         final p = position(e.actorId);

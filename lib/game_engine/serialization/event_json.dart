@@ -1,5 +1,6 @@
 import '../models/ascension.dart' show TrapKind;
 import '../models/battle_event.dart';
+import '../models/battle_log.dart' show LogLine;
 import '../models/elements.dart';
 import '../models/fish_line.dart' show AutoFishStop;
 import '../models/game_map.dart' show PoiKind, QuestKind;
@@ -24,7 +25,11 @@ class EventJson {
   final SessionJson session;
 
   Json toJson(SessionEvent e) => switch (e) {
-        SystemMessageEvent() => {'t': 'sys', 'txt': e.text},
+        SystemMessageEvent() => {
+            't': 'sys',
+            'txt': e.text,
+            if (e.line != null) 'ln': e.line!.toJson(),
+          },
         ChatMessageEvent() => {
             't': 'chat',
             'id': e.playerId,
@@ -239,7 +244,8 @@ class EventJson {
     final t = j.str('t');
     switch (t) {
       case 'sys':
-        return SystemMessageEvent(j.str('txt'));
+        return SystemMessageEvent(j.str('txt'),
+            j.containsKey('ln') ? LogLine.fromJson(j['ln']) : null);
       case 'chat':
         return ChatMessageEvent(j.str('id'), j.str('from'), j.str('txt'));
       case 'paused':

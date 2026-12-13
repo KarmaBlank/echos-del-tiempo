@@ -8,6 +8,7 @@ import '../../game_engine/models/passive_mechanic.dart';
 import '../../game_engine/models/passive_tree.dart';
 import '../../game_engine/models/skill.dart';
 import '../../game_engine/models/status.dart';
+import '../../game_engine/rules/display_names.dart';
 import 'game_text.dart';
 
 // Catalog text in the active language (docs/specs/i18n.md § 3.4): the
@@ -15,6 +16,13 @@ import 'game_text.dart';
 
 /// Whether [key] has text in some table (active language or es-AR).
 bool _has(String key) => GameText.strings.t(key) != key;
+
+/// [displayName] in the active language when [id] has a catalog key.
+String displayNameTr(String id) {
+  final k = displayNameKey(id);
+  final es = displayName(id);
+  return k == null ? es : GameText.name(k, es);
+}
 
 extension SkillDefTr on SkillDef {
   /// Name of a skill or ULT.

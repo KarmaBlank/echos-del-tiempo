@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/design/design.dart';
+import '../../../core/i18n/data_text.dart';
 import '../../../core/i18n/strings.dart';
 import '../../../game_engine/data/zone_bosses_catalog.dart';
 import '../../../game_engine/models/abyss.dart';
@@ -20,8 +21,15 @@ String _label(Strings s, String label) {
 }
 
 /// Name of a boss move, translated when it has a key.
-String bossMoveLabel(Strings s, AbyssMoveDef m) =>
-    m.labelKey == null ? m.label : s.t(m.labelKey!);
+String bossMoveLabel(Strings s, AbyssMoveDef m) => m.labelKey != null
+    ? s.t(m.labelKey!)
+    : m.name != null
+        ? m.name!
+        : bossMoveKindLabel(s, m.kind);
+
+/// Generic name of a boss move kind (`ui.combat.abyss.move_kind.*`).
+String bossMoveKindLabel(Strings s, AbyssMoveKind k) =>
+    s.data('ui.combat.abyss.move_kind.${k.name}', k.label);
 
 /// The boss bar of [b] (bosses.md § v0.50 § 3): only with a living phased
 /// zone boss; `null` otherwise.
