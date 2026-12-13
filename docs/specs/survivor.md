@@ -1,0 +1,289 @@
+# Ecos del Tiempo: Vigilia (survivor co-op)
+
+Estado: **primera versión jugable** (2026-12-13). Juego propio del
+monorepo, separado del RPG y de Paradoja: sus reglas, su protocolo y su
+guardado son suyos; comparte sprites, textos (i18n) y la red P2P.
+
+- Código: `lib/games/survivor/` (motor en Dart puro en `engine/`).
+- Arranque: `flutter run -d windows -t lib/app/flavors/main_survivor.dart`.
+- Pruebas: `test/games/survivor/`.
+
+## 1. Idea
+
+Survivor de acción en tiempo real, 1 a 4 jugadores. Cada jugador solo
+**se mueve**: las armas atacan solas. Oleadas de ecos crecen durante diez
+minutos; si al menos un héroe sigue en pie al alba, gana el grupo. Morir
+no es perder del todo: cada partida deja esencia para mejoras
+permanentes (§ 9), así que siempre se avanza.
+
+Lore: una vigilia en la frontera del tiempo. Los ecos del pasado
+magitec cruzan hacia el futuro y los héroes los contienen hasta el alba.
+
+## 2. Partida
+
+- Dura `runSeconds` = 600 s. Llegar a 600 s = **victoria**.
+- Todos los héroes caídos a la vez = **derrota**.
+- Arena cuadrada de ±1400 px; la cámara sigue al héroe local (zoom ×2).
+
+## 3. Enemigos
+
+### 3.1 Catálogo
+`SurvivorCatalog.foes`: cada enemigo usa un sprite existente de
+`enemies:` del manifest. El índice en la lista es su id en la red.
+
+### 3.2 Oleadas
+- Ritmo de aparición: `(0.9 + t/34) × (0.6 + 0.4·n)` por segundo
+  (n = jugadores), tope de 320 vivos.
+- Cada minuto se suman tipos (`waves`); los más nuevos salen algo más.
+- Vida: `base × (1 + t/180 + (t/220)²) × (1 + 0.45·(n−1))`.
+- Aparecen en un anillo de ~420×300 px alrededor de un héroe en pie.
+
+### 3.3 Movimiento
+Van hacia el héroe en pie más cercano. Se separan entre sí con una
+grilla espacial (celdas de 32 px) para no apilarse. Los golpes los
+empujan (salvo jefes).
+
+### 3.4 Jefes y cofres
+- 300 s: Gólem del Reloj. 540 s: Devorador de Eras.
+- Vida de jefe: `base × (1 + 0.6·(n−1))`.
+- Al morir sueltan 12 gemas y un **cofre**: cada héroe gana 2 mejoras.
+
+## 4. Armas y mejoras
+
+### 4.1 Armas (automáticas, nivel 1–5, hasta 4 por héroe)
+| Arma | Sprite | Comportamiento |
+|---|---|---|
+| Espada | `espada` | Tajo en arco hacia donde mira; nivel 4 corta también atrás |
+| Báculo | `baculo` | Proyectiles que persiguen al más cercano |
+| Hacha | `hacha` | Sale hacia arriba y cae; atraviesa todo |
+| Lanza | `lanza` | Línea recta, atraviesa 2+nivel enemigos |
+| Tomo | `tomo` | Libros que orbitan; golpean al mismo enemigo cada 0.5 s |
+| Dagas | `dagas` | Abanico hacia el más cercano |
+
+Arma inicial por héroe: guerrero espada, maga báculo, paladín hacha,
+tirador dagas.
+
+### 4.2 Pasivas (nivel 1–5)
+Vitalidad (+20 vida), Agilidad (+8 % velocidad), Fuerza (+12 % daño),
+Espíritu (−7 % recarga), Destreza (+12 % alcance/área), Imán (+28 de
+radio para recoger).
+
+### 4.3 Subir de nivel
+- La experiencia es **del grupo** (gemas). Para pasar de nivel L:
+  `(5 + 7L + 0.35·L²) × (1 + 0.5·(n−1))`.
+- Cada subida da a **cada** héroe una elección entre 3 opciones al azar
+  (armas nuevas o mejores, pasivas). Sin opciones: poción (+30 % vida).
+- **No pausa**: se elige con 1·2·3 o con el mouse mientras se juega.
+
+## 5. Ecos
+
+Cada 60 s cada héroe en pie deja un **eco**: repite sus últimos 60 s de
+movimiento y dispara su primera arma al 50 % de daño. Máximo 3 por
+héroe. Recompensa moverse bien: el eco vuelve a pasar por tu recorrido.
+
+## 6. Caer y levantarse
+
+- Daño por contacto continuo, con tope de `34 % de la vida máxima` por
+  segundo (el daño de los enemigos crece ×(1 + t/300)): una multitud
+  hiere mucho pero siempre deja ~3 s para escapar.
+- Vida 0 = **caído**. Un aliado parado a ≤ 42 px durante 3 s lo levanta
+  con 50 % de vida (el progreso baja lento si se aleja).
+
+## 7. Motor
+
+`SurvivorEngine` (Dart puro): `setInput`, `pick`, `step(dt)` y
+`toSnapshot()`. Solo lo corre el anfitrión.
+
+## 8. Red
+
+### 8.1 Transporte
+La misma sala P2P del RPG: WebRTC data channels con señalización en
+Firestore (`rooms/{code}`); Firestore solo arma la conexión.
+`WebRtcSurvivorTransport` reutiliza `WebRTCNetSession.openRoom` /
+`joinRoom` / `closeTransport`. Sin Firebase configurado el juego
+arranca igual, solo para un jugador.
+
+### 8.2 Mensajes (JSON por el canal)
+| De → a | `t` | Campos |
+|---|---|---|
+| cliente → host | `hello` | `g: "vigil"`, `v: 1`, `n` nombre, `h` héroe, `m` mejoras permanentes |
+| host → cliente | `welcome` | `id` (`p1`…`p3`) |
+| host → cliente | `reject` | `r` clave de texto (`wrong_game`, `room_full`, `in_progress`) |
+| host → todos | `lobby` | `ph` fase, `s` asientos `[id, nombre, héroe]` |
+| cliente → host | `hero` / `in` / `pick` | héroe en la sala / eje x,y / opción |
+| host → todos | `s` | snapshot (§ 8.3), 15 por segundo |
+
+Una sala de otro juego o versión se rechaza (`g`/`v`). El host nunca
+confía en el id que viene en un mensaje: usa el del enlace.
+
+### 8.3 Snapshot
+Listas compactas de enteros: héroes `p`, enemigos `e` (con uid), tiros
+`pr`, gemas `g`, ecos `ec` y marcas visuales `m` (tajo, muerte, número
+de daño, cofre) desde el cursor del lector (`mc`).
+
+### 8.4 Cliente
+Interpola enemigos y aliados entre snapshots y **predice** su propio
+héroe (se mueve ya con su entrada y se corrige hacia la posición del
+host; salta si se aleja más de 90 px).
+
+## 9. Progreso permanente
+
+Guardado en `%APPDATA%\EcosDelTiempo-Vigilia\vigil_save.json`.
+
+- **Esencia** por partida, ganes o pierdas:
+  `bajas/4 + minutos×10 + jefes×50 (+150 si ganás)`. Una muerte a los
+  2 minutos ya alcanza para la primera mejora.
+- **Altar de ecos**: 5 mejoras de 5 niveles, costo `15 × (nivel+1)²`:
+  Filo eterno (+5 % daño), Corazón de reloj (+10 vida y regeneración),
+  Paso ligero (+3 % velocidad), Mente clara (−2 % recarga), Atracción
+  (+10 de radio).
+- **Héroes**: guerrero gratis; maga 60, paladín 150, tirador 260.
+- Pantalla final: esencia ganada y "te faltan N para X" (lo más barato).
+- Las mejoras viajan en el `hello`: cada jugador lleva las suyas.
+
+## 10. Sensación
+
+Números de daño, destello blanco al golpear, chispas al morir, sacudida
+de pantalla al recibir daño o al matar un jefe, aviso de jefe y de
+cofre, flechas en el borde hacia aliados caídos y jefes fuera de vista.
+
+## 11. Arte
+
+Cero arte nuevo: héroes (`characters:`), enemigos (`enemies:`), armas e
+íconos (`items:`, `ui:`) salen del manifest vía `SpriteCatalog`. Tajos,
+chispas y el suelo son trazos de canvas. Un test verifica que todos los
+ids existan en el manifest.
+
+## 12. Pendiente
+
+- Sonido (reusar los SFX del repo).
+- Mando (el paquete `gamepads` ya está).
+- Elegir idioma (hoy arranca en es-AR; el texto en inglés ya existe).
+- Pasar catálogo y balance a datos editables.
+- Llevarlo a `games/vigil/` cuando avance la migración del monorepo.
+
+## 13. Versión 2 (manda sobre las secciones anteriores donde choquen)
+
+### 13.1 Héroes (§ 1.1)
+Ocho héroes; cada uno trae arma inicial, un **rasgo** que cambia cómo se
+juega y una **habilidad activa** (ESPACIO, con recarga). Se desbloquean
+con esencia (`HeroDef.cost`).
+
+| Héroe | Arma | Rasgo | Activa (s) |
+|---|---|---|---|
+| guerrero | espada | furia: +2,5% daño por enemigo cerca (máx +50%) | embestida 6 |
+| maga | báculo | afinidad: estados x2, combos +50% | nova de escarcha 10 |
+| paladín | martillo | baluarte: −25% daño, levanta x2 | égida 14 |
+| tirador | dagas | ráfaga: +1 proyectil | voltereta 5 |
+| berserker | hacha | sed de sangre: cura 1,5 por baja, hasta +80% daño con poca vida | frenesí 15 |
+| cronomante | tomo | cronos: eco cada 25 s, 100% daño, hasta 4 | retroceso 12 |
+| elementalista | prisma | caos: 35% de sumar un elemento al azar, combos +25% | tormenta 12 |
+| trampero | cristal | trampas: minas x2 y +30% radio | red 10 |
+
+### 13.2 Mapas (§ 3.0)
+Cinco mapas en cadena (bosque, ruinas, cavernas, grieta, abismo). El mapa
+*i* se abre al vencer al jefe final del *i−1*. Cada uno tiene su bioma de
+árboles, sus oleadas, dificultad (x1,0 a x2,3, que también multiplica la
+esencia) y jefes a los 2, 4, 6 y 8 minutos. A los 10 minutos llega el
+**jefe final**: la partida se gana solo al matarlo.
+
+### 13.3 Nivel y eventos (§ 3.4–3.5)
+- El nivel (140 × 104 tiles) es pasto abierto con la estética del bioma
+  (su tema dibuja los tiles con el `TileLayerCache` del mundo): marco de
+  árboles, cordilleras cortas de montaña que nunca cierran un anillo,
+  bosquecitos con árboles separados (siempre hay hueco para pasar),
+  algunos lagos chicos, caminos y tierra. Sale solo de `sd` + `mp`.
+  Nada del mundo que parezca usable (portales, santuarios, cofres).
+- Los enemigos comunes siguen un campo de camino (BFS de 8 direcciones
+  desde los héroes, se rehace cada 0,3 s) y rodean montañas y lagos;
+  nunca atraviesan nada. Los jefes van derecho. No nacen en bolsones
+  cerrados que no conectan con el inicio.
+- Cofre en el mapa cada 100 s (desde el minuto 1, máx 1): +1 mejora y
+  25% de vida para todos. Cofre de jefe: +1 mejora.
+- Élites desde 1:30 (1,2%, máx 2 vivos): vida x6, tamaño x1,4, daño
+  x1,5; 50% de dejar cofre si no hay otro.
+- Grietas desde el minuto 1: zonas rojas que avisan 1,6 s y explotan.
+- Asedios a 3:00, 5:00, 7:00 y 9:00: un anillo de enemigos encierra al grupo.
+
+### 13.4 Elementos, combos y evoluciones (§ 4.4)
+Cada arma tiene elemento (fuego, escarcha, rayo, eco). Estado de 3 s:
+fuego quema, escarcha frena 45%, rayo +25% daño recibido, eco marca.
+Dos elementos distintos en el mismo enemigo disparan un combo:
+vapor (fuego+escarcha, área), sobrecarga (fuego+rayo, explosión que
+contagia fuego), estallido (escarcha+rayo, % de vida y congela),
+resonancia (eco+cualquiera, el golpe se repite a los 0,5 s).
+Arma en nivel 5 + su pasiva compañera → opción de **evolución** (nivel 6):
+x1,5 daño, +1 proyectil, −20% recarga, +25% área y un segundo elemento.
+
+### 13.5 Altar (§ 9)
+12 mejoras con costo `base × (nivel+1)²`: filo, corazón, paso, mente,
+atracción, sabiduría (+8% XP grupal), codicia (+15% esencia), segunda
+mirada (cambiar opciones, tecla R), segunda vida (levantarse solo),
+arsenal (arma extra al empezar), ecos rápidos (−8 s), maestría elemental
+(+25% combos).
+
+### 13.6 Red
+Mensajes nuevos del cliente: `act` (habilidad) y `rr` (cambiar opciones).
+El lobby lleva `mp` (mapa elegido por el anfitrión). El snapshot suma
+`mp`, `sd` (semilla del nivel), `fb`, `hz` (grietas), `ch` (cofres), y
+por enemigo élite + máscara de estados; las marcas cubren combos, rayos
+encadenados, golpes, minas y habilidades para dibujar los efectos.
+
+### 13.7 Pausa y subida de nivel compartida
+- ESC (o P): cualquier jugador pausa la sala entera; cualquiera reanuda
+  (mensaje `pz` con `on`). El snapshot lleva `pz` = id de quien pausó.
+- La experiencia es del grupo. Al subir de nivel (o abrir un cofre) la
+  partida **se detiene** hasta que todos eligieron; `pw` lleva los
+  segundos que quedan. A los 30 s se elige la primera opción por los que
+  faltan, así nadie traba la sala.
+
+### 13.8 Más mejoras
+- Armas hasta nivel 8; la evolución (nivel 9) se abre con el arma en 8 y
+  su pasiva compañera. Pasivas hasta nivel 5.
+- Armas nuevas: rifle (riel de rayo perforante), bombas (artillería de
+  fuego en arco), fragmentos (el golpe vuelve a explotar a los 1,2 s),
+  contraataque (onda de escarcha al recibir daño), pararrayos (se planta
+  y electrocuta lo cercano), vórtice (remolino helado que atrae).
+- Pasivas nuevas: armadura (−6% daño), crecimiento (+6% XP grupal),
+  cantidad (+1 proyectil en nivel 2, +2 en nivel 5).
+
+### 13.9 Efectos
+Partículas del cliente por elemento (`survivor_particles.dart`): fuego =
+lenguas de llama amarillo→rojo que suben y dejan humo; escarcha =
+esquirlas de hielo, copos y bloque de hielo sobre el congelado; rayo =
+chispas y arcos quebrados con núcleo blanco; eco = anillos menta. Cada
+proyectil deja estela de su elemento y cada combo tiene su estallido.
+La habilidad va abajo al centro, grande, con tooltip; armas, pasivas y
+habilidad muestran nombre, nivel y qué hacen al pasar el mouse.
+
+### 13.10 Eventos de la partida y señales
+- A los 1:30, 2:30, 4:30, 5:30, 7:30, 8:30 y 9:30 empieza un evento; cada
+  tipo sale una vez antes de repetir (orden por semilla). Snapshot: `ev`
+  [tipo, segundos], `cc` cofre maldito, `al` altar [x, y, %], `zn` cerco
+  [x, y, radio]; el tesoro es un enemigo con el bit 32.
+  - Lluvia de estrellas (9 s): explosiones cortas alrededor del grupo.
+  - Cofre maldito (40 s): +3 mejoras para todos y una horda con élites.
+  - Tesoro fugitivo (22 s): élite dorado que huye y no daña; al morir
+    suelta 16 gemas grandes y un cofre.
+  - Cerco de fuego (24 s): un anillo se cierra de 560 a 230 px; afuera
+    quema.
+  - Altar del alba (45 s): estar a 80 px lo carga en 18 s y atrae
+    enemigos; completo da 45 s de +30% daño y +15% velocidad a todos.
+- Flechas en el borde de la pantalla, con la distancia en metros (1 tile
+  = 1 m), apuntan a jefes, caídos, cofres, eventos y señales.
+- Botón del medio del mouse: señal para todo el grupo (mensaje `pg`),
+  5 s, con el color del jugador.
+
+### 13.11 Música y sonido
+Las piezas sintetizadas del juego principal, rotando por mapa (tema del
+bioma, su variante de mazmorra, los tres temas de batalla, el overworld y
+el bioma siguiente) cada 75 s y en cada evento; con jefe vivo suena el
+arreglo de jefe del bioma y con el final, el tema final. Los efectos salen
+de las marcas, con un mínimo entre repeticiones y un tono al azar.
+
+### 13.12 Opciones
+Botón OPCIONES en el título y en la pausa: volumen general, música,
+efectos (se oye al arrastrar), silencio y pantalla completa (canal del
+runner `ecos/window`). Se guardan en `audio.json` y `display.json` en la
+carpeta del guardado. Precios con el ícono de esencia y tooltip que
+explica cómo se gana.

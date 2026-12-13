@@ -1,0 +1,94 @@
+import 'dart:ui' as ui;
+
+import '../../../core/procedural/vegetation_atlas.dart';
+import '../../../features/combat/presentation/sprite_catalog.dart';
+import '../engine/survivor_catalog.dart';
+
+/// Every image Vigilia draws, taken from the shared [SpriteCatalog]
+/// (§ 11): heroes, foes, weapon and UI icons. No art of its own (slashes,
+/// sparks and the ground are canvas strokes); a missing id draws nothing.
+class SurvivorSprites {
+  SurvivorSprites._(this.catalog);
+
+  final SpriteCatalog catalog;
+  final heroes = <String, ui.Image>{};
+  final foes = <String, ui.Image>{};
+  final foeScale = <String, double>{};
+
+  /// `items:` and `ui:` images by id.
+  final misc = <String, ui.Image>{};
+
+  /// The world's procedural trees and bushes (one theme per map).
+  VegetationAtlas? vegetation;
+
+  ui.Image? tree(String biome, int hash) =>
+      vegetation?.tree(biome, hash)?.$1;
+
+  ui.Image? bush(String biome, int hash) => vegetation?.bush(biome, hash);
+
+  static const _misc = {
+    'items': [
+      'espada', 'hacha', 'lanza', 'baculo', 'tomo', 'dagas', 'martillo', //
+      'varita', 'escudo', 'ancla', 'ballesta', 'prisma', 'cristal',
+      'esquirla', 'pocion', 'cofre', 'eco', 'esencia', 'rifle', 'fragmento',
+      'espada_escudo', 'vida_mine_bomb', 'vida_decor_lightning_rod',
+      'vida_camp_orb',
+    ],
+    'ui': [
+      'icon_attr_vit', 'icon_attr_agi', 'icon_attr_fue', 'icon_attr_esp', //
+      'icon_attr_des', 'icon_star', 'icon_diamond', 'icon_heart',
+      'icon_attack', 'icon_skill', 'icon_defend', 'icon_up', 'icon_dual',
+    ],
+  };
+
+  static Future<SurvivorSprites> load(SpriteCatalog catalog) async {
+    final s = SurvivorSprites._(catalog);
+    for (final h in SurvivorCatalog.heroes) {
+      try {
+        s.heroes[h.id] = (await catalog.character(h.id, 'idle')).image;
+      } on Object {
+        // missing sprite: the hero is drawn as nothing
+      }
+    }
+    for (final f in SurvivorCatalog.foes) {
+      try {
+        s.foes[f.id] = (await catalog.enemy(f.id)).image;
+        s.foeScale[f.id] = catalog.enemyScale(f.id);
+      } on Object {
+        // idem
+      }
+    }
+    for (final e in catalog.entries) {
+      final want = _misc[e.section];
+      if (want == null || !want.contains(e.key) || e.animation != 'idle') {
+        continue;
+      }
+      try {
+        final img = await catalog.image(e);
+        if (img != null) s.misc[e.key] = img;
+      } on Object {
+        // idem
+      }
+    }
+    try {
+      s.vegetation = await catalog.vegetationAtlas();
+    } on Object {
+      // no vegetation: trees are drawn as plain trunks
+    }
+    return s;
+  }
+
+  ui.Image? item(String id) => misc[id];
+
+  /// Icon of a level-up option (`w:axe`, `p:might`, `heal`).
+  ui.Image? optionIcon(String option) {
+    if (option == 'heal') return misc['pocion'];
+    final name = option.substring(2);
+    if (option.startsWith('w:') || option.startsWith('e:')) {
+      final w = WeaponKind.byName(name);
+      return w == null ? null : misc[w.sprite];
+    }
+    final p = PassiveKind.byName(name);
+    return p == null ? null : misc[p.sprite];
+  }
+}

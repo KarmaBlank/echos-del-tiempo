@@ -1,0 +1,2079 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'survivor_catalog.dart';
+import 'survivor_layout.dart';
+
+/// Run state (§ 2).
+enum RunStatus { running, victory, defeat }
+
+/// Visual marks the screen turns into effects (§ 10). Never game state.
+abstract final class MarkKind {
+  static const slash = 0, death = 1, damage = 2, bossChest = 3, zap = 4;
+  static const slam = 5, chestOpen = 6, riftBlast = 7, siege = 8, combo = 9;
+  static const selfRevive = 10, beamFire = 11, beamFrost = 12, beamShock = 13;
+  static const mineBlast = 14, finalBoss = 15, dash = 16, nova = 17;
+  static const aegis = 18, roll = 19, frenzy = 20, rewind = 21, storm = 22;
+  static const snare = 23, bossSpawn = 24, rail = 25, shardPop = 26;
+  static const riposte = 27;
+
+  /// A run event starts (value = [RunEvent] index) or ends well/badly.
+  static const event = 28, eventWon = 29, eventLost = 30;
+
+  /// A player's ping (value = the player's slot in the party).
+  static const ping = 31;
+}
+
+/// Who joins a run: the hero and the permanent perks of its player
+/// (§ 9, meta progression travels in the `hello`).
+class PlayerSetup {
+  const PlayerSetup(this.heroId, {this.meta = const {}});
+  final String heroId;
+  final Map<String, int> meta;
+}
+
+class SHero {
+  SHero(this.id, this.heroId, this.x, this.y, {this.meta = const {}})
+      : def = SurvivorCatalog.hero(heroId) {
+    weapons[def.weapon] = 1;
+    hp = maxHp;
+    rerolls = metaLevel(MetaPerk.reroll);
+    revives = metaLevel(MetaPerk.revival);
+  }
+
+  final String id;
+  final String heroId;
+  final HeroDef def;
+
+  /// Permanent perks (MetaPerk.name → level).
+  final Map<String, int> meta;
+  int metaLevel(MetaPerk m) => (meta[m.name] ?? 0).clamp(0, m.maxLevel);
+
+  double x, y;
+  double hp = 1;
+  double fx = 1, fy = 0;
+  double inX = 0, inY = 0;
+  bool downed = false;
+  double revive = 0;
+  double hurt = 0;
+  double invuln = 0;
+  double frenzy = 0;
+
+  /// Altar blessing: more damage and speed while it lasts (§ 13.10).
+  double blessing = 0;
+  double activeCd = 0;
+  double riposteCd = 0;
+  int kills = 0;
+  int pendingPicks = 0;
+  int rerolls = 0;
+  int revives = 0;
+  int prismCycle = 0;
+  List<String> offer = const [];
+  final weapons = <WeaponKind, int>{};
+  final passives = <PassiveKind, int>{};
+  final cooldowns = <WeaponKind, double>{};
+
+  /// Trait damage factor, refreshed every step (fury, bloodthirst).
+  double stepMul = 1;
+
+  /// Last [SurvivorCatalog.echoWindow] seconds of (x, y, hp) (§ 5).
+  final trail = <(double, double, double)>[];
+  double trailClock = 0;
+  double echoClock = 0;
+
+  int passive(PassiveKind p) => passives[p] ?? 0;
+  HeroTrait get trait => def.trait;
+
+  double get maxHp =>
+      def.maxHp +
+      20 * passive(PassiveKind.vitality) +
+      20 * metaLevel(MetaPerk.vitality);
+  double get speed =>
+      def.speed *
+      (1 +
+          0.08 * passive(PassiveKind.agility) +
+          0.05 * metaLevel(MetaPerk.agility)) *
+      (blessing > 0 ? 1.15 : 1);
+  double get might =>
+      (1 + 0.12 * passive(PassiveKind.might) + 0.10 * metaLevel(MetaPerk.might)) *
+      stepMul *
+      (blessing > 0 ? 1.3 : 1);
+  double get haste =>
+      (1 -
+          0.07 * passive(PassiveKind.spirit) -
+          0.04 * metaLevel(MetaPerk.spirit)) *
+      (frenzy > 0 ? 0.5 : 1);
+  double get reach => 1 + 0.12 * passive(PassiveKind.reach);
+  double get pickup =>
+      60.0 + 28 * passive(PassiveKind.magnet) + 20 * metaLevel(MetaPerk.magnet);
+  double get regen => 0.5 * metaLevel(MetaPerk.vitality);
+  double get echoPeriod => trait == HeroTrait.chrono
+      ? 25
+      : SurvivorCatalog.echoEvery - 8 * metaLevel(MetaPerk.echoes);
+  double get echoMul =>
+      trait == HeroTrait.chrono ? 1 : SurvivorCatalog.echoDamage;
+  int get maxEchoes => trait == HeroTrait.chrono
+      ? 4
+      : SurvivorCatalog.maxEchoesPerPlayer;
+  double get comboMul =>
+      (1 + 0.25 * metaLevel(MetaPerk.elements)) *
+      (trait == HeroTrait.affinity ? 1.5 : 1) *
+      (trait == HeroTrait.elemental ? 1.25 : 1);
+  double get statusMul => trait == HeroTrait.affinity ? 2 : 1;
+  WeaponKind get primary => weapons.keys.first;
+
+  /// Extra projectiles from the Amount passive (levels 2 and 5).
+  int get amountBonus {
+    final a = passive(PassiveKind.amount);
+    return a >= 5 ? 2 : (a >= 2 ? 1 : 0);
+  }
+}
+
+class SFoe {
+  SFoe(this.uid, this.kind, this.x, this.y, this.hp, {this.elite = false})
+      : def = SurvivorCatalog.foes[kind],
+        maxHp = hp;
+  final int uid;
+  final int kind;
+  final FoeDef def;
+  final bool elite;
+  double x, y;
+  double hp;
+  final double maxHp;
+  double flash = 0;
+  double kx = 0, ky = 0;
+  double frozen = 0;
+  double lastDamage = 0;
+
+  /// Seconds pressing against a wall; past a limit the foe slips
+  /// Unused since foes follow the flow field (kept for old callers).
+  double stuck = 0, ghost = 0;
+  String lastHit = '';
+
+  /// The treasure runner: flees, does no harm, leaves riches.
+  bool runner = false;
+
+  /// Element → seconds left (§ 4.4).
+  final status = <Element, double>{};
+  double get radius => def.radius * (elite ? 1.4 : 1);
+  bool has(Element e) => (status[e] ?? 0) > 0;
+}
+
+/// Run events (§ 13.10), one at each of [SurvivorCatalog.eventTimes].
+abstract final class RunEvent {
+  static const meteors = 0, cursed = 1, runner = 2, zone = 3, altar = 4;
+  static const count = 5;
+}
+
+/// Projectile kinds on the wire (`pr`).
+enum ShotKind {
+  bolt,
+  axe,
+  spear,
+  orb,
+  dagger,
+  anchor,
+  quarrel,
+  mine,
+  bomb,
+  shard,
+  rod,
+  vortex
+}
+
+class SShot {
+  SShot(this.kind, this.owner, this.x, this.y, this.vx, this.vy,
+      {required this.damage,
+      required this.life,
+      this.pierce = 0,
+      this.radius = 8,
+      this.gravity = 0,
+      this.el = Element.none,
+      this.el2 = Element.none});
+  final ShotKind kind;
+  final String owner;
+  double x, y, vx, vy;
+  final double damage;
+  double life;
+  int pierce;
+  final double radius;
+  final double gravity;
+  final Element el, el2;
+  final hit = <int>{};
+  double spin = 0;
+  double age = 0;
+  bool turned = false;
+
+  /// Orbs (tome): which slot of how many, and per-foe re-hit times.
+  int slot = 0, slots = 1;
+  double orbitR = 0;
+  final rehit = <int, double>{};
+  bool fromEcho = false;
+
+  /// Mines, bombs, vortexes: blast / pull radius.
+  double blast = 0;
+
+  /// Rods and vortexes: seconds to the next tick.
+  double tick = 0;
+}
+
+/// A replay of a hero's last minute that fires its first weapon (§ 5).
+class SEcho {
+  SEcho(this.owner, this.heroId, this.weapon, this.level, this.path, this.mul);
+  final String owner;
+  final String heroId;
+  final WeaponKind weapon;
+  final int level;
+  final List<(double, double, double)> path;
+  final double mul;
+  double t = 0;
+  double cooldown = 0;
+  double x = 0, y = 0;
+  double fx = 1, fy = 0;
+  late final String tag = '$owner~${identityHashCode(this)}';
+  bool get done => t >= path.length * SurvivorCatalog.echoSample;
+}
+
+/// A rift (§ 3.5): warns, then blows up.
+class SRift {
+  SRift(this.x, this.y, this.r, this.fuse) : total = fuse;
+  final double x, y, r;
+  double fuse;
+  final double total;
+}
+
+/// The whole simulation, pure Dart (§ 7). Only the host runs it; clients
+/// get [toSnapshot] by the network.
+class SurvivorEngine {
+  SurvivorEngine(
+      {required Map<String, PlayerSetup> heroes, this.seed = 7, this.map = 0})
+      : _rng = math.Random(seed),
+        mapDef = SurvivorCatalog.maps[map.clamp(0, SurvivorCatalog.maps.length - 1)],
+        layout = SurvivorLayout.of(seed, map) {
+    var i = 0;
+    for (final e in heroes.entries) {
+      final a = i * math.pi * 2 / heroes.length;
+      final (sx, sy) = layout.pushOut(layout.startX + math.cos(a) * 24,
+          layout.startY + math.sin(a) * 24, 7);
+      final p = players[e.key] =
+          SHero(e.key, e.value.heroId, sx, sy, meta: e.value.meta);
+      if (p.metaLevel(MetaPerk.arsenal) > 0) {
+        final spare = WeaponKind.values
+            .where((w) => !p.weapons.containsKey(w))
+            .toList();
+        p.weapons[spare[_rng.nextInt(spare.length)]] = 1;
+      }
+      i++;
+    }
+  }
+
+  final int seed;
+  final int map;
+  final MapDef mapDef;
+  final SurvivorLayout layout;
+  final math.Random _rng;
+  final players = <String, SHero>{};
+  final foes = <SFoe>[];
+  final shots = <SShot>[];
+  final gems = <(double, double, int)>[];
+  final echoes = <SEcho>[];
+  final rifts = <SRift>[];
+  final chests = <(double, double)>[];
+  final _delayed = <(double, void Function())>[];
+
+  /// Short-lived visual marks: kind ([MarkKind]), x, y, angle or value.
+  /// Readers keep their own cursor ([markCount]).
+  final marks = <(int, double, double, double)>[];
+  int _marksDropped = 0;
+  int _marksThisStep = 0;
+
+  /// Marks ever made (cursor for [toSnapshot]'s `sinceMark`).
+  int get markCount => _marksDropped + marks.length;
+
+  void _mark(int kind, double x, double y, double v) {
+    if (kind == MarkKind.damage && _marksThisStep > 48) return;
+    _marksThisStep++;
+    marks.add((kind, x, y, v));
+  }
+
+  double time = 0;
+  int level = 1;
+  int xp = 0;
+  double _xpAcc = 0;
+  RunStatus status = RunStatus.running;
+  int _uid = 0;
+  int _zap = 0;
+  int bossesKilled = 0;
+  int combos = 0;
+  bool finalSpawned = false;
+
+  /// Volleys fired by echoes (tests and stats).
+  int echoVolleys = 0;
+  double _spawnDebt = 0;
+  double _chestClock = 60;
+
+  /// Who paused the room (`null` = running). Anyone pauses, anyone
+  /// resumes (§ 13.7).
+  String? pausedBy;
+
+  /// Seconds the room has waited for level-up picks (§ 13.7).
+  double pickWait = 0;
+
+  /// After this many seconds waiting, pending picks are taken for the
+  /// slow players (first option).
+  static const pickTimeout = 30.0;
+
+  /// Some hero still has to pick: the run waits for everyone.
+  bool get waitingPicks =>
+      players.values.any((p) => p.pendingPicks > 0 && p.offer.isNotEmpty);
+  double _riftClock = 60;
+  final _bossesDone = <int>{};
+  final _siegesDone = <int>{};
+
+  int get xpToNext => SurvivorCatalog.xpToNext(level, players.length);
+
+  double get _xpMul =>
+      1 +
+      0.08 *
+          players.values
+              .map((p) => p.metaLevel(MetaPerk.wisdom))
+              .fold(0, math.max) +
+      0.06 *
+          players.values
+              .map((p) => p.passive(PassiveKind.growth))
+              .fold(0, (a, b) => a + b);
+
+  // ------------------------------------------------------------------
+  // Input
+  // ------------------------------------------------------------------
+
+  void setInput(String id, double x, double y) {
+    final p = players[id];
+    if (p == null) return;
+    final len = math.sqrt(x * x + y * y);
+    if (len > 1) {
+      x /= len;
+      y /= len;
+    }
+    p.inX = x.isFinite ? x : 0;
+    p.inY = y.isFinite ? y : 0;
+  }
+
+  /// The hero takes option [index] of its current offer.
+  void pick(String id, int index) {
+    final p = players[id];
+    if (p == null || p.pendingPicks <= 0) return;
+    if (index < 0 || index >= p.offer.length) return;
+    _apply(p, p.offer[index]);
+    p.pendingPicks--;
+    p.offer = p.pendingPicks > 0 ? _rollOffer(p) : const [];
+  }
+
+  /// Spends one re-roll (Altar perk) on a new offer.
+  void reroll(String id) {
+    final p = players[id];
+    if (p == null || p.pendingPicks <= 0 || p.rerolls <= 0) return;
+    p.rerolls--;
+    p.offer = _rollOffer(p);
+  }
+
+  /// [id] pauses ([on]) or resumes the whole room.
+  void setPaused(String id, bool on) {
+    if (!players.containsKey(id) || status != RunStatus.running) return;
+    pausedBy = on ? id : null;
+  }
+
+  void removePlayer(String id) {
+    if (pausedBy == id) pausedBy = null;
+    players.remove(id);
+    shots.removeWhere((s) => s.owner.split('~').first == id);
+    echoes.removeWhere((e) => e.owner == id);
+    _checkDefeat();
+  }
+
+  // ------------------------------------------------------------------
+  // Step
+  // ------------------------------------------------------------------
+
+  void step(double dt) {
+    if (status != RunStatus.running || players.isEmpty) return;
+    dt = dt.clamp(0, 0.1);
+    if (pausedBy != null) return;
+    // Level-ups stop the run until every hero picked (§ 13.7).
+    if (waitingPicks) {
+      pickWait += dt;
+      if (pickWait < pickTimeout) return;
+      for (final p in players.values) {
+        while (p.pendingPicks > 0 && p.offer.isNotEmpty) {
+          pick(p.id, 0);
+        }
+      }
+    }
+    pickWait = 0;
+    time += dt;
+    _marksThisStep = 0;
+    if (marks.length > 500) {
+      _marksDropped += marks.length - 500;
+      marks.removeRange(0, marks.length - 500);
+    }
+    _movePlayers(dt);
+    _spawn(dt);
+    _events(dt);
+    _moveFoes(dt);
+    _statuses(dt);
+    _hurtPlayers(dt);
+    _revive(dt);
+    for (final p in players.values) {
+      if (!p.downed) _fireWeapons(p, dt);
+    }
+    _stepEchoes(dt);
+    _stepShots(dt);
+    _runDelayed();
+    _reap();
+    _stepGems(dt);
+    _checkDefeat();
+  }
+
+  void _movePlayers(double dt) {
+    for (final p in players.values) {
+      p.hurt = math.max(0, p.hurt - dt);
+      p.riposteCd = math.max(0, p.riposteCd - dt);
+      p.invuln = math.max(0, p.invuln - dt);
+      p.frenzy = math.max(0, p.frenzy - dt);
+      p.blessing = math.max(0, p.blessing - dt);
+      p.activeCd = math.max(0, p.activeCd - dt);
+      if (p.downed) continue;
+      p.hp = math.min(p.maxHp, p.hp + p.regen * dt);
+      if (p.inX != 0 || p.inY != 0) {
+        final l = math.sqrt(p.inX * p.inX + p.inY * p.inY);
+        p.fx = p.inX / l;
+        p.fy = p.inY / l;
+      }
+      final (nx, ny) = layout.pushOut(
+          p.x + p.inX * p.speed * dt, p.y + p.inY * p.speed * dt, 7);
+      p.x = nx;
+      p.y = ny;
+      // Trait damage factor.
+      var mul = 1.0;
+      if (p.trait == HeroTrait.fury) {
+        var near = 0;
+        for (final f in foes) {
+          if ((f.x - p.x).abs() < 90 && (f.y - p.y).abs() < 90) near++;
+        }
+        mul *= 1 + math.min(0.5, near * 0.025);
+      }
+      if (p.trait == HeroTrait.bloodthirst) {
+        mul *= 1 + 0.8 * (1 - p.hp / p.maxHp);
+      }
+      p.stepMul = mul;
+      p.trailClock += dt;
+      while (p.trailClock >= SurvivorCatalog.echoSample) {
+        p.trailClock -= SurvivorCatalog.echoSample;
+        p.trail.add((p.x, p.y, p.hp));
+        const cap = SurvivorCatalog.echoWindow ~/ SurvivorCatalog.echoSample;
+        if (p.trail.length > cap) p.trail.removeAt(0);
+      }
+    }
+  }
+
+  Iterable<SHero> get _standing => players.values.where((p) => !p.downed);
+
+  List<int> get _pool {
+    final pool = <int>[];
+    final minute = time ~/ 60;
+    for (final w in mapDef.waves.entries) {
+      if (w.key <= minute) pool.addAll(w.value.map(SurvivorCatalog.foeIndex));
+    }
+    return pool;
+  }
+
+  void _spawn(double dt) {
+    for (final b in mapDef.bosses.entries) {
+      if (time >= b.key && !_bossesDone.contains(b.key)) {
+        _bossesDone.add(b.key);
+        final f = _spawnFoe(SurvivorCatalog.foeIndex(b.value));
+        if (f != null) _mark(MarkKind.bossSpawn, f.x, f.y, f.kind.toDouble());
+      }
+    }
+    if (!finalSpawned && time >= SurvivorCatalog.runSeconds) {
+      finalSpawned = true;
+      final f = _spawnFoe(SurvivorCatalog.foeIndex(mapDef.finalBoss));
+      if (f != null) _mark(MarkKind.finalBoss, f.x, f.y, f.kind.toDouble());
+    }
+    final n = players.length;
+    final rate = (0.9 + math.min(time, 600) / 34) *
+        (0.6 + 0.4 * n) *
+        (finalSpawned ? 0.5 : 1);
+    _spawnDebt += rate * dt;
+    final pool = _pool;
+    while (_spawnDebt >= 1) {
+      _spawnDebt -= 1;
+      if (foes.length >= SurvivorCatalog.maxFoes || pool.isEmpty) continue;
+      // The newest foes are a bit more likely (§ 3.2).
+      final i = pool.length <= 2
+          ? _rng.nextInt(pool.length)
+          : math.max(_rng.nextInt(pool.length), _rng.nextInt(pool.length));
+      final elite = time > 90 &&
+          _rng.nextDouble() < 0.012 &&
+          foes.where((f) => f.elite).length < 2;
+      _spawnFoe(pool[i], elite: elite);
+    }
+  }
+
+  SFoe? _spawnFoe(int kind, {bool elite = false, (double, double)? at}) {
+    final alive = _standing.toList();
+    if (alive.isEmpty || kind < 0) return null;
+    final def = SurvivorCatalog.foes[kind];
+    double x, y;
+    if (at != null) {
+      (x, y) = at;
+      if (!def.boss && layout.blocked(x, y, def.radius * 0.6)) return null;
+    } else {
+      final anchor = alive[_rng.nextInt(alive.length)];
+      (double, double)? spot;
+      for (var k = 0; k < 8 && spot == null; k++) {
+        final a = _rng.nextDouble() * math.pi * 2;
+        final sx = anchor.x + math.cos(a) * 420, sy = anchor.y + math.sin(a) * 300;
+        if (sx < 24 || sy < 24 || sx > layout.width - 24 || sy > layout.height - 24) {
+          continue;
+        }
+        if (def.boss ||
+            (!layout.blocked(sx, sy, def.radius * 0.6) &&
+                layout.stepsOn(layout.reach, sx, sy) >= 0)) {
+          spot = (sx, sy);
+        }
+      }
+      if (spot == null) return null;
+      (x, y) = spot;
+    }
+    final n = players.length;
+    final t = math.min(time, 660);
+    final scale = def.boss
+        ? (1 + t / 300) * mapDef.difficulty * (1 + 0.6 * (n - 1))
+        : (1 + t / 180 + math.pow(t / 220, 2)) *
+            mapDef.difficulty *
+            (1 + 0.45 * (n - 1)) *
+            (elite ? 6 : 1);
+    final f = SFoe(_uid++, kind, x, y, def.hp * scale, elite: elite);
+    foes.add(f);
+    return f;
+  }
+
+  // ------------------------------------------------------------------
+  // Run events (§ 3.4–3.5)
+  // ------------------------------------------------------------------
+
+  /// The run event in course ([RunEvent], -1 = none) and its clock.
+  int event = -1;
+  double eventLeft = 0;
+  double _eventTick = 0;
+  int _eventsDone = 0;
+
+  /// Order of the events of this run: every kind once before repeats.
+  late final List<int> _eventOrder = () {
+    final r = math.Random(seed ^ 0x5eed);
+    final a = List.generate(RunEvent.count, (i) => i)..shuffle(r);
+    return [...a, r.nextInt(RunEvent.count), r.nextInt(RunEvent.count)];
+  }();
+
+  /// Cursed chest (x, y): three upgrades for everyone, and a horde.
+  (double, double)? cursed;
+
+  /// Altar (x, y, progress 0..1); a hero beside it fills it.
+  (double, double, double)? altar;
+
+  /// Closing zone (x, y, radius): outside it burns.
+  (double, double, double)? zone;
+  double _zoneFrom = 0;
+
+  void _startEvent(int k) {
+    event = k;
+    _eventTick = 0;
+    final alive = _standing.toList();
+    if (alive.isEmpty) return;
+    final cx = alive.map((p) => p.x).reduce((a, b) => a + b) / alive.length;
+    final cy = alive.map((p) => p.y).reduce((a, b) => a + b) / alive.length;
+    switch (k) {
+      case RunEvent.meteors:
+        eventLeft = 9;
+      case RunEvent.cursed:
+        eventLeft = 40;
+        cursed = _freeSpotNearHero(240, 420);
+        if (cursed == null) event = -1;
+      case RunEvent.runner:
+        eventLeft = 22;
+        final at = _freeSpotNearHero(200, 320);
+        final pool = _pool;
+        final f = at == null || pool.isEmpty
+            ? null
+            : _spawnFoe(pool.first, at: at, elite: true);
+        if (f == null) {
+          event = -1;
+        } else {
+          f.runner = true;
+        }
+      case RunEvent.zone:
+        eventLeft = 24;
+        _zoneFrom = 560;
+        zone = (cx, cy, _zoneFrom);
+      case RunEvent.altar:
+        eventLeft = 45;
+        final at = _freeSpotNearHero(220, 380);
+        altar = at == null ? null : (at.$1, at.$2, 0);
+        if (altar == null) event = -1;
+    }
+    if (event >= 0) _mark(MarkKind.event, cx, cy, k.toDouble());
+  }
+
+  void _endEvent(bool won, double x, double y) {
+    _mark(won ? MarkKind.eventWon : MarkKind.eventLost, x, y, event.toDouble());
+    event = -1;
+    eventLeft = 0;
+    cursed = null;
+    altar = null;
+    zone = null;
+    for (final f in foes) {
+      if (f.runner) f.hp = 0;
+    }
+    foes.removeWhere((f) => f.runner && f.hp <= 0);
+  }
+
+  void _stepEvent(double dt) {
+    const times = SurvivorCatalog.eventTimes;
+    if (event < 0 && _eventsDone < times.length && time >= times[_eventsDone]) {
+      _startEvent(_eventOrder[_eventsDone % _eventOrder.length]);
+      _eventsDone++;
+    }
+    if (event < 0) return;
+    eventLeft -= dt;
+    _eventTick += dt;
+    final alive = _standing.toList();
+    switch (event) {
+      case RunEvent.meteors:
+        // Falling stars: many short-fused blasts around the party.
+        if (_eventTick >= 0.3 && alive.isNotEmpty) {
+          _eventTick = 0;
+          final p = alive[_rng.nextInt(alive.length)];
+          final a = _rng.nextDouble() * math.pi * 2;
+          final d = _rng.nextDouble() * 260;
+          rifts.add(SRift(p.x + math.cos(a) * d, p.y + math.sin(a) * d, 40, 1.1));
+        }
+        if (eventLeft <= 0) _endEvent(true, 0, 0);
+      case RunEvent.cursed:
+        final c = cursed!;
+        for (final p in alive) {
+          final dx = p.x - c.$1, dy = p.y - c.$2;
+          if (dx * dx + dy * dy < 22 * 22) {
+            _openChest(c.$1, c.$2, 3, MarkKind.chestOpen);
+            _siege();
+            final pool = _pool;
+            for (var i = 0; i < 2 + players.length && pool.isNotEmpty; i++) {
+              final at = _freeSpotNearHero(200, 320);
+              if (at != null) _spawnFoe(pool.last, at: at, elite: true);
+            }
+            _endEvent(true, c.$1, c.$2);
+            return;
+          }
+        }
+        if (eventLeft <= 0) _endEvent(false, c.$1, c.$2);
+      case RunEvent.runner:
+        if (eventLeft <= 0) {
+          final f = foes.where((f) => f.runner).firstOrNull;
+          _endEvent(false, f?.x ?? 0, f?.y ?? 0);
+        }
+      case RunEvent.zone:
+        final z = zone!;
+        final k = (1 - eventLeft / 24).clamp(0.0, 1.0);
+        final r = _zoneFrom - (_zoneFrom - 230) * math.min(1, k * 1.3);
+        zone = (z.$1, z.$2, r);
+        for (final p in alive) {
+          final dx = p.x - z.$1, dy = p.y - z.$2;
+          if (dx * dx + dy * dy > r * r) {
+            _damageHero(p, (14 + time / 25) * dt);
+          }
+        }
+        if (eventLeft <= 0) _endEvent(true, z.$1, z.$2);
+      case RunEvent.altar:
+        final (ax, ay, prog) = altar!;
+        final near = alive.any((p) =>
+            (p.x - ax) * (p.x - ax) + (p.y - ay) * (p.y - ay) < 80 * 80);
+        final next = near ? prog + dt / 18 : prog;
+        altar = (ax, ay, next);
+        // While it fills, the place draws foes.
+        if (near && _eventTick >= 0.45) {
+          _eventTick = 0;
+          final pool = _pool;
+          if (pool.isNotEmpty) {
+            final a = _rng.nextDouble() * math.pi * 2;
+            _spawnFoe(pool[_rng.nextInt(pool.length)],
+                at: (ax + math.cos(a) * 300, ay + math.sin(a) * 300));
+          }
+        }
+        if (next >= 1) {
+          for (final p in players.values) {
+            p.blessing = 45;
+          }
+          _endEvent(true, ax, ay);
+        } else if (eventLeft <= 0) {
+          _endEvent(false, ax, ay);
+        }
+    }
+  }
+
+  /// A player points at a spot for the others (§ 13.10).
+  void ping(String id, double x, double y) {
+    final slot = players.keys.toList().indexOf(id);
+    if (slot < 0) return;
+    _mark(MarkKind.ping, x.clamp(0, layout.width), y.clamp(0, layout.height),
+        slot.toDouble());
+  }
+
+  void _events(double dt) {
+    _stepEvent(dt);
+    // Map chests.
+    _chestClock -= dt;
+    if (_chestClock <= 0) {
+      _chestClock = 100;
+      if (chests.isEmpty) {
+        final at = _freeSpotNearHero(260, 480);
+        if (at != null) chests.add(at);
+      }
+    }
+    for (final c in [...chests]) {
+      for (final p in _standing) {
+        final dx = p.x - c.$1, dy = p.y - c.$2;
+        if (dx * dx + dy * dy < 22 * 22) {
+          chests.remove(c);
+          _openChest(c.$1, c.$2, 1, MarkKind.chestOpen);
+          break;
+        }
+      }
+    }
+    // Rifts: warn, then explode.
+    if (time >= 60) {
+      _riftClock -= dt;
+      if (_riftClock <= 0) {
+        _riftClock = math.max(6, 14 - time / 60);
+        final count = 1 + players.length + time ~/ 200;
+        final alive = _standing.toList();
+        for (var i = 0; i < count && alive.isNotEmpty; i++) {
+          final p = alive[_rng.nextInt(alive.length)];
+          final a = _rng.nextDouble() * math.pi * 2;
+          final d = _rng.nextDouble() * 90;
+          rifts.add(SRift(p.x + math.cos(a) * d, p.y + math.sin(a) * d, 46, 1.6));
+        }
+      }
+    }
+    for (final r in rifts) {
+      r.fuse -= dt;
+      if (r.fuse > 0) continue;
+      _mark(MarkKind.riftBlast, r.x, r.y, r.r);
+      for (final p in _standing) {
+        final dx = p.x - r.x, dy = p.y - r.y;
+        if (dx * dx + dy * dy < r.r * r.r) _damageHero(p, 18 + time / 12);
+      }
+      for (final f in foes) {
+        final dx = f.x - r.x, dy = f.y - r.y;
+        if (dx * dx + dy * dy < r.r * r.r) _hit(f, 80, '', dx, dy);
+      }
+    }
+    rifts.removeWhere((r) => r.fuse <= 0);
+    // Sieges: a ring of foes closes in on the team.
+    for (final s in SurvivorCatalog.sieges) {
+      if (time >= s && !_siegesDone.contains(s)) {
+        _siegesDone.add(s);
+        _siege();
+      }
+    }
+  }
+
+  void _siege() {
+    final alive = _standing.toList();
+    if (alive.isEmpty) return;
+    final cx = alive.map((p) => p.x).reduce((a, b) => a + b) / alive.length;
+    final cy = alive.map((p) => p.y).reduce((a, b) => a + b) / alive.length;
+    final pool = _pool;
+    final kind = pool.isEmpty ? 0 : pool[_rng.nextInt(math.min(3, pool.length))];
+    final n = 28 + 8 * players.length;
+    for (var i = 0; i < n; i++) {
+      final a = i * math.pi * 2 / n;
+      _spawnFoe(kind, at: (cx + math.cos(a) * 300, cy + math.sin(a) * 300));
+    }
+    _mark(MarkKind.siege, cx, cy, 300);
+  }
+
+  (double, double)? _freeSpotNearHero(double min, double max) {
+    final alive = _standing.toList();
+    if (alive.isEmpty) return null;
+    for (var i = 0; i < 12; i++) {
+      final p = alive[_rng.nextInt(alive.length)];
+      final a = _rng.nextDouble() * math.pi * 2;
+      final d = min + _rng.nextDouble() * (max - min);
+      final x = (p.x + math.cos(a) * d).clamp(40.0, layout.width - 40);
+      final y = (p.y + math.sin(a) * d).clamp(40.0, layout.height - 40);
+      if (!layout.blocked(x, y, 14)) return (x, y);
+    }
+    return null;
+  }
+
+  void _openChest(double x, double y, int picks, int mark) {
+    _mark(mark, x, y, picks.toDouble());
+    for (final p in players.values) {
+      p.pendingPicks += picks;
+      if (!p.downed) p.hp = math.min(p.maxHp, p.hp + p.maxHp * 0.25);
+      if (p.offer.isEmpty) p.offer = _rollOffer(p);
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Foes
+  // ------------------------------------------------------------------
+
+  SHero? _nearestHero(double x, double y) {
+    SHero? best;
+    var bd = double.infinity;
+    for (final p in _standing) {
+      final d = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y);
+      if (d < bd) {
+        bd = d;
+        best = p;
+      }
+    }
+    return best;
+  }
+
+  /// Path to the heroes around ridges, ponds and groves (§ 13.3),
+  /// rebuilt a few times a second.
+  Int32List? _flow;
+  double _flowAge = 1;
+
+  void _moveFoes(double dt) {
+    _flowAge += dt;
+    if (_flow == null || _flowAge > 0.3) {
+      _flowAge = 0;
+      _flow = layout.flow([for (final p in _standing) (p.x, p.y)]);
+    }
+    final flow = _flow!;
+    // Cheap separation with a spatial hash so crowds don't stack (§ 3.3).
+    final grid = _foeGrid();
+    for (final f in foes) {
+      f.flash = math.max(0, f.flash - dt);
+      if (f.frozen > 0) {
+        f.frozen -= dt;
+        continue;
+      }
+      final t = _nearestHero(f.x, f.y);
+      var vx = 0.0, vy = 0.0;
+      final speed = (f.runner ? 78 : f.def.speed) *
+          (f.has(Element.frost) ? 0.55 : 1);
+      if (t != null) {
+        // Commons walk the field around obstacles; bosses go straight.
+        final step =
+            f.def.boss || f.runner ? null : layout.next(flow, f.x, f.y);
+        var gx = step?.$1 ?? t.x, gy = step?.$2 ?? t.y;
+        if (f.runner) {
+          // Runs away from the nearest hero.
+          gx = f.x * 2 - t.x;
+          gy = f.y * 2 - t.y;
+        }
+        final dx = gx - f.x, dy = gy - f.y;
+        final d = math.sqrt(dx * dx + dy * dy);
+        if (d > 1) {
+          vx = dx / d * speed;
+          vy = dy / d * speed;
+        }
+      }
+      final cx = (f.x / 32).floor(), cy = (f.y / 32).floor();
+      for (var ox = -1; ox <= 1; ox++) {
+        for (var oy = -1; oy <= 1; oy++) {
+          for (final o in grid[_key(cx + ox, cy + oy)] ?? const <SFoe>[]) {
+            if (identical(o, f)) continue;
+            final dx = f.x - o.x, dy = f.y - o.y;
+            final min = f.radius + o.radius;
+            final d2 = dx * dx + dy * dy;
+            if (d2 < min * min && d2 > 0.01) {
+              final d = math.sqrt(d2);
+              final push = (min - d) / min * 60;
+              vx += dx / d * push;
+              vy += dy / d * push;
+            }
+          }
+        }
+      }
+      final wx = f.x + (vx + f.kx) * dt, wy = f.y + (vy + f.ky) * dt;
+      var nx = wx, ny = wy;
+      if (!f.def.boss) {
+        (nx, ny) = layout.pushOut(wx, wy, math.min(f.radius * 0.6, 6));
+      } else {
+        nx = nx.clamp(16.0, layout.width - 16);
+        ny = ny.clamp(16.0, layout.height - 16);
+      }
+      f.x = nx;
+      f.y = ny;
+      f.kx *= math.pow(0.02, dt).toDouble();
+      f.ky *= math.pow(0.02, dt).toDouble();
+    }
+  }
+
+  Map<int, List<SFoe>> _foeGrid() {
+    final grid = <int, List<SFoe>>{};
+    for (final f in foes) {
+      grid.putIfAbsent(_cell(f.x, f.y), () => []).add(f);
+    }
+    return grid;
+  }
+
+  static int _key(int cx, int cy) => cx * 73856093 ^ cy * 19349663;
+  static int _cell(double x, double y) =>
+      _key((x / 32).floor(), (y / 32).floor());
+
+  /// Burn ticks and status timers (§ 4.4).
+  void _statuses(double dt) {
+    for (final f in foes) {
+      if (f.status.isEmpty) continue;
+      if (f.has(Element.fire)) {
+        f.hp -= (4 + time / 40) * dt * (f.def.boss ? 2 : 1);
+        if (f.hp <= 0) _credit(f);
+      }
+      for (final e in f.status.keys.toList()) {
+        final left = f.status[e]! - dt;
+        if (left <= 0) {
+          f.status.remove(e);
+        } else {
+          f.status[e] = left;
+        }
+      }
+    }
+  }
+
+  void _damageHero(SHero p, double dmg) {
+    if (p.downed || p.invuln > 0) return;
+    if (p.trait == HeroTrait.bulwark) dmg *= 0.75;
+    dmg *= 1 - 0.06 * p.passive(PassiveKind.armor);
+    final rip = p.weapons[WeaponKind.riposte];
+    if (rip != null && p.riposteCd <= 0) _riposte(p, rip);
+    p.hp -= dmg;
+    p.hurt = 0.15;
+    if (p.hp > 0) return;
+    if (p.revives > 0) {
+      // Second chance (Altar): back up with half HP and a shockwave.
+      p.revives--;
+      p.hp = p.maxHp * 0.5;
+      p.invuln = 2;
+      _mark(MarkKind.selfRevive, p.x, p.y, 120);
+      for (final f in foes) {
+        final dx = f.x - p.x, dy = f.y - p.y;
+        if (dx * dx + dy * dy < 120 * 120) _hit(f, 40, p.id, dx, dy, knock: 400);
+      }
+      return;
+    }
+    p.hp = 0;
+    p.downed = true;
+    p.revive = 0;
+  }
+
+  void _hurtPlayers(double dt) {
+    for (final p in _standing.toList()) {
+      var dps = 0.0;
+      for (final f in foes) {
+        if (f.frozen > 0 || f.runner) continue;
+        final r = f.radius + 8;
+        final dx = f.x - p.x, dy = f.y - p.y;
+        if (dx * dx + dy * dy < r * r) {
+          dps += f.def.damage *
+              (1 + time / 300) *
+              (0.8 + 0.2 * mapDef.difficulty) *
+              (f.elite ? 1.5 : 1);
+        }
+      }
+      // A crowd hurts, but never kills in under ~3 s (§ 6).
+      if (dps > 0) _damageHero(p, math.min(dps, p.maxHp * 0.34) * dt);
+    }
+  }
+
+  void _revive(double dt) {
+    for (final p in players.values) {
+      if (!p.downed) continue;
+      var rate = 0.0;
+      for (final o in _standing) {
+        final d2 = (o.x - p.x) * (o.x - p.x) + (o.y - p.y) * (o.y - p.y);
+        if (d2 < SurvivorCatalog.reviveRange * SurvivorCatalog.reviveRange) {
+          rate = math.max(rate, o.trait == HeroTrait.bulwark ? 2.0 : 1.0);
+        }
+      }
+      p.revive = rate > 0 ? p.revive + dt * rate : math.max(0, p.revive - dt * 0.5);
+      if (p.revive >= SurvivorCatalog.reviveSeconds) {
+        p.downed = false;
+        p.revive = 0;
+        p.hp = p.maxHp * 0.5;
+        p.invuln = 1.5;
+      }
+    }
+  }
+
+  void _checkDefeat() {
+    if (status == RunStatus.running &&
+        players.isNotEmpty &&
+        players.values.every((p) => p.downed)) {
+      status = RunStatus.defeat;
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Active abilities (§ 1.1)
+  // ------------------------------------------------------------------
+
+  void useActive(String id) {
+    final p = players[id];
+    if (p == null || p.downed || p.activeCd > 0 || status != RunStatus.running) {
+      return;
+    }
+    p.activeCd = p.def.active.cooldown;
+    final dx = p.inX != 0 || p.inY != 0 ? p.inX : p.fx;
+    final dy = p.inX != 0 || p.inY != 0 ? p.inY : p.fy;
+    final l = math.sqrt(dx * dx + dy * dy);
+    final ux = l == 0 ? 1.0 : dx / l, uy = l == 0 ? 0.0 : dy / l;
+    final power = (1 + level * 0.1) * p.might;
+    switch (p.def.active) {
+      case ActiveKind.dash:
+        _mark(MarkKind.dash, p.x, p.y, math.atan2(uy, ux));
+        final hitSet = <int>{};
+        for (var s = 0; s < 13; s++) {
+          _blink(p, ux * 10, uy * 10);
+          for (final f in foes) {
+            if (hitSet.contains(f.uid)) continue;
+            final fx = f.x - p.x, fy = f.y - p.y;
+            if (fx * fx + fy * fy < (26 + f.radius) * (26 + f.radius)) {
+              hitSet.add(f.uid);
+              _hit(f, 30 * power, p.id, fx, fy, knock: 320, el: Element.fire);
+            }
+          }
+        }
+        p.invuln = 0.35;
+      case ActiveKind.frostNova:
+        _mark(MarkKind.nova, p.x, p.y, 130);
+        _area(p, 130, (f) {
+          _hit(f, 15 * power, p.id, f.x - p.x, f.y - p.y, el: Element.frost);
+          f.frozen = math.max(f.frozen, f.def.boss ? 0.6 : 2);
+        });
+      case ActiveKind.aegis:
+        _mark(MarkKind.aegis, p.x, p.y, 150);
+        p.invuln = 2.5;
+        for (final o in players.values) {
+          if (o.downed) continue;
+          final d2 = (o.x - p.x) * (o.x - p.x) + (o.y - p.y) * (o.y - p.y);
+          if (d2 < 150 * 150) o.hp = math.min(o.maxHp, o.hp + o.maxHp * 0.25);
+        }
+      case ActiveKind.roll:
+        _mark(MarkKind.roll, p.x, p.y, math.atan2(uy, ux));
+        for (var s = 0; s < 15; s++) {
+          _blink(p, ux * 10, uy * 10);
+        }
+        p.invuln = 0.5;
+      case ActiveKind.frenzy:
+        _mark(MarkKind.frenzy, p.x, p.y, 0);
+        p.frenzy = 5;
+        p.cooldowns.updateAll((_, v) => 0);
+      case ActiveKind.rewind:
+        final back = p.trail.length - 15;
+        if (back >= 0) {
+          final (ox, oy, ohp) = p.trail[back];
+          _mark(MarkKind.rewind, p.x, p.y, 0);
+          p.x = ox;
+          p.y = oy;
+          p.hp = math.min(p.maxHp, math.max(p.hp, ohp));
+          _mark(MarkKind.rewind, p.x, p.y, 1);
+        }
+        p.invuln = 0.3;
+      case ActiveKind.storm:
+        _mark(MarkKind.storm, p.x, p.y, 160);
+        _area(p, 160, (f) {
+          final dx = f.x - p.x, dy = f.y - p.y;
+          _hit(f, 10 * power, p.id, dx, dy, el: Element.fire);
+          _hit(f, 10 * power, p.id, dx, dy, el: Element.frost);
+          _hit(f, 10 * power, p.id, dx, dy, el: Element.shock);
+        });
+      case ActiveKind.snare:
+        _mark(MarkKind.snare, p.x, p.y, 150);
+        _area(p, 150, (f) {
+          f.frozen = math.max(f.frozen, f.def.boss ? 1 : 3);
+        });
+    }
+  }
+
+  /// The riposte (§ 4.1): a frozen shockwave every time the hero is hit.
+  void _riposte(SHero p, int lv) {
+    final l = math.min(lv, SurvivorCatalog.maxWeaponLevel);
+    final evo = lv >= SurvivorCatalog.evoLevel;
+    p.riposteCd = math.max(0.25, _cooldown(WeaponKind.riposte, lv)) * p.haste;
+    final r = (60 + 8 * l) * p.reach * (evo ? 1.25 : 1);
+    _mark(MarkKind.riposte, p.x, p.y, r);
+    _area(p, r, (f) {
+      _hit(f, (20 + 8 * l) * p.might * (evo ? 1.5 : 1), p.id, f.x - p.x,
+          f.y - p.y,
+          knock: 300,
+          el: WeaponKind.riposte.element,
+          el2: evo ? WeaponKind.riposte.evoElement : Element.none);
+    });
+  }
+
+  void _blink(SHero p, double dx, double dy) {
+    final (nx, ny) = layout.pushOut(p.x + dx, p.y + dy, 7);
+    p.x = nx;
+    p.y = ny;
+  }
+
+  void _area(SHero p, double r, void Function(SFoe) each) {
+    for (final f in [...foes]) {
+      final dx = f.x - p.x, dy = f.y - p.y;
+      if (dx * dx + dy * dy < (r + f.radius) * (r + f.radius)) each(f);
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Weapons (§ 4)
+  // ------------------------------------------------------------------
+
+  void _fireWeapons(SHero p, double dt) {
+    for (final e in p.weapons.entries.toList()) {
+      final w = e.key, lv = e.value;
+      if (w == WeaponKind.tome) {
+        _keepOrbs(p.id, lv, p.reach, p.might, fromEcho: false);
+        continue;
+      }
+      // The riposte answers hits (_damageHero), it never fires alone.
+      if (w == WeaponKind.riposte) continue;
+      final cd = (p.cooldowns[w] ?? 0) - dt;
+      if (cd > 0) {
+        p.cooldowns[w] = cd;
+        continue;
+      }
+      final evo = lv >= SurvivorCatalog.evoLevel;
+      p.cooldowns[w] = _cooldown(w, lv) * p.haste * (evo ? 0.8 : 1) +
+          cd.clamp(-0.05, 0).toDouble();
+      _fire(w, lv, p.id, p.x, p.y, p.fx, p.fy, p.might, p.reach);
+    }
+  }
+
+  static double _cooldown(WeaponKind w, int lv) {
+    final l = math.min(lv, SurvivorCatalog.maxWeaponLevel);
+    return switch (w) {
+      WeaponKind.blade => 1.1 - 0.1 * l,
+      WeaponKind.staff => 1.05 - 0.08 * l,
+      WeaponKind.axe => 1.7 - 0.1 * l,
+      WeaponKind.spear => 1.35 - 0.1 * l,
+      WeaponKind.daggers => 0.95 - 0.07 * l,
+      WeaponKind.hammer => 2.3 - 0.15 * l,
+      WeaponKind.wand => 1.5 - 0.1 * l,
+      WeaponKind.shield => 0.45,
+      WeaponKind.anchor => 1.8 - 0.12 * l,
+      WeaponKind.crossbow => 1.6 - 0.1 * l,
+      WeaponKind.prism => 1.2 - 0.08 * l,
+      WeaponKind.mine => 1.4 - 0.08 * l,
+      WeaponKind.rifle => 2.4 - 0.15 * l,
+      WeaponKind.bomb => 2.0 - 0.1 * l,
+      WeaponKind.shard => 1.6 - 0.08 * l,
+      WeaponKind.riposte => 0.8 - 0.06 * l,
+      WeaponKind.rod => 6.0 - 0.3 * l,
+      WeaponKind.vortex => 5.0 - 0.25 * l,
+      WeaponKind.tome => 0,
+    };
+  }
+
+  SHero? _heroOf(String owner) => players[owner.split('~').first];
+
+  void _fire(WeaponKind w, int lv, String owner, double x, double y, double fx,
+      double fy, double might, double reach,
+      {bool echo = false, double echoMul = 1}) {
+    final hero = _heroOf(owner);
+    final l = math.min(lv, SurvivorCatalog.maxWeaponLevel);
+    final evo = lv >= SurvivorCatalog.evoLevel;
+    final dm = might * (echo ? echoMul : 1) * (evo ? 1.5 : 1);
+    final area = reach * (evo ? 1.25 : 1);
+    final extra = (evo ? 1 : 0) +
+        (w.projectile
+            ? (hero?.trait == HeroTrait.volley ? 1 : 0) +
+                (hero?.amountBonus ?? 0)
+            : 0);
+    var el = w.element;
+    final el2 = evo ? w.evoElement : Element.none;
+    if (echo) echoVolleys++;
+    SShot shot(ShotKind k, double sx, double sy, double vx, double vy,
+            {required double damage,
+            required double life,
+            int pierce = 0,
+            double radius = 8,
+            double gravity = 0}) =>
+        SShot(k, owner, sx, sy, vx, vy,
+            damage: damage,
+            life: life,
+            pierce: pierce,
+            radius: radius,
+            gravity: gravity,
+            el: el,
+            el2: el2)
+          ..fromEcho = echo;
+    switch (w) {
+      case WeaponKind.blade:
+        final range = (64 + 10 * l) * area;
+        final dmg = (14 + 6 * l) * dm;
+        _slash(owner, x, y, fx, fy, range, dmg, el, el2);
+        if (l >= 4 || evo) _slash(owner, x, y, -fx, -fy, range, dmg, el, el2);
+        if (evo) {
+          _slash(owner, x, y, -fy, fx, range, dmg, el, el2);
+          _slash(owner, x, y, fy, -fx, range, dmg, el, el2);
+        }
+      case WeaponKind.staff:
+        final n = 1 + (l + 1) ~/ 2 + extra;
+        final targets = _nearestFoes(x, y, n);
+        for (var i = 0; i < n; i++) {
+          final t = targets.isEmpty ? null : targets[i % targets.length];
+          final (dx, dy) = t == null ? (fx, fy) : _dir(x, y, t.x, t.y);
+          shots.add(shot(ShotKind.bolt, x, y, dx * 320, dy * 320,
+              damage: (10 + 5 * l) * dm, life: 1.4, radius: 7 * area));
+        }
+      case WeaponKind.axe:
+        final n = 1 + (l >= 3 ? 1 : 0) + (l >= 5 ? 1 : 0) + extra;
+        for (var i = 0; i < n; i++) {
+          final vx = (_rng.nextDouble() * 2 - 1) * 130 + fx * 40;
+          shots.add(shot(ShotKind.axe, x, y, vx, -430,
+              damage: (20 + 8 * l) * dm,
+              life: 1.7,
+              pierce: 99,
+              radius: 11 * area,
+              gravity: 900));
+        }
+      case WeaponKind.spear:
+        // Echo weapon: the thrust repeats where it began (§ 4.1).
+        void thrust() {
+          final n = 1 + (l >= 4 ? 1 : 0) + extra;
+          for (var i = 0; i < n; i++) {
+            final side = (i - (n - 1) / 2) * 14;
+            shots.add(shot(ShotKind.spear, x - fy * side, y + fx * side,
+                fx * 520, fy * 520,
+                damage: (16 + 6 * l) * dm,
+                life: 0.9 * area,
+                pierce: 2 + l,
+                radius: 9));
+          }
+        }
+        thrust();
+        _later(0.6, thrust);
+        if (evo) _later(1.2, thrust);
+      case WeaponKind.daggers:
+        final n = 1 + (l + 1) ~/ 2 + extra;
+        final t = _nearestFoes(x, y, 1);
+        final (bx, by) = t.isEmpty ? (fx, fy) : _dir(x, y, t[0].x, t[0].y);
+        final base = math.atan2(by, bx);
+        for (var i = 0; i < n; i++) {
+          final a = base + (i - (n - 1) / 2) * 0.16;
+          shots.add(shot(ShotKind.dagger, x, y, math.cos(a) * 480,
+              math.sin(a) * 480,
+              damage: (9 + 4 * l) * dm,
+              life: 1.1 * area,
+              pierce: l >= 3 ? 1 : 0,
+              radius: 6));
+        }
+      case WeaponKind.hammer:
+        final r = (52 + 10 * l) * area;
+        _mark(MarkKind.slam, x, y, r);
+        for (final f in [...foes]) {
+          final dx = f.x - x, dy = f.y - y;
+          if (dx * dx + dy * dy < (r + f.radius) * (r + f.radius)) {
+            _hit(f, (24 + 10 * l) * dm, owner, dx, dy, knock: 260, el: el, el2: el2);
+          }
+        }
+      case WeaponKind.wand:
+        final first = _nearestFoes(x, y, 1);
+        if (first.isEmpty) break;
+        final chain = 2 + l + (evo ? 2 : 0);
+        final id = (_zap++ % 997) + 1.0;
+        _mark(MarkKind.zap, x, y, id);
+        var cur = first[0];
+        final done = <int>{};
+        for (var i = 0; i <= chain; i++) {
+          done.add(cur.uid);
+          _mark(MarkKind.zap, cur.x, cur.y, id);
+          _hit(cur, (14 + 6 * l) * dm, owner, cur.x - x, cur.y - y,
+              knock: 40, el: el, el2: el2);
+          SFoe? next;
+          var bd = 130.0 * 130;
+          for (final f in foes) {
+            if (done.contains(f.uid) || f.hp <= 0) continue;
+            final d2 = (f.x - cur.x) * (f.x - cur.x) + (f.y - cur.y) * (f.y - cur.y);
+            if (d2 < bd) {
+              bd = d2;
+              next = f;
+            }
+          }
+          if (next == null) break;
+          cur = next;
+        }
+      case WeaponKind.shield:
+        final r = (40 + 6 * l) * area;
+        for (final f in [...foes]) {
+          final dx = f.x - x, dy = f.y - y;
+          if (dx * dx + dy * dy < (r + f.radius) * (r + f.radius)) {
+            _hit(f, (5 + 3 * l) * dm, owner, dx, dy, knock: 80, el: el, el2: el2, quiet: true);
+          }
+        }
+      case WeaponKind.anchor:
+        final n = 1 + (l >= 3 ? 1 : 0) + (l >= 5 ? 1 : 0) + extra;
+        final t = _nearestFoes(x, y, 1);
+        final (bx, by) = t.isEmpty ? (fx, fy) : _dir(x, y, t[0].x, t[0].y);
+        final base = math.atan2(by, bx);
+        for (var i = 0; i < n; i++) {
+          final a = base + (i - (n - 1) / 2) * 0.5;
+          shots.add(shot(ShotKind.anchor, x, y, math.cos(a) * 360,
+              math.sin(a) * 360,
+              damage: (18 + 7 * l) * dm, life: 2.2, pierce: 999, radius: 12 * area));
+        }
+      case WeaponKind.crossbow:
+        final dirs = (l >= 4 ? 8 : 4) + (evo ? 4 : 0) + extra * 2;
+        for (var i = 0; i < dirs; i++) {
+          final a = i * math.pi * 2 / dirs + time;
+          shots.add(shot(ShotKind.quarrel, x, y, math.cos(a) * 380,
+              math.sin(a) * 380,
+              damage: (12 + 5 * l) * dm,
+              life: 1.2 * area,
+              pierce: 1 + l ~/ 2,
+              radius: 7));
+        }
+      case WeaponKind.prism:
+        // Cycles fire → frost → shock each shot: a combo engine (§ 4.1).
+        if (hero != null) {
+          el = const [Element.fire, Element.frost, Element.shock][hero.prismCycle++ % 3];
+        }
+        final beams = 1 + (l >= 4 ? 1 : 0) + (evo ? 1 : 0);
+        final t = _nearestFoes(x, y, beams);
+        for (var b = 0; b < beams; b++) {
+          final (bx, by) = t.isEmpty
+              ? (fx, fy)
+              : _dir(x, y, t[b % t.length].x, t[b % t.length].y);
+          final len = 260 * area;
+          _mark(MarkKind.beamFire + el.index - 1, x, y, math.atan2(by, bx));
+          for (final f in [...foes]) {
+            final dx = f.x - x, dy = f.y - y;
+            final along = dx * bx + dy * by;
+            if (along < 0 || along > len) continue;
+            final across = (dx * by - dy * bx).abs();
+            if (across < 10 * area + f.radius) {
+              _hit(f, (12 + 6 * l) * dm, owner, bx, by, knock: 60, el: el, el2: el2);
+            }
+          }
+        }
+      case WeaponKind.mine:
+        final cap = (3 + l) * (hero?.trait == HeroTrait.trapper ? 2 : 1);
+        final mine = shots.where((s) => s.kind == ShotKind.mine && s.owner == owner).toList();
+        if (mine.length >= cap) mine.first.life = 0;
+        shots.add(shot(ShotKind.mine, x, y, 0, 0,
+            damage: (30 + 10 * l) * dm, life: 10, pierce: 0, radius: 16)
+          ..blast = (50 + 6 * l) * area * (hero?.trait == HeroTrait.trapper ? 1.3 : 1));
+      case WeaponKind.rifle:
+        // A rail of lightning through everything in a long line.
+        final t = _nearestFoes(x, y, 1);
+        final (bx, by) = t.isEmpty ? (fx, fy) : _dir(x, y, t[0].x, t[0].y);
+        void rail(double ux, double uy) {
+          final len = 520 * area;
+          _mark(MarkKind.rail, x, y, math.atan2(uy, ux));
+          for (final f in [...foes]) {
+            final dx = f.x - x, dy = f.y - y;
+            final along = dx * ux + dy * uy;
+            if (along < 0 || along > len) continue;
+            if ((dx * uy - dy * ux).abs() < 7 + f.radius) {
+              _hit(f, (40 + 15 * l) * dm, owner, ux, uy,
+                  knock: 200, el: el, el2: el2);
+            }
+          }
+        }
+        rail(bx, by);
+        if (evo) rail(-bx, -by);
+      case WeaponKind.bomb:
+        // Artillery: bombs arc onto the crowd and blow up.
+        final n = 1 + (l >= 4 ? 1 : 0) + extra;
+        final t = _nearestFoes(x, y, n * 3);
+        for (var i = 0; i < n; i++) {
+          final target = t.isEmpty ? null : t[_rng.nextInt(t.length)];
+          final tx = target?.x ?? x + fx * 160 + (_rng.nextDouble() - 0.5) * 80;
+          final ty = target?.y ?? y + fy * 160 + (_rng.nextDouble() - 0.5) * 80;
+          const flight = 0.8;
+          shots.add(shot(ShotKind.bomb, x, y, (tx - x) / flight,
+              (ty - y) / flight - 240,
+              damage: (28 + 11 * l) * dm,
+              life: flight,
+              gravity: 600,
+              radius: 6)
+            ..blast = (44 + 5 * l) * area);
+        }
+      case WeaponKind.shard:
+        // Time shards: each hit detonates again a moment later.
+        final n = 1 + (l >= 3 ? 1 : 0) + (l >= 6 ? 1 : 0) + extra;
+        final t = _nearestFoes(x, y, n);
+        for (var i = 0; i < n; i++) {
+          final f = t.isEmpty ? null : t[i % t.length];
+          final (dx, dy) = f == null
+              ? (math.cos(i * 2.1 + time), math.sin(i * 2.1 + time))
+              : _dir(x, y, f.x, f.y);
+          shots.add(shot(ShotKind.shard, x, y, dx * 400, dy * 400,
+              damage: (12 + 5 * l) * dm, life: 1.2, radius: 7));
+        }
+      case WeaponKind.rod:
+        // A lightning rod planted at your feet zaps whoever comes near.
+        shots.add(shot(ShotKind.rod, x, y, 0, 0,
+            damage: (10 + 4 * l) * dm, life: 4 + 0.3 * l, radius: 0)
+          ..blast = 120 * area
+          ..pierce = 2 + l ~/ 3 + (evo ? 2 : 0));
+      case WeaponKind.vortex:
+        // A frozen whirl that drags the crowd into one point.
+        final t = _nearestFoes(x, y, 1);
+        final vx = t.isEmpty ? x + fx * 120 : t[0].x;
+        final vy = t.isEmpty ? y + fy * 120 : t[0].y;
+        shots.add(shot(ShotKind.vortex, vx, vy, 0, 0,
+            damage: (6 + 3 * l) * dm, life: 2.5 + (evo ? 1 : 0), radius: 0)
+          ..blast = 110 * area);
+      case WeaponKind.riposte:
+      case WeaponKind.tome:
+        break;
+    }
+  }
+
+  void _later(double seconds, void Function() f) =>
+      _delayed.add((time + seconds, f));
+
+  void _runDelayed() {
+    if (_delayed.isEmpty) return;
+    final due = _delayed.where((d) => d.$1 <= time).toList();
+    _delayed.removeWhere((d) => d.$1 <= time);
+    for (final d in due) {
+      d.$2();
+    }
+  }
+
+  void _slash(String owner, double x, double y, double fx, double fy,
+      double range, double damage, Element el, Element el2) {
+    final ang = math.atan2(fy, fx);
+    _mark(MarkKind.slash, x, y, ang);
+    for (final f in [...foes]) {
+      final dx = f.x - x, dy = f.y - y;
+      final d = math.sqrt(dx * dx + dy * dy);
+      if (d > range + f.radius) continue;
+      final da = _angleDiff(math.atan2(dy, dx), ang).abs();
+      if (d < 18 || da < 1.05) _hit(f, damage, owner, dx, dy, el: el, el2: el2);
+    }
+  }
+
+  static double _angleDiff(double a, double b) {
+    var d = a - b;
+    while (d > math.pi) {
+      d -= math.pi * 2;
+    }
+    while (d < -math.pi) {
+      d += math.pi * 2;
+    }
+    return d;
+  }
+
+  /// Tome orbs follow their owner (hero or echo) and are rebuilt when the
+  /// count changes.
+  void _keepOrbs(String owner, int lv, double reach, double might,
+      {required bool fromEcho, double echoMul = 1}) {
+    final l = math.min(lv, SurvivorCatalog.maxWeaponLevel);
+    final evo = lv >= SurvivorCatalog.evoLevel;
+    final n = 1 + l ~/ 2 + (evo ? 2 : 0);
+    final mine =
+        shots.where((s) => s.kind == ShotKind.orb && s.owner == owner).length;
+    if (mine == n) return;
+    shots.removeWhere((s) => s.kind == ShotKind.orb && s.owner == owner);
+    for (var i = 0; i < n; i++) {
+      shots.add(SShot(ShotKind.orb, owner, 0, 0, 0, 0,
+          damage: (8 + 4 * l) * might * (fromEcho ? echoMul : 1) * (evo ? 1.5 : 1),
+          life: double.infinity,
+          pierce: 999,
+          radius: 10,
+          el: WeaponKind.tome.element,
+          el2: evo ? WeaponKind.tome.evoElement : Element.none)
+        ..slot = i
+        ..slots = n
+        ..orbitR = (68 + 6 * l) * reach * (evo && i.isOdd ? 1.6 : 1)
+        ..fromEcho = fromEcho);
+    }
+  }
+
+  (double, double)? _ownerPos(String owner) {
+    final p = players[owner];
+    if (p != null) return p.downed ? null : (p.x, p.y);
+    for (final e in echoes) {
+      if (e.tag == owner) return (e.x, e.y);
+    }
+    return null;
+  }
+
+  List<SFoe> _nearestFoes(double x, double y, int n) {
+    if (foes.isEmpty) return const [];
+    final near = foes
+        .where((f) => (f.x - x).abs() < 380 && (f.y - y).abs() < 260)
+        .toList()
+      ..sort((a, b) => ((a.x - x) * (a.x - x) + (a.y - y) * (a.y - y))
+          .compareTo((b.x - x) * (b.x - x) + (b.y - y) * (b.y - y)));
+    return near.take(n).toList();
+  }
+
+  static (double, double) _dir(double x, double y, double tx, double ty) {
+    final dx = tx - x, dy = ty - y;
+    final d = math.sqrt(dx * dx + dy * dy);
+    return d < 0.001 ? (1, 0) : (dx / d, dy / d);
+  }
+
+  // ------------------------------------------------------------------
+  // Damage, elements and combos (§ 4.4)
+  // ------------------------------------------------------------------
+
+  void _hit(SFoe f, double damage, String owner, double dx, double dy,
+      {double knock = 140,
+      Element el = Element.none,
+      Element el2 = Element.none,
+      bool quiet = false}) {
+    if (f.hp <= 0) return;
+    final dmg = damage * (f.has(Element.shock) ? 1.25 : 1);
+    f.hp -= dmg;
+    f.lastDamage = dmg;
+    if (owner.isNotEmpty) f.lastHit = owner;
+    f.flash = 0.12;
+    if (!quiet || dmg >= 20) _mark(MarkKind.damage, f.x, f.y - f.radius, dmg);
+    if (!f.def.boss && knock > 0) {
+      final d = math.sqrt(dx * dx + dy * dy);
+      if (d > 0.01) {
+        f.kx += dx / d * knock * (f.elite ? 0.4 : 1);
+        f.ky += dy / d * knock * (f.elite ? 0.4 : 1);
+      }
+    }
+    final hero = _heroOf(owner);
+    if (f.hp > 0) {
+      _applyElement(f, el, hero);
+      _applyElement(f, el2, hero);
+      if (hero?.trait == HeroTrait.elemental && _rng.nextDouble() < 0.35) {
+        _applyElement(f, Element.values[1 + _rng.nextInt(3)], hero);
+      }
+    }
+    if (f.hp <= 0) _credit(f);
+  }
+
+  void _credit(SFoe f) {
+    final hero = _heroOf(f.lastHit);
+    if (hero == null) return;
+    hero.kills++;
+    if (hero.trait == HeroTrait.bloodthirst && !hero.downed) {
+      hero.hp = math.min(hero.maxHp, hero.hp + 1.5);
+    }
+  }
+
+  void _applyElement(SFoe f, Element e, SHero? hero) {
+    if (e == Element.none || f.hp <= 0) return;
+    for (final other in f.status.keys.toList()) {
+      if (other != e && f.has(other)) {
+        f.status.remove(other);
+        _combo(f, e, other, hero);
+        return;
+      }
+    }
+    f.status[e] = SurvivorCatalog.statusSeconds * (hero?.statusMul ?? 1);
+  }
+
+  void _combo(SFoe f, Element a, Element b, SHero? hero) {
+    combos++;
+    final owner = hero?.id ?? '';
+    final base = (24 + time / 5) * (hero?.comboMul ?? 1) * (hero?.might ?? 1);
+    final pair = {a, b};
+    if (pair.contains(Element.echo)) {
+      // Resonance: the hit comes back half a second later.
+      _mark(MarkKind.combo, f.x, f.y, Combo.resonance.index.toDouble());
+      final again = base + f.lastDamage;
+      _later(0.5, () {
+        if (f.hp > 0) _hit(f, again, owner, 0, 0, knock: 0);
+        _mark(MarkKind.combo, f.x, f.y, Combo.resonance.index.toDouble());
+      });
+    } else if (pair.containsAll([Element.fire, Element.frost])) {
+      _mark(MarkKind.combo, f.x, f.y, Combo.steam.index.toDouble());
+      _burst(f.x, f.y, 70, base * 1.2, owner);
+    } else if (pair.containsAll([Element.fire, Element.shock])) {
+      _mark(MarkKind.combo, f.x, f.y, Combo.overload.index.toDouble());
+      _burst(f.x, f.y, 60, base * 1.5, owner, spread: Element.fire);
+    } else {
+      _mark(MarkKind.combo, f.x, f.y, Combo.shatter.index.toDouble());
+      _hit(f, base + f.maxHp * (f.def.boss ? 0.03 : 0.25), owner, 0, 0, knock: 0);
+      f.frozen = math.max(f.frozen, f.def.boss ? 0.4 : 1.5);
+    }
+  }
+
+  void _burst(double x, double y, double r, double dmg, String owner,
+      {Element spread = Element.none}) {
+    for (final o in [...foes]) {
+      final dx = o.x - x, dy = o.y - y;
+      if (dx * dx + dy * dy > (r + o.radius) * (r + o.radius)) continue;
+      // Splash never chains into new combos.
+      _hit(o, dmg, owner, dx, dy, knock: 200);
+      if (spread != Element.none && o.hp > 0) o.status[spread] = SurvivorCatalog.statusSeconds;
+    }
+  }
+
+  void _stepShots(double dt) {
+    final grid = _foeGrid();
+    for (final s in [...shots]) {
+      if (s.life <= 0) continue;
+      s.age += dt;
+      switch (s.kind) {
+        case ShotKind.orb:
+          final pos = _ownerPos(s.owner);
+          if (pos == null) {
+            s.life = 0;
+            continue;
+          }
+          final a = time * 3 + s.slot * math.pi * 2 / s.slots;
+          s.x = pos.$1 + math.cos(a) * s.orbitR;
+          s.y = pos.$2 + math.sin(a) * s.orbitR;
+          s.spin = a;
+        case ShotKind.mine:
+          s.life -= dt;
+          final near = foes.any((f) =>
+              (f.x - s.x) * (f.x - s.x) + (f.y - s.y) * (f.y - s.y) <
+              (s.radius + f.radius) * (s.radius + f.radius));
+          if (near && s.age > 0.3) {
+            s.life = 0;
+            _mark(MarkKind.mineBlast, s.x, s.y, s.blast);
+            for (final f in [...foes]) {
+              final dx = f.x - s.x, dy = f.y - s.y;
+              if (dx * dx + dy * dy < (s.blast + f.radius) * (s.blast + f.radius)) {
+                _hit(f, s.damage, s.owner, dx, dy, knock: 220, el: s.el, el2: s.el2);
+              }
+            }
+          }
+          continue;
+        case ShotKind.bomb:
+          s.vy += s.gravity * dt;
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+          s.spin += dt * 8;
+          s.life -= dt;
+          if (s.life <= 0) {
+            _mark(MarkKind.mineBlast, s.x, s.y, s.blast);
+            for (final f in [...foes]) {
+              final dx = f.x - s.x, dy = f.y - s.y;
+              if (dx * dx + dy * dy <
+                  (s.blast + f.radius) * (s.blast + f.radius)) {
+                _hit(f, s.damage, s.owner, dx, dy,
+                    knock: 240, el: s.el, el2: s.el2);
+              }
+            }
+          }
+          continue;
+        case ShotKind.rod:
+          s.life -= dt;
+          s.tick -= dt;
+          if (s.tick <= 0) {
+            s.tick = 0.5;
+            final near = _nearestFoes(s.x, s.y, s.pierce)
+                .where((f) =>
+                    (f.x - s.x) * (f.x - s.x) + (f.y - s.y) * (f.y - s.y) <
+                    s.blast * s.blast)
+                .toList();
+            for (final f in near) {
+              final id = (_zap++ % 997) + 1.0;
+              _mark(MarkKind.zap, s.x, s.y - 12, id);
+              _mark(MarkKind.zap, f.x, f.y, id);
+              _hit(f, s.damage, s.owner, f.x - s.x, f.y - s.y,
+                  knock: 30, el: s.el, el2: s.el2);
+            }
+          }
+          continue;
+        case ShotKind.vortex:
+          s.life -= dt;
+          s.spin += dt * 6;
+          s.tick -= dt;
+          final hitNow = s.tick <= 0;
+          if (hitNow) s.tick = 0.4;
+          for (final f in [...foes]) {
+            final dx = s.x - f.x, dy = s.y - f.y;
+            final d2 = dx * dx + dy * dy;
+            if (d2 > s.blast * s.blast) continue;
+            if (!f.def.boss && d2 > 64) {
+              final d = math.sqrt(d2);
+              f.x += dx / d * 150 * dt;
+              f.y += dy / d * 150 * dt;
+            }
+            if (hitNow) {
+              _hit(f, s.damage, s.owner, 0, 0,
+                  knock: 0, el: s.el, el2: s.el2, quiet: true);
+            }
+          }
+          continue;
+        case ShotKind.anchor:
+          s.life -= dt;
+          s.spin += dt * 12;
+          if (s.age > 0.45) {
+            final pos = _ownerPos(s.owner);
+            if (pos == null) {
+              s.life = 0;
+              continue;
+            }
+            if (!s.turned) {
+              s.turned = true;
+              s.hit.clear();
+            }
+            final (dx, dy) = _dir(s.x, s.y, pos.$1, pos.$2);
+            s.vx += (dx * 460 - s.vx) * math.min(1, dt * 6);
+            s.vy += (dy * 460 - s.vy) * math.min(1, dt * 6);
+            if ((pos.$1 - s.x).abs() < 16 && (pos.$2 - s.y).abs() < 16) s.life = 0;
+          }
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+        default:
+          s.vy += s.gravity * dt;
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+          s.life -= dt;
+          s.spin += dt * 10;
+          if (s.kind == ShotKind.bolt) _home(s, dt);
+      }
+      final cx = (s.x / 32).floor(), cy = (s.y / 32).floor();
+      outer:
+      for (var ox = -1; ox <= 1; ox++) {
+        for (var oy = -1; oy <= 1; oy++) {
+          for (final f in grid[_key(cx + ox, cy + oy)] ?? const <SFoe>[]) {
+            if (f.hp <= 0) continue;
+            final r = s.radius + f.radius;
+            final dx = f.x - s.x, dy = f.y - s.y;
+            if (dx * dx + dy * dy > r * r) continue;
+            if (s.kind == ShotKind.orb) {
+              final last = s.rehit[f.uid];
+              if (last != null && time - last < 0.5) continue;
+              s.rehit[f.uid] = time;
+            } else {
+              if (s.hit.contains(f.uid)) continue;
+              s.hit.add(f.uid);
+            }
+            _hit(f, s.damage, s.owner, s.vx == 0 ? dx : s.vx,
+                s.vy == 0 ? dy : s.vy,
+                el: s.el, el2: s.el2);
+            if (s.kind == ShotKind.shard) {
+              // The echo of the hit bursts 1.2 s later.
+              final owner = s.owner, dmg = s.damage * 1.5;
+              _later(1.2, () {
+                if (f.hp <= 0) return;
+                _mark(MarkKind.shardPop, f.x, f.y, 34);
+                _burst(f.x, f.y, 34, dmg, owner);
+              });
+            }
+            if (s.kind != ShotKind.orb) {
+              if (s.pierce <= 0) {
+                s.life = 0;
+                break outer;
+              }
+              s.pierce--;
+            }
+          }
+        }
+      }
+    }
+    shots.removeWhere((s) => s.life <= 0);
+  }
+
+  void _home(SShot s, double dt) {
+    final t = _nearestFoes(s.x, s.y, 1);
+    if (t.isEmpty) return;
+    final (dx, dy) = _dir(s.x, s.y, t[0].x, t[0].y);
+    final sp = math.sqrt(s.vx * s.vx + s.vy * s.vy);
+    s.vx += (dx * sp - s.vx) * math.min(1, dt * 4);
+    s.vy += (dy * sp - s.vy) * math.min(1, dt * 4);
+  }
+
+  void _reap() {
+    for (final f in foes) {
+      if (f.hp > 0) continue;
+      _mark(MarkKind.death, f.x, f.y, f.def.boss ? 1 : (f.elite ? 0.5 : 0));
+      if (f.def.boss) {
+        bossesKilled++;
+        for (var i = 0; i < 12; i++) {
+          final a = i * math.pi / 6;
+          gems.add((f.x + math.cos(a) * 30, f.y + math.sin(a) * 30, f.def.xp ~/ 12));
+        }
+        if (finalSpawned && f.def.id == mapDef.finalBoss) {
+          status = RunStatus.victory;
+        } else {
+          // Boss chest (§ 3.4): every hero gets two upgrades at once.
+          _openChest(f.x, f.y, 1, MarkKind.bossChest);
+        }
+      } else if (f.runner) {
+        for (var i = 0; i < 16; i++) {
+          final a = i * math.pi / 8;
+          gems.add((f.x + math.cos(a) * 26, f.y + math.sin(a) * 26, 6 + level));
+        }
+        chests.add((f.x, f.y));
+        if (event == RunEvent.runner) _endEvent(true, f.x, f.y);
+      } else {
+        gems.add((f.x, f.y, f.def.xp * (f.elite ? 5 : 1)));
+        if (f.elite && chests.isEmpty && _rng.nextBool()) chests.add((f.x, f.y));
+      }
+    }
+    foes.removeWhere((f) => f.hp <= 0);
+    if (gems.length > 400) gems.removeRange(0, gems.length - 400);
+  }
+
+  void _stepGems(double dt) {
+    var gained = 0;
+    for (var i = gems.length - 1; i >= 0; i--) {
+      final (gx, gy, v) = gems[i];
+      final p = _nearestHero(gx, gy);
+      if (p == null) break;
+      final dx = p.x - gx, dy = p.y - gy;
+      final d = math.sqrt(dx * dx + dy * dy);
+      if (d < 12) {
+        gems.removeAt(i);
+        gained += v;
+      } else if (d < p.pickup) {
+        gems[i] = (gx + dx / d * 300 * dt, gy + dy / d * 300 * dt, v);
+      }
+    }
+    if (gained == 0) return;
+    _xpAcc += gained * _xpMul;
+    xp += _xpAcc.floor();
+    _xpAcc -= _xpAcc.floor();
+    while (xp >= xpToNext) {
+      xp -= xpToNext;
+      level++;
+      for (final p in players.values) {
+        p.pendingPicks++;
+        if (p.offer.isEmpty) p.offer = _rollOffer(p);
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Echoes (§ 5)
+  // ------------------------------------------------------------------
+
+  void _stepEchoes(double dt) {
+    for (final p in _standing) {
+      p.echoClock += dt;
+      if (p.echoClock < p.echoPeriod) continue;
+      p.echoClock = 0;
+      if (p.trail.length < 10) continue;
+      final mine = echoes.where((e) => e.owner == p.id).toList();
+      if (mine.length >= p.maxEchoes) {
+        shots.removeWhere((s) => s.owner == mine.first.tag);
+        echoes.remove(mine.first);
+      }
+      final window = (p.echoPeriod / SurvivorCatalog.echoSample).round();
+      final path = p.trail.length > window
+          ? p.trail.sublist(p.trail.length - window)
+          : List.of(p.trail);
+      echoes.add(SEcho(p.id, p.heroId, p.primary, p.weapons[p.primary] ?? 1,
+          path, p.echoMul));
+    }
+    for (final e in echoes) {
+      e.t += dt;
+      final f = e.t / SurvivorCatalog.echoSample;
+      final i = f.floor().clamp(0, e.path.length - 1);
+      final j = (i + 1).clamp(0, e.path.length - 1);
+      final k = f - f.floor();
+      final nx = e.path[i].$1 + (e.path[j].$1 - e.path[i].$1) * k;
+      final ny = e.path[i].$2 + (e.path[j].$2 - e.path[i].$2) * k;
+      final mx = nx - e.x, my = ny - e.y;
+      final ml = math.sqrt(mx * mx + my * my);
+      if (ml > 0.5) {
+        e.fx = mx / ml;
+        e.fy = my / ml;
+      }
+      e.x = nx;
+      e.y = ny;
+      if (e.weapon == WeaponKind.tome) {
+        _keepOrbs(e.tag, e.level, 1, 1, fromEcho: true, echoMul: e.mul);
+        continue;
+      }
+      e.cooldown -= dt;
+      if (e.cooldown <= 0) {
+        e.cooldown = _cooldown(e.weapon, e.level);
+        _fire(e.weapon, e.level, e.tag, e.x, e.y, e.fx, e.fy, 1, 1,
+            echo: true, echoMul: e.mul);
+      }
+    }
+    for (final e in echoes.where((e) => e.done).toList()) {
+      shots.removeWhere((s) => s.owner == e.tag);
+    }
+    echoes.removeWhere((e) => e.done);
+  }
+
+  // ------------------------------------------------------------------
+  // Level-up offers (§ 4.3)
+  // ------------------------------------------------------------------
+
+  List<String> _rollOffer(SHero p) {
+    final evos = <String>[
+      for (final e in p.weapons.entries)
+        if (e.value == SurvivorCatalog.maxWeaponLevel &&
+            p.passive(e.key.partner) > 0)
+          'e:${e.key.name}',
+    ];
+    final pool = <String>[];
+    for (final w in WeaponKind.values) {
+      final lv = p.weapons[w];
+      if (lv == null && p.weapons.length < SurvivorCatalog.maxWeapons) {
+        pool.add('w:${w.name}');
+      } else if (lv != null && lv < SurvivorCatalog.maxWeaponLevel) {
+        pool.add('w:${w.name}');
+      }
+    }
+    for (final k in PassiveKind.values) {
+      if (p.passive(k) < SurvivorCatalog.maxLevel) pool.add('p:${k.name}');
+    }
+    pool.shuffle(_rng);
+    final offer = [...evos.take(1), ...pool].take(3).toList();
+    return offer.isEmpty ? const ['heal'] : offer;
+  }
+
+  void _apply(SHero p, String id) {
+    if (id == 'heal') {
+      p.hp = math.min(p.maxHp, p.hp + p.maxHp * 0.3);
+      return;
+    }
+    final name = id.substring(2);
+    if (id.startsWith('e:')) {
+      final w = WeaponKind.byName(name);
+      if (w != null && p.weapons[w] == SurvivorCatalog.maxWeaponLevel) {
+        p.weapons[w] = SurvivorCatalog.evoLevel;
+      }
+    } else if (id.startsWith('w:')) {
+      final w = WeaponKind.byName(name);
+      if (w == null) return;
+      p.weapons[w] =
+          math.min(SurvivorCatalog.maxWeaponLevel, (p.weapons[w] ?? 0) + 1);
+    } else {
+      final k = PassiveKind.byName(name);
+      if (k == null) return;
+      p.passives[k] = math.min(SurvivorCatalog.maxLevel, p.passive(k) + 1);
+      if (k == PassiveKind.vitality) p.hp = math.min(p.maxHp, p.hp + 20);
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Snapshot (§ 8.3)
+  // ------------------------------------------------------------------
+
+  static int _statusBits(SFoe f) =>
+      (f.has(Element.fire) ? 1 : 0) |
+      (f.has(Element.frost) ? 2 : 0) |
+      (f.has(Element.shock) ? 4 : 0) |
+      (f.has(Element.echo) ? 8 : 0) |
+      (f.frozen > 0 ? 16 : 0) |
+      (f.runner ? 32 : 0);
+
+  /// [sinceMark]: the reader's cursor; only newer marks are sent.
+  Map<String, Object?> toSnapshot({int sinceMark = 0}) => {
+        't': 's',
+        'mc': markCount,
+        'tm': (time * 10).round(),
+        'lv': level,
+        'xp': xp,
+        'xn': xpToNext,
+        'st': status.index,
+        'bk': bossesKilled,
+        'mp': map,
+        'sd': seed,
+        'fb': finalSpawned ? 1 : 0,
+        'pz': pausedBy ?? '',
+        'pw': waitingPicks ? (pickTimeout - pickWait).ceil() : 0,
+        'p': [
+          for (final p in players.values)
+            [
+              p.id,
+              p.heroId,
+              p.x.round(),
+              p.y.round(),
+              p.hp.ceil(),
+              p.maxHp.round(),
+              p.downed ? 1 : 0,
+              (p.revive / SurvivorCatalog.reviveSeconds * 100).round(),
+              p.pendingPicks,
+              p.offer.join(','),
+              [for (final w in p.weapons.entries) '${w.key.name}:${w.value}']
+                  .join(','),
+              [for (final k in p.passives.entries) '${k.key.name}:${k.value}']
+                  .join(','),
+              p.kills,
+              p.fx < 0 ? -1 : 1,
+              p.hurt > 0 ? 1 : 0,
+              (p.activeCd / p.def.active.cooldown * 100).ceil(),
+              p.rerolls,
+              p.revives,
+              p.invuln > 0 ? 1 : 0,
+              p.frenzy > 0 ? 1 : 0,
+              p.blessing.ceil(),
+            ]
+        ],
+        'e': [
+          for (final f in foes)
+            [
+              f.uid,
+              f.kind,
+              f.x.round(),
+              f.y.round(),
+              (f.hp / f.maxHp * 100).ceil(),
+              f.flash > 0 ? 1 : 0,
+              f.elite ? 1 : 0,
+              _statusBits(f),
+            ]
+        ],
+        'pr': [
+          for (final s in shots)
+            [
+              s.kind.index,
+              s.x.round(),
+              s.y.round(),
+              (s.kind == ShotKind.axe ||
+                          s.kind == ShotKind.orb ||
+                          s.kind == ShotKind.anchor ||
+                          s.kind == ShotKind.bomb ||
+                          s.kind == ShotKind.vortex
+                      ? s.spin
+                      : math.atan2(s.vy, s.vx))
+                  .toStringAsFixed(2),
+              s.fromEcho ? 1 : 0,
+              s.el.index,
+              s.el2.index,
+            ]
+        ],
+        'g': [
+          for (final g in gems) [g.$1.round(), g.$2.round(), g.$3 > 4 ? 1 : 0]
+        ],
+        'ec': [
+          for (final e in echoes)
+            [e.heroId, e.x.round(), e.y.round(), e.fx < 0 ? -1 : 1]
+        ],
+        'hz': [
+          for (final r in rifts)
+            [r.x.round(), r.y.round(), r.r.round(), ((1 - r.fuse / r.total) * 100).round()]
+        ],
+        'ch': [
+          for (final c in chests) [c.$1.round(), c.$2.round()]
+        ],
+        'ev': [event, eventLeft.ceil()],
+        'cc': [if (cursed case final c?) ...[c.$1.round(), c.$2.round()]],
+        'al': [
+          if (altar case final a?) ...[a.$1.round(), a.$2.round(), (a.$3 * 100).round()]
+        ],
+        'zn': [
+          if (zone case final z?) ...[z.$1.round(), z.$2.round(), z.$3.round()]
+        ],
+        'm': [
+          for (final m in marks.skip(
+              (sinceMark - _marksDropped).clamp(0, marks.length)))
+            [
+              m.$1,
+              m.$2.round(),
+              m.$3.round(),
+              m.$1 == MarkKind.damage || m.$1 == MarkKind.zap
+                  ? m.$4.round()
+                  : double.parse(m.$4.toStringAsFixed(2)),
+            ]
+        ],
+      };
+}

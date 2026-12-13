@@ -1,0 +1,608 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
+
+import '../../../netcode/protocol/protocol_net_session.dart' show PeerLink;
+import '../engine/survivor_catalog.dart';
+import '../engine/survivor_engine.dart';
+import '../engine/survivor_layout.dart';
+import '../engine/survivor_view.dart';
+
+export '../../../netcode/protocol/protocol_net_session.dart' show PeerLink;
+
+/// How rooms are opened and joined (§ 8.1). The P2P implementation reuses
+/// the WebRTC + Firestore-signaling transport of the RPG; tests use an
+/// in-memory one. The game never knows which.
+abstract interface class SurvivorTransport {
+  /// Host: creates a room and returns its code; [onPeer] gets each link.
+  Future<String> open(void Function(PeerLink link) onPeer);
+
+  /// Client: joins room [code].
+  Future<PeerLink> join(String code);
+
+  Future<void> close();
+}
+
+/// Error with a text key for the player (`ui.survivor.net.*`).
+class SurvivorNetError implements Exception {
+  const SurvivorNetError(this.key, [this.detail = '']);
+  final String key;
+  final String detail;
+  @override
+  String toString() => '$key $detail';
+}
+
+/// The local player before joining a room.
+class LocalPlayer {
+  const LocalPlayer(
+      {required this.name, required this.heroId, this.meta = const {}});
+  final String name;
+  final String heroId;
+  final Map<String, int> meta;
+}
+
+class LobbySeat {
+  LobbySeat(this.id, this.name, this.heroId, this.meta);
+  final String id;
+  final String name;
+  String heroId;
+  final Map<String, int> meta;
+}
+
+enum SessionPhase { lobby, playing, closed }
+
+/// Protocol constants (§ 8.2): a different game or version is rejected.
+abstract final class SurvivorWire {
+  static const game = 'vigil';
+  static const version = 1;
+  static const snapshotHz = 15.0;
+  static const helloTimeout = Duration(seconds: 10);
+}
+
+/// What the screen talks to: host and client behave the same for it.
+abstract class SurvivorSession {
+  bool get isHost;
+  String get localId;
+  String? get roomCode;
+  SessionPhase get phase;
+  List<LobbySeat> get seats;
+
+  /// Latest state to draw (null in the lobby). Its `marks` are only the
+  /// new ones since the previous [update].
+  SurvivorView? get view;
+
+  /// Set when the connection ends: a `ui.survivor.net.*` key.
+  String? get error;
+
+  void chooseHero(String heroId);
+  void setInput(double x, double y);
+  void pick(int index);
+  void useActive();
+  void reroll();
+
+  /// Pauses ([on]) or resumes the whole room; anyone can do both.
+  void setPaused(bool on);
+
+  /// Points at a world spot for the whole party (mouse button 3).
+  void ping(double x, double y);
+
+  /// Map of the next run (host picks; clients only see it).
+  int get mapIndex;
+  void chooseMap(int index);
+
+  /// Host only: starts a run (from the lobby or after one ends).
+  void start();
+
+  /// Call once per frame.
+  void update(double dt);
+
+  Future<void> leave();
+}
+
+// ======================================================================
+// Host
+// ======================================================================
+
+/// Authoritative side: runs [SurvivorEngine] and sends snapshots (§ 8).
+/// With no transport it is a solo run with no network at all.
+class SurvivorHost implements SurvivorSession {
+  SurvivorHost(this._local, {SurvivorTransport? transport, int? seed})
+      : _transport = transport,
+        _seed = seed ?? DateTime.now().millisecondsSinceEpoch {
+    seats.add(LobbySeat(hostId, _local.name, _local.heroId, _local.meta));
+  }
+
+  static const hostId = 'h';
+  final LocalPlayer _local;
+  final SurvivorTransport? _transport;
+  int _seed;
+  final _links = <String, PeerLink>{};
+  final _subs = <StreamSubscription<String>>[];
+  int _nextPeer = 1;
+
+  SurvivorEngine? engine;
+  @override
+  final seats = <LobbySeat>[];
+  @override
+  SessionPhase phase = SessionPhase.lobby;
+  @override
+  SurvivorView? view;
+  @override
+  String? error;
+  @override
+  String? roomCode;
+  @override
+  bool get isHost => true;
+  @override
+  String get localId => hostId;
+
+  int _localMark = 0, _netMark = 0;
+  double _sendClock = 0;
+  @override
+  int mapIndex = 0;
+
+  /// Opens the room (no-op for a solo run).
+  Future<void> open() async {
+    final t = _transport;
+    if (t == null) return;
+    try {
+      roomCode = await t.open(_onPeer);
+    } on Object catch (e) {
+      throw SurvivorNetError('ui.survivor.net.create_failed', '$e');
+    }
+  }
+
+  void _onPeer(PeerLink link) {
+    String? id;
+    final timer = Timer(SurvivorWire.helloTimeout, () {
+      if (id == null) unawaited(link.close());
+    });
+    late StreamSubscription<String> sub;
+    sub = link.incoming.listen((raw) {
+      final m = _decode(raw);
+      if (m == null) return;
+      if (id == null) {
+        timer.cancel();
+        id = _hello(link, m);
+        if (id == null) unawaited(link.close());
+        return;
+      }
+      _onMessage(id!, m);
+    }, onDone: () {
+      timer.cancel();
+      _subs.remove(sub);
+      final who = id;
+      if (who != null) _dropPeer(who);
+    });
+    _subs.add(sub);
+  }
+
+  /// Validates a `hello` and gives the peer its seat (§ 8.2).
+  String? _hello(PeerLink link, Map<String, Object?> m) {
+    void reject(String why) =>
+        link.send(jsonEncode({'t': 'reject', 'r': why}));
+    if (m['t'] != 'hello' ||
+        m['g'] != SurvivorWire.game ||
+        m['v'] != SurvivorWire.version) {
+      reject('ui.survivor.net.wrong_game');
+      return null;
+    }
+    if (phase != SessionPhase.lobby) {
+      reject('ui.survivor.net.in_progress');
+      return null;
+    }
+    if (seats.length >= SurvivorCatalog.maxPlayers) {
+      reject('ui.survivor.net.room_full');
+      return null;
+    }
+    final id = 'p${_nextPeer++}';
+    final name = '${m['n'] ?? ''}'.trim();
+    final meta = <String, int>{};
+    final rawMeta = m['m'];
+    if (rawMeta is Map) {
+      for (final e in rawMeta.entries) {
+        final v = e.value;
+        final perk = MetaPerk.byName('${e.key}');
+        if (v is int && perk != null) {
+          meta[perk.name] = v.clamp(0, perk.maxLevel);
+        }
+      }
+    }
+    seats.add(LobbySeat(
+        id,
+        name.isEmpty ? id : name.substring(0, math.min(14, name.length)),
+        SurvivorCatalog.hero('${m['h']}').id,
+        meta));
+    _links[id] = link;
+    link.send(jsonEncode({'t': 'welcome', 'id': id}));
+    _sendLobby();
+    return id;
+  }
+
+  void _onMessage(String id, Map<String, Object?> m) {
+    switch (m['t']) {
+      case 'hero':
+        if (phase == SessionPhase.lobby) {
+          _seat(id)?.heroId = SurvivorCatalog.hero('${m['h']}').id;
+          _sendLobby();
+        }
+      case 'in':
+        final x = m['x'], y = m['y'];
+        if (x is num && y is num) {
+          engine?.setInput(id, x.toDouble(), y.toDouble());
+        }
+      case 'pick':
+        final i = m['i'];
+        if (i is int) engine?.pick(id, i);
+      case 'act':
+        engine?.useActive(id);
+      case 'pz':
+        engine?.setPaused(id, m['on'] == true);
+      case 'pg':
+        final x = m['x'], y = m['y'];
+        if (x is num && y is num) engine?.ping(id, x.toDouble(), y.toDouble());
+      case 'rr':
+        engine?.reroll(id);
+    }
+  }
+
+  void _dropPeer(String id) {
+    _links.remove(id);
+    seats.removeWhere((s) => s.id == id);
+    engine?.removePlayer(id);
+    _sendLobby();
+  }
+
+  LobbySeat? _seat(String id) {
+    for (final s in seats) {
+      if (s.id == id) return s;
+    }
+    return null;
+  }
+
+  void _sendLobby() => _sendAll({
+        't': 'lobby',
+        'ph': phase.index,
+        'mp': mapIndex,
+        's': [
+          for (final s in seats) [s.id, s.name, s.heroId]
+        ],
+      });
+
+  void _sendAll(Map<String, Object?> m) {
+    if (_links.isEmpty) return;
+    final text = jsonEncode(m);
+    for (final l in _links.values) {
+      l.send(text);
+    }
+  }
+
+  @override
+  void chooseHero(String heroId) {
+    if (phase != SessionPhase.lobby) return;
+    seats.first.heroId = SurvivorCatalog.hero(heroId).id;
+    _sendLobby();
+  }
+
+  @override
+  void setInput(double x, double y) => engine?.setInput(hostId, x, y);
+
+  @override
+  void pick(int index) => engine?.pick(hostId, index);
+
+  @override
+  void useActive() => engine?.useActive(hostId);
+
+  @override
+  void setPaused(bool on) => engine?.setPaused(hostId, on);
+  @override
+  void ping(double x, double y) => engine?.ping(hostId, x, y);
+
+  @override
+  void reroll() => engine?.reroll(hostId);
+
+  @override
+  void chooseMap(int index) {
+    if (phase == SessionPhase.playing && engine?.status == RunStatus.running) {
+      return;
+    }
+    mapIndex = index.clamp(0, SurvivorCatalog.maps.length - 1);
+    _sendLobby();
+  }
+
+  @override
+  void start() {
+    if (phase == SessionPhase.closed) return;
+    if (phase == SessionPhase.playing &&
+        engine?.status == RunStatus.running) {
+      return;
+    }
+    engine = SurvivorEngine(heroes: {
+      for (final s in seats) s.id: PlayerSetup(s.heroId, meta: s.meta)
+    }, seed: _seed++ & 0x3fffffff, map: mapIndex);
+    _localMark = _netMark = 0;
+    phase = SessionPhase.playing;
+    _sendLobby();
+  }
+
+  @override
+  void update(double dt) {
+    final e = engine;
+    if (e == null || phase != SessionPhase.playing) return;
+    e.step(dt);
+    final snap = e.toSnapshot(sinceMark: _localMark);
+    _localMark = e.markCount;
+    view = SurvivorView.fromJson(snap);
+    _sendClock += dt;
+    if (_links.isNotEmpty &&
+        _sendClock >= 1 / SurvivorWire.snapshotHz) {
+      _sendClock = 0;
+      _sendAll(e.toSnapshot(sinceMark: _netMark));
+      _netMark = e.markCount;
+    }
+  }
+
+  @override
+  Future<void> leave() async {
+    phase = SessionPhase.closed;
+    for (final s in [..._subs]) {
+      await s.cancel();
+    }
+    for (final l in _links.values) {
+      await l.close();
+    }
+    _links.clear();
+    await _transport?.close();
+  }
+}
+
+// ======================================================================
+// Client
+// ======================================================================
+
+/// Remote side: sends input, draws the host's snapshots with
+/// interpolation and predicts its own hero's movement (§ 8.4).
+class SurvivorClient implements SurvivorSession {
+  SurvivorClient(this._local, this._transport);
+
+  final LocalPlayer _local;
+  final SurvivorTransport _transport;
+  PeerLink? _link;
+  StreamSubscription<String>? _sub;
+
+  @override
+  String localId = '';
+  @override
+  String? roomCode;
+  @override
+  bool get isHost => false;
+  @override
+  SessionPhase phase = SessionPhase.lobby;
+  @override
+  final seats = <LobbySeat>[];
+  @override
+  SurvivorView? view;
+  @override
+  String? error;
+
+  SurvivorView? _from, _to;
+  double _alpha = 1;
+  final _pendingMarks = <(int, double, double, double)>[];
+  double _inX = 0, _inY = 0;
+  double? _px, _py;
+  double _inputClock = 0;
+  bool _inputDirty = false;
+  @override
+  int mapIndex = 0;
+
+  Future<void> join(String code) async {
+    final c = code.trim().toUpperCase();
+    if (c.length < 4) throw const SurvivorNetError('ui.survivor.net.enter_code');
+    final PeerLink link;
+    try {
+      link = await _transport.join(c);
+    } on Object catch (e) {
+      throw SurvivorNetError('ui.survivor.net.join_failed', '$e');
+    }
+    _link = link;
+    roomCode = c;
+    final welcomed = Completer<void>();
+    _sub = link.incoming.listen((raw) {
+      final m = _decode(raw);
+      if (m == null) return;
+      if (m['t'] == 'welcome' && !welcomed.isCompleted) {
+        localId = '${m['id']}';
+        welcomed.complete();
+      } else if (m['t'] == 'reject' && !welcomed.isCompleted) {
+        welcomed.completeError(SurvivorNetError('${m['r']}'));
+      } else {
+        _onMessage(m);
+      }
+    }, onDone: () {
+      if (!welcomed.isCompleted) {
+        welcomed.completeError(
+            const SurvivorNetError('ui.survivor.net.join_failed'));
+      }
+      if (phase != SessionPhase.closed) {
+        phase = SessionPhase.closed;
+        error ??= 'ui.survivor.net.lost';
+      }
+    });
+    link.send(jsonEncode({
+      't': 'hello',
+      'g': SurvivorWire.game,
+      'v': SurvivorWire.version,
+      'n': _local.name,
+      'h': _local.heroId,
+      'm': _local.meta,
+    }));
+    try {
+      await welcomed.future.timeout(SurvivorWire.helloTimeout);
+    } on TimeoutException {
+      await leave();
+      throw const SurvivorNetError('ui.survivor.net.join_failed');
+    } on Object {
+      await leave();
+      rethrow;
+    }
+  }
+
+  void _onMessage(Map<String, Object?> m) {
+    switch (m['t']) {
+      case 'lobby':
+        seats
+          ..clear()
+          ..addAll([
+            for (final r in (m['s'] as List? ?? const []).whereType<List>())
+              if (r.length >= 3) LobbySeat('${r[0]}', '${r[1]}', '${r[2]}', const {})
+          ]);
+        final mp = m['mp'];
+        if (mp is int) mapIndex = mp.clamp(0, SurvivorCatalog.maps.length - 1);
+        final ph = m['ph'];
+        if (ph == SessionPhase.playing.index && phase == SessionPhase.lobby) {
+          phase = SessionPhase.playing;
+          _from = _to = null;
+          view = null;
+          _px = _py = null;
+        } else if (ph == SessionPhase.playing.index && _to != null &&
+            _to!.status != RunStatus.running) {
+          // The host started another run.
+          _from = _to = null;
+          view = null;
+          _px = _py = null;
+        }
+      case 's':
+        final v = SurvivorView.fromJson(m);
+        _pendingMarks.addAll(v.marks);
+        _from = _to ?? v;
+        _to = v;
+        _alpha = 0;
+        if (phase == SessionPhase.lobby) phase = SessionPhase.playing;
+    }
+  }
+
+  @override
+  void chooseHero(String heroId) =>
+      _send({'t': 'hero', 'h': SurvivorCatalog.hero(heroId).id});
+
+  @override
+  void setInput(double x, double y) {
+    if (x == _inX && y == _inY) return;
+    _inX = x;
+    _inY = y;
+    _inputDirty = true;
+  }
+
+  @override
+  void pick(int index) => _send({'t': 'pick', 'i': index});
+
+  @override
+  void useActive() => _send({'t': 'act'});
+
+  @override
+  void setPaused(bool on) => _send({'t': 'pz', 'on': on});
+  @override
+  void ping(double x, double y) =>
+      _send({'t': 'pg', 'x': x.round(), 'y': y.round()});
+
+  @override
+  void reroll() => _send({'t': 'rr'});
+
+  @override
+  void chooseMap(int index) {}
+
+  @override
+  void start() {}
+
+  void _send(Map<String, Object?> m) => _link?.send(jsonEncode(m));
+
+  @override
+  void update(double dt) {
+    _inputClock += dt;
+    if (_inputDirty && _inputClock >= 1 / 30) {
+      _inputClock = 0;
+      _inputDirty = false;
+      _send({
+        't': 'in',
+        'x': double.parse(_inX.toStringAsFixed(2)),
+        'y': double.parse(_inY.toStringAsFixed(2)),
+      });
+    }
+    final to = _to, from = _from;
+    if (to == null || from == null) return;
+    _alpha = math.min(1, _alpha + dt * SurvivorWire.snapshotHz);
+    final v = SurvivorView.fromJson(to.json);
+    v.marks
+      ..clear()
+      ..addAll(_pendingMarks);
+    _pendingMarks.clear();
+    final prevFoes = {for (final f in from.foes) f.uid: f};
+    for (final f in v.foes) {
+      final p = prevFoes[f.uid];
+      if (p == null) continue;
+      f.x = p.x + (f.x - p.x) * _alpha;
+      f.y = p.y + (f.y - p.y) * _alpha;
+    }
+    for (final h in v.heroes) {
+      final p = from.hero(h.id);
+      if (p == null) continue;
+      if (h.id == localId) {
+        _predict(h, dt,
+            frozen: v.pausedBy != null || v.pickWait > 0, layout: v.layout);
+      } else {
+        h.x = p.x + (h.x - p.x) * _alpha;
+        h.y = p.y + (h.y - p.y) * _alpha;
+      }
+    }
+    view = v;
+  }
+
+  /// Own hero: move right away with the input and drift to the host's
+  /// position (snap when too far).
+  void _predict(ViewHero h, double dt,
+      {bool frozen = false, SurvivorLayout? layout}) {
+    var px = _px ?? h.x, py = _py ?? h.y;
+    if (!h.downed && !frozen) {
+      final def = SurvivorCatalog.hero(h.heroId);
+      final speed = def.speed * (1 + 0.08 * (h.passives['agility'] ?? 0));
+      var ix = _inX, iy = _inY;
+      final l = math.sqrt(ix * ix + iy * iy);
+      if (l > 1) {
+        ix /= l;
+        iy /= l;
+      }
+      px += ix * speed * dt;
+      py += iy * speed * dt;
+      if (layout != null) (px, py) = layout.pushOut(px, py, 7);
+    }
+    final dx = h.x - px, dy = h.y - py;
+    if (dx * dx + dy * dy > 90 * 90 || h.downed) {
+      px = h.x;
+      py = h.y;
+    } else {
+      px += dx * math.min(1, dt * 5);
+      py += dy * math.min(1, dt * 5);
+    }
+    _px = px;
+    _py = py;
+    h.x = px;
+    h.y = py;
+  }
+
+  @override
+  Future<void> leave() async {
+    phase = SessionPhase.closed;
+    await _sub?.cancel();
+    await _link?.close();
+    await _transport.close();
+  }
+}
+
+Map<String, Object?>? _decode(String raw) {
+  try {
+    final m = jsonDecode(raw);
+    return m is Map<String, Object?> ? m : null;
+  } on FormatException {
+    return null;
+  }
+}

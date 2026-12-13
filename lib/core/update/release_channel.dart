@@ -27,9 +27,16 @@ class ReleaseChannel {
       installerPrefix: 'ecosdeltiempo-travesia-setup-',
       includePrereleases: true);
 
-  static const all = [mundo, travesia];
+  /// Ecos del Tiempo: Vigilia (docs/specs/vigil_distribution.md): como
+  /// Travesía, lista `/releases` y se queda con el `vigil-vX.Y.Z` más alto.
+  static const vigil = ReleaseChannel(
+      tagPrefix: 'vigil-v',
+      installerPrefix: 'ecosdeltiempo-vigilia-setup-',
+      includePrereleases: true);
 
-  /// Prefijo del tag (`v`, `travesia-v`).
+  static const all = [mundo, travesia, vigil];
+
+  /// Prefijo del tag (`v`, `travesia-v`, `vigil-v`).
   final String tagPrefix;
 
   /// Prefijo del `.exe` del instalador, en minúsculas.

@@ -1,0 +1,943 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:material_ui/material_ui.dart' hide Element;
+
+import '../../../app/theme/proto_colors.dart';
+import '../../../app/theme/retro_theme.dart';
+import '../engine/survivor_catalog.dart';
+import '../engine/survivor_engine.dart';
+import '../engine/survivor_view.dart';
+import '../../../features/world/presentation/map/tile_cache.dart';
+import 'survivor_particles.dart';
+import 'survivor_sprites.dart';
+
+/// Element colours, shared by statuses, shots and combos (§ 10).
+const kFire = Color(0xFFFF7B29);
+const kFrost = Color(0xFF7FD4FF);
+const kShock = Color(0xFFFFE45C);
+const kEcho = Color(0xFF55EFC4);
+
+Color elementColor(Element e) => switch (e) {
+      Element.fire => kFire,
+      Element.frost => kFrost,
+      Element.shock => kShock,
+      Element.echo => kEcho,
+      Element.none => Colors.white,
+    };
+
+/// Client-side juice (§ 10): every mark becomes a short effect. Lives only
+/// on the screen, never on the wire.
+class SurvivorFx {
+  final _items = <_Fx>[];
+  final _zaps = <int, List<Offset>>{};
+  double shake = 0;
+
+  /// Banners the HUD shows: mark kind → seconds left.
+  final banners = <int, double>{};
+
+  /// Last combo seen (for the HUD feed): combo index, seconds left.
+  int lastCombo = -1;
+  double comboShow = 0;
+
+  /// Pings of the party: x, y, player slot, seconds left.
+  final pings = <(double, double, int, double)>[];
+
+  /// The last event that started / ended (RunEvent index, -1 none).
+  int eventShown = -1;
+  double eventBanner = 0;
+  bool? eventResult;
+
+  /// Fire, frost, sparks and smoke (survivor_particles.dart).
+  final particles = SurvivorParticles();
+
+  /// Element particles for a mark (§ 10): every hit of an element looks
+  /// like that element.
+  void _particlesFor(int k, double x, double y, double val) {
+    final pt = particles;
+    switch (k) {
+      case MarkKind.slash:
+        for (var i = 0; i < 9; i++) {
+          final a = val - 0.9 + i * 0.22;
+          pt.flame(x + math.cos(a) * 52, y + math.sin(a) * 52);
+        }
+      case MarkKind.slam || MarkKind.nova || MarkKind.riposte:
+        pt.iceBurst(x, y, val);
+      case MarkKind.mineBlast:
+        pt.explosion(x, y, val);
+      case MarkKind.riftBlast:
+        pt.explosion(x, y, val * 0.8);
+      case MarkKind.zap:
+        pt.shockBurst(x, y, 4);
+      case MarkKind.rail:
+        for (var i = 0; i < 16; i++) {
+          final d = i * 32.0;
+          pt.spark(x + math.cos(val) * d, y + math.sin(val) * d, speed: 70);
+        }
+      case MarkKind.beamFire || MarkKind.beamFrost || MarkKind.beamShock:
+        final e = [Element.fire, Element.frost, Element.shock][k - MarkKind.beamFire];
+        for (var i = 1; i < 9; i++) {
+          final d = i * 30.0;
+          pt.element(e, x + math.cos(val) * d, y + math.sin(val) * d, n: 1);
+        }
+      case MarkKind.shardPop:
+        pt.element(Element.echo, x, y, n: 8);
+      case MarkKind.dash:
+        for (var i = 0; i < 12; i++) {
+          pt.flame(x + math.cos(val) * i * 11, y + math.sin(val) * i * 11,
+              power: 1.3);
+        }
+      case MarkKind.storm:
+        pt.explosion(x, y, 50);
+        pt.iceBurst(x, y, 60);
+        pt.shockBurst(x, y, 16);
+      case MarkKind.combo:
+        switch (Combo.values[val.round().clamp(0, Combo.values.length - 1)]) {
+          case Combo.steam:
+            pt.steam(x, y);
+          case Combo.overload:
+            pt.explosion(x, y, 60);
+            pt.shockBurst(x, y, 14);
+          case Combo.shatter:
+            pt.iceBurst(x, y, 36);
+            pt.shockBurst(x, y, 6);
+          case Combo.resonance:
+            pt.element(Element.echo, x, y, n: 10);
+        }
+      case MarkKind.death:
+        if (val >= 1) pt.explosion(x, y, 70);
+    }
+  }
+
+  void absorb(SurvivorView v, String localId) {
+    for (final m in v.marks) {
+      final (k, x, y, val) = m;
+      _particlesFor(k, x, y, val);
+      if (k == MarkKind.ping) {
+        pings.removeWhere((p) => p.$3 == val.round());
+        pings.add((x, y, val.round(), 5));
+      } else if (k == MarkKind.event) {
+        eventShown = val.round();
+        eventResult = null;
+        eventBanner = 4;
+      } else if (k == MarkKind.eventWon || k == MarkKind.eventLost) {
+        eventShown = val.round();
+        eventResult = k == MarkKind.eventWon;
+        eventBanner = 3;
+      }
+      switch (k) {
+        case MarkKind.damage:
+          if (_items.where((f) => f.kind == k).length < 80) {
+            _items.add(_Fx(k, x + (val % 7) - 3, y, val, 0.6));
+          }
+        case MarkKind.zap:
+          final id = val.round();
+          final pts = _zaps.putIfAbsent(id, () => []);
+          pts.add(Offset(x, y));
+          if (pts.length == 1) _items.add(_Fx(k, x, y, val, 0.25));
+        case MarkKind.death:
+          _items.add(_Fx(k, x, y, val, val >= 1 ? 0.9 : 0.35));
+          if (val >= 1) shake = math.max(shake, 14);
+        case MarkKind.bossChest || MarkKind.chestOpen:
+          _items.add(_Fx(MarkKind.chestOpen, x, y, val, 0.8));
+          banners[k] = 2.5;
+          shake = math.max(shake, 6);
+        case MarkKind.siege || MarkKind.finalBoss || MarkKind.bossSpawn:
+          banners[k] = 3;
+          if (k == MarkKind.siege) _items.add(_Fx(k, x, y, val, 1.2));
+          shake = math.max(shake, 8);
+        case MarkKind.combo:
+          _items.add(_Fx(k, x, y, val, 0.5));
+          lastCombo = val.round().clamp(0, Combo.values.length - 1);
+          comboShow = 1.2;
+          shake = math.max(shake, 2.5);
+        case MarkKind.riftBlast || MarkKind.mineBlast || MarkKind.slam:
+          _items.add(_Fx(k, x, y, val, 0.35));
+          if (k == MarkKind.riftBlast) shake = math.max(shake, 4);
+        default:
+          _items.add(_Fx(k, x, y, val, switch (k) {
+            MarkKind.slash => 0.18,
+            MarkKind.beamFire || MarkKind.beamFrost || MarkKind.beamShock => 0.2,
+            MarkKind.aegis => 0.8,
+            MarkKind.rewind => 0.6,
+            MarkKind.rail => 0.25,
+            MarkKind.riposte => 0.35,
+            _ => 0.5,
+          }));
+      }
+    }
+    final me = v.hero(localId);
+    if (me != null && me.hurt) shake = math.max(shake, 3);
+  }
+
+  void tick(double dt) {
+    particles.tick(dt);
+    eventBanner = math.max(0, eventBanner - dt);
+    for (var i = pings.length - 1; i >= 0; i--) {
+      final p = pings[i];
+      if (p.$4 - dt <= 0) {
+        pings.removeAt(i);
+      } else {
+        pings[i] = (p.$1, p.$2, p.$3, p.$4 - dt);
+      }
+    }
+    for (final f in _items) {
+      f.t += dt;
+    }
+    for (final g in _items.where((f) => f.t >= f.life)) {
+      if (g.kind == MarkKind.zap) _zaps.remove(g.v.round());
+    }
+    _items.removeWhere((f) => f.t >= f.life);
+    shake = math.max(0, shake - dt * 30);
+    comboShow = math.max(0, comboShow - dt);
+    banners.updateAll((_, s) => s - dt);
+    banners.removeWhere((_, s) => s <= 0);
+  }
+}
+
+class _Fx {
+  _Fx(this.kind, this.x, this.y, this.v, this.life);
+  final int kind;
+  final double x, y, v, life;
+  double t = 0;
+}
+
+/// Draws the world of a [SurvivorView] around the local hero.
+class SurvivorPainter extends CustomPainter {
+  SurvivorPainter(
+      {required this.view,
+      required this.sprites,
+      required this.fx,
+      required this.localId,
+      required this.clock,
+      required this.names,
+      required this.tiles});
+
+  final SurvivorView view;
+  final SurvivorSprites sprites;
+  final SurvivorFx fx;
+  final String localId;
+  final double clock;
+  final Map<String, String> names;
+
+  /// The world's tile layer (cached chunks), drawing the run's biome.
+  final TileLayerCache tiles;
+
+  static const zoom = 2.0;
+  static final _pixel = Paint()..filterQuality = FilterQuality.none;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final me = view.hero(localId) ??
+        (view.heroes.isEmpty ? null : view.heroes.first);
+    final cx = me?.x ?? 0, cy = me?.y ?? 0;
+    final rnd = math.Random((clock * 60).floor());
+    final sx = (rnd.nextDouble() - 0.5) * fx.shake;
+    final sy = (rnd.nextDouble() - 0.5) * fx.shake;
+    canvas.save();
+    canvas.translate(size.width / 2 + sx, size.height / 2 + sy);
+    canvas.scale(zoom);
+    canvas.translate(-cx, -cy);
+    final halfW = size.width / 2 / zoom, halfH = size.height / 2 / zoom;
+    final viewRect = Rect.fromLTRB(
+        cx - halfW - 60, cy - halfH - 60, cx + halfW + 60, cy + halfH + 60);
+
+    canvas.drawRect(viewRect, Paint()..color = const Color(0xFF0B0A14));
+    final map = view.layout.map;
+    tiles.draw(canvas, map, viewRect,
+        theme: map.theme,
+        backdrop: false,
+        t: clock * 1000,
+        gateOpen: false,
+        density: 1,
+        pulse: 0);
+    for (final r in view.rifts) {
+      _rift(canvas, r);
+    }
+    for (final g in view.gems) {
+      if (!viewRect.contains(Offset(g.$1, g.$2))) continue;
+      _icon(canvas, sprites.misc['icon_diamond'], g.$1, g.$2, g.$3 ? 12 : 8,
+          tint: g.$3 ? ProtoColors.gold : ProtoColors.mint);
+    }
+    for (final c in view.chests) {
+      _chest(canvas, c.$1, c.$2);
+    }
+    _eventObjects(canvas);
+    for (final s in view.shots.where((s) =>
+        s.kind == ShotKind.mine ||
+        s.kind == ShotKind.vortex ||
+        s.kind == ShotKind.rod)) {
+      _shot(canvas, s);
+    }
+    for (final e in view.echoes) {
+      _hero(canvas, e.$1, e.$2, e.$3, e.$4, opacity: 0.45, echo: true);
+    }
+    for (final h in view.heroes) {
+      _auras(canvas, h);
+    }
+    // Foes and heroes drawn back to front.
+    final drawables = <(double, void Function())>[
+      for (final f in view.foes)
+        if (viewRect.contains(Offset(f.x, f.y))) (f.y, () => _foe(canvas, f, cx)),
+      for (final h in view.heroes) (h.y, () => _heroState(canvas, h)),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    for (final d in drawables) {
+      d.$2();
+    }
+    for (final s in view.shots.where((s) =>
+        s.kind != ShotKind.mine &&
+        s.kind != ShotKind.vortex &&
+        s.kind != ShotKind.rod)) {
+      _shot(canvas, s);
+    }
+    fx.particles.draw(canvas);
+    _effects(canvas);
+    _zoneShade(canvas, viewRect);
+    _pings(canvas);
+    canvas.restore();
+    _offscreenArrows(canvas, size, cx, cy, halfW, halfH);
+  }
+
+  void _rift(Canvas canvas, (double, double, double, double) r) {
+    final (x, y, rad, k) = r;
+    final c = Offset(x, y);
+    canvas.drawCircle(c, rad,
+        Paint()..color = ProtoColors.red.withValues(alpha: 0.10 + 0.15 * k));
+    canvas.drawCircle(
+        c,
+        rad,
+        _ring(ProtoColors.red, 0.5 + 0.5 * math.sin(clock * 20).abs(), 1.5));
+    canvas.drawCircle(
+        c, rad * k, Paint()..color = ProtoColors.red.withValues(alpha: 0.35));
+  }
+
+  /// Player colours for pings and arrows.
+  static const pingColors = [
+    Color(0xFF55EFC4), Color(0xFFFFD166), Color(0xFFFF7EB6), Color(0xFF7FD4FF),
+    Color(0xFFB388FF), Color(0xFFFF9F43), Color(0xFFA3E635), Color(0xFFFFFFFF),
+  ];
+
+  void _eventObjects(Canvas canvas) {
+    if (view.cursed case final c?) {
+      final k = (clock * 1.2) % 1;
+      canvas.drawCircle(Offset(c.$1, c.$2), 14 + k * 26,
+          _ring(ProtoColors.purple, 0.8 * (1 - k), 2));
+      canvas.drawCircle(Offset(c.$1, c.$2), 18,
+          Paint()..color = ProtoColors.purple.withValues(alpha: 0.35));
+      _icon(canvas, sprites.misc['cofre'], c.$1, c.$2 - 4 + math.sin(clock * 5) * 2, 22,
+          tint: const Color(0xFFC08BFF));
+      if ((clock * 8).floor() % 3 == 0) fx.particles.element(Element.echo, c.$1, c.$2, n: 1);
+    }
+    if (view.altar case final a?) {
+      final (x, y, prog) = a;
+      canvas.drawCircle(Offset(x, y), 80,
+          Paint()..color = ProtoColors.holy.withValues(alpha: 0.08));
+      canvas.drawCircle(Offset(x, y), 80, _ring(ProtoColors.holy, 0.5, 1));
+      canvas.drawArc(Rect.fromCircle(center: Offset(x, y), radius: 80), -math.pi / 2,
+          math.pi * 2 * prog, false, _ring(ProtoColors.holy, 1, 4));
+      _icon(canvas, sprites.misc['cristal'], x, y - 8 + math.sin(clock * 3) * 2, 26);
+      _text(canvas, '${(prog * 100).round()}%', x, y + 18, 7, ProtoColors.holy);
+    }
+  }
+
+  /// The closing zone: dark outside, a burning edge.
+  void _zoneShade(Canvas canvas, Rect viewRect) {
+    final z = view.zone;
+    if (z == null) return;
+    final c = Offset(z.$1, z.$2);
+    final path = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(viewRect.inflate(200))
+      ..addOval(Rect.fromCircle(center: c, radius: z.$3));
+    canvas.drawPath(path, Paint()..color = const Color(0x66400018));
+    canvas.drawCircle(c, z.$3, _ring(FxPalette.fire, 0.9, 3));
+    canvas.drawCircle(c, z.$3 + 4, _ring(FxPalette.fireDeep, 0.5, 6));
+  }
+
+  void _pings(Canvas canvas) {
+    for (final (x, y, slot, left) in fx.pings) {
+      final col = pingColors[slot % pingColors.length];
+      final k = (clock * 1.5) % 1;
+      canvas.drawCircle(Offset(x, y), 8 + k * 30, _ring(col, 1 - k, 2));
+      final bob = math.sin(clock * 6) * 3;
+      canvas.drawPath(
+          Path()
+            ..moveTo(x, y - 6 + bob)
+            ..lineTo(x - 7, y - 20 + bob)
+            ..lineTo(x + 7, y - 20 + bob)
+            ..close(),
+          Paint()..color = col.withValues(alpha: math.min(1, left)));
+    }
+  }
+
+  void _chest(Canvas canvas, double x, double y) {
+    final bob = math.sin(clock * 4) * 2;
+    canvas.drawCircle(Offset(x, y), 16 + math.sin(clock * 6) * 2,
+        Paint()..color = ProtoColors.gold.withValues(alpha: 0.18));
+    _icon(canvas, sprites.misc['cofre'], x, y - 4 + bob, 20);
+  }
+
+  // -------------------------------------------------------------- sprites
+
+  void _icon(Canvas canvas, ui.Image? img, double x, double y, double size,
+      {Color? tint, double angle = 0, double opacity = 1}) {
+    if (img == null) {
+      canvas.drawCircle(Offset(x, y), size / 3,
+          Paint()..color = (tint ?? Colors.white).withValues(alpha: opacity));
+      return;
+    }
+    canvas.save();
+    canvas.translate(x, y);
+    if (angle != 0) canvas.rotate(angle);
+    final p = Paint()..filterQuality = FilterQuality.none;
+    if (opacity < 1) p.color = Color.fromRGBO(255, 255, 255, opacity);
+    canvas.drawImageRect(
+        img,
+        Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+        Rect.fromCenter(center: Offset.zero, width: size, height: size),
+        p);
+    canvas.restore();
+  }
+
+  /// Draws [img] with its feet at (x, y).
+  void _sprite(Canvas canvas, ui.Image img, double x, double y, double scale,
+      {bool flip = false, Paint? paint, double bob = 0}) {
+    final w = img.width * scale, h = img.height * scale;
+    canvas.save();
+    canvas.translate(x, y + bob);
+    if (flip) canvas.scale(-1, 1);
+    canvas.drawImageRect(
+        img,
+        Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+        Rect.fromLTWH(-w / 2, -h, w, h),
+        paint ?? _pixel);
+    canvas.restore();
+  }
+
+  void _foe(Canvas canvas, ViewFoe f, double heroX) {
+    final img = sprites.foes[f.def.id];
+    final scale = (sprites.foeScale[f.def.id] ?? 1) * (f.elite ? 1.45 : 1);
+    final r = f.radius;
+    canvas.drawOval(
+        Rect.fromCenter(
+            center: Offset(f.x, f.y + r * 0.5), width: r * 2, height: r * 0.8),
+        Paint()..color = const Color(0x55000000));
+    if (f.elite) {
+      canvas.drawCircle(Offset(f.x, f.y), r + 4 + math.sin(clock * 6) * 1.5,
+          Paint()..color = ProtoColors.purple.withValues(alpha: 0.3));
+    }
+    final frozen = f.status & 16 != 0;
+    final top = f.y + r * 0.6 - (img?.height ?? 16) * scale;
+    if (img == null) {
+      canvas.drawCircle(Offset(f.x, f.y), r, Paint()..color = ProtoColors.red);
+    } else {
+      final bob =
+          frozen ? 0.0 : math.sin(clock * 8 + f.uid) * (f.def.boss ? 1.5 : 1);
+      final paint = Paint()..filterQuality = FilterQuality.none;
+      if (f.flash) {
+        paint.colorFilter =
+            const ColorFilter.mode(Colors.white, BlendMode.srcATop);
+      } else if (frozen) {
+        paint.colorFilter =
+            ColorFilter.mode(kFrost.withValues(alpha: 0.65), BlendMode.srcATop);
+      } else if (f.status & 1 != 0) {
+        paint.colorFilter = ColorFilter.mode(
+            kFire.withValues(alpha: 0.25 + 0.15 * math.sin(clock * 14 + f.uid)),
+            BlendMode.srcATop);
+      } else if (f.status & 2 != 0) {
+        paint.colorFilter =
+            ColorFilter.mode(kFrost.withValues(alpha: 0.35), BlendMode.srcATop);
+      }
+      _sprite(canvas, img, f.x, f.y + r * 0.6, scale,
+          flip: heroX < f.x, paint: paint, bob: bob);
+    }
+    _statusFx(canvas, f, top);
+    if (f.hp < 1 && !f.def.boss) {
+      final w = r * 2;
+      canvas.drawRect(Rect.fromLTWH(f.x - w / 2, top - 4, w, 2),
+          Paint()..color = const Color(0xAA000000));
+      canvas.drawRect(
+          Rect.fromLTWH(f.x - w / 2, top - 4, w * f.hp.clamp(0, 1), 2),
+          Paint()..color = f.elite ? ProtoColors.purple : ProtoColors.red);
+    }
+  }
+
+  /// What a status looks like on the foe (§ 10); the particles
+  /// (flames, flakes, sparks) come from [SurvivorParticles.emit].
+  void _statusFx(Canvas canvas, ViewFoe f, double top) {
+    final s = f.status;
+    if (s == 0) return;
+    final r = f.radius;
+    final h = f.y + r * 0.6 - top;
+    if (s & 1 != 0) {
+      // Heat glow at the feet.
+      canvas.drawOval(
+          Rect.fromCenter(
+              center: Offset(f.x, f.y + r * 0.5), width: r * 2.4, height: r),
+          Paint()
+            ..color = FxPalette.fire
+                .withValues(alpha: 0.25 + 0.1 * math.sin(clock * 18 + f.uid)));
+    }
+    if (s & 16 != 0) {
+      // Frozen solid: a block of ice with lit edges and a crack.
+      final box = Rect.fromLTWH(f.x - r * 1.05, top - 1, r * 2.1, h + 2);
+      canvas.drawRect(
+          box, Paint()..color = FxPalette.frost.withValues(alpha: 0.35));
+      canvas.drawRect(box, _ring(FxPalette.frostCore, 0.85, 1));
+      canvas.drawLine(box.topLeft + const Offset(2, 2),
+          box.topLeft + Offset(r * 0.8, 2), _ring(Colors.white, 0.9, 1));
+      canvas.drawLine(box.topLeft + const Offset(2, 2),
+          box.topLeft + Offset(2, h * 0.5), _ring(Colors.white, 0.7, 1));
+      final crack = Path()
+        ..moveTo(box.right - 3, box.top + 3)
+        ..lineTo(box.right - r * 0.6, box.top + h * 0.4)
+        ..lineTo(box.right - r * 0.3, box.top + h * 0.55);
+      canvas.drawPath(crack, _ring(FxPalette.frostDeep, 0.8, 1));
+    } else if (s & 2 != 0) {
+      // Chilled: frost crust on the ground and a cold rim.
+      canvas.drawOval(
+          Rect.fromCenter(
+              center: Offset(f.x, f.y + r * 0.5), width: r * 2.2, height: r * 0.8),
+          Paint()..color = FxPalette.frost.withValues(alpha: 0.35));
+    }
+    if (s & 4 != 0) {
+      // Electrified: two jagged arcs that jump every frame.
+      final rnd = math.Random((clock * 24).floor() + f.uid);
+      for (var k = 0; k < 2; k++) {
+        final path = Path();
+        var px = f.x + (rnd.nextDouble() - 0.5) * r * 2;
+        var py = top + rnd.nextDouble() * h;
+        path.moveTo(px, py);
+        for (var i = 0; i < 4; i++) {
+          px += (rnd.nextDouble() - 0.5) * r;
+          py += rnd.nextDouble() * h / 4;
+          path.lineTo(px, py);
+        }
+        canvas.drawPath(path, _ring(FxPalette.shock, 0.45, 3));
+        canvas.drawPath(path, _ring(Colors.white, 0.95, 1));
+      }
+    }
+    if (s & 32 != 0) {
+      // Treasure runner: golden halo and glints.
+      canvas.drawCircle(Offset(f.x, f.y), r + 6 + math.sin(clock * 8) * 2,
+          _ring(ProtoColors.gold, 0.9, 2));
+      final a = clock * 5 + f.uid;
+      canvas.drawCircle(Offset(f.x + math.cos(a) * r, top + math.sin(a) * 4), 1.6,
+          Paint()..color = Colors.white);
+    }
+    if (s & 8 != 0) {
+      final k = (clock * 1.5 + f.uid * 0.37) % 1;
+      canvas.drawCircle(Offset(f.x, f.y), r + 2 + k * 6,
+          _ring(FxPalette.echo, 0.7 * (1 - k), 1));
+    }
+  }
+
+  void _hero(Canvas canvas, String heroId, double x, double y, bool flip,
+      {double opacity = 1,
+      bool echo = false,
+      bool hurt = false,
+      bool downed = false,
+      bool invuln = false}) {
+    final img = sprites.heroes[heroId];
+    canvas.drawOval(
+        Rect.fromCenter(center: Offset(x, y + 2), width: 14, height: 5),
+        Paint()..color = Color.fromRGBO(0, 0, 0, 0.35 * opacity));
+    if (img == null) return;
+    final paint = Paint()..filterQuality = FilterQuality.none;
+    if (echo) {
+      paint.colorFilter = ColorFilter.mode(
+          ProtoColors.mint.withValues(alpha: 0.55), BlendMode.srcATop);
+      paint.color = Color.fromRGBO(255, 255, 255, opacity);
+    } else if (hurt) {
+      paint.colorFilter = ColorFilter.mode(
+          ProtoColors.red.withValues(alpha: 0.6), BlendMode.srcATop);
+    } else if (downed) {
+      paint.colorFilter =
+          const ColorFilter.mode(Color(0xFF555566), BlendMode.srcATop);
+    } else if (invuln) {
+      paint.colorFilter = ColorFilter.mode(
+          ProtoColors.holy
+              .withValues(alpha: 0.3 + 0.3 * math.sin(clock * 20).abs()),
+          BlendMode.srcATop);
+    }
+    if (downed) {
+      canvas.save();
+      canvas.translate(x, y);
+      canvas.rotate(math.pi / 2);
+      _sprite(canvas, img, 0, 6, 1, paint: paint);
+      canvas.restore();
+      return;
+    }
+    final bob = echo ? math.sin(clock * 5) * 1.5 : 0.0;
+    _sprite(canvas, img, x, y + 4, 1, flip: flip, paint: paint, bob: bob);
+  }
+
+  /// Fire shield ring and frenzy glow under the hero.
+  void _auras(Canvas canvas, ViewHero h) {
+    if (h.downed) return;
+    final shield = h.weapons['shield'];
+    if (shield != null) {
+      final r = (40.0 + 6 * math.min(shield, 5)) *
+          (shield >= SurvivorCatalog.evoLevel ? 1.25 : 1);
+      canvas.drawCircle(
+          Offset(h.x, h.y),
+          r,
+          Paint()
+            ..color = kFire.withValues(alpha: 0.07 + 0.03 * math.sin(clock * 5)));
+      canvas.drawCircle(Offset(h.x, h.y), r, _ring(kFire, 0.35, 1));
+    }
+    if (h.frenzy) {
+      canvas.drawCircle(Offset(h.x, h.y), 16 + math.sin(clock * 12) * 2,
+          Paint()..color = ProtoColors.red.withValues(alpha: 0.25));
+    }
+  }
+
+  void _heroState(Canvas canvas, ViewHero h) {
+    if (h.id == localId && !h.downed) {
+      canvas.drawCircle(
+          Offset(h.x, h.y + 3), 9, _ring(ProtoColors.gold, 0.5, 1));
+    }
+    _hero(canvas, h.heroId, h.x, h.y, h.flip,
+        hurt: h.hurt, downed: h.downed, invuln: h.invuln);
+    const w = 18.0;
+    canvas.drawRect(Rect.fromLTWH(h.x - w / 2, h.y + 7, w, 2),
+        Paint()..color = const Color(0xAA000000));
+    canvas.drawRect(
+        Rect.fromLTWH(h.x - w / 2, h.y + 7, w * (h.hp / h.maxHp).clamp(0, 1), 2),
+        Paint()..color = h.id == localId ? ProtoColors.green : ProtoColors.mint);
+    if (h.downed) {
+      canvas.drawArc(Rect.fromCircle(center: Offset(h.x, h.y), radius: 14),
+          -math.pi / 2, math.pi * 2 * h.revive, false, _ring(ProtoColors.gold, 1, 2));
+      canvas.drawCircle(Offset(h.x, h.y), SurvivorCatalog.reviveRange,
+          _ring(ProtoColors.gold, 0.25 + 0.2 * math.sin(clock * 6), 1));
+    }
+    if (h.id != localId) {
+      _text(canvas, names[h.id] ?? h.id, h.x, h.y - 30, 5, ProtoColors.cream);
+    }
+  }
+
+  void _glow(Canvas canvas, double x, double y, Element e, double r, double op) {
+    if (e == Element.none) return;
+    canvas.drawCircle(Offset(x, y), r,
+        Paint()..color = elementColor(e).withValues(alpha: 0.3 * op));
+  }
+
+  void _shot(Canvas canvas, ViewShot s) {
+    final op = s.echo ? 0.6 : 1.0;
+    _glow(canvas, s.x, s.y, s.el, 7, op);
+    if (s.el2 != Element.none) _glow(canvas, s.x, s.y, s.el2, 10, op * 0.6);
+    switch (s.kind) {
+      case ShotKind.bolt:
+        // An ice spike: pale core, blue edge, pointing where it flies.
+        canvas.save();
+        canvas.translate(s.x, s.y);
+        canvas.rotate(s.angle);
+        final spike = Path()
+          ..moveTo(7, 0)
+          ..lineTo(-1, 3)
+          ..lineTo(-5, 0)
+          ..lineTo(-1, -3)
+          ..close();
+        canvas.drawPath(
+            spike, Paint()..color = FxPalette.frostDeep.withValues(alpha: op));
+        canvas.drawPath(
+            Path()
+              ..moveTo(6, 0)
+              ..lineTo(-1, 1.5)
+              ..lineTo(-3, 0)
+              ..lineTo(-1, -1.5)
+              ..close(),
+            Paint()..color = FxPalette.frostCore.withValues(alpha: op));
+        canvas.restore();
+      case ShotKind.axe:
+        _icon(canvas, sprites.misc['hacha'], s.x, s.y, 16,
+            angle: s.angle, opacity: op);
+      case ShotKind.spear:
+        _icon(canvas, sprites.misc['lanza'], s.x, s.y, 18,
+            angle: s.angle + math.pi / 4, opacity: op);
+      case ShotKind.orb:
+        _icon(canvas, sprites.misc['tomo'], s.x, s.y, 14, opacity: op);
+      case ShotKind.dagger:
+        _icon(canvas, sprites.misc['dagas'], s.x, s.y, 12,
+            angle: s.angle + math.pi / 4, opacity: op);
+      case ShotKind.anchor:
+        _icon(canvas, sprites.misc['ancla'], s.x, s.y, 16,
+            angle: s.angle, opacity: op);
+      case ShotKind.quarrel:
+        _icon(canvas, sprites.misc['esquirla'], s.x, s.y, 10,
+            angle: s.angle + math.pi / 4, opacity: op);
+      case ShotKind.bomb:
+        canvas.drawOval(
+            Rect.fromCenter(center: Offset(s.x, s.y + 10), width: 8, height: 3),
+            Paint()..color = const Color(0x44000000));
+        _icon(canvas, sprites.misc['vida_mine_bomb'], s.x, s.y, 14,
+            angle: s.angle, opacity: op);
+        final fuse = Offset(s.x + 4, s.y - 6);
+        canvas.drawCircle(fuse, 2 + math.sin(clock * 40).abs() * 1.5,
+            Paint()..color = FxPalette.fireHot);
+      case ShotKind.shard:
+        _icon(canvas, sprites.misc['fragmento'], s.x, s.y, 12,
+            angle: s.angle + math.pi / 4, opacity: op);
+      case ShotKind.rod:
+        canvas.drawCircle(Offset(s.x, s.y), 120,
+            _ring(FxPalette.shock, 0.12 + 0.08 * math.sin(clock * 10), 1));
+        _icon(canvas, sprites.misc['vida_decor_lightning_rod'], s.x, s.y - 8, 18,
+            opacity: op);
+        if ((clock * 12).floor().isEven) {
+          canvas.drawCircle(Offset(s.x, s.y - 16), 3,
+              Paint()..color = FxPalette.shockCore);
+        }
+      case ShotKind.vortex:
+        for (var i = 0; i < 3; i++) {
+          final a = s.angle * (1 + i * 0.3) + i * 2.1;
+          canvas.drawArc(Rect.fromCircle(center: Offset(s.x, s.y), radius: 20.0 + i * 22),
+              a, 2.2, false, _ring(i.isEven ? FxPalette.frost : FxPalette.frostCore, 0.6 - i * 0.15, 2));
+        }
+        canvas.drawCircle(Offset(s.x, s.y), 10,
+            Paint()..color = FxPalette.frostDeep.withValues(alpha: 0.4));
+        _icon(canvas, sprites.misc['vida_camp_orb'], s.x, s.y, 14, opacity: op);
+      case ShotKind.mine:
+        final pulse = 0.5 + 0.5 * math.sin(clock * 8 + s.x);
+        canvas.drawCircle(Offset(s.x, s.y), 6 + pulse * 3,
+            Paint()..color = kFire.withValues(alpha: 0.2 + 0.2 * pulse));
+        _icon(canvas, sprites.misc['cristal'], s.x, s.y, 12, opacity: op);
+    }
+  }
+
+  // -------------------------------------------------------------- effects
+
+  static Paint _ring(Color c, double alpha, double width) => Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = width
+    ..color = c.withValues(alpha: alpha.clamp(0, 1).toDouble());
+
+  void _burst(Canvas canvas, double x, double y, int n, double dist, Color c,
+      double k,
+      {double size = 2, double spin = 0}) {
+    final p = Paint()..color = c.withValues(alpha: (1 - k).clamp(0, 1).toDouble());
+    for (var i = 0; i < n; i++) {
+      final a = i * math.pi * 2 / n + spin;
+      canvas.drawRect(
+          Rect.fromCenter(
+              center:
+                  Offset(x + math.cos(a) * dist * k, y + math.sin(a) * dist * k),
+              width: size,
+              height: size),
+          p);
+    }
+  }
+
+  void _effects(Canvas canvas) {
+    final jitter = math.Random((clock * 30).floor());
+    for (final zap in fx._zaps.values) {
+      if (zap.length < 2) continue;
+      final path = Path()..moveTo(zap.first.dx, zap.first.dy);
+      var prev = zap.first;
+      for (final p in zap.skip(1)) {
+        final mid = Offset((prev.dx + p.dx) / 2 + (jitter.nextDouble() - 0.5) * 10,
+            (prev.dy + p.dy) / 2 + (jitter.nextDouble() - 0.5) * 10);
+        path
+          ..lineTo(mid.dx, mid.dy)
+          ..lineTo(p.dx, p.dy);
+        prev = p;
+      }
+      canvas.drawPath(path, _ring(kShock, 0.35, 4));
+      canvas.drawPath(path, _ring(Colors.white, 0.9, 1.2));
+    }
+    for (final f in fx._items) {
+      final k = f.t / f.life;
+      final c = Offset(f.x, f.y);
+      switch (f.kind) {
+        case MarkKind.slash:
+          canvas.drawArc(Rect.fromCircle(center: c, radius: 50 + 25 * k),
+              f.v - 1.0, 2.0, false, _ring(kFire, 0.85 * (1 - k), 6 * (1 - k) + 1));
+          canvas.drawArc(Rect.fromCircle(center: c, radius: 44 + 25 * k),
+              f.v - 0.8, 1.6, false, _ring(ProtoColors.cream, 0.9 * (1 - k), 2));
+        case MarkKind.death:
+          final big = f.v >= 1;
+          _burst(canvas, f.x, f.y, big ? 18 : (f.v > 0 ? 10 : 6), big ? 70 : 16,
+              big ? ProtoColors.gold : ProtoColors.burn, k);
+        case MarkKind.damage:
+          final dmg = f.v.round();
+          _text(
+              canvas,
+              '$dmg',
+              f.x,
+              f.y - 14 * k,
+              dmg >= 60 ? 8 : (dmg >= 30 ? 6.5 : 5),
+              (dmg >= 60 ? ProtoColors.gold : Colors.white)
+                  .withValues(alpha: 1 - k * k));
+        case MarkKind.slam:
+          canvas.drawCircle(c, f.v * (0.4 + 0.6 * k), _ring(kFrost, 1 - k, 4));
+          _burst(canvas, f.x, f.y, 12, f.v, Colors.white, k, size: 2.5);
+        case MarkKind.chestOpen:
+          canvas.drawCircle(c, 20 + 60 * k, _ring(ProtoColors.gold, 1 - k, 3));
+          _burst(canvas, f.x, f.y, 16, 50, ProtoColors.gold, k, size: 3, spin: k);
+        case MarkKind.riftBlast:
+          canvas.drawCircle(c, f.v,
+              Paint()..color = ProtoColors.red.withValues(alpha: 0.5 * (1 - k)));
+          _burst(canvas, f.x, f.y, 14, f.v * 1.2, ProtoColors.burn, k, size: 3);
+        case MarkKind.siege:
+          canvas.drawCircle(
+              c, f.v * (1.2 - 0.2 * k), _ring(ProtoColors.red, 0.6 * (1 - k), 3));
+        case MarkKind.combo:
+          _combo(canvas, f, k);
+        case MarkKind.selfRevive:
+          canvas.drawCircle(c, f.v * k, _ring(ProtoColors.holy, 1 - k, 5));
+          _burst(canvas, f.x, f.y, 20, f.v, ProtoColors.gold, k, size: 3);
+        case MarkKind.beamFire || MarkKind.beamFrost || MarkKind.beamShock:
+          final col = [kFire, kFrost, kShock][f.kind - MarkKind.beamFire];
+          final end = c + Offset(math.cos(f.v), math.sin(f.v)) * 260;
+          canvas.drawLine(c, end, _ring(col, 0.5 * (1 - k), 9 * (1 - k) + 2));
+          canvas.drawLine(c, end, _ring(Colors.white, 1 - k, 1.5));
+        case MarkKind.mineBlast:
+          canvas.drawCircle(c, f.v * (0.5 + 0.5 * k),
+              Paint()..color = kFire.withValues(alpha: 0.45 * (1 - k)));
+          _burst(canvas, f.x, f.y, 12, f.v, kShock, k, size: 2.5);
+        case MarkKind.dash:
+          final d = Offset(math.cos(f.v), math.sin(f.v));
+          for (var i = 0; i < 6; i++) {
+            final o = c + d * (i * 22.0);
+            canvas.drawLine(
+                o, o + d * 16, _ring(kFire, (1 - k) * (1 - i / 7), 4));
+          }
+        case MarkKind.nova:
+          canvas.drawCircle(c, f.v * k, _ring(kFrost, 1 - k, 6));
+          canvas.drawCircle(c, f.v * k,
+              Paint()..color = kFrost.withValues(alpha: 0.15 * (1 - k)));
+          _burst(canvas, f.x, f.y, 16, f.v, Colors.white, k);
+        case MarkKind.aegis:
+          canvas.drawCircle(
+              c, f.v * math.min(1, k * 3), _ring(ProtoColors.gold, 1 - k, 3));
+          canvas.drawCircle(c, 18,
+              Paint()..color = ProtoColors.holy.withValues(alpha: 0.35 * (1 - k)));
+        case MarkKind.roll:
+          _burst(canvas, f.x, f.y, 8, 14, ProtoColors.cream, k);
+        case MarkKind.frenzy:
+          canvas.drawCircle(c, 10 + 30 * k, _ring(ProtoColors.red, 1 - k, 4));
+        case MarkKind.rewind:
+          for (var i = 0; i < 3; i++) {
+            canvas.drawArc(
+                Rect.fromCircle(center: c, radius: 8 + i * 6 + 10 * k),
+                k * 6 + i,
+                3.5,
+                false,
+                _ring(kEcho, 1 - k, 2));
+          }
+        case MarkKind.storm:
+          for (var i = 0; i < 3; i++) {
+            canvas.drawCircle(c, f.v * (k + i * 0.08).clamp(0, 1),
+                _ring([kFire, kFrost, kShock][i], 1 - k, 3));
+          }
+        case MarkKind.rail:
+          final d = Offset(math.cos(f.v), math.sin(f.v));
+          final rnd = math.Random(f.x.round() ^ f.y.round());
+          final path = Path()..moveTo(c.dx, c.dy);
+          for (var i = 1; i <= 16; i++) {
+            final o = c + d * (i * 32.0) +
+                Offset(-d.dy, d.dx) * ((rnd.nextDouble() - 0.5) * 10);
+            path.lineTo(o.dx, o.dy);
+          }
+          canvas.drawPath(path, _ring(FxPalette.shockDeep, 0.5 * (1 - k), 8));
+          canvas.drawPath(path, _ring(FxPalette.shock, 0.9 * (1 - k), 3));
+          canvas.drawPath(path, _ring(Colors.white, 1 - k, 1));
+        case MarkKind.shardPop:
+          canvas.drawCircle(c, f.v * k, _ring(FxPalette.echo, 1 - k, 3));
+          canvas.drawCircle(c, f.v * 0.5 * k, _ring(Colors.white, 1 - k, 1));
+        case MarkKind.riposte:
+          canvas.drawCircle(c, f.v * (0.3 + 0.7 * k), _ring(FxPalette.frost, 1 - k, 4));
+          canvas.drawCircle(c, f.v * (0.3 + 0.7 * k),
+              Paint()..color = FxPalette.frost.withValues(alpha: 0.15 * (1 - k)));
+        case MarkKind.snare:
+          canvas.drawCircle(c, f.v, _ring(ProtoColors.purple, 0.8 * (1 - k), 2));
+          for (var i = 0; i < 10; i++) {
+            final a = i * math.pi / 5;
+            canvas.drawLine(
+                c,
+                c + Offset(math.cos(a), math.sin(a)) * f.v * math.min(1, k * 3),
+                _ring(ProtoColors.purple, 0.6 * (1 - k), 1));
+          }
+      }
+    }
+  }
+
+  void _combo(Canvas canvas, _Fx f, double k) {
+    final c = Offset(f.x, f.y);
+    switch (Combo.values[f.v.round().clamp(0, Combo.values.length - 1)]) {
+      case Combo.steam:
+        for (var i = 0; i < 7; i++) {
+          final a = i * 0.9;
+          canvas.drawCircle(c + Offset(math.cos(a), math.sin(a)) * 40 * k,
+              10 + 8 * k, Paint()..color = Colors.white.withValues(alpha: 0.35 * (1 - k)));
+        }
+        canvas.drawCircle(c, 70 * k, _ring(kFrost, 1 - k, 3));
+      case Combo.overload:
+        canvas.drawCircle(
+            c, 60 * k, Paint()..color = kFire.withValues(alpha: 0.4 * (1 - k)));
+        canvas.drawCircle(c, 60 * k, _ring(kShock, 1 - k, 4));
+        _burst(canvas, f.x, f.y, 14, 70, kShock, k, size: 3);
+      case Combo.shatter:
+        _burst(canvas, f.x, f.y, 10, 30, kFrost, k, size: 4, spin: 0.3);
+        _burst(canvas, f.x, f.y, 10, 22, Colors.white, k);
+      case Combo.resonance:
+        canvas.drawCircle(c, 10 + 26 * k, _ring(kEcho, 1 - k, 3));
+        canvas.drawCircle(c, 4 + 18 * k, _ring(Colors.white, 1 - k, 1.5));
+    }
+  }
+
+  void _offscreenArrows(Canvas canvas, Size size, double cx, double cy,
+      double halfW, double halfH) {
+    final targets = <(double, double, Color)>[
+      for (final h in view.heroes)
+        if (h.downed && h.id != localId) (h.x, h.y, ProtoColors.gold),
+      for (final f in view.foes)
+        if (f.def.boss) (f.x, f.y, ProtoColors.red)
+        else if (f.status & 32 != 0) (f.x, f.y, ProtoColors.gold),
+      for (final c in view.chests) (c.$1, c.$2, ProtoColors.cream),
+      if (view.cursed case final c?) (c.$1, c.$2, ProtoColors.purple),
+      if (view.altar case final a?) (a.$1, a.$2, ProtoColors.holy),
+      if (view.zone case final z?) (z.$1, z.$2, FxPalette.fire),
+      for (final p in fx.pings) (p.$1, p.$2, pingColors[p.$3 % pingColors.length]),
+    ];
+    for (final t in targets) {
+      final dx = t.$1 - cx, dy = t.$2 - cy;
+      if (dx.abs() < halfW && dy.abs() < halfH) continue;
+      final a = math.atan2(dy, dx);
+      final k = math.min((halfW - 12) / dx.abs().clamp(1, 1e9),
+          (halfH - 12) / dy.abs().clamp(1, 1e9));
+      final px = size.width / 2 + dx * k * zoom,
+          py = size.height / 2 + dy * k * zoom;
+      canvas.save();
+      canvas.translate(px, py);
+      canvas.rotate(a);
+      canvas.drawPath(
+          Path()
+            ..moveTo(10, 0)
+            ..lineTo(-6, -7)
+            ..lineTo(-6, 7)
+            ..close(),
+          Paint()..color = t.$3);
+      canvas.restore();
+      // Distance in metres (one tile = one metre), pulled inside.
+      final m = (math.sqrt(dx * dx + dy * dy) / 16).round();
+      _text(canvas, '${m}m', px - math.cos(a) * 20, py - math.sin(a) * 14, 9, t.$3);
+    }
+  }
+
+  void _text(Canvas canvas, String s, double x, double y, double size, Color c) {
+    final tp = TextPainter(
+        text: TextSpan(
+            text: s,
+            style: RetroType.style(size, color: c).copyWith(
+                fontFamily: RetroType.pixelFamily,
+                shadows: const [
+                  Shadow(color: Colors.black, offset: Offset(0.6, 0.6))
+                ])),
+        textDirection: TextDirection.ltr)
+      ..layout();
+    tp.paint(canvas, Offset(x - tp.width / 2, y - tp.height / 2));
+  }
+
+  @override
+  bool shouldRepaint(covariant SurvivorPainter old) => true;
+}
