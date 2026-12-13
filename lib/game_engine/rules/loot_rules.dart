@@ -223,6 +223,9 @@ class LootRules {
   String? rollPassiveId(RandomSource rng, String weaponType) =>
       pickWeighted(rng, weaponPassivePool(weaponType), (_) => 1.0)?.id;
 
+  /// Partes de los nombres de Raro / Épico (se traducen al mostrarlos).
+  static const rareNameA = _rareA;
+  static const rareNameB = _rareB;
   static const _rareA = [
     'Aullido', 'Ceniza', 'Eco', 'Ruina', 'Alba', 'Tormenta', 'Sombra',
     'Escarcha', 'Ocaso', 'Furia', 'Vigilia', 'Lamento', 'Hambre', 'Destino',

@@ -132,15 +132,15 @@ void main() {
     expect(_count(' MP)'), 0);
     await _hover(tester, find.byKey(const ValueKey('inv-equipped')));
     // Tooltip corto (v0.9.7): las habilidades van plegadas; al
-    // desplegarlas, una línea cada una: `Nombre (8 MP) Daño...` (v0.9.11).
+    // pasar el mouse por su nombre subrayado, una línea cada una: `Nombre (8 MP) Daño...` (v0.9.11).
     expect(_count(' MP)'), 0);
-    // Clic: fija la caja (v0.9.13) para poder abrir los ▸.
+    // Clic: fija la caja (v0.9.13); el nombre subrayado explica la habilidad
+    // (item_tip_blocks.md § 1.5).
     await tester.tap(find.byKey(const ValueKey('inv-equipped')),
         kind: PointerDeviceKind.mouse);
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('tip-fold-Habilidades')));
-    await tester.pump();
-    expect(_count(' MP)'), greaterThan(0));
+    await _hoverFirstTerm(tester);
+    expect(_count(' MP ·'), greaterThan(0));
   });
 
   testWidgets('tooltip de un arma no equipada: sus habilidades, plegadas',
@@ -158,9 +158,8 @@ void main() {
     await tester.tap(find.byKey(ValueKey('inv-cell-$cell')),
         kind: PointerDeviceKind.mouse);
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('tip-fold-Habilidades')).first);
-    await tester.pump();
-    expect(_count(' MP)'), greaterThan(0));
+    await _hoverFirstTerm(tester);
+    expect(_count(' MP ·'), greaterThan(0));
   });
 
   testWidgets('forja: VEL dice cada cuánto llega tu turno (motor de batalla)',
@@ -201,4 +200,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(_count('Tu turno llega cada'), greaterThan(0));
   });
+}
+
+/// Hovers the underlined words of the open tooltip one by one
+/// (item_tip_blocks.md § 1.5) until one explains a skill (`(4 MP · Físico)`).
+Future<void> _hoverFirstTerm(WidgetTester tester) async {
+  void terms(InlineSpan s, List<TextSpan> out) {
+    if (s is! TextSpan) return;
+    if (s.onEnter != null) out.add(s);
+    for (final c in s.children ?? const <InlineSpan>[]) {
+      terms(c, out);
+    }
+  }
+
+  final all = <TextSpan>[];
+  for (final e in find.byType(RichText).evaluate()) {
+    terms((e.widget as RichText).text, all);
+  }
+  for (final t in all) {
+    t.onEnter!(const PointerEnterEvent());
+    await tester.pump();
+    if (_count(' MP ·') > 0) return;
+  }
 }

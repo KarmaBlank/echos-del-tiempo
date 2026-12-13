@@ -1,7 +1,7 @@
 {
   "lib/features/achievements/presentation/achievement_feed.dart": 3,
   "lib/features/achievements/presentation/achievements_view.dart": 4,
-  "lib/features/admin/presentation/admin_app.dart": 24,
+  "lib/features/admin/presentation/admin_app.dart": 26,
   "lib/features/admin/presentation/admin_widgets.dart": 1,
   "lib/features/admin/presentation/balance_page.dart": 12,
   "lib/features/admin/presentation/changes_page.dart": 7,
@@ -58,6 +58,7 @@
   "lib/features/run/presentation/run_character_panel.dart": 6,
   "lib/features/run/presentation/run_prep_view.dart": 1,
   "lib/features/run/presentation/run_screen.dart": 4,
+  "lib/features/screen_editor/presentation/item_tip_editor_page.dart": 14,
   "lib/features/screen_editor/presentation/screen_editor_page.dart": 23,
   "lib/features/settings/presentation/settings_menu.dart": 1,
   "lib/features/tutorial/presentation/tutorial_widgets.dart": 2,

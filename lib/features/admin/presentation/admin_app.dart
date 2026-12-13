@@ -27,6 +27,8 @@ import 'editor/renown_page.dart';
 import 'editor/sprite_editor_controller.dart';
 import 'editor/sprites_page.dart';
 import '../../screen_editor/presentation/screen_editor_controller.dart';
+import '../../screen_editor/presentation/item_tip_editor_controller.dart';
+import '../../screen_editor/presentation/item_tip_editor_page.dart';
 import '../../screen_editor/presentation/screen_editor_page.dart';
 import 'monitoring_page.dart';
 import 'patch_page.dart';
@@ -38,6 +40,7 @@ enum EditorArea {
   visuals,
   layout,
   screens,
+  tips,
   npcs,
   events,
   climate,
@@ -59,6 +62,7 @@ class AdminApp extends StatelessWidget {
       this.animations,
       this.layouts,
       this.screens,
+      this.tips,
       this.npcs,
       this.events,
       this.climate,
@@ -73,6 +77,9 @@ class AdminApp extends StatelessWidget {
 
   /// PANTALLAS (screen_editor.md § 5; `null`: sin área).
   final ScreenEditorController? screens;
+
+  /// FICHAS (item_tip_blocks.md § 5; `null`: sin área).
+  final ItemTipEditorController? tips;
   /// NPC (npc_editor.md; `null`: sin área de habitantes).
   final NpcEditorController? npcs;
 
@@ -113,6 +120,7 @@ class AdminApp extends StatelessWidget {
             animations: animations,
             layouts: layouts,
             screens: screens,
+            tips: tips,
             npcs: npcs,
             events: events,
             climate: climate,
@@ -131,6 +139,7 @@ class AdminShell extends StatefulWidget {
       this.animations,
       this.layouts,
       this.screens,
+      this.tips,
       this.npcs,
       this.events,
       this.climate,
@@ -146,6 +155,9 @@ class AdminShell extends StatefulWidget {
 
   /// PANTALLAS (screen_editor.md § 5).
   final ScreenEditorController? screens;
+
+  /// FICHAS (item_tip_blocks.md § 5; `null`: sin área).
+  final ItemTipEditorController? tips;
   /// NPC (npc_editor.md; `null`: sin área de habitantes).
   final NpcEditorController? npcs;
 
@@ -258,6 +270,7 @@ class _AdminShellState extends State<AdminShell> {
       case EditorArea.monitoring:
       case EditorArea.layout:
       case EditorArea.screens:
+      case EditorArea.tips:
       case EditorArea.npcs:
       case EditorArea.events:
       case EditorArea.climate:
@@ -278,6 +291,7 @@ class _AdminShellState extends State<AdminShell> {
         if (widget.events != null) widget.events!,
         if (widget.climate != null) widget.climate!,
         if (widget.renown != null) widget.renown!,
+        if (widget.tips != null) widget.tips!,
       ]),
       builder: (context, _) {
         final pending = c.pendingChanges.length;
@@ -300,6 +314,8 @@ class _AdminShellState extends State<AdminShell> {
                   DsTab('VISUALES', badge: overrides > 0 ? '$overrides' : null),
                   const DsTab('LAYOUT'),
                   const DsTab('PANTALLAS'),
+                  DsTab('FICHAS',
+                      badge: widget.tips?.dirty ?? false ? '!' : null),
                   DsTab('NPC',
                       badge: widget.npcs?.dirty ?? false ? '!' : null),
                   DsTab('EVENTOS',
@@ -372,6 +388,11 @@ class _AdminShellState extends State<AdminShell> {
         return sc == null
             ? Center(child: Text('SIN ÁREA DE PANTALLAS', style: DsText.detail()))
             : ScreenEditorPage(c: sc);
+      case EditorArea.tips:
+        final t = widget.tips;
+        return t == null
+            ? Center(child: Text('SIN ÁREA DE FICHAS', style: DsText.detail()))
+            : ItemTipEditorPage(c: t);
       case EditorArea.balance:
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           DsTabBar(

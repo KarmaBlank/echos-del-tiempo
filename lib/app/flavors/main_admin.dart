@@ -27,6 +27,9 @@ import '../../firebase_options.dart';
 import '../../core/layout/layout_catalog.dart';
 import '../../core/layout/layout_overrides.dart';
 import '../../core/screen_layout/screen_layout_catalog.dart';
+import '../../core/tip_layout/item_tip_layout_catalog.dart';
+import '../../features/screen_editor/data/item_tip_writer.dart';
+import '../../features/screen_editor/presentation/item_tip_editor_controller.dart';
 import '../../features/screen_editor/data/screen_layout_writer.dart';
 import '../../features/screen_editor/presentation/screen_editor_controller.dart';
 
@@ -99,6 +102,12 @@ Future<void> main() async {
       bundle: repo == null ? null : repoAssetBundle(repo));
   final screens = ScreenEditorController(
       catalog: screenCatalog, writer: createScreenLayoutWriter(repo));
+  // FICHAS (docs/specs/item_tip_blocks.md § 5): la ficha de arma del
+  // repo en disco; GUARDAR escribe ahí.
+  final tipCatalog = ItemTipLayoutCatalog.instance;
+  await tipCatalog.load(bundle: repo == null ? null : repoAssetBundle(repo));
+  final tips = ItemTipEditorController(
+      catalog: tipCatalog, writer: createItemTipWriter(repo));
   unawaited(sprites.loadAll());
   runApp(AdminApp(
       controller: controller,
@@ -106,6 +115,7 @@ Future<void> main() async {
       animations: fx,
       layouts: layouts,
       screens: screens,
+      tips: tips,
       // NPC (docs/specs/npc_editor.md).
       npcs: NpcEditorController(
           balance: controller, spriteImage: sprites.imageOf),

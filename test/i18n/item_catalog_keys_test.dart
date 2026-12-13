@@ -20,6 +20,9 @@ import 'package:echos_del_tiempo/game_engine/data/weapons_catalog.dart';
 import 'package:echos_del_tiempo/game_engine/i18n/item_keys.dart';
 import 'package:echos_del_tiempo/game_engine/models/item.dart';
 import 'package:echos_del_tiempo/game_engine/rules/life_craft_rules.dart';
+import 'package:echos_del_tiempo/game_engine/rules/loot_rules.dart';
+import 'package:echos_del_tiempo/features/inventory/domain/item_names.dart'
+    show rolledPartKey;
 import 'package:flutter_test/flutter_test.dart';
 
 /// es-AR text of the item catalogs, taken from the catalog literals
@@ -54,6 +57,10 @@ Map<String, Map<String, String>> catalogSource() {
     'data.items.gear.parts.name': '{type} de {metal}',
     for (final i in kIngotAffinity.keys)
       'data.items.gear.metal.$i': GearV2Rules.metalName(i),
+    // Rolled Rare / Epic names (LootRules.rareName).
+    'data.items.rolled_pattern': '{a} {b}',
+    for (final w in [...LootRules.rareNameA, ...LootRules.rareNameB])
+      rolledPartKey(w): w,
   };
   final crafting = <String, String>{
     for (final a in kAffixes.values) ItemKeys.affixName(a.id): a.name,

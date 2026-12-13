@@ -9,6 +9,8 @@ import 'retro_type.dart';
 import 'ui_theme.dart';
 import 'vision_palette.dart';
 
+export '../../core/text/term_markup.dart';
+
 /// `esc` del prototipo: escapa un texto libre (nombres, chat) antes de
 /// meterlo en markup.
 String protoEsc(String s) => s
@@ -29,6 +31,17 @@ final _tag = RegExp(r'<(/?)([a-zA-Z]+)([^>]*)>');
 final _colorAttr = RegExp(r'color:\s*(#[0-9a-fA-F]{3,8})');
 final _idAttr = RegExp(r'''id=["']([a-z_]+)["']''');
 final _classAttr = RegExp('class=["\']([^"\']*)["\']');
+final _tipAttr = RegExp(r'tip="([^"]*)"');
+
+/// A word with an explanation (docs/specs/item_tip_blocks.md § 1.5):
+/// `<term tip="…">word</term>`, the explanation escaped with
+/// [protoTermAttr]. Hovering the word sets [ProtoTerms.hovered].
+abstract final class ProtoTerms {
+  /// Markup of the explanation under the mouse (`null`: none).
+  static final hovered = ValueNotifier<String?>(null);
+}
+
+
 
 /// El subconjunto de HTML que arma el prototipo → [TextSpan]. Ver
 /// docs/specs/ui_style.md § "Texto rico".
@@ -115,7 +128,7 @@ const _roleTags = {
 };
 
 /// Every tag the parser understands (the rest stays as text).
-const _tags = {'b', 'span', 'small', 'title', 'sub', 'muted', 'key'};
+const _tags = {'b', 'span', 'small', 'title', 'sub', 'muted', 'key', 'term'};
 
 TextSpan _parseProtoSpan(String markup,
     {TextStyle? style, Color? boldColor}) {
@@ -123,6 +136,8 @@ TextSpan _parseProtoSpan(String markup,
   final root = <InlineSpan>[];
   // (etiqueta, hijos, estilo)
   final stack = <(String, List<InlineSpan>, TextStyle?)>[];
+  // Explanation of each open `<term>` (by stack depth).
+  final termTips = <int, String>{};
   var children = root;
   final buf = StringBuffer();
   // Colores por roles (accessibility.md § 8.2): un `<b>` que abre la
@@ -148,9 +163,21 @@ TextSpan _parseProtoSpan(String markup,
   }
 
   void closeTop() {
-    final (_, kids, st) = stack.removeLast();
+    final (name, kids, st) = stack.removeLast();
     final parent = stack.isEmpty ? root : stack.last.$2;
-    parent.add(TextSpan(style: st, children: kids));
+    final tip = name == 'term' ? termTips.remove(stack.length) : null;
+    parent.add(tip == null
+        ? TextSpan(style: st, children: kids)
+        : TextSpan(
+            style: st,
+            children: kids,
+            mouseCursor: SystemMouseCursors.help,
+            onEnter: (_) => ProtoTerms.hovered.value = tip,
+            onExit: (_) {
+              if (ProtoTerms.hovered.value == tip) {
+                ProtoTerms.hovered.value = null;
+              }
+            }));
     children = parent;
   }
 
@@ -160,7 +187,9 @@ TextSpan _parseProtoSpan(String markup,
     i = m.end;
     final closing = m.group(1) == '/';
     final name = m.group(2)!.toLowerCase();
-    final attrs = m.group(3) ?? '';
+    final rawAttrs = m.group(3) ?? '';
+    // A term's explanation is markup: its colours are not the term's.
+    final attrs = name == 'term' ? '' : rawAttrs;
     if (name == 'br') {
       buf.write('\n');
       continue;
@@ -222,7 +251,14 @@ TextSpan _parseProtoSpan(String markup,
     }
     // Sin peso (las fuentes pixel se "engordan" con negrita sintética):
     // `<b>` resalta solo con el color (ui_style.md).
-    final TextStyle? st = c == null ? null : TextStyle(color: c);
+    TextStyle? st = c == null ? null : TextStyle(color: c);
+    if (name == 'term') {
+      termTips[stack.length] =
+          _unescape(_tipAttr.firstMatch(rawAttrs)?.group(1) ?? '');
+      st = (st ?? const TextStyle()).copyWith(
+          decoration: TextDecoration.underline,
+          decorationStyle: TextDecorationStyle.dotted);
+    }
     final kids = <InlineSpan>[];
     stack.add((name, kids, st));
     children = kids;

@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../core/tip_layout/item_tip_layout_catalog.dart';
 import '../domain/item_names.dart';
 
 import '../../../app/design/design.dart';
@@ -211,7 +212,10 @@ class _LabeledCard extends StatelessWidget {
           // cortos").
           LayoutBuilder(builder: (context, c) {
             final parts = itemTipParts(rules, item,
-                level: level, attributes: attributes, equipped: equipped);
+                level: level,
+                attributes: attributes,
+                equipped: equipped,
+                layout: ItemTipLayoutCatalog.instance.layout);
             return RetroTipFolds(
                 summary: parts.summary,
                 sections: parts.sections,

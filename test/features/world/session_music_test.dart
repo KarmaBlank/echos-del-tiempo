@@ -456,6 +456,34 @@ void main() {
       expect(music.played, [Music.victory], reason: 'una sola vez');
     });
 
+    test('vuelta de la victoria: el resultado en el campo no repite el '
+        'jingle', () {
+      sm.onView(view(session(SessionMode.battle, outcome: won)));
+      final lap = MissionResult(
+        id: 9,
+        missionId: 'z3',
+        missionName: 'Grieta',
+        success: true,
+        rank: MissionRank.a,
+        time: 100,
+        xp: 0,
+        credits: 0,
+        bonus: 0,
+        bonusPercent: 0,
+        kos: 0,
+        elites: 0,
+        eliteDrops: const [],
+        drops: const {},
+        zone: 3,
+        unlocked: const {},
+      );
+      for (var i = 0; i < 5; i++) {
+        sm.onView(view(session(SessionMode.field, result: lap)));
+        run(3);
+      }
+      expect(music.played.where((m) => m == Music.victory).length, 1);
+    });
+
     test('derrota tras una ULT enemiga: espera igual', () {
       const lost = BattleOutcome(victory: false);
       sm.onView(view(session(SessionMode.battle, outcome: lost, hold: 2.3)));
