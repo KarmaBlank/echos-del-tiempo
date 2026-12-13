@@ -905,7 +905,7 @@ class _RetroTipFoldState extends State<RetroTipFold> {
 
 /// Resumen + secciones plegables: lo esencial a la vista y el resto en
 /// [RetroTipFold] (`(título, markup)`; las vacías no se dibujan).
-class RetroTipFolds extends StatelessWidget {
+class RetroTipFolds extends StatefulWidget {
   const RetroTipFolds(
       {super.key,
       required this.summary,
@@ -917,16 +917,53 @@ class RetroTipFolds extends StatelessWidget {
   final double maxWidth;
 
   @override
+  State<RetroTipFolds> createState() => _RetroTipFoldsState();
+}
+
+class _RetroTipFoldsState extends State<RetroTipFolds> {
+  @override
+  void dispose() {
+    // The card closed under the mouse: no explanation left behind.
+    ProtoTerms.hovered.value = null;
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: maxWidth),
+        constraints: BoxConstraints(maxWidth: widget.maxWidth),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ProtoText(summary),
-            for (final (t, b) in sections)
+            // `<hr>`: the separator block, a thin rule.
+            for (final (i, part) in widget.summary.split('<hr>').indexed) ...[
+              if (i > 0)
+                Container(
+                    key: ValueKey('tip-rule-$i'),
+                    height: 1,
+                    margin: const EdgeInsets.symmetric(vertical: 3),
+                    color: ProtoColors.dim),
+              ProtoText(part),
+            ],
+            for (final (t, b) in widget.sections)
               if (b.isNotEmpty)
-                RetroTipFold(title: t, body: b, maxWidth: maxWidth),
+                RetroTipFold(title: t, body: b, maxWidth: widget.maxWidth),
+            // Underlined word under the mouse: its explanation at the
+            // foot (item_tip_blocks.md § 1.5).
+            ValueListenableBuilder<String?>(
+              valueListenable: ProtoTerms.hovered,
+              builder: (context, tip, _) => tip == null || tip.isEmpty
+                  ? const SizedBox.shrink()
+                  : Container(
+                      key: const ValueKey('tip-term-detail'),
+                      margin: const EdgeInsets.only(top: 4),
+                      padding: const EdgeInsets.only(top: 4),
+                      decoration: const BoxDecoration(
+                          border: Border(
+                              top: BorderSide(color: ProtoColors.dim))),
+                      child: ProtoText(tip),
+                    ),
+            ),
           ],
         ),
       );

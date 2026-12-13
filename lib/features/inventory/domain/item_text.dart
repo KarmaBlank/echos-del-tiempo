@@ -23,6 +23,8 @@ import 'skill_tip.dart';
 import 'weapon_text.dart';
 import 'item_names.dart';
 import 'eco_text.dart';
+import '../../../core/text/term_markup.dart';
+import '../../../core/tip_layout/item_tip_layout.dart';
 import '../../../core/i18n/catalog_names.dart';
 import '../../../core/i18n/catalog_text.dart';
 
@@ -298,25 +300,6 @@ String? gearOriginMarkup(ItemInstance it) {
 String tipSubFold(String head, String detail) =>
     '$head\u0001${detail.replaceAll('<br>', '\u0002')}';
 
-/// Habilidades del tooltip plegado: una línea cada una y el detalle en
-/// su propio ▸ (ui_style.md § "Tooltips cortos").
-List<String> _skillFolds(
-    ProgressionRules rules, ItemInstance it, DerivedStats? stats) {
-  final cat = rules.catalog;
-  final w = cat.weapons[it.baseId];
-  String one((String, String) p, [String tail = '']) =>
-      p.$2.isEmpty ? '• ${p.$1}$tail' : tipSubFold('${p.$1}$tail', p.$2);
-  return [
-    for (final id in rules.items.skillsOf(it))
-      if (cat.skills[id] case final s?)
-        one(
-            skillShortLineMarkup(s, stats: stats),
-            (w?.skillIds.contains(id) ?? false)
-                ? ''
-                : ' ${_keyText('(trasladada)')}'),
-  ];
-}
-
 /// `Forja +3/8 (Poder 2, Crítico 1)`.
 String forgeText(ItemInstance it) {
   final f = it.forge;
@@ -393,12 +376,112 @@ String itemTooltipMarkup(
   return l.join('<br>');
 }
 
-/// Ficha corta de un arma (tooltips v0.9.7, ui_style.md § "Tooltips
-/// cortos"): [summary] con lo esencial (nombre, rareza · tipo · nivel,
-/// requisitos, ATQ / MAG y una línea `Mods 2/4 · Pasiva · 3 habilidades`)
-/// y [sections] plegables (`Mods`, `Pasiva`, `Habilidades`, `Peso y
-/// forja`, `Historia`) con el **mismo** texto que [itemTooltipMarkup]:
-/// nada se pierde, solo se pliega.
+/// Markup of each block of [it]'s tooltip (docs/specs/item_tip_blocks.md
+/// § 2). A block with nothing to show for [it] is missing. [reqWhen]: when
+/// the requirements line shows.
+Map<TipBlockId, String> itemTipBlocks(
+  ProgressionRules rules,
+  ItemInstance it, {
+  required int level,
+  required PlayerAttributes attributes,
+  DerivedStats? stats,
+  bool equipped = false,
+  TipWhen reqWhen = TipWhen.always,
+}) {
+  final items = rules.items;
+  final cat = rules.catalog;
+  final w = items.baseOf(it);
+  final out = <TipBlockId, String>{};
+  out[TipBlockId.header] = itemTitleLevelMarkup(rules, it);
+  // Rarity · type, weight (underlined: what it changes) · damage kind.
+  final kind = StringBuffer(_c(rarityHex(it.rarity), it.rarity.text));
+  if (w != null) {
+    final el = weaponElementOf(it);
+    final elName = (el ?? GameElement.fisico).tr.toLowerCase();
+    final dmg = w.mag != null && w.mag!.base > w.atk.base
+        ? _t('dmg_magic', 'daño mágico')
+        : _t('dmg_element', 'daño $elName', {'element': elName});
+    final type = weaponTypeText(w.type);
+    final t = type.isEmpty ? '?' : type[0].toUpperCase() + type.substring(1);
+    final c = weightClassOf(w);
+    final weight = protoTerm(
+        weightClassText(c).toLowerCase(),
+        '<b style="color:${weightClassHex(c)}">${weightClassText(c)}</b>: '
+            '${_esc(weightTradeoffText(w))}');
+    kind.write('<sub> · ${_t('role', '$t $weight', {'type': t, 'weight': weight})}'
+        ' · $dmg</sub>');
+  }
+  if (equipped) kind.write(' <title>${_t('equipped', 'EQUIPADA')}</title>');
+  out[TipBlockId.kind] = kind.toString();
+  if (stats != null) {
+    out[TipBlockId.stats] = '${_t('atk', 'ATQ')} <b>${stats.attack}</b> · '
+        '${_t('mag', 'MAG')} <b>${stats.magic}</b>';
+  } else if (w != null) {
+    out[TipBlockId.stats] = weaponBaseStatMarkup(w);
+  }
+  if (w != null &&
+      !rules.ignoreRequirements &&
+      (reqWhen == TipWhen.always ||
+          missingRequirements(w, attributes).isNotEmpty)) {
+    out[TipBlockId.requirements] = requirementsLineMarkup(w, level, attributes);
+  }
+  final implicit = w == null ? const <ItemMod>[] : items.implicitMods(w);
+  if (implicit.isNotEmpty) {
+    out[TipBlockId.implicit] = [
+      for (final m in implicit) _c(_dim, _esc(modShort(m.tr)))
+    ].join('<br>');
+  }
+  if (it.affixes.isNotEmpty) {
+    out[TipBlockId.mods] = [
+      for (final a in it.affixes)
+        (a.fixed ? _keyText : _mod)(
+            _esc(modShort(localAffixText(items, a, on: it))))
+    ].join('<br>');
+  }
+  final el = weaponElementOf(it);
+  if (el != null) {
+    final hex = elementHex(el);
+    final name = _esc(el.tr);
+    out[TipBlockId.element] = protoTerm(
+        '<b style="color:$hex">${_t('element', 'Elemento $name', {'name': name})}</b>',
+        weaponElementMarkup(it) ?? '');
+  }
+  final passive = items.passiveText(it);
+  if (passive != null) {
+    out[TipBlockId.passive] =
+        '${_keyText(_t('passive_colon', 'Pasiva:'))} ${_mod(_esc(modShort(passive)))}';
+  }
+  final skills = [
+    for (final id in items.skillsOf(it))
+      if (cat.skills[id] case final sk?)
+        '${protoTerm(_esc(sk.name), skillOneLineMarkup(sk, stats: stats))}'
+            '${(w?.skillIds.contains(id) ?? false) ? '' : ' ${_keyText(_t('moved', '(trasladada)'))}'}',
+  ];
+  if (skills.isNotEmpty) out[TipBlockId.skills] = skills.join(' · ');
+  if (w != null) {
+    final c = weightClassOf(w);
+    final forge = it.forgeLevel > 0 || ItemRules.forgeCapOf(it) > 0
+        ? ' · ${forgeText(it)}'
+        : '';
+    out[TipBlockId.weight] = _c(_dim,
+        '${weightClassText(c)} · ${_esc(weightTradeoffText(w))}$forge');
+  }
+  if (gearOriginMarkup(it) case final g?) out[TipBlockId.origin] = g;
+  final flavor = items.uniqueOf(it)?.flavorText;
+  if (flavor != null && flavor.isNotEmpty) {
+    out[TipBlockId.flavor] = _c(_dim, _esc(flavor));
+  }
+  return out;
+}
+
+/// Line break that the tooltip draws as a thin rule (the `separator`
+/// block; `RetroTipFolds` splits the summary on it).
+const kTipRule = '<hr>';
+
+/// Weapon tooltip (ui_style.md § "Tooltips cortos"; item_tip_blocks.md):
+/// [summary] = the blocks placed `main`, in order; [sections] = one fold
+/// [kMoreDetailTitle] with the `detail` blocks. [layout]: the Editor's
+/// (`ItemTipLayoutCatalog`), the standard one by default.
 ({String summary, List<(String, String)> sections}) itemTipParts(
   ProgressionRules rules,
   ItemInstance it, {
@@ -406,72 +489,37 @@ String itemTooltipMarkup(
   required PlayerAttributes attributes,
   DerivedStats? stats,
   bool equipped = false,
+  ItemTipLayout? layout,
 }) {
-  // TEXTOS en RESUMIDO (ui_minimal.md § 8.4): ficha corta de verdad y
-  // todo lo demás en MÁS DETALLE.
-  if (TextDetail.isSummary) {
-    return itemTipSummaryParts(rules, it,
-        level: level, attributes: attributes, stats: stats, equipped: equipped);
+  final l = layout ?? ItemTipLayout.standard;
+  final blocks = itemTipBlocks(rules, it,
+      level: level,
+      attributes: attributes,
+      stats: stats,
+      equipped: equipped,
+      reqWhen: l.of(TipBlockId.requirements).when);
+  String join(TipPlace place) {
+    final out = StringBuffer();
+    var rule = false;
+    for (final b in l.at(place)) {
+      if (b.id == TipBlockId.separator) {
+        // Only between two shown lines.
+        rule = out.isNotEmpty;
+        continue;
+      }
+      final m = blocks[b.id];
+      if (m == null) continue;
+      if (out.isNotEmpty) out.write(rule && place == TipPlace.main ? kTipRule : '<br>');
+      rule = false;
+      out.write(m);
+    }
+    return out.toString();
   }
-  final items = rules.items;
-  final w = items.baseOf(it);
-  final base = w?.text ?? it.baseId;
-  final generated = it.rarity.index >= Rarity.raro.index;
-  // Prioridad aprobada (ui_reform.md, tooltips): nombre y nivel → tipo
-  // y rareza → 1–2 cifras clave → requisitos (clave) → una línea de
-  // datos (detalle). La historia va solo en la ficha de detalle.
-  final head = <String>[
-    itemTitleLevelMarkup(rules, it),
-    '${_c(rarityHex(it.rarity), it.rarity.text)}'
-        '<sub> · ${w == null ? '?' : weaponTypeText(w.type)}</sub>'
-        '${generated ? ' ${_c(_dim, _esc(base))}' : ''}'
-        '${equipped ? ' <title>${_t('equipped', 'EQUIPADA')}</title>' : ''}',
-    if (stats != null)
-      '${_t('atk', 'ATQ')} <b>${stats.attack}</b> · ${_t('mag', 'MAG')} <b>${stats.magic}</b>'
-          '${_c(_dim, ' ${_t('with_attrs', '(con tus atributos)')}')}'
-    else if (w != null)
-      weaponBaseStatMarkup(w),
-    if (w != null && !rules.ignoreRequirements)
-      requirementsLineMarkup(w, level, attributes),
-  ];
-  // Mods (implícito, afijos y ULT especial).
-  final implicit = w == null ? const <ItemMod>[] : items.implicitMods(w);
-  final mods = <String>[
-    if (implicit.isNotEmpty)
-      '<span class="k">${_t('implicit', 'Implícito:')}</span> '
-          '${implicit.map((m) => _esc(modShort(m.tr))).join(', ')}',
-    ...affixGroupsMarkup(rules, it),
-  ];
-  final passive = items.passiveText(it);
-  final skills = itemSkillLinesMarkup(rules, it, stats: stats);
-  final weight = <String>[
-    if (w != null) ...weightLinesMarkup(rules, w, stats: stats),
-    if (it.forgeLevel > 0 || ItemRules.forgeCapOf(it) > 0) forgeText(it),
-  ];
-  final hasMods = it.rarity.maxMods > 0 || it.affixes.isNotEmpty;
-  final element = weaponElementMarkup(it);
-  final el = weaponElementOf(it);
-  final counts = [
-    if (hasMods) '${_t('mods', 'Mods')} ${it.modCount}/${it.modCap}',
-    if (el != null) _c(elementHex(el), _esc(el.tr)),
-    if (passive != null) _keyText(_t('passive', 'Pasiva')),
-    skills.length == 1
-        ? _t('skill_one', '1 habilidad')
-        : _t('skill_many', '${skills.length} habilidades', {'n': skills.length}),
-    if (w != null) weightClassText(weightClassOf(w)),
-  ];
-  head.add(_sub(counts.join(' · ')));
+
+  final detail = join(TipPlace.detail);
   return (
-    summary: head.join('<br>'),
-    sections: [
-      (_t('mods', 'Mods'), mods.join('<br>')),
-      if (element != null) (_t('sec_element', 'Elemento'), element),
-      if (gearOriginMarkup(it) case final g?) (_t('sec_trade', 'Oficio'), g),
-      if (passive != null)
-        (_t('passive', 'Pasiva'), _mod(_esc(modShort(passive)))),
-      (_t('sec_skills', 'Habilidades'), _skillFolds(rules, it, stats).join('<br>')),
-      (_t('sec_weight', 'Peso y forja'), weight.join('<br>')),
-    ],
+    summary: join(TipPlace.main),
+    sections: [if (detail.isNotEmpty) (kMoreDetailTitle, detail)],
   );
 }
 

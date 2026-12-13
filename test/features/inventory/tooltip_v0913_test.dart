@@ -68,7 +68,7 @@ void main() {
     final mouse = await open(tester);
     await mouse.moveTo(tester.getCenter(cellOf('e1')));
     await tester.pump();
-    final body = find.byKey(const ValueKey('tip-fold-body-Habilidades'));
+    final body = find.byKey(const ValueKey('tip-fold-body-MÁS DETALLE'));
     expect(body, findsNothing);
     // Sin fijar, Alt no despliega nada (v0.49.84).
     await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
@@ -97,9 +97,9 @@ void main() {
     await mouse.up();
     await tester.pump();
     expect(RetroHoverCard.pinned, isTrue);
-    await tester.tap(find.byKey(const ValueKey('tip-fold-Habilidades')));
+    await tester.tap(find.byKey(const ValueKey('tip-fold-MÁS DETALLE')));
     await tester.pump();
-    expect(find.byKey(const ValueKey('tip-fold-body-Habilidades')),
+    expect(find.byKey(const ValueKey('tip-fold-body-MÁS DETALLE')),
         findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();

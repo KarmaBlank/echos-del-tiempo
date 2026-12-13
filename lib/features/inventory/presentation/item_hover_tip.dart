@@ -7,6 +7,7 @@ import '../../../game_engine/models/attributes.dart';
 import '../../../game_engine/models/item.dart';
 import '../../../game_engine/models/player_profile.dart';
 import '../../../game_engine/rules/progression_rules.dart';
+import '../../../core/tip_layout/item_tip_layout_catalog.dart';
 import '../domain/item_text.dart';
 import 'inventory_strings.dart';
 import 'weapon_compare_view.dart';
@@ -37,7 +38,10 @@ Widget itemHoverTip({
   final using = rules.equippedItem(viewer)?.uid;
   if (ownerName == null && item.uid == using) {
     final parts = itemTipParts(rules, item,
-        level: viewer.level, attributes: attributes, equipped: equipped);
+        level: viewer.level,
+        attributes: attributes,
+        equipped: equipped,
+        layout: ItemTipLayoutCatalog.instance.layout);
     return Builder(
       builder: (context) => RetroHoverCard(
       placement: RetroTipPlacement.below,
