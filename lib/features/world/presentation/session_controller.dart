@@ -7851,12 +7851,18 @@ class SessionController extends StateNotifier<SessionView?> {
           next = r.stash;
           final st = d.stack;
           if (st != null && r.boxed > 0 && r.boxed < d.count) {
-            notes.add('${d.count - r.boxed} ${st.label} se guardó en el '
-                'alijo y ${r.boxed} en Objetos sin recoger');
+            notes.add(strings.t('ui.world.ctl.stash.split', {
+              'n': d.count - r.boxed,
+              'item': st.text,
+              'box': r.boxed,
+            }));
             continue;
           }
-          notes.add('${_recoverName(d)} se guardó '
-              '${r.toBox ? 'en Objetos sin recoger' : 'en el alijo'}');
+          notes.add(strings.t(
+              r.toBox
+                  ? 'ui.world.ctl.stash.to_box'
+                  : 'ui.world.ctl.stash.to_stash',
+              {'item': _recoverName(d)}));
         }
       }
     }
@@ -7905,9 +7911,9 @@ class SessionController extends StateNotifier<SessionView?> {
   String _recoverName(LootDrop d) {
     final it = d.item;
     if (it != null) return localItemName(engine.progression.items, it);
-    if (d.eco != null) return 'Eco';
+    if (d.eco != null) return strings.t('ui.world.ctl.stash.eco');
     if (d.isGoods) return localGoodsName(d);
-    return '${d.count} ${d.stack!.label}';
+    return '${d.count} ${d.stack!.text}';
   }
 
   /// Reordena el alijo (solo local: no pasa por el anfitrión).

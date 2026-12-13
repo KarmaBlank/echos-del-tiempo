@@ -339,5 +339,17 @@
   "data.items.rolled.sin_fin": "无尽的",
   "data.items.rolled.feroz": "凶猛的",
   "data.items.rolled.lejano": "遥远的",
-  "data.items.rolled.oculto": "隐秘的"
+  "data.items.rolled.oculto": "隐秘的",
+  "data.items.stack.potion": "生命药水",
+  "data.items.stack.ether": "法力药水",
+  "data.items.stack.aether": "以太",
+  "data.items.stack.esquirla": "回响碎片",
+  "data.items.stack.cristal": "纪元水晶",
+  "data.items.stack.prisma": "破碎棱镜",
+  "data.items.stack.ancla": "时间之锚",
+  "data.items.stack.fragReloj": "时钟碎片",
+  "data.items.stack.fragEco": "回响残片",
+  "data.items.stack.fragCorona": "王冠碎片",
+  "data.items.stack.fragEras": "纪元残片",
+  "data.items.stack.esencia": "深渊精华"
 }

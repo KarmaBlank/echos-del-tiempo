@@ -339,5 +339,17 @@
   "data.items.rolled.sin_fin": "Sin Fin",
   "data.items.rolled.feroz": "Feroz",
   "data.items.rolled.lejano": "Lejano",
-  "data.items.rolled.oculto": "Oculto"
+  "data.items.rolled.oculto": "Oculto",
+  "data.items.stack.potion": "Poción de vida",
+  "data.items.stack.ether": "Poción de maná",
+  "data.items.stack.aether": "Éter",
+  "data.items.stack.esquirla": "Esquirla del Eco",
+  "data.items.stack.cristal": "Cristal de Era",
+  "data.items.stack.prisma": "Prisma Roto",
+  "data.items.stack.ancla": "Ancla Temporal",
+  "data.items.stack.fragReloj": "Fragmento del Reloj",
+  "data.items.stack.fragEco": "Fragmento del Eco",
+  "data.items.stack.fragCorona": "Fragmento de la Corona",
+  "data.items.stack.fragEras": "Fragmento de las Eras",
+  "data.items.stack.esencia": "Esencia del Abismo"
 }
