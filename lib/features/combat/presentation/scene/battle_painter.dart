@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../../../../core/i18n/battle_log_text.dart';
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
@@ -903,7 +904,7 @@ class BattleScenePainter extends CustomPainter {
   /// delante ("B 30/40"; battle_presentation.md § "Identificador de
   /// repetidos").
   static String hpLine(Combatant e) => e.isPlayer
-      ? '${e.name} ${e.hp}/${e.maxHp}'
+      ? '${combatantName(e)} ${e.hp}/${e.maxHp}'
       : e.tag == null ? '${e.hp}/${e.maxHp}' : '${e.tag} ${e.hp}/${e.maxHp}';
 
   /// Texto del chip de un enemigo quebrado.

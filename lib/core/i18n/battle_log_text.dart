@@ -1,4 +1,5 @@
 import '../../game_engine/data/ascension_catalog.dart';
+import '../../game_engine/models/battle_state.dart' show Combatant;
 import '../../game_engine/data/branch_ults_catalog.dart';
 import '../../game_engine/data/enemies_catalog.dart';
 import '../../game_engine/data/game_catalog.dart';
@@ -84,6 +85,12 @@ final Map<String, SkillDef> _skillsById = {
   ...kWeaponUltSkills,
   for (final u in kAscensionUltimates.values) u.id: u,
 };
+
+/// The name of [c] to show: an enemy's in the active language, a
+/// player's as is. [strings] defaults to [GameText.strings].
+String combatantName(Combatant c, {Strings? strings}) => c.isPlayer
+    ? c.name
+    : combatantNameTr(strings ?? GameText.strings, c.name);
 
 /// Enemy names by their es-AR text, longest first (combatants carry the
 /// engine's es-AR name, maybe with " Élite").

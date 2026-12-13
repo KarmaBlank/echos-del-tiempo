@@ -340,7 +340,7 @@ extension _RunOp on _Op {
     p.profile = UltRules.learn(p.profile, ultId).copyWith(
         credits: p.profile.credits - price, ultSel: () => ultId);
     refresh(p);
-    say('${p.name} compró una ULT.');
+    sayLine('bought_ult', '${p.name} compró una ULT.', {'a': p.name});
     return true;
   }
 
@@ -380,8 +380,15 @@ extension _RunOp on _Op {
     if (p.profile.credits < cost) return false;
     p.profile = p.profile.copyWith(credits: p.profile.credits - cost);
     (r.skillUps[p.id] ??= []).add(skillId);
-    say('${p.name} mejoró ${catalog.skills[skillId]?.name ?? skillId} '
-        '(nivel ${lv + 1}).');
+    sayLine(
+        'skill_upgraded',
+        '${p.name} mejoró ${catalog.skills[skillId]?.name ?? skillId} '
+            '(nivel ${lv + 1}).',
+        {
+          'a': p.name,
+          'skill': LogLine.skill(skillId, catalog.skills[skillId]?.name ?? skillId),
+          'n': lv + 1
+        });
     return true;
   }
 
@@ -443,11 +450,11 @@ extension _RunOp on _Op {
             ..hp = RunRules.rested(q.hp, q.maxHp)
             ..mp = RunRules.rested(q.mp, q.maxMp);
         }
-        say('Descanso: el grupo recupera fuerzas.');
+        sayLine('run_rest', 'Descanso: el grupo recupera fuerzas.');
       case RunNodeType.tienda:
-        say('Tienda: compren con su oro y den LISTO.');
+        sayLine('run_shop', 'Tienda: compren con su oro y den LISTO.');
       case RunNodeType.armeria:
-        say('Armería: forja y fusión. Den LISTO para seguir.');
+        sayLine('run_armory', 'Armería: forja y fusión. Den LISTO para seguir.');
       default:
         break;
     }
@@ -626,8 +633,8 @@ extension _RunOp on _Op {
       ..ready.clear();
     s.mode = SessionMode.run;
     events.add(RunEndedEvent(victory));
-    say(victory
-        ? '¡Travesía completada! El último guardián cayó.'
-        : 'El grupo cayó. Fin de la Travesía.');
+    victory
+        ? sayLine('run_won', '¡Travesía completada! El último guardián cayó.')
+        : sayLine('run_lost', 'El grupo cayó. Fin de la Travesía.');
   }
 }

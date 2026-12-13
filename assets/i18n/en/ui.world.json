@@ -515,5 +515,9 @@
   "ui.world.guide.step.boss": "Defeat the Slime King",
   "ui.world.guide.tip": "Your first dungeon guide: it moves on by itself as you play and ends when the Slime King falls.",
   "ui.world.ctl.paused": "{name} paused the game",
-  "ui.world.ctl.resumed": "{name} resumed the game"
+  "ui.world.ctl.resumed": "{name} resumed the game",
+  "ui.world.ctl.stash.split": "{n} {item} went to the stash and {box} to Unclaimed Items",
+  "ui.world.ctl.stash.to_box": "{item} went to Unclaimed Items",
+  "ui.world.ctl.stash.to_stash": "{item} went to the stash",
+  "ui.world.ctl.stash.eco": "Echo"
 }

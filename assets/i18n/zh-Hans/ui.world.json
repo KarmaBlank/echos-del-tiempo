@@ -797,5 +797,9 @@
   "ui.world.guide.step.boss": "击败史莱姆王",
   "ui.world.guide.tip": "第一座地下城的指引：随你的行动自动推进，击败史莱姆王后结束。",
   "ui.world.ctl.paused": "{name} 暂停了游戏",
-  "ui.world.ctl.resumed": "{name} 继续了游戏"
+  "ui.world.ctl.resumed": "{name} 继续了游戏",
+  "ui.world.ctl.stash.split": "{n} 个{item}存入了仓库，{box} 个存入了未领取物品",
+  "ui.world.ctl.stash.to_box": "{item}已存入未领取物品",
+  "ui.world.ctl.stash.to_stash": "{item}已存入仓库",
+  "ui.world.ctl.stash.eco": "回响"
 }

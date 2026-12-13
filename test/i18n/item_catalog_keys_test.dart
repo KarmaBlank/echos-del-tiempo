@@ -23,6 +23,7 @@ import 'package:echos_del_tiempo/game_engine/rules/life_craft_rules.dart';
 import 'package:echos_del_tiempo/game_engine/rules/loot_rules.dart';
 import 'package:echos_del_tiempo/features/inventory/domain/item_names.dart'
     show rolledPartKey;
+import 'package:echos_del_tiempo/game_engine/models/loot.dart' show StackKind;
 import 'package:flutter_test/flutter_test.dart';
 
 /// es-AR text of the item catalogs, taken from the catalog literals
@@ -40,6 +41,7 @@ Map<String, Map<String, String>> catalogSource() {
       ItemKeys.consumableDesc(i.key): i.description,
     },
     for (final r in Rarity.values) ItemKeys.rarity(r): r.label,
+    for (final k in StackKind.values) 'data.items.stack.${k.name}': k.label,
     for (final p in kWeaponPassives.values) ItemKeys.passiveName(p.id): p.name,
     // Profession weapons (profession_gear.md § 6).
     for (final g in kProfessionGear.values) ...{

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/battle_log_text.dart';
 import '../../../app/design/design.dart';
 import '../../../core/i18n/data_text.dart';
 import '../../../core/i18n/strings.dart';
@@ -61,7 +62,7 @@ Widget? zoneBossBar(Strings s, BattleState b, {bool eco = false}) {
     final next = AbyssRules.nextMove(d, e);
     return DsBossHealthBar(
       key: const ValueKey('zone-boss-bar'),
-      name: e.name,
+      name: combatantName(e, strings: s),
       hp: e.hp,
       maxHp: e.maxHp,
       gates: [for (final p in d.phases.skip(1)) p.gate],

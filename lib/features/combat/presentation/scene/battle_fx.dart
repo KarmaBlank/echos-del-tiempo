@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../../../../core/i18n/battle_log_text.dart';
 import 'dart:ui';
 
 import '../../../../game_engine/data/elements_catalog.dart'
@@ -1579,7 +1580,7 @@ List<BattleFx> mapBattleEvents(
         who: e.actorId,
         ult: UltFx(
           name: e.name,
-          casterName: c?.name ?? '',
+          casterName: c == null ? '' : combatantName(c, strings: s),
           bulwark: false,
           ultId: e.ultId,
           script: script,
@@ -1868,7 +1869,7 @@ List<BattleFx> mapBattleEvents(
             who: actorId,
             ult: UltFx(
               name: name,
-              casterName: c?.name ?? '',
+              casterName: c == null ? '' : combatantName(c, strings: s),
               bulwark: sk?.kind == SkillKind.bulwark ||
                   sk?.kind == SkillKind.support,
               ultId: sk?.id,

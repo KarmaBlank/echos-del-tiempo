@@ -339,5 +339,17 @@
   "data.items.rolled.sin_fin": "Endless",
   "data.items.rolled.feroz": "Fierce",
   "data.items.rolled.lejano": "Distant",
-  "data.items.rolled.oculto": "Hidden"
+  "data.items.rolled.oculto": "Hidden",
+  "data.items.stack.potion": "Life Potion",
+  "data.items.stack.ether": "Mana Potion",
+  "data.items.stack.aether": "Aether",
+  "data.items.stack.esquirla": "Echo Shard",
+  "data.items.stack.cristal": "Era Crystal",
+  "data.items.stack.prisma": "Broken Prism",
+  "data.items.stack.ancla": "Time Anchor",
+  "data.items.stack.fragReloj": "Clock Fragment",
+  "data.items.stack.fragEco": "Echo Fragment",
+  "data.items.stack.fragCorona": "Crown Fragment",
+  "data.items.stack.fragEras": "Eras Fragment",
+  "data.items.stack.esencia": "Abyss Essence"
 }

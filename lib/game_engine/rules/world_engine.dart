@@ -328,6 +328,27 @@ class WorldEngine {
     return (id == null ? null : engine.missionOf(r, id)?.name) ?? 'Mazmorra';
   }
 
+  /// [placeLabel] as a [LogLine], so the chat shows it in the active
+  /// language (biome and mine names stay es-AR for now).
+  LogLine placeLine(SessionWorld w, String key) {
+    LogLine k(String id, String es) => LogLine.named('ui.battle_log.sys.place.$id', es);
+    final es = placeLabel(w, key);
+    if (key == kTownRoom) return k('town', es);
+    if (key == kArenaRoom) return k('arena', es);
+    if (!SessionWorld.isDungeon(key)) {
+      return ShopInteriorRules.isShop(key) ? k('shop', es) : LogLine.raw(es);
+    }
+    final r = w.rooms[key];
+    if (r?.tutorial != null) return k('tutorial', es);
+    if (es == 'Mazmorra') return k('dungeon', es);
+    final id = r?.mission?.missionId ?? r?.vote?.missionId ?? r?.prep?.missionId;
+    if (id == null) return LogLine.raw(es);
+    final slug = id
+        .replaceAllMapped(RegExp('[A-Z]'), (m) => '_${m[0]!.toLowerCase()}')
+        .replaceAll(RegExp('[^a-z0-9_]'), '_');
+    return LogLine.named('data.missions.$slug.name', es);
+  }
+
   /// Clave de destino de la instancia [key] (free_movement.md § 3):
   /// `pueblo`, el id del bioma o `m:<misión>`; vacía si no hay misión.
   String placeId(SessionWorld w, String key) {
@@ -510,7 +531,10 @@ class _W {
         ..y = ent.front.y;
       w.rooms[to] = n;
     }
-    _emit([p.id], [SystemMessageEvent('Volviste a $label.')]);
+    _emit([p.id], [
+      SystemMessageEvent('Volviste a $label.', LogLine(
+          'ui.battle_log.sys.back_to', {'place': we.placeLine(w, to)}))
+    ]);
     return true;
   }
 
@@ -669,7 +693,12 @@ class _W {
     }
     if (w.rooms[key] case final src?) {
       _emit(src.players.keys,
-          [SystemMessageEvent('${p.name} entró a ${we.placeLabel(w, to)}.')]);
+          [
+            SystemMessageEvent(
+                '${p.name} entró a ${we.placeLabel(w, to)}.',
+                LogLine('ui.battle_log.sys.entered',
+                    {'a': p.name, 'place': we.placeLine(w, to)}))
+          ]);
     }
     return true;
   }
