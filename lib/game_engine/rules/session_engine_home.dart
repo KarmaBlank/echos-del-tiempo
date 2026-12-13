@@ -23,7 +23,7 @@ extension _HomeOp on _Op {
     p.inBed = true;
     p.moving = false;
     p.fishLine = null;
-    say('${p.name} se acostó.');
+    sayLine('went_to_bed', '${p.name} se acostó.', {'a': p.name});
     return true;
   }
 
@@ -78,9 +78,9 @@ extension _HomeOp on _Op {
     }
     s.sleepWait = null;
     events.add(SleptEvent(toMorning: toMorning));
-    say(toMorning
-        ? 'Durmieron hasta la mañana.'
-        : 'Descansaron hasta que cayó la noche.');
+    toMorning
+        ? sayLine('slept_morning', 'Durmieron hasta la mañana.')
+        : sayLine('slept_night', 'Descansaron hasta que cayó la noche.');
   }
 }
 

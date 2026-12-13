@@ -100,10 +100,25 @@ extension _FishingOp on _Op {
             mult: TradeEventRules.fairMult(s.town.trade));
         if (r == null) return false;
         _profileChange(p, r.profile);
-        say('${p.name} vendió ${r.sold} pescado${r.sold == 1 ? '' : 's'}'
-            '${r.credits > 0 ? ' por ${r.credits} de oro' : ''}'
-            '${r.esquirlas > 0 ? '${r.credits > 0 ? ' y' : ' por'} '
-                '${r.esquirlas} Esquirla${r.esquirlas == 1 ? '' : 's'}' : ''}.');
+        sayLine(
+            'fish_sold',
+            '${p.name} vendió ${r.sold} pescado${r.sold == 1 ? '' : 's'}'
+                '${r.credits > 0 ? ' por ${r.credits} de oro' : ''}'
+                '${r.esquirlas > 0 ? '${r.credits > 0 ? ' y' : ' por'} '
+                    '${r.esquirlas} Esquirla${r.esquirlas == 1 ? '' : 's'}' : ''}.',
+            {
+              'a': p.name,
+              'n': r.sold,
+              'pay': r.credits > 0 && r.esquirlas > 0
+                  ? LogLine('ui.battle_log.sys.pay.gold_shards',
+                      {'gold': r.credits, 'shards': r.esquirlas})
+                  : r.credits > 0
+                      ? LogLine('ui.battle_log.sys.pay.gold', {'gold': r.credits})
+                      : r.esquirlas > 0
+                          ? LogLine('ui.battle_log.sys.pay.shards',
+                              {'shards': r.esquirlas})
+                          : LogLine.empty,
+            });
         return true;
       case ExchangeFishAction(:final species):
         if (!_inTown(p)) return false;
@@ -111,14 +126,24 @@ extension _FishingOp on _Op {
             p, FishingRules.exchangeLegendary(p.profile, species))) {
           return false;
         }
-        say('${p.name} canjeó ${kFish[species]?.name ?? species} por materiales raros.');
+        sayLine(
+            'fish_exchanged',
+            '${p.name} canjeó ${kFish[species]?.name ?? species} por materiales raros.',
+            {
+              'a': p.name,
+              'item': nameLine(
+                  ItemKeys.fishName(species), kFish[species]?.name ?? species)
+            });
         return true;
       case BuyRodAction(:final rodId):
         if (!_inTown(p)) return false;
         if (!_profileChange(p, FishingRules.buyRod(p.profile, rodId))) {
           return false;
         }
-        say('${p.name} compró ${kRods[rodId]?.name ?? rodId}.');
+        sayLine('bought', '${p.name} compró ${kRods[rodId]?.name ?? rodId}.', {
+          'a': p.name,
+          'item': nameLine(ItemKeys.rodName(rodId), kRods[rodId]?.name ?? rodId)
+        });
         return true;
       case EquipRodAction(:final rodId):
         return _inTown(p) &&
@@ -156,7 +181,10 @@ extension _FishingOp on _Op {
             rareBonus: w.rare + (harpoon ? 2.0 : 0.0),
             pity: p.profile.life.pity,
             sizeBonus: harpoon ? 1.0 : w.size);
-        if (harpoon) say('${p.name} arponeó una pieza grande desde la balsa.');
+        if (harpoon) {
+          sayLine('harpoon', '${p.name} arponeó una pieza grande desde la balsa.',
+              {'a': p.name});
+        }
         // Weather fish (trade_events.md § 5): today's weather favours one
         // species of its rarity in the biome.
         if (s.place case final b?) {
@@ -182,7 +210,9 @@ extension _FishingOp on _Op {
     }
     _f.pending[p.id] = FishPending(fish, s.time, kind);
     events.add(FishBiteEvent(p.id, fish.species, fish.sizeCm));
-    if (_f.announced.add(p.id)) say('${p.name} se puso a pescar.');
+    if (_f.announced.add(p.id)) {
+      sayLine('fishing_start', '${p.name} se puso a pescar.', {'a': p.name});
+    }
     return true;
   }
 
@@ -365,7 +395,8 @@ extension _FishingOp on _Op {
       final fish = FishingRules.roll(_rand, w.table,
           rareBonus: w.rare, auto: true, sizeBonus: w.size);
       _grantFish(p, fish, auto: true, log: true);
-      say('La red de la balsa de ${p.name} sacó algo.');
+      sayLine('raft_net', 'La red de la balsa de ${p.name} sacó algo.',
+          {'a': p.name});
     }
   }
 
@@ -545,24 +576,42 @@ extension _FishingOp on _Op {
     _profileChange(p, prof, gain: true);
     events.add(FishCaughtEvent(p.id, c.species, c.sizeCm, auto: auto));
     if (log) tradeOnCatch(p, c);
-    say('${p.name} pescó ${c.def.name} (${c.sizeCm} cm, ${c.rarity.label})'
-        '${auto ? ' (auto-pesca)' : ''}.');
+    sayLine(
+        auto ? 'fish_caught_auto' : 'fish_caught',
+        '${p.name} pescó ${c.def.name} (${c.sizeCm} cm, ${c.rarity.label})'
+            '${auto ? ' (auto-pesca)' : ''}.',
+        {
+          'a': p.name,
+          'item': nameLine(ItemKeys.fishName(c.def.id), c.def.name),
+          'cm': c.sizeCm,
+          'rarity': nameLine('ui.town.fish_rarity.${c.rarity.name}', c.rarity.label),
+        });
     // Calma sub-path B (profession_gear.md § 4.3): sometimes two at once.
     final twin = GearRules.twinChance(p.profile);
     if (log && twin > 0 && _rand() < twin) {
       _profileChange(p,
           p.profile.copyWith(life: p.profile.life.addFish(c.species)),
           gain: true);
-      say('${p.name} sacó dos de una: otro ${c.def.name}.');
+      sayLine('fish_double', '${p.name} sacó dos de una: otro ${c.def.name}.', {
+        'a': p.name,
+        'item': nameLine(ItemKeys.fishName(c.def.id), c.def.name)
+      });
     }
     if (first) {
-      say('Especie nueva en el bestiario de pesca de ${p.name}: '
-          '${c.def.name}.');
+      sayLine(
+          'fish_new_species',
+          'Especie nueva en el bestiario de pesca de ${p.name}: '
+              '${c.def.name}.',
+          {
+            'a': p.name,
+            'item': nameLine(ItemKeys.fishName(c.def.id), c.def.name)
+          });
       grantCharXp(p, firstXp);
     }
     final lvl1 = FishingRules.level(prof);
     if (lvl1 > lvl0) {
-      say('${p.name} subió Pesca a nivel $lvl1.');
+      sayLine('level_fishing', '${p.name} subió Pesca a nivel $lvl1.',
+          {'a': p.name, 'n': lvl1});
       lifeLevelXp(p, lvl1);
     }
   }

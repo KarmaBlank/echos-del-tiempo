@@ -178,7 +178,10 @@ extension _BiomeOp on _Op {
         ? '${p.name} recolectó $seed.'
         : '${p.name} recolectó ${crop.name}${seed.isEmpty ? '' : ' y $seed'}.');
     final lvl1 = FarmingRules.level(p.profile);
-    if (lvl1 > lvl0) say('${p.name} subió Granjero a nivel $lvl1.');
+    if (lvl1 > lvl0) {
+      sayLine('level_farmer', '${p.name} subió Granjero a nivel $lvl1.',
+          {'a': p.name, 'n': lvl1});
+    }
     return true;
   }
 
@@ -195,7 +198,8 @@ extension _BiomeOp on _Op {
       final next = WaystoneRules.activate(s.town, who, lay, stone);
       if (identical(next, s.town)) return false;
       s.town = next;
-      say('${p.name} activó una piedra de paso.');
+      sayLine('waystone', '${p.name} activó una piedra de paso.',
+          {'a': p.name});
       return true;
     }
     if (WaystoneRules.blocked(s.town, who, lay, p.x, p.y, to) != null) {
@@ -221,7 +225,8 @@ extension _BiomeOp on _Op {
       final next = MineStoneRules.activate(s.town, who, s.place, stone);
       if (identical(next, s.town)) return false;
       s.town = next;
-      say('${p.name} activó una piedra de paso.');
+      sayLine('waystone', '${p.name} activó una piedra de paso.',
+          {'a': p.name});
       return true;
     }
     if (MineStoneRules.placeOf(s.place, to) != s.place ||
@@ -262,7 +267,8 @@ extension _BiomeOp on _Op {
     if (shrine) {
       // A blessing: gold and the biome's rare material.
       final gold = WildLootRules.t.i('shrineGold');
-      say('${p.name} recibió la bendición del santuario.');
+      sayLine('shrine_blessing', '${p.name} recibió la bendición del santuario.',
+          {'a': p.name});
       _spill(p, [
         GoodsRules.goldDrop(gold),
         if (ores != null) GoodsRules.ore(ores.rare, 1),
@@ -272,7 +278,7 @@ extension _BiomeOp on _Op {
     final def = kChestTiers[ChestTier.madera]!;
     final lvlP = math.max(1, p.profile.level);
     final cr = ((15 + (_rand() * 26).floor()) * def.creditMult).round();
-    say('${p.name} abrió un cofre escondido.');
+    sayLine('hidden_chest', '${p.name} abrió un cofre escondido.', {'a': p.name});
     _spill(p, [
       GoodsRules.goldDrop(cr),
       if (ores != null) GoodsRules.ore(ores.ore, 2),

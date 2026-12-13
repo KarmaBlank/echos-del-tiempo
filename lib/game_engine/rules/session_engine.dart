@@ -1,3 +1,4 @@
+import '../i18n/item_keys.dart';
 import 'apprentice_help_rules.dart';
 import 'apprentice_rules.dart';
 import 'npc_camp_rules.dart';
@@ -1097,6 +1098,9 @@ class _Op {
       events.add(SystemMessageEvent(
           text, LogLine('ui.battle_log.sys.$key', args)));
 
+  /// A catalog name for a [sayLine] arg: [es] in es-AR, [key] elsewhere.
+  LogLine nameLine(String key, String es) => LogLine.named(key, es);
+
   /// " ¡Voten!" only where the vote is still used (not in the Mundo with
   /// free movement: there it goes straight in, § 2.1).
   String get _voteCall =>
@@ -1297,8 +1301,8 @@ class _Op {
               delay: s.tutorial == null ? BiomeRules.reinforceDelay : 0)
           .state;
       if (s.tutorial == null) {
-        say('${profile.name} llega como refuerzo: actúa después de una '
-            'espera.');
+        sayLine('reinforcement', '${profile.name} llega como refuerzo: actúa después de una '
+            'espera.', {'a': profile.name});
       }
       // En la pelea de práctica nadie cae y nadie trae su build: kit de
       // práctica (combat_tutorial.md § 3).
@@ -1313,14 +1317,19 @@ class _Op {
     }
     runClaim(p);
     events.add(PlayerJoinedEvent(id));
-    say(leaderId == null
-        ? '${profile.name} se unió a la sala.'
-        : '${profile.name} se unió a la party.');
+    leaderId == null
+        ? sayLine('joined_room', '${profile.name} se unió a la sala.',
+            {'a': profile.name})
+        : sayLine('joined_party', '${profile.name} se unió a la party.',
+            {'a': profile.name});
     if (raw.treeRefunded > 0) {
       // Migración del árbol (passive_tree_v2.md § 6): aviso único.
-      say('${profile.name}: el árbol de pasivas cambió; se reinició gratis '
-          'y recuperaste ${raw.treeRefunded} '
-          'punto${raw.treeRefunded == 1 ? '' : 's'}.');
+      sayLine(
+          'tree_refund',
+          '${profile.name}: el árbol de pasivas cambió; se reinició gratis '
+              'y recuperaste ${raw.treeRefunded} '
+              'punto${raw.treeRefunded == 1 ? '' : 's'}.',
+          {'a': profile.name, 'n': raw.treeRefunded});
     }
     settleMaterials();
   }
@@ -1344,7 +1353,7 @@ class _Op {
           .join(b.state, e.partyMember(p, blessing: s.mission?.blessing),
               delay: s.tutorial == null ? BiomeRules.reinforceDelay : 0)
           .state;
-      say('${p.name} llega como refuerzo: actúa después de una espera.');
+      sayLine('reinforcement', '${p.name} llega como refuerzo: actúa después de una espera.', {'a': p.name});
     }
     s.players[p.id] = p;
     events.add(PlayerJoinedEvent(p.id));
@@ -1373,14 +1382,14 @@ class _Op {
     final b = s.battle;
     if (b != null) b.state = e.battles.leave(b.state, id).state;
     events.add(PlayerLeftEvent(id));
-    say(p.isCompanion
-        ? '${p.name} dejó la party.'
-        : '${p.name} salió de la sala.');
+    p.isCompanion
+        ? sayLine('left_party', '${p.name} dejó la party.', {'a': p.name})
+        : sayLine('left_room', '${p.name} salió de la sala.', {'a': p.name});
     // Se fue quien abrió el Eco antes de empezar: se cancela (no se
     // consumió nada).
     if (s.ecoOwner == id && s.mission == null) {
       if (s.vote != null || s.prep != null) {
-        say('Se canceló el Eco: ${p.name} salió.');
+        sayLine('eco_cancel_left', 'Se canceló el Eco: ${p.name} salió.', {'a': p.name});
       }
       _clearEcoVote();
     }
@@ -1543,7 +1552,7 @@ class _Op {
         if (a.yes) {
           v.yes.add(p.id);
         } else {
-          say('${p.name} rechazó la misión.');
+          sayLine('mission_rejected', '${p.name} rechazó la misión.', {'a': p.name});
           s.vote = null;
           if (v.missionId == EcoRules.missionId) _clearEcoVote();
           if (v.missionId == TrialRules.missionId) s.trial = null;
@@ -1561,7 +1570,7 @@ class _Op {
         if (s.mode != SessionMode.prep) return false;
         s.prep = null;
         s.mode = SessionMode.lobby;
-        say('${p.name} canceló la preparación.');
+        sayLine('prep_cancelled', '${p.name} canceló la preparación.', {'a': p.name});
         _clearEcoVote();
         _clearAbyssVote();
         s.trial = null;
@@ -1963,7 +1972,7 @@ class _Op {
         }
         if (!a.full && p.profile.ascension.nodes.isEmpty) return false;
         _profileChange(p, rules.ascensions.reset(p.profile, full: a.full));
-        if (a.full) say('${p.name} volvió a su clase base.');
+        if (a.full) sayLine('back_to_base_class', '${p.name} volvió a su clase base.', {'a': p.name});
         return true;
 
       case DevGrantTrialAction():
@@ -2128,7 +2137,8 @@ class _Op {
     final back = (spent * disc).floor();
     if (back > 0) {
       p.profile = p.profile.copyWith(credits: p.profile.credits + back);
-      say('Precio de evento: ${p.name} ahorró $back de oro.');
+      sayLine('event_price', 'Precio de evento: ${p.name} ahorró $back de oro.',
+          {'a': p.name, 'n': back});
     }
     return ok;
   }
@@ -2206,7 +2216,7 @@ class _Op {
   void _startRift() {
     final r = WorldEventRules.riftOf(s.town.events, s.rift);
     if (r == null) {
-      say('La grieta de eco se cerró.');
+      sayLine('echo_rift_closed', 'La grieta de eco se cerró.');
       s
         ..rift = null
         ..mode = SessionMode.lobby;
@@ -2269,7 +2279,8 @@ class _Op {
         events: WorldEventRules.riftCleared(s.town.events, a.uid,
             [for (final p in players) if (!p.isCompanion) p.id]),
         renown: RenownRules.riftWon(s.town.renown));
-    say('¡Grieta de eco cerrada! +$gold de oro para cada uno.');
+    sayLine('echo_rift_done', '¡Grieta de eco cerrada! +$gold de oro para cada uno.',
+        {'n': gold});
   }
 
   // ---------------- Historias de eventos (world_events.md § 3.4) --------
@@ -2430,7 +2441,7 @@ class _Op {
     final seed = e._seeds();
     _startZoneMission(e.trialRules.missionDef(t), e.trialRules.zoneDef(t),
         seed: seed, atlasMap: e._trialMap(t, seed));
-    say('Cuidado con las púas y los Pulsos del Tiempo (violeta): '
+    sayLine('trial_warning', 'Cuidado con las púas y los Pulsos del Tiempo (violeta): '
         'cuando brillan te devuelven al inicio del piso.');
   }
 
@@ -2462,7 +2473,7 @@ class _Op {
             ..epoch += 1
             ..moving = false;
           events.add(TrapTriggeredEvent(p.id, TrapKind.pulse, 0));
-          say('${p.name} fue devuelto por un Pulso del Tiempo.');
+          sayLine('time_pulse_back', '${p.name} fue devuelto por un Pulso del Tiempo.', {'a': p.name});
         default:
           break;
       }
@@ -3198,7 +3209,8 @@ class _Op {
     }
     it.done = true;
     final o = _bump(ObjectiveKind.seals);
-    say('${p.name} activó un sello (${o?.count ?? 0}/2)');
+    sayLine('seal', '${p.name} activó un sello (${o?.count ?? 0}/2)',
+        {'a': p.name, 'n': o?.count ?? 0});
     updateOpen();
     return true;
   }
@@ -3372,7 +3384,7 @@ class _Op {
           s.prep = MissionPrep(v.missionId);
           s.vote = null;
           s.mode = SessionMode.prep;
-          say('¡Misión aceptada! Fase de preparación: compren, mejoren y '
+          sayLine('mission_accepted', '¡Misión aceptada! Fase de preparación: compren, mejoren y '
               'equípense. Empieza cuando todos estén listos.');
         }
       case SessionMode.prep:
@@ -3433,7 +3445,7 @@ class _Op {
           s.mission = run;
           _enterField(m, run.seed);
           if (n > 0) {
-            say('Pasaron días: los enemigos de la mazmorra volvieron.');
+            sayLine('dungeon_respawn', 'Pasaron días: los enemigos de la mazmorra volvieron.');
           }
           return;
         }
@@ -3905,7 +3917,7 @@ class _Op {
     final owner = s.players[s.ecoOwner];
     final have = eco == null ? null : owner?.profile.ecoByUid(eco.uid);
     if (have == null || owner == null) {
-      say('El Eco ya no está en el inventario: se canceló.');
+      sayLine('eco_missing', 'El Eco ya no está en el inventario: se canceló.');
       _clearEcoVote();
       s.mode = SessionMode.lobby;
       return;
@@ -3959,7 +3971,7 @@ class _Op {
         final pl = _touching(it.x, it.y, SessionEngine.pickupRange);
         if (pl == null) continue;
         m.rift = RiftEvent(itemId: it.id, major: it.tier == ChestTier.oro);
-        say('${pl.name} activó la Grieta: ¡llegan oleadas!');
+        sayLine('rift_waves', '${pl.name} activó la Grieta: ¡llegan oleadas!', {'a': pl.name});
         _riftWaves(m, m.rift!, it);
         return;
       }
@@ -3996,7 +4008,9 @@ class _Op {
           floor: item.floor,
           tier: spec.chests[i]));
     }
-    say('¡La Grieta se cerró! Dejó ${spec.chests.length} cofres.');
+    sayLine('rift_closed_chests',
+        '¡La Grieta se cerró! Dejó ${spec.chests.length} cofres.',
+        {'n': spec.chests.length});
   }
 
   /// Spawns the waves due at the rift's clock: groups copied from the
@@ -4038,7 +4052,8 @@ class _Op {
         r.enemyIds.add(id++);
       }
       r.wave++;
-      say('Grieta: oleada ${r.wave}/${spec.waves}.');
+      sayLine('rift_wave', 'Grieta: oleada ${r.wave}/${spec.waves}.',
+          {'n': r.wave, 'of': spec.waves});
     }
   }
 
@@ -4049,7 +4064,7 @@ class _Op {
     // El pozo Loot perdido se borra al empezar la misión siguiente.
     if (s.lostLoot.isNotEmpty) {
       s.lostLoot.clear();
-      say('Se borró el Loot perdido del pueblo.');
+      sayLine('lost_loot_cleared', 'Se borró el Loot perdido del pueblo.');
     }
     s.mode = SessionMode.field;
     var i = 0;
@@ -4079,7 +4094,9 @@ class _Op {
       events
         ..add(StairsOpenedEvent(f))
         ..add(const GateOpenedEvent());
-      say('¡Piso ${f + 1} despejado! Se abrió el paso a la escalera.');
+      sayLine('floor_cleared',
+          '¡Piso ${f + 1} despejado! Se abrió el paso a la escalera.',
+          {'n': f + 1});
     }
     if (m.open) return;
     final k = m.objective(ObjectiveKind.kills);
@@ -4260,19 +4277,20 @@ class _Op {
     switch (poi.kind) {
       case PoiKind.secret:
         m.poiUsed.add(poi.id);
-        say('¡${p.name} encontró una sala secreta!');
+        sayLine('secret_room', '¡${p.name} encontró una sala secreta!', {'a': p.name});
       case PoiKind.shortcut:
         m.poiUsed.add(poi.id);
-        say('${p.name} abrió un atajo.');
+        sayLine('shortcut', '${p.name} abrió un atajo.', {'a': p.name});
       case PoiKind.brazier:
         m.poiUsed.add(poi.id);
         final q = f.quests.where((q) => q.id == poi.quest).firstOrNull;
         final (a, b) =
             q == null ? (0, 0) : ExplorationRules.questProgress(q, m, f);
-        say('${p.name} encendió un brasero ($a/$b).');
+        sayLine('brazier', '${p.name} encendió un brasero ($a/$b).',
+            {'a': p.name, 'n': a, 'of': b});
       case PoiKind.lantern:
         m.poiUsed.add(poi.id);
-        say('${p.name} encendió un farol.');
+        sayLine('lantern', '${p.name} encendió un farol.', {'a': p.name});
       case PoiKind.ore:
         if (p.isCompanion) return false;
         m.poiUsed.add(poi.id);
@@ -4283,13 +4301,20 @@ class _Op {
             by: p.name);
       case PoiKind.wind:
         m.windUntil = s.time + kWindSeconds;
-        say('${p.name} invocó el Viento del Eco: '
-            '+${((kWindSpeed - 1) * 100).round()}% de velocidad por '
-            '${kWindSeconds.round()} s.');
+        sayLine(
+            'echo_wind',
+            '${p.name} invocó el Viento del Eco: '
+                '+${((kWindSpeed - 1) * 100).round()}% de velocidad por '
+                '${kWindSeconds.round()} s.',
+            {
+              'a': p.name,
+              'pct': ((kWindSpeed - 1) * 100).round(),
+              's': kWindSeconds.round()
+            });
       case PoiKind.waystone:
         if (!m.poiUsed.contains(poi.id)) {
           m.poiUsed.add(poi.id);
-          say('${p.name} activó una piedra de paso.');
+          sayLine('waystone', '${p.name} activó una piedra de paso.', {'a': p.name});
         } else {
           final MapPoi? to;
           if (toPoi == null) {
@@ -4388,7 +4413,7 @@ class _Op {
         if (pl != null) {
           m.poiUsed.add(poi.id);
           events.add(PoiUsedEvent(pl.id, poi.id, poi.kind));
-          say('${pl.name} encontró la reliquia perdida.');
+          sayLine('lost_relic', '${pl.name} encontró la reliquia perdida.', {'a': pl.name});
         }
       }
     }
@@ -4471,7 +4496,8 @@ class _Op {
       if (_eco != null) drops.add(const LootDrop.stack(StackKind.ancla, 1));
       final cr = kQuestCreditsBase + kQuestCreditsPerLevel * level;
       p.profile = p.profile.copyWith(credits: p.profile.credits + cr);
-      say('${p.name}: +$cr créditos (misión opcional)');
+      sayLine('optional_credits', '${p.name}: +$cr créditos (misión opcional)',
+          {'a': p.name, 'n': cr});
       // Siempre al inventario: es un premio, no algo que se deja en el piso.
       _deliver(p, drops, LootSource.mission, p.x, p.y);
     }
@@ -4610,7 +4636,9 @@ class _Op {
       if (pl == null) continue;
       it.done = true;
       final o = _bump(ObjectiveKind.fragments);
-      say('${pl.name} recogió un Fragmento de tiempo (${o?.count ?? 0}/3)');
+      sayLine('time_fragment',
+          '${pl.name} recogió un Fragmento de tiempo (${o?.count ?? 0}/3)',
+          {'a': pl.name, 'n': o?.count ?? 0});
       updateOpen();
     }
     for (final it in m.items) {
