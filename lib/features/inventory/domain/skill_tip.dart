@@ -2,6 +2,7 @@ import '../../../game_engine/models/battle_state.dart';
 import '../../../game_engine/models/player_state.dart';
 import '../../../game_engine/models/skill.dart';
 import '../../../game_engine/rules/js_math.dart';
+import '../../../core/i18n/catalog_names.dart';
 import '../../../core/i18n/catalog_text.dart';
 import '../../../core/text/text_detail.dart';
 import '../../combat/domain/skill_text.dart';
@@ -104,8 +105,8 @@ String skillOneLineMarkup(SkillDef s,
           .skip(1)
           .toList();
   final name = ultimate
-      ? '<b style="color:#e84393">ULT ${s.name}</b>'
-      : '<b>${s.name}</b>';
+      ? '<b style="color:#e84393">ULT ${s.tr}</b>'
+      : '<b>${s.tr}</b>';
   final cost = ultimate ? _ultCost() : '${s.mp} MP';
   return '$name <span class="k">($cost · ${skillKindLabel(s)})</span>'
       '${lines.isEmpty ? '' : ': ${lines.join(' · ')}'}';
@@ -122,8 +123,8 @@ String skillOneLineMarkup(SkillDef s,
           .skip(1)
           .toList();
   final name = ultimate
-      ? '<b style="color:#e84393">ULT ${s.name}</b>'
-      : '<b>${s.name}</b>';
+      ? '<b style="color:#e84393">ULT ${s.tr}</b>'
+      : '<b>${s.tr}</b>';
   final cost = ultimate ? _ultCost() : '${s.mp} MP';
   return (
     '$name <span class="k">($cost)</span>'

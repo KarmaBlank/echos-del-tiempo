@@ -92,7 +92,8 @@ const kPulseHex = '#ffd166';
 const kInstantHex = '#9fe8ff';
 
 /// Separador de las Instante en ARMA (debajo de Atacar y Defender).
-const kInstantSeparator = 'Instante — no terminan tu turno';
+String get kInstantSeparator =>
+    _t('instant_separator', 'Instante — no terminan tu turno');
 
 /// Marca de las Instante en el menú: INSTANTE en celeste.
 String instantTagMarkup() => hexSpan(kInstantHex,
