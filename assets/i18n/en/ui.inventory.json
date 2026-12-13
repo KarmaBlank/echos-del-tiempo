@@ -648,5 +648,18 @@
   "ui.inventory.tip.forge_stat.pow": "Power",
   "ui.inventory.tip.forge_stat.crit": "Critical",
   "ui.inventory.tip.forge_stat.spd": "Speed",
-  "ui.inventory.tip.forge_stat.def": "Defense"
+  "ui.inventory.tip.forge_stat.def": "Defense",
+  "ui.inventory.skill.kind.physical": "Physical",
+  "ui.inventory.skill.kind.magical": "Magical",
+  "ui.inventory.skill.kind.heal": "Healing",
+  "ui.inventory.skill.kind.support": "Support",
+  "ui.inventory.skill.ult_cost": "ULT bar",
+  "ui.inventory.skill.target.all_foes": "all enemies",
+  "ui.inventory.skill.target.one_foe": "1 enemy",
+  "ui.inventory.skill.target.lowest_ally": "the most wounded ally",
+  "ui.inventory.skill.target.whole_party": "the whole party",
+  "ui.inventory.skill.target.self": "yourself",
+  "ui.inventory.skill.target.party": "the party",
+  "ui.inventory.skill.crit": " · crit {pct}%",
+  "ui.inventory.skill.kind_line": "{kind} · on {target}{crit}"
 }
