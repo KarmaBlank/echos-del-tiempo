@@ -1,0 +1,454 @@
+/// Static data of Ecos del Tiempo: Vigilia (docs/specs/survivor.md § 3–5).
+/// Every `sprite` is an id that already exists in
+/// `assets/sprites/sprite_manifest.yaml`: this game draws no art of its own.
+library;
+
+/// Elements and their combos (§ 4.4).
+enum Element { none, fire, frost, shock, echo }
+
+/// Combos: two different elements on the same foe (§ 4.4).
+enum Combo { steam, overload, shatter, resonance }
+
+/// Hero passive that changes how it plays (§ 1.1).
+enum HeroTrait { fury, affinity, bulwark, volley, bloodthirst, chrono, elemental, trapper }
+
+/// Hero active ability, on Space (§ 1.1).
+enum ActiveKind {
+  dash(6),
+  frostNova(10),
+  aegis(14),
+  roll(5),
+  frenzy(15),
+  rewind(12),
+  storm(12),
+  snare(10);
+
+  const ActiveKind(this.cooldown);
+  final double cooldown;
+}
+
+/// A playable hero: the sprite of an existing class (or ascension), its
+/// first weapon, its trait and its active ability.
+class HeroDef {
+  const HeroDef(this.id,
+      {required this.maxHp,
+      required this.speed,
+      required this.weapon,
+      required this.trait,
+      required this.active,
+      required this.cost});
+
+  /// Id in the manifest's `characters:` section.
+  final String id;
+  final double maxHp;
+  final double speed;
+  final WeaponKind weapon;
+  final HeroTrait trait;
+  final ActiveKind active;
+
+  /// Essence to unlock it (§ 9); 0 = from the start.
+  final int cost;
+}
+
+/// Passive upgrades (§ 4.2). [sprite] is a `ui:` id.
+enum PassiveKind {
+  vitality('icon_attr_vit'),
+  agility('icon_attr_agi'),
+  might('icon_attr_fue'),
+  spirit('icon_attr_esp'),
+  reach('icon_attr_des'),
+  magnet('icon_star'),
+  armor('icon_defend'),
+  growth('icon_up'),
+  amount('icon_dual');
+
+  const PassiveKind(this.sprite);
+  final String sprite;
+
+  static PassiveKind? byName(String n) {
+    for (final p in values) {
+      if (p.name == n) return p;
+    }
+    return null;
+  }
+}
+
+/// Weapons fire on their own (§ 4.1). [sprite] is an `items:` id;
+/// [partner] is the passive that, with the weapon at level 5, offers its
+/// evolution; an evolved weapon also applies [evoElement] (§ 4.3).
+enum WeaponKind {
+  blade('espada', Element.fire, PassiveKind.might, Element.shock),
+  staff('baculo', Element.frost, PassiveKind.spirit, Element.echo),
+  axe('hacha', Element.shock, PassiveKind.reach, Element.fire),
+  spear('lanza', Element.echo, PassiveKind.agility, Element.shock),
+  tome('tomo', Element.echo, PassiveKind.magnet, Element.fire),
+  daggers('dagas', Element.shock, PassiveKind.agility, Element.frost),
+  hammer('martillo', Element.frost, PassiveKind.vitality, Element.shock),
+  wand('varita', Element.shock, PassiveKind.spirit, Element.fire),
+  shield('escudo', Element.fire, PassiveKind.vitality, Element.frost),
+  anchor('ancla', Element.echo, PassiveKind.reach, Element.frost),
+  crossbow('ballesta', Element.frost, PassiveKind.might, Element.echo),
+  prism('prisma', Element.none, PassiveKind.magnet, Element.echo),
+  mine('cristal', Element.fire, PassiveKind.reach, Element.shock),
+  rifle('rifle', Element.shock, PassiveKind.reach, Element.fire),
+  bomb('vida_mine_bomb', Element.fire, PassiveKind.amount, Element.shock),
+  shard('fragmento', Element.echo, PassiveKind.growth, Element.frost),
+  riposte('espada_escudo', Element.frost, PassiveKind.armor, Element.shock),
+  rod('vida_decor_lightning_rod', Element.shock, PassiveKind.spirit,
+      Element.echo),
+  vortex('vida_camp_orb', Element.frost, PassiveKind.magnet, Element.echo);
+
+  const WeaponKind(this.sprite, this.element, this.partner, this.evoElement);
+  final String sprite;
+
+  /// `none` = the prism, which cycles fire → frost → shock.
+  final Element element;
+  final PassiveKind partner;
+  final Element evoElement;
+
+  /// Weapons that fire projectiles (the Volley trait adds one more).
+  bool get projectile => const {
+        WeaponKind.staff,
+        WeaponKind.axe,
+        WeaponKind.spear,
+        WeaponKind.daggers,
+        WeaponKind.anchor,
+        WeaponKind.crossbow,
+        WeaponKind.bomb,
+        WeaponKind.shard,
+      }.contains(this);
+
+  static WeaponKind? byName(String n) {
+    for (final w in values) {
+      if (w.name == n) return w;
+    }
+    return null;
+  }
+}
+
+/// Permanent perks bought with essence between runs (§ 9). [sprite] is an
+/// `items:` or `ui:` id.
+enum MetaPerk {
+  might('icon_attack', 5, 20),
+  vitality('icon_heart', 5, 20),
+  agility('icon_attr_agi', 5, 20),
+  spirit('icon_attr_esp', 5, 25),
+  magnet('icon_star', 3, 15),
+  wisdom('tomo', 5, 30),
+  greed('esencia', 5, 30),
+  reroll('icon_skill', 3, 40),
+  revival('pocion', 2, 120),
+  arsenal('cofre', 1, 220),
+  echoes('eco', 3, 60),
+  elements('prisma', 4, 40);
+
+  const MetaPerk(this.sprite, this.maxLevel, this.baseCost);
+  final String sprite;
+  final int maxLevel;
+  final int baseCost;
+
+  /// Essence the next level costs, from [current].
+  int cost(int current) => baseCost * (current + 1) * (current + 1);
+
+  static MetaPerk? byName(String n) {
+    for (final p in values) {
+      if (p.name == n) return p;
+    }
+    return null;
+  }
+}
+
+/// An enemy: an existing `enemies:` sprite with survivor stats.
+class FoeDef {
+  const FoeDef(this.id,
+      {required this.hp,
+      required this.speed,
+      required this.damage,
+      required this.radius,
+      required this.xp,
+      this.boss = false});
+  final String id;
+  final double hp;
+  final double speed;
+
+  /// Contact damage per second.
+  final double damage;
+  final double radius;
+  final int xp;
+  final bool boss;
+}
+
+/// A map (§ 3.0): its vegetation theme, foes, bosses and final boss.
+class MapDef {
+  const MapDef(this.id,
+      {required this.biome,
+      required this.ground,
+      required this.speck,
+      required this.difficulty,
+      required this.waves,
+      required this.bosses,
+      required this.finalBoss,
+      this.treeClusters = 60});
+  final String id;
+
+  /// Theme id of `assets/sprites/vegetation_presets.yaml`.
+  final String biome;
+  final int ground;
+  final int speck;
+  final double difficulty;
+
+  /// Minute → foes that start to appear.
+  final Map<int, List<String>> waves;
+
+  /// Second → boss.
+  final Map<int, String> bosses;
+  final String finalBoss;
+  final int treeClusters;
+}
+
+abstract final class SurvivorCatalog {
+  /// The final boss appears at this second; killing it wins (§ 2).
+  static const runSeconds = 600.0;
+
+  static const maxPlayers = 4;
+  /// Weapons go to [maxWeaponLevel], passives to [maxLevel] (§ 4.3).
+  static const maxLevel = 5;
+  static const maxWeaponLevel = 8;
+  static const evoLevel = 9;
+  static const maxWeapons = 6;
+
+  /// Bounded square arena, in world pixels.
+  static const arenaHalf = 1400.0;
+
+  static const heroes = <HeroDef>[
+    HeroDef('guerrero',
+        maxHp: 130,
+        speed: 105,
+        weapon: WeaponKind.blade,
+        trait: HeroTrait.fury,
+        active: ActiveKind.dash,
+        cost: 0),
+    HeroDef('maga',
+        maxHp: 90,
+        speed: 112,
+        weapon: WeaponKind.staff,
+        trait: HeroTrait.affinity,
+        active: ActiveKind.frostNova,
+        cost: 60),
+    HeroDef('paladin',
+        maxHp: 150,
+        speed: 98,
+        weapon: WeaponKind.hammer,
+        trait: HeroTrait.bulwark,
+        active: ActiveKind.aegis,
+        cost: 150),
+    HeroDef('tirador',
+        maxHp: 100,
+        speed: 118,
+        weapon: WeaponKind.daggers,
+        trait: HeroTrait.volley,
+        active: ActiveKind.roll,
+        cost: 260),
+    HeroDef('guerrero_berserker',
+        maxHp: 140,
+        speed: 108,
+        weapon: WeaponKind.axe,
+        trait: HeroTrait.bloodthirst,
+        active: ActiveKind.frenzy,
+        cost: 400),
+    HeroDef('maga_cronomante',
+        maxHp: 95,
+        speed: 110,
+        weapon: WeaponKind.tome,
+        trait: HeroTrait.chrono,
+        active: ActiveKind.rewind,
+        cost: 550),
+    HeroDef('maga_elementalista',
+        maxHp: 90,
+        speed: 112,
+        weapon: WeaponKind.prism,
+        trait: HeroTrait.elemental,
+        active: ActiveKind.storm,
+        cost: 700),
+    HeroDef('tirador_trampero',
+        maxHp: 105,
+        speed: 114,
+        weapon: WeaponKind.mine,
+        trait: HeroTrait.trapper,
+        active: ActiveKind.snare,
+        cost: 850),
+  ];
+
+  static HeroDef hero(String id) =>
+      heroes.firstWhere((h) => h.id == id, orElse: () => heroes.first);
+
+  /// Index = wire id of the foe (`e` of the snapshot).
+  static const foes = <FoeDef>[
+    FoeDef('slime', hp: 12, speed: 40, damage: 6, radius: 9, xp: 1),
+    FoeDef('bat', hp: 8, speed: 72, damage: 5, radius: 8, xp: 1),
+    FoeDef('lobo', hp: 22, speed: 76, damage: 8, radius: 10, xp: 2),
+    FoeDef('esqueleto', hp: 36, speed: 46, damage: 10, radius: 10, xp: 2),
+    FoeDef('arana', hp: 18, speed: 92, damage: 7, radius: 9, xp: 2),
+    FoeDef('ghost', hp: 30, speed: 56, damage: 9, radius: 10, xp: 2),
+    FoeDef('necrofago', hp: 60, speed: 50, damage: 12, radius: 11, xp: 3),
+    FoeDef('almaErrante', hp: 26, speed: 96, damage: 8, radius: 9, xp: 3),
+    FoeDef('caballeroCaido', hp: 110, speed: 42, damage: 16, radius: 12, xp: 5),
+    FoeDef('salamandra', hp: 50, speed: 86, damage: 12, radius: 10, xp: 4),
+    FoeDef('ecoSombra', hp: 70, speed: 80, damage: 14, radius: 10, xp: 5),
+    FoeDef('golemMagma', hp: 180, speed: 38, damage: 20, radius: 14, xp: 8),
+    FoeDef('ojoAbismo', hp: 90, speed: 70, damage: 16, radius: 11, xp: 6),
+    FoeDef('guardianReloj', hp: 55, speed: 52, damage: 12, radius: 11, xp: 3),
+    FoeDef('murcielagoHielo', hp: 16, speed: 90, damage: 7, radius: 8, xp: 2),
+    FoeDef('elementalEscarcha', hp: 45, speed: 50, damage: 11, radius: 11, xp: 3),
+    FoeDef('cristalHielo', hp: 80, speed: 30, damage: 14, radius: 12, xp: 4),
+    FoeDef('vigilanteVacio', hp: 85, speed: 60, damage: 15, radius: 11, xp: 5),
+    FoeDef('siervoEspectral', hp: 35, speed: 88, damage: 10, radius: 9, xp: 3),
+    // Bosses.
+    FoeDef('reyLimo', hp: 1400, speed: 40, damage: 20, radius: 26, xp: 40, boss: true),
+    FoeDef('matriarca', hp: 1900, speed: 50, damage: 22, radius: 24, xp: 50, boss: true),
+    FoeDef('sierpe', hp: 2400, speed: 60, damage: 24, radius: 24, xp: 60, boss: true),
+    FoeDef('golemReloj', hp: 2600, speed: 46, damage: 26, radius: 26, xp: 60, boss: true),
+    FoeDef('caballeroHueco', hp: 2300, speed: 55, damage: 24, radius: 22, xp: 60, boss: true),
+    FoeDef('hechicera', hp: 2800, speed: 50, damage: 26, radius: 22, xp: 70, boss: true),
+    FoeDef('bestiaMagma', hp: 3200, speed: 52, damage: 28, radius: 26, xp: 80, boss: true),
+    FoeDef('centinela', hp: 3600, speed: 44, damage: 30, radius: 28, xp: 80, boss: true),
+    FoeDef('espectroCoronado', hp: 3400, speed: 60, damage: 28, radius: 24, xp: 80, boss: true),
+    FoeDef('devorador', hp: 7000, speed: 54, damage: 32, radius: 30, xp: 150, boss: true),
+    FoeDef('heraldoEras', hp: 9500, speed: 58, damage: 36, radius: 32, xp: 200, boss: true),
+  ];
+
+  static int foeIndex(String id) => foes.indexWhere((f) => f.id == id);
+
+  /// The five maps, unlocked in order by beating the previous final boss
+  /// (§ 3.0).
+  static const maps = <MapDef>[
+    MapDef('forest',
+        biome: 'bosque',
+        ground: 0xFF1B2A22,
+        speck: 0xFF2E4A36,
+        difficulty: 1.0,
+        waves: {
+          0: ['slime', 'bat'],
+          1: ['lobo'],
+          2: ['arana', 'esqueleto'],
+          3: ['ghost'],
+          5: ['necrofago', 'almaErrante'],
+          7: ['caballeroCaido'],
+          8: ['ecoSombra'],
+        },
+        bosses: {120: 'reyLimo', 240: 'matriarca', 360: 'golemReloj', 480: 'sierpe'},
+        finalBoss: 'devorador'),
+    MapDef('ruins',
+        biome: 'ruinas_ext',
+        ground: 0xFF2A2620,
+        speck: 0xFF4A4236,
+        difficulty: 1.3,
+        treeClusters: 45,
+        waves: {
+          0: ['esqueleto', 'bat'],
+          1: ['ghost'],
+          2: ['guardianReloj'],
+          3: ['caballeroCaido'],
+          4: ['necrofago'],
+          6: ['ecoSombra'],
+          8: ['vigilanteVacio'],
+        },
+        bosses: {120: 'caballeroHueco', 240: 'golemReloj', 360: 'hechicera', 480: 'centinela'},
+        finalBoss: 'espectroCoronado'),
+    MapDef('frost',
+        biome: 'cavernas_ext',
+        ground: 0xFF1E2A33,
+        speck: 0xFF3A4E5E,
+        difficulty: 1.6,
+        waves: {
+          0: ['murcielagoHielo', 'slime'],
+          1: ['lobo'],
+          2: ['elementalEscarcha'],
+          3: ['arana'],
+          4: ['cristalHielo'],
+          6: ['ghost'],
+          8: ['caballeroCaido'],
+        },
+        bosses: {120: 'matriarca', 240: 'sierpe', 360: 'caballeroHueco', 480: 'golemReloj'},
+        finalBoss: 'centinela'),
+    MapDef('ash',
+        biome: 'grieta_ext',
+        ground: 0xFF2E1D18,
+        speck: 0xFF5A3424,
+        difficulty: 1.9,
+        treeClusters: 40,
+        waves: {
+          0: ['salamandra', 'bat'],
+          1: ['necrofago'],
+          2: ['golemMagma'],
+          3: ['almaErrante'],
+          5: ['caballeroCaido'],
+          7: ['ecoSombra'],
+        },
+        bosses: {120: 'reyLimo', 240: 'bestiaMagma', 360: 'hechicera', 480: 'sierpe'},
+        finalBoss: 'devorador'),
+    MapDef('void',
+        biome: 'abismo_ext',
+        ground: 0xFF16121F,
+        speck: 0xFF2E2440,
+        difficulty: 2.3,
+        waves: {
+          0: ['almaErrante', 'siervoEspectral'],
+          1: ['ecoSombra'],
+          2: ['vigilanteVacio'],
+          4: ['ojoAbismo'],
+          6: ['caballeroCaido'],
+          8: ['golemMagma'],
+        },
+        bosses: {120: 'espectroCoronado', 240: 'centinela', 360: 'hechicera', 480: 'devorador'},
+        finalBoss: 'heraldoEras'),
+  ];
+
+  static int mapIndex(String id) {
+    final i = maps.indexWhere((m) => m.id == id);
+    return i < 0 ? 0 : i;
+  }
+
+  /// Foes alive at the same time, at most.
+  static const maxFoes = 320;
+
+  /// Echoes (§ 5): every [echoEvery] s (minus the Altar's perk) each
+  /// standing hero leaves one that replays its last [echoWindow] s.
+  static const echoEvery = 60.0;
+  static const echoWindow = 60.0;
+  static const echoDamage = 0.5;
+  static const echoSample = 0.2;
+  static const maxEchoesPerPlayer = 3;
+
+  /// Standing next to a fallen ally this long revives it (§ 6).
+  static const reviveSeconds = 3.0;
+  static const reviveRange = 42.0;
+
+  /// Elemental status length, in seconds (§ 4.4).
+  static const statusSeconds = 3.0;
+
+  /// Sieges: a ring of foes closes in at these seconds (§ 3.5).
+  static const sieges = [180, 300, 420, 540];
+
+  /// When the run events start (§ 13.10), between bosses and sieges.
+  static const eventTimes = [90.0, 150, 270, 330, 450, 510, 570];
+
+  /// XP needed to go from [level] to the next one, for [players] heroes.
+  static int xpToNext(int level, int players) =>
+      ((5 + level * 7 + level * level * 0.35) * (1 + 0.5 * (players - 1)))
+          .round();
+
+  /// Essence earned by one run (§ 9), before the Greed perk.
+  static int essenceFor(
+          {required int kills,
+          required double seconds,
+          required int bosses,
+          required bool victory,
+          int map = 0}) =>
+      ((kills ~/ 4 +
+                  (seconds / 60 * 10).floor() +
+                  bosses * 50 +
+                  (victory ? 200 : 0)) *
+              (1 + 0.25 * map))
+          .round();
+}

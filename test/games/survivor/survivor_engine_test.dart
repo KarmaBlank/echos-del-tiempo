@@ -1,0 +1,543 @@
+import 'dart:math' as math;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:echos_del_tiempo/games/survivor/data/survivor_save.dart';
+import 'package:echos_del_tiempo/games/survivor/engine/survivor_catalog.dart';
+import 'package:echos_del_tiempo/games/survivor/engine/survivor_engine.dart';
+import 'package:echos_del_tiempo/games/survivor/engine/survivor_view.dart';
+import 'package:echos_del_tiempo/games/survivor/net/survivor_session.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Runs [seconds] of simulation at 60 fps; with [autoPick] every
+/// level-up is taken at once (the run waits for picks, § 13.7).
+void run(SurvivorEngine e, double seconds,
+    {void Function()? each, bool autoPick = true}) {
+  final frames = (seconds * 60).round();
+  for (var i = 0; i < frames; i++) {
+    each?.call();
+    if (autoPick) {
+      for (final p in e.players.values) {
+        while (p.pendingPicks > 0 && p.offer.isNotEmpty) {
+          e.pick(p.id, 0);
+        }
+      }
+    }
+    e.step(1 / 60);
+  }
+}
+
+void main() {
+  test('every sprite id exists in the manifest (no new art)', () {
+    final manifest = File('assets/sprites/sprite_manifest.yaml')
+        .readAsStringSync();
+    for (final h in SurvivorCatalog.heroes) {
+      expect(manifest, contains('\n  ${h.id}:'), reason: h.id);
+    }
+    for (final f in SurvivorCatalog.foes) {
+      expect(manifest, contains('\n  ${f.id}:'), reason: f.id);
+    }
+    for (final w in WeaponKind.values) {
+      expect(manifest, contains('\n  ${w.sprite}:'), reason: w.sprite);
+    }
+    for (final p in PassiveKind.values) {
+      expect(manifest, contains('\n  ${p.sprite}:'), reason: p.sprite);
+    }
+    for (final p in MetaPerk.values) {
+      expect(manifest, contains('\n  ${p.sprite}:'), reason: p.sprite);
+    }
+  });
+
+  test('a standing hero kills foes, levels up and gets an offer', () {
+    final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+    run(e, 40, each: () => e.setInput('h', 0.3, 0), autoPick: false);
+    expect(e.players['h']!.kills, greaterThan(5));
+    expect(e.level, greaterThan(1));
+    final p = e.players['h']!;
+    expect(p.pendingPicks + p.weapons.length + p.passives.length,
+        greaterThan(1));
+    if (p.pendingPicks > 0) {
+      expect(p.offer, isNotEmpty);
+      final before = p.pendingPicks;
+      e.pick('h', 0);
+      expect(p.pendingPicks, before - 1);
+    }
+  });
+
+  test('every weapon fires and hurts', () {
+    for (final w in WeaponKind.values) {
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('maga')});
+      e.players['h']!.weapons
+        ..clear()
+        ..[w] = 5;
+      run(e, 30, each: () => e.setInput('h', 0, 0.2));
+      expect(e.players['h']!.kills, greaterThan(0), reason: w.name);
+    }
+  });
+
+  test('a fallen hero is revived by standing next to it', () {
+    final e = SurvivorEngine(heroes: {
+      'h': const PlayerSetup('paladin'),
+      'p1': const PlayerSetup('maga'),
+    });
+    final a = e.players['h']!, b = e.players['p1']!;
+    b
+      ..hp = 0
+      ..downed = true;
+    a
+      ..x = b.x
+      ..y = b.y;
+    run(e, SurvivorCatalog.reviveSeconds + 0.5);
+    expect(b.downed, isFalse);
+    expect(b.hp, greaterThan(0));
+  });
+
+  test('all heroes down = defeat; killing the final boss = victory', () {
+    final lose = SurvivorEngine(heroes: {'h': const PlayerSetup('maga')});
+    lose.players['h']!
+      ..hp = 0
+      ..downed = true;
+    lose.step(0.016);
+    expect(lose.status, RunStatus.defeat);
+
+    final win = SurvivorEngine(heroes: {'h': const PlayerSetup('maga')});
+    win.time = SurvivorCatalog.runSeconds - 0.01;
+    win.players['h']!.hp = 1e9;
+    win.step(0.05);
+    expect(win.finalSpawned, isTrue);
+    expect(win.status, RunStatus.running, reason: 'dawn alone does not win');
+    final boss =
+        win.foes.firstWhere((f) => f.def.id == win.mapDef.finalBoss);
+    boss
+      ..hp = 0
+      ..lastHit = 'h';
+    win.step(0.016);
+    expect(win.status, RunStatus.victory);
+  });
+
+  test('bosses come on schedule and leave a chest for everyone', () {
+    final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+    e.time = 119.99;
+    e.players['h']!.hp = 1e9;
+    e.step(0.05);
+    final boss = e.foes.firstWhere((f) => f.def.boss);
+    expect(boss.def.id, e.mapDef.bosses[120]);
+    boss.hp = 0;
+    final before = e.players['h']!.pendingPicks;
+    e.step(0.016);
+    expect(e.bossesKilled, 1);
+    expect(e.players['h']!.pendingPicks, before + 1);
+  });
+
+  test('two elements on one foe make a combo', () {
+    final e = SurvivorEngine(heroes: {'h': const PlayerSetup('maga')});
+    final p = e.players['h']!;
+    p.weapons
+      ..clear()
+      ..[WeaponKind.prism] = 5;
+    e.foes.add(SFoe(999, SurvivorCatalog.foeIndex('golemMagma'), p.x + 60,
+        p.y, 1e6));
+    run(e, 4, each: () => p.hp = 1e9);
+    expect(e.combos, greaterThan(0));
+  });
+
+  test('a maxed weapon with its partner passive offers an evolution', () {
+    final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+    final p = e.players['h']!;
+    p.weapons[WeaponKind.blade] = SurvivorCatalog.maxWeaponLevel;
+    p.passives[WeaponKind.blade.partner] = 1;
+    p.pendingPicks = 1;
+    e.reroll('h'); // no rerolls: nothing changes
+    p.offer = const [];
+    e.players['h']!.pendingPicks = 0;
+    // Level up by gems.
+    e.gems.add((p.x, p.y, 999));
+    e.step(0.016);
+    expect(p.offer, contains('e:blade'));
+    e.pick('h', p.offer.indexOf('e:blade'));
+    expect(p.weapons[WeaponKind.blade], SurvivorCatalog.evoLevel);
+  });
+
+  test('every active ability runs and starts its cooldown', () {
+    for (final h in SurvivorCatalog.heroes) {
+      final e = SurvivorEngine(heroes: {'h': PlayerSetup(h.id)});
+      run(e, 5, each: () => e.setInput('h', 1, 0));
+      e.useActive('h');
+      expect(e.players['h']!.activeCd, h.active.cooldown, reason: h.id);
+      run(e, 1);
+    }
+  });
+
+  test('frost nova freezes the foes around the hero', () {
+    final e = SurvivorEngine(heroes: {'h': const PlayerSetup('maga')});
+    run(e, 15, each: () => e.players['h']!.hp = 1e9);
+    final p = e.players['h']!;
+    final near = e.foes.where((f) =>
+        (f.x - p.x).abs() < 80 && (f.y - p.y).abs() < 80 && !f.def.boss);
+    e.useActive('h');
+    expect(near.where((f) => f.hp > 0).every((f) => f.frozen > 0), isTrue);
+  });
+
+  test('altar: arsenal adds a weapon, revival saves you once', () {
+    final e = SurvivorEngine(heroes: {
+      'h': const PlayerSetup('guerrero', meta: {'arsenal': 1, 'revival': 1}),
+    });
+    final p = e.players['h']!;
+    expect(p.weapons, hasLength(2));
+    expect(p.revives, 1);
+    p.hp = 0.01;
+    e.foes.add(SFoe(999, 0, p.x, p.y, 10));
+    run(e, 1);
+    expect(p.downed, isFalse);
+    expect(p.revives, 0);
+  });
+
+  test('the level is a biome of the world: open start, solid tiles block', () {
+    for (var m = 0; m < SurvivorCatalog.maps.length; m++) {
+      final e = SurvivorEngine(
+          heroes: {'h': const PlayerSetup('guerrero')}, seed: 99, map: m);
+      expect(e.layout.openShare, greaterThan(0.4), reason: '$m');
+      final p = e.players['h']!;
+      expect(e.layout.blocked(p.x, p.y, 7), isFalse, reason: '$m');
+      // Walk a long way in one direction: never ends inside a wall.
+      run(e, 6, each: () {
+        p.hp = 1e9;
+        e.setInput('h', 1, 0.3);
+      });
+      expect(e.layout.blocked(p.x, p.y, 6), isFalse, reason: '$m');
+    }
+  });
+
+  test('foes walk around ridges and ponds to reach the hero', () {
+    final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')}, seed: 5);
+    final p = e.players['h']!..weapons.clear();
+    final l = e.layout;
+    // A foe on the far side of the nearest solid tile from the hero.
+    double? fx, fy;
+    for (var r = 40.0; r < 600 && fx == null; r += 16) {
+      for (var a = 0.0; a < 6.28; a += 0.2) {
+        final x = p.x + math.cos(a) * r, y = p.y + math.sin(a) * r;
+        final bx = p.x + math.cos(a) * (r + 40), by = p.y + math.sin(a) * (r + 40);
+        if (l.blocked(x, y, 4) && !l.blocked(bx, by, 6) &&
+            l.stepsOn(l.reach, bx, by) >= 0) {
+          fx = bx;
+          fy = by;
+          break;
+        }
+      }
+    }
+    expect(fx, isNotNull);
+    final f = SFoe(990, SurvivorCatalog.foeIndex('slime'), fx!, fy!, 1e6);
+    e.foes
+      ..clear()
+      ..add(f);
+    var reached = false;
+    run(e, 25, each: () {
+      p.hp = 1e9;
+      e.foes.removeWhere((o) => !identical(o, f));
+      final dx = f.x - p.x, dy = f.y - p.y;
+      if (dx * dx + dy * dy < 30 * 30) reached = true;
+    });
+    expect(reached, isTrue);
+  });
+
+  test('every run event starts on schedule and resolves', () {
+    final seen = <int>{};
+    for (var seed = 1; seed < 6; seed++) {
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')}, seed: seed);
+      e.time = SurvivorCatalog.eventTimes.first - 0.1;
+      run(e, 1, each: () => e.players['h']!.hp = 1e9);
+      expect(e.event, greaterThanOrEqualTo(0), reason: 'seed $seed');
+      seen.add(e.event);
+      run(e, 50, each: () => e.players['h']!.hp = 1e9);
+      expect(e.event, -1, reason: 'seed $seed ended');
+    }
+    expect(seen.length, greaterThan(1));
+  });
+
+  test('altar blesses, cursed chest pays three, pings reach the snapshot', () {
+    final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+    final p = e.players['h']!..weapons.clear();
+    e.event = RunEvent.altar;
+    e.eventLeft = 45;
+    e.altar = (p.x, p.y, 0.99);
+    run(e, 0.5, each: () => p.hp = 1e9);
+    expect(p.blessing, greaterThan(40));
+    final before = p.pendingPicks;
+    e.event = RunEvent.cursed;
+    e.eventLeft = 40;
+    e.cursed = (p.x, p.y);
+    e.step(1 / 60);
+    expect(p.pendingPicks, before + 3);
+    e.ping('h', 100, 200);
+    final v = SurvivorView.fromJson(e.toSnapshot());
+    expect(v.marks.any((m) => m.$1 == MarkKind.ping), isTrue);
+  });
+
+  test('level-ups stop the run until every hero picked', () {
+    final e = SurvivorEngine(heroes: {
+      'h': const PlayerSetup('guerrero'),
+      'p1': const PlayerSetup('maga'),
+    });
+    run(e, 1);
+    final t = e.time;
+    e.gems.add((e.players['h']!.x, e.players['h']!.y, 999));
+    e.step(1 / 60);
+    expect(e.waitingPicks, isTrue);
+    final frozen = e.time;
+    run(e, 2, autoPick: false);
+    expect(e.time, frozen, reason: 'nobody picked yet');
+    e.pick('h', 0);
+    while (e.players['h']!.pendingPicks > 0) {
+      e.pick('h', 0);
+    }
+    run(e, 1, autoPick: false);
+    expect(e.time, frozen, reason: 'p1 still picking');
+    while (e.players['p1']!.pendingPicks > 0) {
+      e.pick('p1', 0);
+    }
+    run(e, 1, autoPick: false);
+    expect(e.time, greaterThan(frozen));
+    expect(t, lessThan(frozen));
+  });
+
+  test('a slow picker cannot hold the room forever', () {
+    final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+    e.players['h']!.pendingPicks = 1;
+    e.players['h']!.offer = const ['heal'];
+    run(e, SurvivorEngine.pickTimeout + 1, autoPick: false);
+    expect(e.players['h']!.pendingPicks, 0);
+    expect(e.time, greaterThan(0));
+  });
+
+  test('anyone pauses the whole room and anyone resumes', () {
+    final e = SurvivorEngine(heroes: {
+      'h': const PlayerSetup('guerrero'),
+      'p1': const PlayerSetup('maga'),
+    });
+    run(e, 1);
+    e.setPaused('p1', true);
+    final t = e.time;
+    run(e, 2);
+    expect(e.time, t);
+    expect(e.toSnapshot()['pz'], 'p1');
+    e.setPaused('h', false);
+    run(e, 1);
+    expect(e.time, greaterThan(t));
+  });
+
+  test('the new weapons have their own mechanics', () {
+    // Vortex drags foes together.
+    final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+    final p = e.players['h']!;
+    p.weapons
+      ..clear()
+      ..[WeaponKind.vortex] = 3;
+    final kind = SurvivorCatalog.foeIndex('golemMagma');
+    final a = SFoe(900, kind, p.x + 80, p.y, 1e6);
+    final b = SFoe(901, kind, p.x + 80, p.y + 60, 1e6);
+    e.foes.addAll([a, b]);
+    run(e, 1.5, each: () {
+      p.hp = 1e9;
+      for (final f in e.foes) {
+        f.frozen = 1; // hold still: only the vortex moves them
+      }
+    });
+    expect((a.y - b.y).abs(), lessThan(60));
+    // The riposte answers a hit.
+    final r = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+    final q = r.players['h']!;
+    q.weapons
+      ..clear()
+      ..[WeaponKind.riposte] = 1;
+    final foe = SFoe(902, kind, q.x + 20, q.y, 1e6);
+    r.foes.add(foe);
+    r.step(1 / 60);
+    expect(foe.hp, lessThan(1e6));
+  });
+
+  test('echoes appear every minute and fire on their own', () {
+    final e = SurvivorEngine(heroes: {'h': const PlayerSetup('tirador')});
+    void keepAlive() => e.players['h']!.hp = 1e9;
+    run(e, SurvivorCatalog.echoEvery + 1, each: () {
+      keepAlive();
+      e.setInput('h', e.time % 4 < 2 ? 1 : -1, 0);
+    });
+    expect(e.echoes, hasLength(1));
+    final before = e.echoVolleys;
+    run(e, 2, each: keepAlive);
+    expect(e.echoVolleys, greaterThan(before));
+  });
+
+  test('meta perks make the hero stronger', () {
+    final base = SHero('h', 'guerrero', 0, 0);
+    final meta = SHero('h', 'guerrero', 0, 0,
+        meta: {'might': 5, 'vitality': 5, 'agility': 99});
+    expect(meta.maxHp, base.maxHp + 100);
+    expect(meta.might, closeTo(base.might * 1.5, 0.001));
+    // Levels above the cap are clamped.
+    expect(meta.speed, closeTo(base.speed * 1.25, 0.001));
+  });
+
+  test('snapshot round-trips through JSON into a view', () {
+    final e = SurvivorEngine(heroes: {
+      'h': const PlayerSetup('guerrero'),
+      'p1': const PlayerSetup('tirador'),
+    });
+    run(e, 20);
+    final v = SurvivorView.fromJson(
+        jsonDecode(jsonEncode(e.toSnapshot())) as Map<String, Object?>);
+    expect(v.heroes, hasLength(2));
+    expect(v.foes.length, e.foes.length);
+    expect(v.time, closeTo(e.time, 0.1));
+    expect(v.hero('p1')!.heroId, 'tirador');
+    expect(v.map, e.map);
+    expect(v.layout.openShare, greaterThan(0.4));
+  });
+
+  test('save: buying perks spends essence; runs add essence', () {
+    final s = SurvivorSave();
+    expect(s.buy(MetaPerk.might), isFalse);
+    final gain =
+        s.recordRun(kills: 300, seconds: 600, bosses: 2, victory: true);
+    expect(gain, greaterThan(200));
+    expect(s.buy(MetaPerk.might), isTrue);
+    expect(s.perk(MetaPerk.might), 1);
+    final again = SurvivorSave.fromJson(
+        jsonDecode(jsonEncode(s.toJson())) as Map<String, Object?>);
+    expect(again.perk(MetaPerk.might), 1);
+    expect(again.essence, s.essence);
+  });
+
+  test('save: a short lost run still pays toward something (§ 9)', () {
+    final s = SurvivorSave();
+    expect(s.owns('guerrero'), isTrue);
+    expect(s.owns('maga'), isFalse);
+    // Dying at 2 minutes with ~100 kills buys the first perk level.
+    s.recordRun(kills: 100, seconds: 120, bosses: 0, victory: false);
+    expect(s.canBuy(MetaPerk.might), isTrue);
+    s.essence = 1000;
+    expect(s.unlock('maga'), isTrue);
+    expect(s.heroId, 'maga');
+    final again = SurvivorSave.fromJson(
+        jsonDecode(jsonEncode(s.toJson())) as Map<String, Object?>);
+    expect(again.owns('maga'), isTrue);
+    expect(again.heroId, 'maga');
+  });
+
+  test('save: beating a map opens the next one', () {
+    final s = SurvivorSave();
+    expect(s.mapOpen(0), isTrue);
+    expect(s.mapOpen(1), isFalse);
+    s.recordRun(kills: 10, seconds: 100, bosses: 0, victory: false);
+    expect(s.mapOpen(1), isFalse);
+    final gain = s.recordRun(
+        kills: 500, seconds: 620, bosses: 5, victory: true, map: 0);
+    expect(gain, greaterThan(400));
+    expect(s.mapOpen(1), isTrue);
+    expect(s.mapOpen(2), isFalse);
+    final again = SurvivorSave.fromJson(
+        jsonDecode(jsonEncode(s.toJson())) as Map<String, Object?>);
+    expect(again.mapOpen(1), isTrue);
+  });
+
+  group('room over an in-memory transport', () {
+    test('a client joins, the host starts and both see the run', () async {
+      final hub = _Hub();
+      final host = SurvivorHost(
+          const LocalPlayer(name: 'Ana', heroId: 'guerrero'),
+          transport: hub.transport());
+      await host.open();
+      final client = SurvivorClient(
+          const LocalPlayer(name: 'Beto', heroId: 'maga'), hub.transport());
+      await client.join(host.roomCode!);
+      await pumpEventQueue();
+      expect(client.localId, 'p1');
+      expect(host.seats.map((s) => s.heroId), ['guerrero', 'maga']);
+      expect(client.seats, hasLength(2));
+
+      host.start();
+      for (var i = 0; i < 30; i++) {
+        client.setInput(1, 0);
+        client.update(1 / 60);
+        await pumpEventQueue();
+        host.update(1 / 60);
+        await pumpEventQueue();
+      }
+      client.update(1 / 60);
+      expect(client.phase, SessionPhase.playing);
+      expect(client.view, isNotNull);
+      expect(client.view!.heroes, hasLength(2));
+      // The client's input moved its hero on the host.
+      expect(host.engine!.players['p1']!.x, greaterThan(5));
+      await client.leave();
+      await host.leave();
+    });
+
+    test('a player of another game is rejected', () async {
+      final hub = _Hub();
+      final host = SurvivorHost(
+          const LocalPlayer(name: 'Ana', heroId: 'guerrero'),
+          transport: hub.transport());
+      await host.open();
+      final link = await hub.transport().join(host.roomCode!);
+      final got = <String>[];
+      link.incoming.listen(got.add);
+      link.send(jsonEncode({'t': 'hello', 'g': 'mundo', 'v': 1}));
+      await pumpEventQueue();
+      expect(got.single, contains('wrong_game'));
+      expect(host.seats, hasLength(1));
+      await host.leave();
+    });
+  });
+}
+
+/// In-memory rooms: each `join` pairs two [_MemLink]s.
+class _Hub {
+  final _rooms = <String, void Function(PeerLink)>{};
+  SurvivorTransport transport() => _MemTransport(this);
+}
+
+class _MemTransport implements SurvivorTransport {
+  _MemTransport(this.hub);
+  final _Hub hub;
+  @override
+  Future<String> open(void Function(PeerLink link) onPeer) async {
+    final code = 'R${hub._rooms.length + 1000}';
+    hub._rooms[code] = onPeer;
+    return code;
+  }
+
+  @override
+  Future<PeerLink> join(String code) async {
+    final onPeer = hub._rooms[code];
+    if (onPeer == null) throw StateError('no room');
+    final a = _MemLink(), b = _MemLink();
+    a.other = b;
+    b.other = a;
+    onPeer(a);
+    return b;
+  }
+
+  @override
+  Future<void> close() async {}
+}
+
+class _MemLink implements PeerLink {
+  late _MemLink other;
+  final _in = StreamController<String>();
+  @override
+  Stream<String> get incoming => _in.stream;
+  @override
+  void send(String text) {
+    if (!other._in.isClosed) other._in.add(text);
+  }
+
+  @override
+  Future<void> close() async {
+    if (!_in.isClosed) unawaited(_in.close());
+    if (!other._in.isClosed) unawaited(other._in.close());
+  }
+}

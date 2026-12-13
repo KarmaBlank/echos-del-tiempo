@@ -151,6 +151,62 @@ void main() {
     });
   });
 
+  group('canal Vigilia (/releases, prefijo vigil-v)', () {
+    GitHubUpdateService vsvc(String current) => GitHubUpdateService(
+          currentVersion: current,
+          channel: ReleaseChannel.vigil,
+          endpoint: gh.api,
+          checkTimeout: const Duration(milliseconds: 500),
+          downloadDir: tmp,
+          exitApp: (_) {},
+        );
+    Map<String, Object?> vig(String v) => gh.releaseJson('vigil-v$v',
+        installer: payload,
+        installerName: 'EcosDelTiempo-Vigilia-Setup-$v.exe',
+        prerelease: true);
+
+    test('solo cuenta vigil-v*, la semver más alta', () async {
+      gh.apiJson = [
+        gh.releaseJson('v0.99.0', installer: payload),
+        gh.releaseJson('travesia-v0.9.0',
+            installer: payload,
+            installerName: 'EcosDelTiempo-Travesia-Setup-0.9.0.exe'),
+        vig('0.1.0'),
+        vig('0.2.0'),
+      ];
+      final r = await vsvc('0.1.0').check();
+      expect(r, isA<UpdateAvailable>());
+      final rel = (r as UpdateAvailable).release;
+      expect(rel.version.toString(), '0.2.0');
+      expect(rel.installer.name, 'EcosDelTiempo-Vigilia-Setup-0.2.0.exe');
+    });
+
+    test('un instalador de otro juego no sirve como actualización', () async {
+      gh.apiJson = [
+        gh.releaseJson('vigil-v0.2.0',
+            installer: payload,
+            installerName: 'EcosDelTiempo-Travesia-Setup-0.2.0.exe'),
+      ];
+      final r = await vsvc('0.1.0').check();
+      expect(r, isA<UpToDate>());
+    });
+
+    test('Mundo y Travesía ignoran Vigilia', () async {
+      gh.apiJson = [vig('0.5.0')];
+      final t = await GitHubUpdateService(
+        currentVersion: '0.1.0',
+        channel: ReleaseChannel.travesia,
+        endpoint: gh.api,
+        checkTimeout: const Duration(milliseconds: 500),
+        downloadDir: tmp,
+        exitApp: (_) {},
+      ).check();
+      expect(t, isA<UpToDate>());
+      gh.apiJson = vig('0.5.0');
+      expect(await svc().check(), isA<UpdateCheckFailed>());
+    });
+  });
+
   group('check', () {
     test('versión mayor → UpdateAvailable', () async {
       gh.apiJson = gh.releaseJson('v0.2.0', installer: payload);

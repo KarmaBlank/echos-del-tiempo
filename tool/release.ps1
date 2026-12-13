@@ -29,16 +29,24 @@
   release sale con --latest=false --prerelease (nunca es el "latest" del
   repo, que sigue siendo de Ecos del Tiempo).
 
+  -Juego Vigilia (docs/specs/vigil_distribution.md): igual que Travesía,
+  con tag vigil-vX.Y.Z, versión en lib/app/vigil_version.dart, flavor
+  lib/app/flavors/main_survivor.dart, ejecutable propio
+  EchoesOfTheUnwrittenVigil.exe (ECHOES_BINARY_NAME, windows/CMakeLists.txt),
+  installer\ecos_vigilia.iss -> dist\EcosDelTiempo-Vigilia-Setup-X.Y.Z.exe
+  y capturas de docs\release_shots\vigil-vX.Y.Z y vigil-base.
+
 .EXAMPLE
   .\tool\release.ps1 -Version 0.2.0 -Notes "Jefe nuevo y arreglos" -DryRun
   .\tool\release.ps1 -Version 0.2.0 -NotesFile notas.md
   .\tool\release.ps1 -Juego Travesia -Version 0.1.0 -Notes "Primera Travesía" -DryRun
+  .\tool\release.ps1 -Juego Vigilia -Version 0.1.0 -Notes "Primera Vigilia" -DryRun
 #>
 [CmdletBinding()]
 param(
   [Parameter(Mandatory = $true)]
   [string]$Version,
-  [ValidateSet('Mundo', 'Travesia')]
+  [ValidateSet('Mundo', 'Travesia', 'Vigilia')]
   [string]$Juego = 'Mundo',
   [string]$Notes = '',
   [string]$NotesFile = '',
@@ -66,7 +74,21 @@ if ($Version -notmatch $semver) { Fail "Versión inválida '$Version' (formato X
 $numeric = ($Version -split '-')[0]
 
 # --- Juego (docs/specs/distribution.md § "Dos juegos, un repo") -----------
-if ($Juego -eq 'Travesia') {
+# Nombre del ejecutable y de la ventana: los del RPG salvo que el juego
+# tenga los suyos (windows/CMakeLists.txt los lee del entorno).
+$ExeName = 'EchoesOfTheUnwritten'
+$DisplayName = ''
+if ($Juego -eq 'Vigilia') {
+  $GameTitle = 'Ecos del Tiempo: Vigilia'
+  $TagPrefix = 'vigil-v'
+  $Target = 'lib/app/flavors/main_survivor.dart'
+  $IssFile = 'installer\ecos_vigilia.iss'
+  $SetupPrefix = 'EcosDelTiempo-Vigilia-Setup-'
+  $VersionFile = 'lib/app/vigil_version.dart'
+  $ShotsBase = 'docs\release_shots\vigil-base'
+  $ExeName = 'EchoesOfTheUnwrittenVigil'
+  $DisplayName = 'Echoes of the Unwritten Vigil'
+} elseif ($Juego -eq 'Travesia') {
   $GameTitle = 'Ecos del Tiempo: Travesía'
   $TagPrefix = 'travesia-v'
   $Target = 'lib/app/flavors/main_roguelike.dart'
@@ -143,6 +165,20 @@ const String travesiaVersion = '$Version';
 "@
   [IO.File]::WriteAllText((Join-Path $Root 'lib\app\travesia_version.dart'), $travesiaDart.Replace("`r`n", "`n"), $Utf8NoBom)
   Write-Host "travesia_version.dart -> $Version (pubspec sin cambios: $oldVersion+$oldBuild)"
+} elseif ($Juego -eq 'Vigilia') {
+  # Igual que Travesía: versión propia, pubspec sin tocar.
+  $build = [math]::Max($oldBuild, 1)
+  $vigilDart = @"
+// GENERADO por tool/release.ps1 -Juego Vigilia — no editar a mano.
+// Versión propia de Ecos del Tiempo: Vigilia (docs/specs/vigil_distribution.md):
+// no sigue al ``version:`` del pubspec, que es la de Ecos del Tiempo.
+
+/// Versión instalada de Vigilia (``X.Y.Z``), la del tag ``vigil-vX.Y.Z``.
+const String vigilVersion = '$Version';
+
+"@
+  [IO.File]::WriteAllText((Join-Path $Root 'lib\app\vigil_version.dart'), $vigilDart.Replace("`r`n", "`n"), $Utf8NoBom)
+  Write-Host "vigil_version.dart -> $Version (pubspec sin cambios: $oldVersion+$oldBuild)"
 } else {
 $build = if ($oldVersion -eq $Version) { [math]::Max($oldBuild, 1) } else { $oldBuild + 1 }
 $pubspec = $pubspec.Substring(0, $m.Index) + "version: $Version+$build" +
@@ -184,11 +220,22 @@ if (-not $SkipChecks) {
 }
 
 # --- 3. Build release (flavor del juego) ----------------------------------
-Step "flutter build windows --release ($Target)"
-Run $Flutter @('build', 'windows', '--release', '-t', $Target,
-  '--build-name', $Version, '--build-number', "$build")
+Step "flutter build windows --release ($Target -> $ExeName.exe)"
 $bundle = Join-Path $Root 'build\windows\x64\runner\Release'
-if (-not (Test-Path (Join-Path $bundle 'EchoesOfTheUnwritten.exe'))) { Fail "No está el exe en $bundle" }
+# La carpeta de build es la misma para todos los juegos: sin esto, el
+# instalador de uno se llevaría el .exe que dejó el build de otro.
+Get-ChildItem $bundle -Filter *.exe -ErrorAction SilentlyContinue | Remove-Item -Force
+$env:ECHOES_BINARY_NAME = if ($ExeName -ne 'EchoesOfTheUnwritten') { $ExeName } else { '' }
+$env:ECHOES_DISPLAY_NAME = $DisplayName
+try {
+  Run $Flutter @('build', 'windows', '--release', '-t', $Target,
+    '--build-name', $Version, '--build-number', "$build")
+} finally {
+  Remove-Item Env:ECHOES_BINARY_NAME, Env:ECHOES_DISPLAY_NAME -ErrorAction SilentlyContinue
+}
+if (-not (Test-Path (Join-Path $bundle "$ExeName.exe"))) { Fail "No está $ExeName.exe en $bundle" }
+$extraExe = Get-ChildItem $bundle -Filter *.exe | Where-Object { $_.Name -ne "$ExeName.exe" }
+if ($extraExe) { Fail "El bundle trae otros ejecutables: $($extraExe.Name -join ', ')" }
 
 # --- 4. Runtime MSVC app-local --------------------------------------------
 Step 'Runtime de MSVC (app-local)'
@@ -238,7 +285,7 @@ if ($DryRun) {
 
 # --- 7. Commit + push + release --------------------------------------------
 Step "Publicando $Tag"
-if ($Juego -eq 'Travesia') {
+if ($Juego -ne 'Mundo') {
   Run git @('add', $VersionFile)
 } else {
   Run git @('add', 'pubspec.yaml', $VersionFile)
@@ -252,7 +299,8 @@ $prerelease = @()
 if ($Version.Contains('-')) { $prerelease = @('--prerelease') }
 # Travesía nunca es el "latest" del repo: el actualizador de Ecos del Tiempo
 # usa releases/latest (docs/specs/distribution.md § "Dos juegos, un repo").
-if ($Juego -eq 'Travesia') { $prerelease = @('--latest=false', '--prerelease') }
+# Lo mismo Vigilia (docs/specs/vigil_distribution.md).
+if ($Juego -ne 'Mundo') { $prerelease = @('--latest=false', '--prerelease') }
 # Capturas (docs/specs/distribution.md § "Capturas en el release"): siempre
 # las base (docs/release_shots/base) y, si hay, las nuevas de esta versión
 # (docs/release_shots/vX.Y.Z). Se suben como archivos del release y se

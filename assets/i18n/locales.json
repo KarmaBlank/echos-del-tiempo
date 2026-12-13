@@ -24,6 +24,7 @@
     "ui.lobby",
     "ui.inventory",
     "ui.characters",
+    "ui.survivor",
     "data.classes",
     "data.skills",
     "data.ults",

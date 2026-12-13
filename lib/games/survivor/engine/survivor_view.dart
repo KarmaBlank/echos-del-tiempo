@@ -1,0 +1,232 @@
+import 'survivor_catalog.dart';
+import 'survivor_engine.dart';
+import 'survivor_layout.dart';
+
+/// A decoded snapshot (§ 8.3): what the screen draws. The host decodes
+/// its own engine's snapshot too, so host and clients draw the same thing.
+class SurvivorView {
+  SurvivorView._(this.json);
+
+  factory SurvivorView.fromJson(Map<String, Object?> j) {
+    final v = SurvivorView._(j);
+    v.time = _n(j['tm']) / 10;
+    v.level = _n(j['lv']).toInt();
+    v.xp = _n(j['xp']).toInt();
+    v.xpToNext = _n(j['xn']).toInt().clamp(1, 1 << 30);
+    v.status = RunStatus.values[_n(j['st']).toInt().clamp(0, 2)];
+    v.bossesKilled = _n(j['bk']).toInt();
+    v.markCount = _n(j['mc']).toInt();
+    v.map = _n(j['mp']).toInt().clamp(0, SurvivorCatalog.maps.length - 1);
+    v.seed = _n(j['sd']).toInt();
+    v.finalSpawned = j['fb'] == 1;
+    final pz = j['pz'];
+    v.pausedBy = pz is String && pz.isNotEmpty ? pz : null;
+    v.pickWait = _n(j['pw']).toInt();
+    for (final r in _rows(j['p'])) {
+      if (r.length < 20) continue;
+      v.heroes.add(ViewHero(
+        id: '${r[0]}',
+        heroId: '${r[1]}',
+        x: _n(r[2]),
+        y: _n(r[3]),
+        hp: _n(r[4]),
+        maxHp: _n(r[5]).clamp(1, 1e9).toDouble(),
+        downed: r[6] == 1,
+        revive: _n(r[7]) / 100,
+        picks: _n(r[8]).toInt(),
+        offer: _csv(r[9]),
+        weapons: _levels(r[10]),
+        passives: _levels(r[11]),
+        kills: _n(r[12]).toInt(),
+        flip: r[13] == -1,
+        hurt: r[14] == 1,
+        activeCd: _n(r[15]) / 100,
+        rerolls: _n(r[16]).toInt(),
+        revives: _n(r[17]).toInt(),
+        invuln: r[18] == 1,
+        frenzy: r[19] == 1,
+        blessing: r.length > 20 ? _n(r[20]).toInt() : 0,
+      ));
+    }
+    for (final r in _rows(j['e'])) {
+      if (r.length < 8) continue;
+      final kind = _n(r[1]).toInt();
+      if (kind < 0 || kind >= SurvivorCatalog.foes.length) continue;
+      v.foes.add(ViewFoe(_n(r[0]).toInt(), SurvivorCatalog.foes[kind], _n(r[2]),
+          _n(r[3]), _n(r[4]) / 100, r[5] == 1, r[6] == 1, _n(r[7]).toInt()));
+    }
+    for (final r in _rows(j['pr'])) {
+      if (r.length < 7) continue;
+      final k = _n(r[0]).toInt();
+      if (k < 0 || k >= ShotKind.values.length) continue;
+      v.shots.add(ViewShot(ShotKind.values[k], _n(r[1]), _n(r[2]), _n(r[3]),
+          r[4] == 1, _el(r[5]), _el(r[6])));
+    }
+    for (final r in _rows(j['g'])) {
+      if (r.length < 3) continue;
+      v.gems.add((_n(r[0]), _n(r[1]), r[2] == 1));
+    }
+    for (final r in _rows(j['ec'])) {
+      if (r.length < 4) continue;
+      v.echoes.add((('${r[0]}'), _n(r[1]), _n(r[2]), r[3] == -1));
+    }
+    for (final r in _rows(j['hz'])) {
+      if (r.length < 4) continue;
+      v.rifts.add((_n(r[0]), _n(r[1]), _n(r[2]), _n(r[3]) / 100));
+    }
+    for (final r in _rows(j['ch'])) {
+      if (r.length < 2) continue;
+      v.chests.add((_n(r[0]), _n(r[1])));
+    }
+    final ev = j['ev'];
+    if (ev is List && ev.length >= 2) {
+      v.event = _n(ev[0]).toInt();
+      v.eventLeft = _n(ev[1]).toInt();
+    }
+    List<double> nums(Object? o) =>
+        o is List ? [for (final x in o) _n(x)] : const [];
+    final cc = nums(j['cc']);
+    if (cc.length >= 2) v.cursed = (cc[0], cc[1]);
+    final al = nums(j['al']);
+    if (al.length >= 3) v.altar = (al[0], al[1], al[2] / 100);
+    final zn = nums(j['zn']);
+    if (zn.length >= 3) v.zone = (zn[0], zn[1], zn[2]);
+    for (final r in _rows(j['m'])) {
+      if (r.length < 4) continue;
+      v.marks.add((_n(r[0]).toInt(), _n(r[1]), _n(r[2]), _n(r[3])));
+    }
+    return v;
+  }
+
+  final Map<String, Object?> json;
+  double time = 0;
+  int level = 1, xp = 0, xpToNext = 1, bossesKilled = 0, markCount = 0;
+  int map = 0, seed = 0;
+  bool finalSpawned = false;
+
+  /// The run event in course (RunEvent index, -1 none) and seconds left.
+  int event = -1, eventLeft = 0;
+  (double, double)? cursed;
+
+  /// x, y, progress 0..1.
+  (double, double, double)? altar;
+
+  /// x, y, radius.
+  (double, double, double)? zone;
+
+  /// Id of the player who paused the room (`null` = running).
+  String? pausedBy;
+
+  /// Seconds left to pick before the run picks for the slow ones
+  /// (0 = nobody is picking).
+  int pickWait = 0;
+  RunStatus status = RunStatus.running;
+  final heroes = <ViewHero>[];
+  final foes = <ViewFoe>[];
+  final shots = <ViewShot>[];
+
+  /// x, y, big.
+  final gems = <(double, double, bool)>[];
+
+  /// heroId, x, y, flip.
+  final echoes = <(String, double, double, bool)>[];
+
+  /// x, y, radius, fuse progress 0..1.
+  final rifts = <(double, double, double, double)>[];
+  final chests = <(double, double)>[];
+
+  /// kind ([MarkKind]), x, y, angle/value.
+  final marks = <(int, double, double, double)>[];
+
+  MapDef get mapDef => SurvivorCatalog.maps[map];
+  SurvivorLayout get layout => SurvivorLayout.of(seed, map);
+
+  ViewHero? hero(String id) {
+    for (final h in heroes) {
+      if (h.id == id) return h;
+    }
+    return null;
+  }
+
+  static Element _el(Object? o) {
+    final i = _n(o).toInt();
+    return i >= 0 && i < Element.values.length ? Element.values[i] : Element.none;
+  }
+
+  static double _n(Object? o) => o is num
+      ? o.toDouble()
+      : (o is String ? double.tryParse(o) ?? 0 : 0);
+
+  static Iterable<List<Object?>> _rows(Object? o) =>
+      o is List ? o.whereType<List<Object?>>() : const [];
+
+  static List<String> _csv(Object? o) =>
+      o is String && o.isNotEmpty ? o.split(',') : const [];
+
+  static Map<String, int> _levels(Object? o) => {
+        for (final part in _csv(o))
+          if (part.contains(':'))
+            part.split(':').first: int.tryParse(part.split(':').last) ?? 1,
+      };
+}
+
+class ViewHero {
+  ViewHero(
+      {required this.id,
+      required this.heroId,
+      required this.x,
+      required this.y,
+      required this.hp,
+      required this.maxHp,
+      required this.downed,
+      required this.revive,
+      required this.picks,
+      required this.offer,
+      required this.weapons,
+      required this.passives,
+      required this.kills,
+      required this.flip,
+      required this.hurt,
+      required this.activeCd,
+      required this.rerolls,
+      required this.revives,
+      required this.invuln,
+      required this.frenzy,
+      this.blessing = 0});
+
+  /// Seconds left of the altar's blessing.
+  final int blessing;
+  final String id, heroId;
+  double x, y;
+  final double hp, maxHp, revive;
+  final bool downed, flip, hurt, invuln, frenzy;
+  final int picks, kills, rerolls, revives;
+
+  /// 0 = ready, 1 = just used.
+  final double activeCd;
+  final List<String> offer;
+  final Map<String, int> weapons, passives;
+  HeroDef get def => SurvivorCatalog.hero(heroId);
+}
+
+class ViewFoe {
+  ViewFoe(this.uid, this.def, this.x, this.y, this.hp, this.flash, this.elite,
+      this.status);
+  final int uid;
+  final FoeDef def;
+  double x, y;
+  final double hp;
+  final bool flash, elite;
+
+  /// Bits: 1 fire, 2 frost, 4 shock, 8 echo, 16 frozen.
+  final int status;
+  double get radius => def.radius * (elite ? 1.4 : 1);
+}
+
+class ViewShot {
+  ViewShot(this.kind, this.x, this.y, this.angle, this.echo, this.el, this.el2);
+  final ShotKind kind;
+  final double x, y, angle;
+  final bool echo;
+  final Element el, el2;
+}

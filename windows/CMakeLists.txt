@@ -5,6 +5,20 @@ project(echos_del_tiempo LANGUAGES CXX)
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
 set(BINARY_NAME "EchoesOfTheUnwritten")
+# Window title and Windows version-resource names (runner/Runner.rc).
+set(APP_DISPLAY_NAME "Echoes of the Unwritten")
+
+# Each game of the monorepo ships its own executable
+# (docs/specs/distribution.md § "Dos juegos, un repo"). tool/release.ps1
+# picks it with the ECHOES_BINARY_NAME / ECHOES_DISPLAY_NAME environment
+# variables; without them (flutter run, plain builds) it is the line above,
+# which is also the one `flutter run` reads, so keep it first and literal.
+if(DEFINED ENV{ECHOES_BINARY_NAME} AND NOT "$ENV{ECHOES_BINARY_NAME}" STREQUAL "")
+  set(BINARY_NAME "$ENV{ECHOES_BINARY_NAME}")
+endif()
+if(DEFINED ENV{ECHOES_DISPLAY_NAME} AND NOT "$ENV{ECHOES_DISPLAY_NAME}" STREQUAL "")
+  set(APP_DISPLAY_NAME "$ENV{ECHOES_DISPLAY_NAME}")
+endif()
 
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.
@@ -65,7 +79,10 @@ include(flutter/generated_plugins.cmake)
 set(BUILD_BUNDLE_DIR "$<TARGET_FILE_DIR:${BINARY_NAME}>")
 # Make the "install" step default, as it's required to run.
 set(CMAKE_VS_INCLUDE_INSTALL_TO_DEFAULT_BUILD 1)
-if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+# The prefix is cached: when it is still our own bundle dir, refresh it so it
+# follows BINARY_NAME (each game builds into the same build folder).
+if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT OR
+   CMAKE_INSTALL_PREFIX MATCHES "^\\$<TARGET_FILE_DIR:")
   set(CMAKE_INSTALL_PREFIX "${BUILD_BUNDLE_DIR}" CACHE PATH "..." FORCE)
 endif()
 
