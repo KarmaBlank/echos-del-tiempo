@@ -213,6 +213,10 @@ class SShot {
   double age = 0;
   bool turned = false;
 
+  /// Stable id for the wire, so clients can glide it between snapshots
+  /// (0 until first sent).
+  int id = 0;
+
   /// Orbs (tome): which slot of how many, and per-foe re-hit times.
   int slot = 0, slots = 1;
   double orbitR = 0;
@@ -323,6 +327,7 @@ class SurvivorEngine {
   double _xpAcc = 0;
   RunStatus status = RunStatus.running;
   int _uid = 0;
+  int _shotUid = 0;
   int _zap = 0;
   int bossesKilled = 0;
   int combos = 0;
@@ -2074,6 +2079,7 @@ class SurvivorEngine {
               s.fromEcho ? 1 : 0,
               s.el.index,
               s.el2.index,
+              s.id == 0 ? (s.id = ++_shotUid) : s.id,
             ]
         ],
         'g': [
