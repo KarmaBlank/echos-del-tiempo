@@ -335,3 +335,10 @@ Toda vida de enemigo, jefes incluidos, se multiplica por
 
 El altar del alba se dibuja con pedestal, cristal relleno con brillo,
 suelo iluminado con ondas y una columna de luz por encima de la horda.
+
+### 13.16 Armas suaves en línea
+Cada proyectil lleva un id estable en el snapshot (campo 7 de `pr`). El
+cliente lo interpola entre snapshots igual que enemigos y héroes
+(posición y ángulo por el camino corto). Los orbes cerca del héroe propio
+se corren con la predicción local para no quedar atrás. Un snapshot sin
+id (anfitrión viejo) se dibuja como antes.

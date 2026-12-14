@@ -277,6 +277,23 @@ void main() {
     expect(v.marks.any((m) => m.$1 == MarkKind.ping), isTrue);
   });
 
+  test('shots keep one id across snapshots so clients can glide them', () {
+    final e = SurvivorEngine(heroes: {'h': const PlayerSetup('tirador')}, seed: 5);
+    run(e, 4, each: () => e.players['h']!.hp = 1e9);
+    var a = SurvivorView.fromJson(e.toSnapshot());
+    for (var i = 0; i < 300 && a.shots.length < 2; i++) {
+      e.step(1 / 60);
+      a = SurvivorView.fromJson(e.toSnapshot());
+    }
+    e.step(1 / 60);
+    final b = SurvivorView.fromJson(e.toSnapshot());
+    expect(a.shots, isNotEmpty);
+    final ids = a.shots.map((s) => s.id).toSet();
+    expect(ids.contains(0), isFalse);
+    expect(ids, hasLength(a.shots.length));
+    expect(b.shots.where((s) => ids.contains(s.id)), isNotEmpty);
+  });
+
   test('locked weapons are never offered nor given by the arsenal', () {
     final locked = Achievements.lockedWeapons;
     final e = SurvivorEngine(heroes: {

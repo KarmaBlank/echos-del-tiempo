@@ -624,12 +624,38 @@ class SurvivorClient implements SurvivorSession {
       f.x = p.x + (f.x - p.x) * _alpha;
       f.y = p.y + (f.y - p.y) * _alpha;
     }
+    // Weapons glide too: without this they jump at the snapshot rate.
+    final prevShots = {
+      for (final s in from.shots)
+        if (s.id != 0) s.id: s
+    };
+    for (final s in v.shots) {
+      final p = s.id == 0 ? null : prevShots[s.id];
+      if (p == null) continue;
+      s.x = p.x + (s.x - p.x) * _alpha;
+      s.y = p.y + (s.y - p.y) * _alpha;
+      var da = s.angle - p.angle;
+      da = (da + math.pi) % (math.pi * 2) - math.pi;
+      s.angle = p.angle + da * _alpha;
+    }
     for (final h in v.heroes) {
       final p = from.hero(h.id);
       if (p == null) continue;
       if (h.id == localId) {
+        // Where the host has us right now (glided like the shots).
+        final hx = p.x + (h.x - p.x) * _alpha, hy = p.y + (h.y - p.y) * _alpha;
         _predict(h, dt,
             frozen: v.pausedBy != null || v.pickWait > 0, layout: v.layout);
+        // Orbs circle our hero: move them with the predicted hero so they
+        // don't trail behind it.
+        final ox = h.x - hx, oy = h.y - hy;
+        for (final sh in v.shots) {
+          if (sh.kind != ShotKind.orb) continue;
+          final dx = sh.x - hx, dy = sh.y - hy;
+          if (dx * dx + dy * dy > 300 * 300) continue;
+          sh.x += ox;
+          sh.y += oy;
+        }
       } else {
         h.x = p.x + (h.x - p.x) * _alpha;
         h.y = p.y + (h.y - p.y) * _alpha;
