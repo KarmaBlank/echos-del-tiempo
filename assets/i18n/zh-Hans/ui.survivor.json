@@ -334,5 +334,7 @@
   "ui.survivor.tier.desc": "",
   "ui.survivor.tier.locked": "",
   "ui.survivor.end.tier_unlocked": "",
-  "ui.survivor.end.achievement": ""
+  "ui.survivor.end.achievement": "",
+  "ui.survivor.end.to_room": "",
+  "ui.survivor.end.close_room": ""
 }

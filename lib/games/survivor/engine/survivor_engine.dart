@@ -577,7 +577,7 @@ class SurvivorEngine {
             (1 + 0.45 * (n - 1)) *
             (elite ? 6 : 1);
     final hpTier = 1 + 0.4 * tier;
-    final f = SFoe(_uid++, kind, x, y, def.hp * scale * hpTier, elite: elite);
+    final f = SFoe(_uid++, kind, x, y, def.hp * scale * hpTier * SurvivorCatalog.foeLife, elite: elite);
     foes.add(f);
     return f;
   }

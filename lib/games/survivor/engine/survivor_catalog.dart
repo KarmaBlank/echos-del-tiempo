@@ -212,6 +212,10 @@ abstract final class SurvivorCatalog {
 
   static const maxPlayers = 4;
 
+  /// Every foe's life, bosses included, on top of time, party and level
+  /// (raised to 2× after the first runs with friends: they fell too fast).
+  static const foeLife = 2.0;
+
   /// Vigil levels above the normal one (§ 13.14): each adds +40% foe
   /// life, +20% contact damage, +12% spawns and +30% essence.
   static const maxTier = 5;

@@ -290,6 +290,7 @@ class SurvivorPainter extends CustomPainter {
         s.kind != ShotKind.rod)) {
       _shot(canvas, s);
     }
+    _altarBeam(canvas);
     fx.particles.draw(canvas);
     _effects(canvas);
     _zoneShade(canvas, viewRect);
@@ -330,14 +331,67 @@ class SurvivorPainter extends CustomPainter {
     }
     if (view.altar case final a?) {
       final (x, y, prog) = a;
-      canvas.drawCircle(Offset(x, y), 80,
-          Paint()..color = ProtoColors.holy.withValues(alpha: 0.08));
-      canvas.drawCircle(Offset(x, y), 80, _ring(ProtoColors.holy, 0.5, 1));
-      canvas.drawArc(Rect.fromCircle(center: Offset(x, y), radius: 80), -math.pi / 2,
-          math.pi * 2 * prog, false, _ring(ProtoColors.holy, 1, 4));
-      _icon(canvas, sprites.misc['cristal'], x, y - 8 + math.sin(clock * 3) * 2, 26);
-      _text(canvas, '${(prog * 100).round()}%', x, y + 18, 7, ProtoColors.holy);
+      final c = Offset(x, y);
+      final pulse = 0.5 + 0.5 * math.sin(clock * 4);
+      // The area to stand in: a lit floor with a clear edge.
+      canvas.drawCircle(c, 80,
+          Paint()..color = ProtoColors.holy.withValues(alpha: 0.14 + 0.08 * pulse));
+      final k = (clock * 0.8) % 1;
+      canvas.drawCircle(c, 80 * k, _ring(ProtoColors.holy, 0.5 * (1 - k), 2));
+      canvas.drawCircle(c, 80, _ring(ProtoColors.holy, 0.85, 2));
+      canvas.drawArc(Rect.fromCircle(center: c, radius: 80), -math.pi / 2,
+          math.pi * 2 * prog, false, _ring(ProtoColors.gold, 1, 5));
+      // Stone pedestal.
+      canvas.drawRect(Rect.fromCenter(center: Offset(x, y + 6), width: 26, height: 12),
+          Paint()..color = const Color(0xFF3A3550));
+      canvas.drawRect(Rect.fromCenter(center: Offset(x, y + 1), width: 30, height: 4),
+          Paint()..color = const Color(0xFF8C86A8));
+      canvas.drawRect(Rect.fromCenter(center: Offset(x, y + 6), width: 26, height: 12),
+          _ring(const Color(0xFF1A1420), 1, 1.5));
+      // Floating crystal, filled and lit.
+      final cy = y - 14 + math.sin(clock * 3) * 2;
+      final gem = Path()
+        ..moveTo(x, cy - 11)
+        ..lineTo(x + 7, cy)
+        ..lineTo(x, cy + 11)
+        ..lineTo(x - 7, cy)
+        ..close();
+      canvas.drawCircle(Offset(x, cy), 16,
+          Paint()
+            ..color = ProtoColors.holy.withValues(alpha: 0.35 + 0.25 * pulse)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
+      canvas.drawPath(gem, Paint()..color = ProtoColors.holy);
+      canvas.drawPath(
+          Path()
+            ..moveTo(x, cy - 11)
+            ..lineTo(x + 7, cy)
+            ..lineTo(x, cy)
+            ..close(),
+          Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 0.7));
+      canvas.drawPath(gem, _ring(const Color(0xFF1A1420), 1, 1.5));
+      _text(canvas, '${(prog * 100).round()}%', x, y + 24, 8, ProtoColors.gold);
     }
+  }
+
+  /// A column of light over the altar, drawn above the crowd so it's never
+  /// lost among foes.
+  void _altarBeam(Canvas canvas) {
+    final a = view.altar;
+    if (a == null) return;
+    final (x, y, _) = a;
+    final pulse = 0.5 + 0.5 * math.sin(clock * 4);
+    final beam = Rect.fromLTWH(x - 9, y - 150, 18, 136);
+    canvas.drawRect(
+        beam,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.bottomCenter,
+            end: Alignment.topCenter,
+            colors: [
+              ProtoColors.holy.withValues(alpha: 0.45 + 0.2 * pulse),
+              ProtoColors.holy.withValues(alpha: 0),
+            ],
+          ).createShader(beam));
   }
 
   /// The closing zone: dark outside, a burning edge.
@@ -887,6 +941,14 @@ class SurvivorPainter extends CustomPainter {
 
   void _offscreenArrows(Canvas canvas, Size size, double cx, double cy,
       double halfW, double halfH) {
+    // Allies first, in their party colour with their hero's face (§ 13.15).
+    for (var i = 0; i < view.heroes.length; i++) {
+      final h = view.heroes[i];
+      if (h.id == localId || h.downed) continue;
+      _arrow(canvas, size, cx, cy, halfW, halfH, h.x, h.y,
+          pingColors[i % pingColors.length],
+          face: sprites.heroes[h.heroId]);
+    }
     final targets = <(double, double, Color)>[
       for (final h in view.heroes)
         if (h.downed && h.id != localId) (h.x, h.y, ProtoColors.gold),
@@ -900,8 +962,17 @@ class SurvivorPainter extends CustomPainter {
       for (final p in fx.pings) (p.$1, p.$2, pingColors[p.$3 % pingColors.length]),
     ];
     for (final t in targets) {
+      _arrow(canvas, size, cx, cy, halfW, halfH, t.$1, t.$2, t.$3);
+    }
+  }
+
+  void _arrow(Canvas canvas, Size size, double cx, double cy, double halfW,
+      double halfH, double tx, double ty, Color color,
+      {ui.Image? face}) {
+    {
+      final t = (tx, ty, color);
       final dx = t.$1 - cx, dy = t.$2 - cy;
-      if (dx.abs() < halfW && dy.abs() < halfH) continue;
+      if (dx.abs() < halfW && dy.abs() < halfH) return;
       final a = math.atan2(dy, dx);
       final k = math.min((halfW - 12) / dx.abs().clamp(1, 1e9),
           (halfH - 12) / dy.abs().clamp(1, 1e9));
@@ -920,7 +991,16 @@ class SurvivorPainter extends CustomPainter {
       canvas.restore();
       // Distance in metres (one tile = one metre), pulled inside.
       final m = (math.sqrt(dx * dx + dy * dy) / 16).round();
-      _text(canvas, '${m}m', px - math.cos(a) * 20, py - math.sin(a) * 14, 9, t.$3);
+      final lx = px - math.cos(a) * 20, ly = py - math.sin(a) * 14;
+      if (face != null) {
+        canvas.drawCircle(Offset(lx, ly - 12), 10,
+            Paint()..color = const Color(0xCC000000));
+        canvas.drawCircle(Offset(lx, ly - 12), 10, _ring(color, 1, 1.5));
+        _icon(canvas, face, lx, ly - 12, 18);
+        _text(canvas, '${m}m', lx, ly + 4, 9, color);
+      } else {
+        _text(canvas, '${m}m', lx, ly, 9, t.$3);
+      }
     }
   }
 
