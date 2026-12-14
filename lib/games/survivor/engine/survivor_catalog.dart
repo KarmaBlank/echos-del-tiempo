@@ -211,6 +211,11 @@ abstract final class SurvivorCatalog {
   static const runSeconds = 600.0;
 
   static const maxPlayers = 4;
+
+  /// Vigil levels above the normal one (§ 13.14): each adds +40% foe
+  /// life, +20% contact damage, +12% spawns and +30% essence.
+  static const maxTier = 5;
+
   /// Weapons go to [maxWeaponLevel], passives to [maxLevel] (§ 4.3).
   static const maxLevel = 5;
   static const maxWeaponLevel = 8;

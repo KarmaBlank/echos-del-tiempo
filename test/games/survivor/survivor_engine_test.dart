@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:echos_del_tiempo/games/survivor/data/survivor_save.dart';
+import 'package:echos_del_tiempo/games/survivor/engine/survivor_achievements.dart';
 import 'package:echos_del_tiempo/games/survivor/engine/survivor_catalog.dart';
 import 'package:echos_del_tiempo/games/survivor/engine/survivor_engine.dart';
 import 'package:echos_del_tiempo/games/survivor/engine/survivor_view.dart';
@@ -274,6 +275,63 @@ void main() {
     e.ping('h', 100, 200);
     final v = SurvivorView.fromJson(e.toSnapshot());
     expect(v.marks.any((m) => m.$1 == MarkKind.ping), isTrue);
+  });
+
+  test('locked weapons are never offered nor given by the arsenal', () {
+    final locked = Achievements.lockedWeapons;
+    final e = SurvivorEngine(heroes: {
+      'h': PlayerSetup('guerrero', meta: const {'arsenal': 1}, locked: locked)
+    });
+    final p = e.players['h']!;
+    for (final w in p.weapons.keys) {
+      expect(locked.contains(w.name), isFalse);
+    }
+    for (var i = 0; i < 200; i++) {
+      p.pendingPicks = 1;
+      p.offer = const [];
+      p.rerolls = 9;
+      e.reroll('h');
+      for (final o in e.players['h']!.offer) {
+        if (o.startsWith('w:')) expect(locked.contains(o.substring(2)), isFalse);
+      }
+    }
+  });
+
+  test('vigil levels make foes tougher and pay more essence', () {
+    final a = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')}, seed: 3);
+    final b = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')}, seed: 3, tier: 3);
+    run(a, 3, each: () => a.players['h']!.hp = 1e9);
+    run(b, 3, each: () => b.players['h']!.hp = 1e9);
+    final ha = a.foes.map((f) => f.maxHp / f.def.hp).reduce(math.max);
+    final hb = b.foes.map((f) => f.maxHp / f.def.hp).reduce(math.max);
+    expect(hb, greaterThan(ha * 2));
+    expect(b.toSnapshot()['tr'], 3);
+    final s0 = SurvivorSave(), s3 = SurvivorSave();
+    final g0 = s0.recordRun(kills: 100, seconds: 300, bosses: 2, victory: false);
+    final g3 = s3.recordRun(kills: 100, seconds: 300, bosses: 2, victory: false, tier: 3);
+    expect(g3, greaterThan(g0 * 1.8));
+  });
+
+  test('achievements unlock weapons, heroes, essence and vigil levels', () {
+    final s = SurvivorSave(essence: 5000);
+    expect(s.lockedWeapons, contains('vortex'));
+    expect(s.canUnlock('tirador_trampero'), isFalse);
+    expect(s.maxTierOpen(0), 0);
+    s.recordRun(kills: 1600, seconds: 600, bosses: 8, victory: true, map: 0,
+        level: 31, combos: 160, revives: 3, events: 5, evolutions: 3);
+    expect(s.lockedWeapons, isEmpty);
+    expect(s.lastAchieved.map((a) => a.id), containsAll(['dawn', 'slayer', 'massacre', 'ascendant', 'forger']));
+    expect(s.canUnlock('maga_cronomante'), isTrue);
+    expect(s.canUnlock('tirador_trampero'), isFalse);
+    expect(s.maxTierOpen(0), 1);
+    s.recordRun(kills: 10, seconds: 600, bosses: 0, victory: true, map: 0, tier: 1);
+    s.recordRun(kills: 10, seconds: 600, bosses: 0, victory: true, map: 0, tier: 2);
+    expect(s.maxTierOpen(0), 3);
+    expect(s.canUnlock('tirador_trampero'), isTrue);
+    final back = SurvivorSave.fromJson(s.toJson());
+    expect(back.done, s.done);
+    expect(back.maxTierOpen(0), 3);
+    expect(back.stat(Stat.kills), s.stat(Stat.kills));
   });
 
   test('level-ups stop the run until every hero picked', () {

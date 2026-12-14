@@ -35,18 +35,26 @@ class SurvivorNetError implements Exception {
 /// The local player before joining a room.
 class LocalPlayer {
   const LocalPlayer(
-      {required this.name, required this.heroId, this.meta = const {}});
+      {required this.name,
+      required this.heroId,
+      this.meta = const {},
+      this.locked = const {}});
   final String name;
   final String heroId;
   final Map<String, int> meta;
+
+  /// Weapons this player has not unlocked (achievements, § 13.13).
+  final Set<String> locked;
 }
 
 class LobbySeat {
-  LobbySeat(this.id, this.name, this.heroId, this.meta);
+  LobbySeat(this.id, this.name, this.heroId, this.meta,
+      [this.locked = const {}]);
   final String id;
   final String name;
   String heroId;
   final Map<String, int> meta;
+  final Set<String> locked;
 }
 
 enum SessionPhase { lobby, playing, closed }
@@ -90,6 +98,10 @@ abstract class SurvivorSession {
   int get mapIndex;
   void chooseMap(int index);
 
+  /// Vigil level of the next run (§ 13.14; host picks).
+  int get tier;
+  void chooseTier(int tier);
+
   /// Host only: starts a run (from the lobby or after one ends).
   void start();
 
@@ -109,7 +121,8 @@ class SurvivorHost implements SurvivorSession {
   SurvivorHost(this._local, {SurvivorTransport? transport, int? seed})
       : _transport = transport,
         _seed = seed ?? DateTime.now().millisecondsSinceEpoch {
-    seats.add(LobbySeat(hostId, _local.name, _local.heroId, _local.meta));
+    seats.add(LobbySeat(
+        hostId, _local.name, _local.heroId, _local.meta, _local.locked));
   }
 
   static const hostId = 'h';
@@ -140,6 +153,8 @@ class SurvivorHost implements SurvivorSession {
   double _sendClock = 0;
   @override
   int mapIndex = 0;
+  @override
+  int tier = 0;
 
   /// Opens the room (no-op for a solo run).
   Future<void> open() async {
@@ -208,11 +223,17 @@ class SurvivorHost implements SurvivorSession {
         }
       }
     }
+    final rawLocked = m['lk'];
     seats.add(LobbySeat(
         id,
         name.isEmpty ? id : name.substring(0, math.min(14, name.length)),
         SurvivorCatalog.hero('${m['h']}').id,
-        meta));
+        meta,
+        {
+          if (rawLocked is List)
+            for (final w in rawLocked)
+              if (WeaponKind.byName('$w') != null) '$w'
+        }));
     _links[id] = link;
     link.send(jsonEncode({'t': 'welcome', 'id': id}));
     _sendLobby();
@@ -264,6 +285,7 @@ class SurvivorHost implements SurvivorSession {
         't': 'lobby',
         'ph': phase.index,
         'mp': mapIndex,
+        'tr': tier,
         's': [
           for (final s in seats) [s.id, s.name, s.heroId]
         ],
@@ -311,6 +333,15 @@ class SurvivorHost implements SurvivorSession {
   }
 
   @override
+  void chooseTier(int value) {
+    if (phase == SessionPhase.playing && engine?.status == RunStatus.running) {
+      return;
+    }
+    tier = value.clamp(0, SurvivorCatalog.maxTier);
+    _sendLobby();
+  }
+
+  @override
   void start() {
     if (phase == SessionPhase.closed) return;
     if (phase == SessionPhase.playing &&
@@ -318,8 +349,9 @@ class SurvivorHost implements SurvivorSession {
       return;
     }
     engine = SurvivorEngine(heroes: {
-      for (final s in seats) s.id: PlayerSetup(s.heroId, meta: s.meta)
-    }, seed: _seed++ & 0x3fffffff, map: mapIndex);
+      for (final s in seats)
+        s.id: PlayerSetup(s.heroId, meta: s.meta, locked: s.locked)
+    }, seed: _seed++ & 0x3fffffff, map: mapIndex, tier: tier);
     _localMark = _netMark = 0;
     phase = SessionPhase.playing;
     _sendLobby();
@@ -394,6 +426,8 @@ class SurvivorClient implements SurvivorSession {
   bool _inputDirty = false;
   @override
   int mapIndex = 0;
+  @override
+  int tier = 0;
 
   Future<void> join(String code) async {
     final c = code.trim().toUpperCase();
@@ -435,6 +469,7 @@ class SurvivorClient implements SurvivorSession {
       'n': _local.name,
       'h': _local.heroId,
       'm': _local.meta,
+      'lk': _local.locked.toList(),
     }));
     try {
       await welcomed.future.timeout(SurvivorWire.helloTimeout);
@@ -458,6 +493,8 @@ class SurvivorClient implements SurvivorSession {
           ]);
         final mp = m['mp'];
         if (mp is int) mapIndex = mp.clamp(0, SurvivorCatalog.maps.length - 1);
+        final tr = m['tr'];
+        if (tr is int) tier = tr.clamp(0, SurvivorCatalog.maxTier);
         final ph = m['ph'];
         if (ph == SessionPhase.playing.index && phase == SessionPhase.lobby) {
           phase = SessionPhase.playing;
@@ -510,6 +547,8 @@ class SurvivorClient implements SurvivorSession {
 
   @override
   void chooseMap(int index) {}
+  @override
+  void chooseTier(int value) {}
 
   @override
   void start() {}
