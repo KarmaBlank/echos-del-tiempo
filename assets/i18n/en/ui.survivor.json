@@ -334,5 +334,7 @@
   "ui.survivor.tier.desc": "Foes with +{n}% life, more damage and more of them. Gives +{e}% essence.",
   "ui.survivor.tier.locked": "Win the previous level on this map to open it.",
   "ui.survivor.end.tier_unlocked": "{tier} opened on this map!",
-  "ui.survivor.end.achievement": "Achievement: {name}!"
+  "ui.survivor.end.achievement": "Achievement: {name}!",
+  "ui.survivor.end.to_room": "BACK TO ROOM",
+  "ui.survivor.end.close_room": "CLOSE ROOM"
 }

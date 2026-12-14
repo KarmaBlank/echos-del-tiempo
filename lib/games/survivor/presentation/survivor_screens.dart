@@ -732,6 +732,9 @@ class _GameState extends State<SurvivorGameScreen>
         : null;
     d.store.save(save);
     _goal = _nextGoal(save);
+    // New unlocks count from the next run, in this same room.
+    _save = save;
+    s.refreshMe(Map.of(save.perks), save.lockedWeapons);
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
@@ -895,7 +898,7 @@ class _GameState extends State<SurvivorGameScreen>
     );
   }
 
-  late final SurvivorSave _save = d.store.load();
+  late SurvivorSave _save = d.store.load();
   Set<String> get _owned => _save.heroes;
 
   Widget _mapChip(int i) {
@@ -1490,11 +1493,14 @@ class _GameState extends State<SurvivorGameScreen>
             ],
             const SizedBox(height: 16),
             Row(mainAxisSize: MainAxisSize.min, children: [
-              DsButton(d.t('end.exit'), onPressed: () => Navigator.pop(context)),
+              DsButton(d.t(s.isHost && s.seats.length > 1 ? 'end.close_room' : 'end.exit'),
+                  onPressed: () => Navigator.pop(context)),
               const SizedBox(width: 12),
-              if (s.isHost)
-                DsButton(d.t('end.again'), kind: DsButtonKind.primary, onPressed: s.start)
-              else
+              if (s.isHost) ...[
+                DsButton(d.t('end.to_room'), onPressed: s.backToLobby),
+                const SizedBox(width: 12),
+                DsButton(d.t('end.again'), kind: DsButtonKind.primary, onPressed: s.start),
+              ] else
                 Text(d.t('end.wait'), style: _muted()),
             ]),
           ]),

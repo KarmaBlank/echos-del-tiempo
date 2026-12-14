@@ -534,6 +534,51 @@ void main() {
       await host.leave();
     });
 
+    test('after a run the room lives on: back to the lobby and again',
+        () async {
+      final hub = _Hub();
+      final host = SurvivorHost(
+          const LocalPlayer(name: 'Ana', heroId: 'guerrero'),
+          transport: hub.transport());
+      await host.open();
+      final client = SurvivorClient(
+          const LocalPlayer(name: 'Beto', heroId: 'maga'), hub.transport());
+      await client.join(host.roomCode!);
+      await pumpEventQueue();
+      Future<void> frames(int n) async {
+        for (var i = 0; i < n; i++) {
+          client.update(1 / 60);
+          host.update(1 / 60);
+          await pumpEventQueue();
+        }
+      }
+
+      host.start();
+      await frames(10);
+      expect(client.view, isNotNull);
+      // A running run can't be left for the lobby.
+      host.backToLobby();
+      expect(host.phase, SessionPhase.playing);
+      host.engine!.status = RunStatus.defeat;
+      await frames(5);
+      client.refreshMe(const {}, const {'vortex'});
+      host.backToLobby();
+      await frames(2);
+      expect(host.phase, SessionPhase.lobby);
+      expect(client.phase, SessionPhase.lobby);
+      expect(client.view, isNull);
+      expect(host.seats[1].locked, {'vortex'});
+      client.chooseHero('paladin');
+      await frames(2);
+      expect(host.seats[1].heroId, 'paladin');
+      host.start();
+      await frames(10);
+      expect(client.phase, SessionPhase.playing);
+      expect(client.view!.status, RunStatus.running);
+      await client.leave();
+      await host.leave();
+    });
+
     test('a player of another game is rejected', () async {
       final hub = _Hub();
       final host = SurvivorHost(

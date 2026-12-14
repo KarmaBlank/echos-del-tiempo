@@ -53,9 +53,24 @@ class LobbySeat {
   final String id;
   final String name;
   String heroId;
-  final Map<String, int> meta;
-  final Set<String> locked;
+  Map<String, int> meta;
+  Set<String> locked;
 }
+
+/// Altar upgrades sent by a player, clamped to what exists.
+Map<String, int> parseMeta(Object? raw) => {
+      if (raw is Map)
+        for (final e in raw.entries)
+          if (MetaPerk.byName('${e.key}') case final perk?)
+            if (e.value is int) perk.name: (e.value as int).clamp(0, perk.maxLevel),
+    };
+
+/// Locked weapons sent by a player, only real ones.
+Set<String> parseLocked(Object? raw) => {
+      if (raw is List)
+        for (final w in raw)
+          if (WeaponKind.byName('$w') != null) '$w'
+    };
 
 enum SessionPhase { lobby, playing, closed }
 
@@ -104,6 +119,14 @@ abstract class SurvivorSession {
 
   /// Host only: starts a run (from the lobby or after one ends).
   void start();
+
+  /// Host only, after a run ends: everyone goes back to the room to pick
+  /// hero, map and level again (§ 13.15).
+  void backToLobby();
+
+  /// Sends this player's altar and unlocks again (they change after a
+  /// run).
+  void refreshMe(Map<String, int> meta, Set<String> locked);
 
   /// Call once per frame.
   void update(double dt);
@@ -212,28 +235,12 @@ class SurvivorHost implements SurvivorSession {
     }
     final id = 'p${_nextPeer++}';
     final name = '${m['n'] ?? ''}'.trim();
-    final meta = <String, int>{};
-    final rawMeta = m['m'];
-    if (rawMeta is Map) {
-      for (final e in rawMeta.entries) {
-        final v = e.value;
-        final perk = MetaPerk.byName('${e.key}');
-        if (v is int && perk != null) {
-          meta[perk.name] = v.clamp(0, perk.maxLevel);
-        }
-      }
-    }
-    final rawLocked = m['lk'];
     seats.add(LobbySeat(
         id,
         name.isEmpty ? id : name.substring(0, math.min(14, name.length)),
         SurvivorCatalog.hero('${m['h']}').id,
-        meta,
-        {
-          if (rawLocked is List)
-            for (final w in rawLocked)
-              if (WeaponKind.byName('$w') != null) '$w'
-        }));
+        parseMeta(m['m']),
+        parseLocked(m['lk'])));
     _links[id] = link;
     link.send(jsonEncode({'t': 'welcome', 'id': id}));
     _sendLobby();
@@ -246,6 +253,12 @@ class SurvivorHost implements SurvivorSession {
         if (phase == SessionPhase.lobby) {
           _seat(id)?.heroId = SurvivorCatalog.hero('${m['h']}').id;
           _sendLobby();
+        }
+      case 'me':
+        if (engine?.status != RunStatus.running) {
+          _seat(id)
+            ?..meta = parseMeta(m['m'])
+            ..locked = parseLocked(m['lk']);
         }
       case 'in':
         final x = m['x'], y = m['y'];
@@ -355,6 +368,24 @@ class SurvivorHost implements SurvivorSession {
     _localMark = _netMark = 0;
     phase = SessionPhase.playing;
     _sendLobby();
+  }
+
+  @override
+  void backToLobby() {
+    if (phase != SessionPhase.playing || engine?.status == RunStatus.running) {
+      return;
+    }
+    engine = null;
+    view = null;
+    phase = SessionPhase.lobby;
+    _sendLobby();
+  }
+
+  @override
+  void refreshMe(Map<String, int> meta, Set<String> locked) {
+    seats.first
+      ..meta = meta
+      ..locked = locked;
   }
 
   @override
@@ -496,7 +527,13 @@ class SurvivorClient implements SurvivorSession {
         final tr = m['tr'];
         if (tr is int) tier = tr.clamp(0, SurvivorCatalog.maxTier);
         final ph = m['ph'];
-        if (ph == SessionPhase.playing.index && phase == SessionPhase.lobby) {
+        if (ph == SessionPhase.lobby.index && phase == SessionPhase.playing) {
+          // The host brought everyone back to the room.
+          phase = SessionPhase.lobby;
+          _from = _to = null;
+          view = null;
+          _px = _py = null;
+        } else if (ph == SessionPhase.playing.index && phase == SessionPhase.lobby) {
           phase = SessionPhase.playing;
           _from = _to = null;
           view = null;
@@ -552,6 +589,11 @@ class SurvivorClient implements SurvivorSession {
 
   @override
   void start() {}
+  @override
+  void backToLobby() {}
+  @override
+  void refreshMe(Map<String, int> meta, Set<String> locked) =>
+      _send({'t': 'me', 'm': meta, 'lk': locked.toList()});
 
   void _send(Map<String, Object?> m) => _link?.send(jsonEncode(m));
 

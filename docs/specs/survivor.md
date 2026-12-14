@@ -318,3 +318,20 @@ Cada mapa tiene Normal y Vigilia I–V. Ganar un nivel abre el siguiente en
 ese mapa (`tiers` en el guardado). Cada nivel: +40% vida de enemigos,
 +20% daño de contacto, +12% de aparición y +30% de esencia. El anfitrión
 elige el nivel con el mapa (`tr` en el lobby y el snapshot).
+
+### 13.15 La sala sigue y los compañeros se ven
+Al terminar una partida el anfitrión puede jugar OTRA VEZ (mismos héroes)
+o VOLVER A LA SALA (`backToLobby`: todos al lobby, con el código, para
+cambiar héroe, mapa o nivel; entra gente nueva). SALIR del anfitrión dice
+CERRAR SALA cuando hay otros. Tras cada partida cada jugador vuelve a
+mandar su altar y sus desbloqueos (`me`), así lo ganado vale en la
+siguiente sin rehacer la sala.
+
+Los compañeros fuera de pantalla tienen flecha con su color de grupo,
+la cara de su héroe y la distancia.
+
+Toda vida de enemigo, jefes incluidos, se multiplica por
+`SurvivorCatalog.foeLife` (2×).
+
+El altar del alba se dibuja con pedestal, cristal relleno con brillo,
+suelo iluminado con ondas y una columna de luz por encima de la horda.

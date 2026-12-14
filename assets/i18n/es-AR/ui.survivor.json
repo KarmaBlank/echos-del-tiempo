@@ -334,5 +334,7 @@
   "ui.survivor.tier.desc": "Enemigos con +{n}% de vida, más daño y más cantidad. Da +{e}% de esencia.",
   "ui.survivor.tier.locked": "Ganá el nivel anterior en este mapa para abrirlo.",
   "ui.survivor.end.tier_unlocked": "¡Se abrió {tier} en este mapa!",
-  "ui.survivor.end.achievement": "¡Logro: {name}!"
+  "ui.survivor.end.achievement": "¡Logro: {name}!",
+  "ui.survivor.end.to_room": "VOLVER A LA SALA",
+  "ui.survivor.end.close_room": "CERRAR SALA"
 }
