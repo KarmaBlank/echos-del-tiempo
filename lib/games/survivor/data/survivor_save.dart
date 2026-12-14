@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import '../engine/survivor_achievements.dart';
 import '../engine/survivor_catalog.dart';
 
 /// Meta progression kept between runs (§ 9): essence, permanent perks,
@@ -20,9 +21,16 @@ class SurvivorSave {
     this.mapId = 'forest',
     Set<String>? heroes,
     Set<String>? beaten,
+    Map<String, int>? stats,
+    Set<String>? done,
+    Map<String, int>? tiers,
+    this.tier = 0,
   })  : perks = perks ?? {},
         heroes = {'guerrero', ...?heroes},
-        beaten = {...?beaten};
+        beaten = {...?beaten},
+        stats = stats ?? {},
+        done = {...?done},
+        tiers = tiers ?? {};
 
   int essence;
   final Map<String, int> perks;
@@ -40,10 +48,49 @@ class SurvivorSave {
   /// Maps whose final boss fell.
   final Set<String> beaten;
 
+  /// Lifetime counters (Stat.*) and achievements done (§ 13.13).
+  final Map<String, int> stats;
+  final Set<String> done;
+
+  /// Achievements finished by the last recorded run.
+  List<Achievement> lastAchieved = const [];
+
+  /// Highest vigil level won per map id (§ 13.14).
+  final Map<String, int> tiers;
+
+  /// The vigil level picked for the next run.
+  int tier;
+
+  int stat(String k) => stats[k] ?? 0;
+
+  bool achieved(Achievement a) => done.contains(a.id);
+
+  /// Weapons this player can be offered: all but the ones whose
+  /// achievement is still pending.
+  Set<String> get lockedWeapons => {
+        for (final a in Achievements.all)
+          if (a.reward == RewardKind.weapon && !achieved(a)) a.value
+      };
+
+  /// A hero that needs an achievement can't be bought before it.
+  bool heroGated(String hero) {
+    final a = Achievements.forHero(hero);
+    return a != null && !achieved(a);
+  }
+
+  /// Highest level open on map [i]: one above the best won.
+  int maxTierOpen(int i) {
+    final id = SurvivorCatalog.maps[i.clamp(0, SurvivorCatalog.maps.length - 1)].id;
+    final won = tiers[id] ?? (beaten.contains(id) ? 0 : -1);
+    return math.min(SurvivorCatalog.maxTier, won + 1);
+  }
+
   bool owns(String hero) => heroes.contains(hero);
 
   bool canUnlock(String hero) =>
-      !owns(hero) && essence >= SurvivorCatalog.hero(hero).cost;
+      !owns(hero) &&
+      !heroGated(hero) &&
+      essence >= SurvivorCatalog.hero(hero).cost;
 
   bool unlock(String hero) {
     if (!canUnlock(hero)) return false;
@@ -75,23 +122,66 @@ class SurvivorSave {
       required double seconds,
       required int bosses,
       required bool victory,
-      int map = 0}) {
+      int map = 0,
+      int tier = 0,
+      int level = 0,
+      int combos = 0,
+      int revives = 0,
+      int events = 0,
+      int evolutions = 0}) {
     final base = SurvivorCatalog.essenceFor(
         kills: kills,
         seconds: seconds,
         bosses: bosses,
         victory: victory,
         map: map);
-    final gain = (base * (1 + 0.15 * perk(MetaPerk.greed))).round();
-    essence += gain;
+    var gain =
+        (base * (1 + 0.15 * perk(MetaPerk.greed)) * (1 + 0.3 * tier)).round();
     runs++;
+    final mi = map.clamp(0, SurvivorCatalog.maps.length - 1);
+    final id = SurvivorCatalog.maps[mi].id;
     if (victory) {
       wins++;
-      beaten.add(SurvivorCatalog.maps[map.clamp(0, SurvivorCatalog.maps.length - 1)].id);
+      beaten.add(id);
+      tiers[id] = math.max(tiers[id] ?? 0, tier);
     }
     bestSeconds = math.max(bestSeconds, seconds);
     bestKills = math.max(bestKills, kills);
+    void add(String k, int n) => stats[k] = stat(k) + n;
+    void best(String k, int n) => stats[k] = math.max(stat(k), n);
+    add(Stat.kills, kills);
+    add(Stat.bosses, bosses);
+    add(Stat.combos, combos);
+    add(Stat.revives, revives);
+    add(Stat.events, events);
+    add(Stat.evolutions, evolutions);
+    add(Stat.runs, 1);
+    if (victory) {
+      add(Stat.wins, 1);
+      best(Stat.bestTier, tier);
+      if (mi == SurvivorCatalog.maps.length - 1) add(Stat.lastMapWins, 1);
+    }
+    best(Stat.bestLevel, level);
+    best(Stat.bestKills, kills);
+    final now = checkAchievements();
+    for (final a in now) {
+      if (a.reward == RewardKind.essence) gain += int.tryParse(a.value) ?? 0;
+    }
+    lastAchieved = now;
+    essence += gain;
     return gain;
+  }
+
+  /// Marks every achievement whose counter got there; returns the new
+  /// ones (their essence is added by the caller).
+  List<Achievement> checkAchievements() {
+    final now = <Achievement>[];
+    for (final a in Achievements.all) {
+      if (achieved(a) || stat(a.stat) < a.target) continue;
+      done.add(a.id);
+      now.add(a);
+    }
+    return now;
   }
 
   Map<String, Object?> toJson() => {
@@ -107,6 +197,10 @@ class SurvivorSave {
         'map': mapId,
         'heroes': heroes.toList(),
         'beaten': beaten.toList(),
+        'stats': stats,
+        'done': done.toList(),
+        'tiers': tiers,
+        'tier': tier,
       };
 
   factory SurvivorSave.fromJson(Map<String, Object?> j) {
@@ -128,6 +222,15 @@ class SurvivorSave {
         ids(j['heroes'], SurvivorCatalog.heroes.map((h) => h.id));
     final beaten = ids(j['beaten'], SurvivorCatalog.maps.map((m) => m.id));
     final hero = SurvivorCatalog.hero('${j['hero']}').id;
+    Map<String, int> counts(Object? o) => {
+          if (o is Map)
+            for (final e in o.entries) '${e.key}': math.max(0, i(e.value)),
+        };
+    final stats = counts(j['stats']);
+    // Saves from before the achievements: what the records already say.
+    stats.putIfAbsent(Stat.runs, () => i(j['runs']));
+    stats.putIfAbsent(Stat.wins, () => i(j['wins']));
+    stats.putIfAbsent(Stat.bestKills, () => i(j['bestKills']));
     final save = SurvivorSave(
       heroes: heroes,
       beaten: beaten,
@@ -138,8 +241,22 @@ class SurvivorSave {
       runs: i(j['runs']),
       wins: i(j['wins']),
       name: j['name'] is String ? j['name'] as String : '',
+      stats: stats,
+      done: ids(j['done'], Achievements.all.map((a) => a.id)),
+      tiers: {
+        for (final e in counts(j['tiers']).entries)
+          if (SurvivorCatalog.maps.any((m) => m.id == e.key))
+            e.key: e.value.clamp(0, SurvivorCatalog.maxTier),
+      },
+      tier: i(j['tier']).clamp(0, SurvivorCatalog.maxTier),
     );
     save.heroId = save.owns(hero) ? hero : 'guerrero';
+    // Goals reached before the achievements existed count at once.
+    for (final a in save.checkAchievements()) {
+      if (a.reward == RewardKind.essence) {
+        save.essence += int.tryParse(a.value) ?? 0;
+      }
+    }
     final map = SurvivorCatalog.mapIndex('${j['map']}');
     save.mapId = save.mapOpen(map) ? SurvivorCatalog.maps[map].id : 'forest';
     return save;

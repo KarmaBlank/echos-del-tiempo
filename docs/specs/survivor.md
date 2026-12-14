@@ -287,3 +287,34 @@ efectos (se oye al arrastrar), silencio y pantalla completa (canal del
 runner `ecos/window`). Se guardan en `audio.json` y `display.json` en la
 carpeta del guardado. Precios con el ícono de esencia y tooltip que
 explica cómo se gana.
+
+### 13.13 Logros
+Contadores de por vida en el guardado (`stats`) y logros hechos (`done`),
+en `engine/survivor_achievements.dart`. Seis armas empiezan bloqueadas
+(rifle, bombas, fragmentos, contraataque, pararrayos, vórtice): el jugador
+manda las suyas en el hello (`lk`) y el motor nunca se las ofrece ni las
+da el Arsenal. Tres héroes (Cronomante, Elementalista, Trampero) necesitan
+su logro antes de poder comprarse. Otros tres dan esencia. La fila del
+jugador suma combos y reanimaciones dadas; el snapshot, `ew` (eventos
+superados). Un guardado viejo arranca sus contadores desde sus récords.
+
+| Logro | Meta | Premio |
+|---|---|---|
+| Cosechador | 1000 bajas | Rifle |
+| Cazajefes | 8 jefes | Bombas |
+| Alquimista | 150 combos | Fragmentos |
+| Nadie queda atrás | 3 reanimaciones | Contraataque |
+| Vigía | 5 eventos | Pararrayos |
+| Primer alba | 1 victoria | Vórtice |
+| Ascenso | nivel 30 en una partida | Cronomante |
+| Forjador | 3 evoluciones | Elementalista |
+| Veterano | ganar en Vigilia II o más | Trampero |
+| Constante | 10 partidas | +300 esencia |
+| Marea roja | 1500 bajas en una partida | +400 esencia |
+| Más allá del abismo | ganar el último mapa | +800 esencia |
+
+### 13.14 Niveles de vigilia
+Cada mapa tiene Normal y Vigilia I–V. Ganar un nivel abre el siguiente en
+ese mapa (`tiers` en el guardado). Cada nivel: +40% vida de enemigos,
++20% daño de contacto, +12% de aparición y +30% de esencia. El anfitrión
+elige el nivel con el mapa (`tr` en el lobby y el snapshot).

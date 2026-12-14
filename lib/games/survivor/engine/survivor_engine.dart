@@ -27,13 +27,18 @@ abstract final class MarkKind {
 /// Who joins a run: the hero and the permanent perks of its player
 /// (§ 9, meta progression travels in the `hello`).
 class PlayerSetup {
-  const PlayerSetup(this.heroId, {this.meta = const {}});
+  const PlayerSetup(this.heroId, {this.meta = const {}, this.locked = const {}});
   final String heroId;
   final Map<String, int> meta;
+
+  /// Weapons this player has not unlocked yet (achievements, § 13.13):
+  /// never offered to them.
+  final Set<String> locked;
 }
 
 class SHero {
-  SHero(this.id, this.heroId, this.x, this.y, {this.meta = const {}})
+  SHero(this.id, this.heroId, this.x, this.y,
+      {this.meta = const {}, this.locked = const {}})
       : def = SurvivorCatalog.hero(heroId) {
     weapons[def.weapon] = 1;
     hp = maxHp;
@@ -47,6 +52,10 @@ class SHero {
 
   /// Permanent perks (MetaPerk.name → level).
   final Map<String, int> meta;
+  final Set<String> locked;
+
+  /// For the achievements: combos set off and allies raised.
+  int combos = 0, revivesGiven = 0;
   int metaLevel(MetaPerk m) => (meta[m.name] ?? 0).clamp(0, m.maxLevel);
 
   double x, y;
@@ -246,8 +255,12 @@ class SRift {
 /// get [toSnapshot] by the network.
 class SurvivorEngine {
   SurvivorEngine(
-      {required Map<String, PlayerSetup> heroes, this.seed = 7, this.map = 0})
-      : _rng = math.Random(seed),
+      {required Map<String, PlayerSetup> heroes,
+      this.seed = 7,
+      this.map = 0,
+      int tier = 0})
+      : tier = tier.clamp(0, SurvivorCatalog.maxTier),
+        _rng = math.Random(seed),
         mapDef = SurvivorCatalog.maps[map.clamp(0, SurvivorCatalog.maps.length - 1)],
         layout = SurvivorLayout.of(seed, map) {
     var i = 0;
@@ -256,10 +269,12 @@ class SurvivorEngine {
       final (sx, sy) = layout.pushOut(layout.startX + math.cos(a) * 24,
           layout.startY + math.sin(a) * 24, 7);
       final p = players[e.key] =
-          SHero(e.key, e.value.heroId, sx, sy, meta: e.value.meta);
+          SHero(e.key, e.value.heroId, sx, sy,
+              meta: e.value.meta, locked: e.value.locked);
       if (p.metaLevel(MetaPerk.arsenal) > 0) {
         final spare = WeaponKind.values
-            .where((w) => !p.weapons.containsKey(w))
+            .where((w) =>
+                !p.weapons.containsKey(w) && !p.locked.contains(w.name))
             .toList();
         p.weapons[spare[_rng.nextInt(spare.length)]] = 1;
       }
@@ -269,6 +284,12 @@ class SurvivorEngine {
 
   final int seed;
   final int map;
+
+  /// Vigil level of the map (§ 13.14): 0 = normal, up to maxTier.
+  final int tier;
+
+  /// Run events cleared by the party (achievements).
+  int eventsWon = 0;
   final MapDef mapDef;
   final SurvivorLayout layout;
   final math.Random _rng;
@@ -503,7 +524,8 @@ class SurvivorEngine {
     final n = players.length;
     final rate = (0.9 + math.min(time, 600) / 34) *
         (0.6 + 0.4 * n) *
-        (finalSpawned ? 0.5 : 1);
+        (finalSpawned ? 0.5 : 1) *
+        (1 + 0.12 * tier);
     _spawnDebt += rate * dt;
     final pool = _pool;
     while (_spawnDebt >= 1) {
@@ -554,7 +576,8 @@ class SurvivorEngine {
             mapDef.difficulty *
             (1 + 0.45 * (n - 1)) *
             (elite ? 6 : 1);
-    final f = SFoe(_uid++, kind, x, y, def.hp * scale, elite: elite);
+    final hpTier = 1 + 0.4 * tier;
+    final f = SFoe(_uid++, kind, x, y, def.hp * scale * hpTier, elite: elite);
     foes.add(f);
     return f;
   }
@@ -626,6 +649,7 @@ class SurvivorEngine {
   }
 
   void _endEvent(bool won, double x, double y) {
+    if (won) eventsWon++;
     _mark(won ? MarkKind.eventWon : MarkKind.eventLost, x, y, event.toDouble());
     event = -1;
     eventLeft = 0;
@@ -983,7 +1007,8 @@ class SurvivorEngine {
           dps += f.def.damage *
               (1 + time / 300) *
               (0.8 + 0.2 * mapDef.difficulty) *
-              (f.elite ? 1.5 : 1);
+              (f.elite ? 1.5 : 1) *
+              (1 + 0.2 * tier);
         }
       }
       // A crowd hurts, but never kills in under ~3 s (§ 6).
@@ -995,14 +1020,17 @@ class SurvivorEngine {
     for (final p in players.values) {
       if (!p.downed) continue;
       var rate = 0.0;
+      SHero? helper;
       for (final o in _standing) {
         final d2 = (o.x - p.x) * (o.x - p.x) + (o.y - p.y) * (o.y - p.y);
         if (d2 < SurvivorCatalog.reviveRange * SurvivorCatalog.reviveRange) {
           rate = math.max(rate, o.trait == HeroTrait.bulwark ? 2.0 : 1.0);
+          helper = o;
         }
       }
       p.revive = rate > 0 ? p.revive + dt * rate : math.max(0, p.revive - dt * 0.5);
       if (p.revive >= SurvivorCatalog.reviveSeconds) {
+        helper?.revivesGiven++;
         p.downed = false;
         p.revive = 0;
         p.hp = p.maxHp * 0.5;
@@ -1581,6 +1609,7 @@ class SurvivorEngine {
 
   void _combo(SFoe f, Element a, Element b, SHero? hero) {
     combos++;
+    if (hero != null) hero.combos++;
     final owner = hero?.id ?? '';
     final base = (24 + time / 5) * (hero?.comboMul ?? 1) * (hero?.might ?? 1);
     final pair = {a, b};
@@ -1916,7 +1945,9 @@ class SurvivorEngine {
     final pool = <String>[];
     for (final w in WeaponKind.values) {
       final lv = p.weapons[w];
-      if (lv == null && p.weapons.length < SurvivorCatalog.maxWeapons) {
+      if (lv == null &&
+          p.weapons.length < SurvivorCatalog.maxWeapons &&
+          !p.locked.contains(w.name)) {
         pool.add('w:${w.name}');
       } else if (lv != null && lv < SurvivorCatalog.maxWeaponLevel) {
         pool.add('w:${w.name}');
@@ -1979,6 +2010,8 @@ class SurvivorEngine {
         'mp': map,
         'sd': seed,
         'fb': finalSpawned ? 1 : 0,
+        'tr': tier,
+        'ew': eventsWon,
         'pz': pausedBy ?? '',
         'pw': waitingPicks ? (pickTimeout - pickWait).ceil() : 0,
         'p': [
@@ -2007,6 +2040,8 @@ class SurvivorEngine {
               p.invuln > 0 ? 1 : 0,
               p.frenzy > 0 ? 1 : 0,
               p.blessing.ceil(),
+              p.combos,
+              p.revivesGiven,
             ]
         ],
         'e': [

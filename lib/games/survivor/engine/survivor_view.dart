@@ -19,6 +19,8 @@ class SurvivorView {
     v.map = _n(j['mp']).toInt().clamp(0, SurvivorCatalog.maps.length - 1);
     v.seed = _n(j['sd']).toInt();
     v.finalSpawned = j['fb'] == 1;
+    v.tier = _n(j['tr']).toInt();
+    v.eventsWon = _n(j['ew']).toInt();
     final pz = j['pz'];
     v.pausedBy = pz is String && pz.isNotEmpty ? pz : null;
     v.pickWait = _n(j['pw']).toInt();
@@ -46,6 +48,8 @@ class SurvivorView {
         invuln: r[18] == 1,
         frenzy: r[19] == 1,
         blessing: r.length > 20 ? _n(r[20]).toInt() : 0,
+        combos: r.length > 21 ? _n(r[21]).toInt() : 0,
+        revivesGiven: r.length > 22 ? _n(r[22]).toInt() : 0,
       ));
     }
     for (final r in _rows(j['e'])) {
@@ -103,6 +107,9 @@ class SurvivorView {
   int level = 1, xp = 0, xpToNext = 1, bossesKilled = 0, markCount = 0;
   int map = 0, seed = 0;
   bool finalSpawned = false;
+
+  /// Vigil level of the run and events cleared.
+  int tier = 0, eventsWon = 0;
 
   /// The run event in course (RunEvent index, -1 none) and seconds left.
   int event = -1, eventLeft = 0;
@@ -192,7 +199,12 @@ class ViewHero {
       required this.revives,
       required this.invuln,
       required this.frenzy,
-      this.blessing = 0});
+      this.blessing = 0,
+      this.combos = 0,
+      this.revivesGiven = 0});
+
+  /// Combos set off and allies raised this run (achievements).
+  final int combos, revivesGiven;
 
   /// Seconds left of the altar's blessing.
   final int blessing;

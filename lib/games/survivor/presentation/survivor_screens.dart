@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart' hide Element;
@@ -13,6 +14,7 @@ import '../../../app/theme/retro_theme.dart';
 import '../../../core/i18n/strings.dart';
 import '../../../core/update/update_service.dart';
 import '../data/survivor_save.dart';
+import '../engine/survivor_achievements.dart';
 import '../engine/survivor_catalog.dart';
 import '../engine/survivor_engine.dart';
 import '../engine/survivor_view.dart';
@@ -154,7 +156,10 @@ class _TitleState extends State<SurvivorTitleScreen> {
   }
 
   LocalPlayer get _local => LocalPlayer(
-      name: _name.text.trim(), heroId: save.heroId, meta: Map.of(save.perks));
+      name: _name.text.trim(),
+      heroId: save.heroId,
+      meta: Map.of(save.perks),
+      locked: save.lockedWeapons);
 
   void _persist() {
     save.name = _name.text.trim();
@@ -188,13 +193,20 @@ class _TitleState extends State<SurvivorTitleScreen> {
 
   int get _map => SurvivorCatalog.mapIndex(save.mapId);
 
-  Future<SurvivorSession> _solo() async =>
-      SurvivorHost(_local)..chooseMap(_map)..start();
+  /// The vigil level picked, never above what's open on the map.
+  int get _tier => save.tier.clamp(0, math.max(0, save.maxTierOpen(_map)));
+
+  Future<SurvivorSession> _solo() async => SurvivorHost(_local)
+    ..chooseMap(_map)
+    ..chooseTier(_tier)
+    ..start();
 
   Future<SurvivorSession> _create() async {
     final host = SurvivorHost(_local, transport: d.transport!());
     await host.open();
-    host.chooseMap(_map);
+    host
+      ..chooseMap(_map)
+      ..chooseTier(_tier);
     return host;
   }
 
@@ -314,7 +326,10 @@ class _TitleState extends State<SurvivorTitleScreen> {
                   }),
                   textAlign: TextAlign.center,
                   style: _muted()),
-              if (!owned) ...[
+              if (!owned && save.heroGated(h.id)) ...[
+                const Spacer(),
+                _gate(Achievements.forHero(h.id)!),
+              ] else if (!owned) ...[
                 const Spacer(),
                 _cost(h.cost),
                 const SizedBox(height: 3),
@@ -340,6 +355,28 @@ class _TitleState extends State<SurvivorTitleScreen> {
       ),
     );
   }
+
+  /// "Needs achievement X", with its goal and progress on hover.
+  Widget _gate(Achievement a) => DsTooltip(
+        card: DsTooltipCard(
+            title: d.t('ach.${a.id}.name'),
+            subtitle: d.t('ach.locked_by'),
+            children: [
+              Text(d.t('ach.${a.id}.desc', {'n': a.target}), style: _muted()),
+              Text(d.t('ach.progress',
+                      {'n': math.min(save.stat(a.stat), a.target), 'max': a.target}),
+                  style: _body(ProtoColors.gold)),
+            ]),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          _Pix(d.sprites.misc[a.sprite], size: 16),
+          const SizedBox(width: 3),
+          Flexible(
+            child: Text(d.t('ach.needs'),
+                overflow: TextOverflow.ellipsis,
+                style: _body(ProtoColors.purple)),
+          ),
+        ]),
+      );
 
   Widget _maps() => GridView.count(
         crossAxisCount: SurvivorCatalog.maps.length,
@@ -414,6 +451,15 @@ class _TitleState extends State<SurvivorTitleScreen> {
             _maps(),
             const SizedBox(height: 4),
             Text(d.t('map.${SurvivorCatalog.maps[_map].id}.desc'), style: _muted()),
+            const SizedBox(height: 6),
+            TierRow(
+                t: d.t,
+                current: _tier,
+                maxOpen: save.maxTierOpen(_map),
+                onPick: (i) => setState(() {
+                      save.tier = i;
+                      _persist();
+                    })),
             const SizedBox(height: 12),
             DsButton(d.t('title.solo'),
                 kind: DsButtonKind.primary,
@@ -433,6 +479,12 @@ class _TitleState extends State<SurvivorTitleScreen> {
             const SizedBox(height: 8),
             DsButton(d.t('title.join'),
                 onPressed: !p2p || _busy ? null : () => _go(_join)),
+            const SizedBox(height: 8),
+            DsButton(d.t('ach.title'),
+                onPressed: () => showDialog<void>(
+                    context: context,
+                    barrierColor: const Color(0xAA000000),
+                    builder: (_) => _AchievementsDialog(d: d, save: save))),
             if (d.audio case final au?) ...[
               const SizedBox(height: 8),
               DsButton(d.t('options.title'),
@@ -574,6 +626,8 @@ class _GameState extends State<SurvivorGameScreen>
   int _earned = 0;
   bool _copied = false;
   String? _unlockedMap;
+  List<Achievement> _achieved = const [];
+  int? _tierOpened;
 
   SurvivorDeps get d => widget.deps;
   SurvivorSession get s => widget.session;
@@ -654,12 +708,25 @@ class _GameState extends State<SurvivorGameScreen>
     final save = d.store.load();
     final next = v.map + 1;
     final wasOpen = next >= SurvivorCatalog.maps.length || save.mapOpen(next);
+    final tierWas = save.maxTierOpen(v.map);
     _earned = save.recordRun(
         kills: me?.kills ?? 0,
         seconds: v.time,
         bosses: v.bossesKilled,
         victory: v.status == RunStatus.victory,
-        map: v.map);
+        map: v.map,
+        tier: v.tier,
+        level: v.level,
+        combos: me?.combos ?? 0,
+        revives: me?.revivesGiven ?? 0,
+        events: v.eventsWon,
+        evolutions: me == null
+            ? 0
+            : me.weapons.values.where((l) => l >= SurvivorCatalog.evoLevel).length);
+    _achieved = save.lastAchieved;
+    _tierOpened = save.maxTierOpen(v.map) > tierWas && tierWas >= 0
+        ? save.maxTierOpen(v.map)
+        : null;
     _unlockedMap = !wasOpen && save.mapOpen(next)
         ? d.t('map.${SurvivorCatalog.maps[next].id}.name')
         : null;
@@ -763,7 +830,18 @@ class _GameState extends State<SurvivorGameScreen>
                     ],
                   ),
                 ),
-              ],
+                const SizedBox(height: 6),
+                SizedBox(
+                  width: 420,
+                  child: TierRow(
+                      t: d.t,
+                      current: s.tier,
+                      maxOpen: _save.maxTierOpen(s.mapIndex),
+                      onPick: (i) => setState(() => s.chooseTier(i))),
+                ),
+              ] else
+                Text(tierName(d.t, s.tier),
+                    style: _body(s.tier > 0 ? ProtoColors.red : ProtoColors.cream)),
               if (code != null) ...[
                 const SizedBox(height: 8),
                 Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -824,7 +902,12 @@ class _GameState extends State<SurvivorGameScreen>
     final m = SurvivorCatalog.maps[i];
     final open = _save.mapOpen(i);
     return InkWell(
-      onTap: open ? () => setState(() => s.chooseMap(i)) : null,
+      onTap: open
+          ? () => setState(() {
+                s.chooseMap(i);
+                s.chooseTier(math.min(s.tier, math.max(0, _save.maxTierOpen(i))));
+              })
+          : null,
       child: Container(
         padding: const EdgeInsets.all(2),
         decoration: BoxDecoration(
@@ -1386,6 +1469,21 @@ class _GameState extends State<SurvivorGameScreen>
               Text(d.t('end.map_unlocked', {'map': _unlockedMap}),
                   style: _title(RetroType.label, ProtoColors.gold)),
             ],
+            if (_tierOpened != null) ...[
+              const SizedBox(height: 8),
+              Text(d.t('end.tier_unlocked', {'tier': tierName(d.t, _tierOpened!)}),
+                  style: _title(RetroType.label, ProtoColors.red)),
+            ],
+            for (final a in _achieved) ...[
+              const SizedBox(height: 8),
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                _Pix(d.sprites.misc[a.sprite], size: 22),
+                const SizedBox(width: 6),
+                Text(d.t('end.achievement', {'name': d.t('ach.${a.id}.name')}),
+                    style: _title(RetroType.label, ProtoColors.holy)),
+              ]),
+              Text(rewardText(d.t, a), style: _body(ProtoColors.mint)),
+            ],
             if (_goal != null) ...[
               const SizedBox(height: 8),
               Text(_goal!, style: _body(ProtoColors.mint)),
@@ -1402,6 +1500,153 @@ class _GameState extends State<SurvivorGameScreen>
           ]),
         ),
       ),
+    );
+  }
+}
+
+
+/// "Normal", "Vigilia I"… (§ 13.14).
+String tierName(String Function(String, [Map<String, Object?>]) t, int tier) =>
+    tier == 0 ? t('tier.normal') : t('tier.n', {'n': const ['I', 'II', 'III', 'IV', 'V'][(tier - 1).clamp(0, 4)]});
+
+/// What an achievement gives, as one line.
+String rewardText(String Function(String, [Map<String, Object?>]) t, Achievement a) =>
+    switch (a.reward) {
+      RewardKind.weapon => t('ach.reward_weapon', {'name': t('weapon.${a.value}.name')}),
+      RewardKind.hero => t('ach.reward_hero', {'name': t('hero.${a.value}')}),
+      RewardKind.essence => t('ach.reward_essence', {'n': a.value}),
+    };
+
+/// The vigil levels of a map: Normal and I–V; the ones not won yet are
+/// grey with the reason on hover.
+class TierRow extends StatelessWidget {
+  const TierRow(
+      {super.key,
+      required this.t,
+      required this.current,
+      required this.maxOpen,
+      required this.onPick});
+  final String Function(String, [Map<String, Object?>]) t;
+  final int current, maxOpen;
+  final void Function(int) onPick;
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        for (var i = 0; i <= SurvivorCatalog.maxTier; i++)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 1),
+              child: DsTooltip(
+                card: DsTooltipCard(
+                    title: tierName(t, i),
+                    children: [
+                      Text(
+                          i <= maxOpen || i == 0
+                              ? (i == 0 ? t('tier.normal_desc') : t('tier.desc', {'n': i * 40, 'e': i * 30}))
+                              : t('tier.locked'),
+                          style: RetroType.style(RetroType.small, color: RetroPalette.muted)),
+                    ]),
+                child: InkWell(
+                  onTap: i <= math.max(0, maxOpen) ? () => onPick(i) : null,
+                  child: Container(
+                    height: 24,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: i <= math.max(0, maxOpen)
+                          ? (i == 0 ? const Color(0xFF1E2A4A) : Color.lerp(const Color(0xFF3A1E2A), const Color(0xFF7A1E2A), i / 5))
+                          : const Color(0xFF2A2A2A),
+                      border: Border.all(
+                          color: current == i ? ProtoColors.gold : RetroPalette.panelDark,
+                          width: 2),
+                    ),
+                    child: Text(i == 0 ? t('tier.short_normal') : const ['I', 'II', 'III', 'IV', 'V'][i - 1],
+                        style: RetroType.style(RetroType.small,
+                            color: i <= math.max(0, maxOpen) ? ProtoColors.cream : RetroPalette.muted)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ]);
+}
+
+/// Every achievement in a grid: goal, progress and reward (§ 13.13).
+class _AchievementsDialog extends StatelessWidget {
+  const _AchievementsDialog({required this.d, required this.save});
+  final SurvivorDeps d;
+  final SurvivorSave save;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: SizedBox(
+          width: 900,
+          child: Material(
+            type: MaterialType.transparency,
+            child: _Panel(
+              highlight: ProtoColors.gold,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(d.t('ach.title'), style: _title(RetroType.heading, ProtoColors.gold)),
+                const SizedBox(height: 4),
+                Text(d.t('ach.count', {
+                  'n': save.done.length,
+                  'max': Achievements.all.length,
+                }), style: _muted()),
+                const SizedBox(height: 10),
+                GridView.count(
+                  crossAxisCount: 4,
+                  shrinkWrap: true,
+                  mainAxisSpacing: 6,
+                  crossAxisSpacing: 6,
+                  childAspectRatio: 1.5,
+                  physics: const NeverScrollableScrollPhysics(),
+                  children: [for (final a in Achievements.all) _card(a)],
+                ),
+                const SizedBox(height: 10),
+                DsButton(d.t('options.close'),
+                    kind: DsButtonKind.primary, onPressed: () => Navigator.pop(context)),
+              ]),
+            ),
+          ),
+        ),
+      );
+
+  Widget _card(Achievement a) {
+    final done = save.achieved(a);
+    final n = math.min(save.stat(a.stat), a.target);
+    return _Panel(
+      padding: 8,
+      highlight: done ? ProtoColors.holy : null,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          _Pix(d.sprites.misc[a.sprite], size: 20, opacity: done ? 1 : 0.5),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(d.t('ach.${a.id}.name'),
+                overflow: TextOverflow.ellipsis,
+                style: _body(done ? ProtoColors.holy : ProtoColors.cream)),
+          ),
+        ]),
+        const SizedBox(height: 4),
+        Expanded(child: Text(d.t('ach.${a.id}.desc', {'n': a.target}), style: _muted())),
+        Container(
+          height: 6,
+          color: const Color(0xCC000000),
+          alignment: Alignment.centerLeft,
+          child: FractionallySizedBox(
+              widthFactor: n / a.target,
+              child: Container(color: done ? ProtoColors.holy : ProtoColors.gold)),
+        ),
+        const SizedBox(height: 2),
+        Row(children: [
+          Text('$n/${a.target}', style: _body(ProtoColors.gold)),
+          const Spacer(),
+          Flexible(
+            child: Text(rewardText(d.t, a),
+                overflow: TextOverflow.ellipsis,
+                style: _body(done ? ProtoColors.mint : RetroPalette.muted)),
+          ),
+        ]),
+      ]),
     );
   }
 }
