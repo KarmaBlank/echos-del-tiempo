@@ -30,6 +30,8 @@
   repo, que sigue siendo de Ecos del Tiempo).
 
   -Juego Vigilia (docs/specs/vigil_distribution.md): igual que Travesía,
+  pero sus pruebas son solo test/games, test/core/update y test/i18n
+  (el flutter analyze sigue siendo de todo el repo),
   con tag vigil-vX.Y.Z, versión en lib/app/vigil_version.dart, flavor
   lib/app/flavors/main_survivor.dart, ejecutable propio
   EchoesOfTheUnwrittenVigil.exe (ECHOES_BINARY_NAME, windows/CMakeLists.txt),
@@ -207,6 +209,13 @@ if (-not $SkipChecks) {
   # (test/perf): esos miden tiempos y corren después, solos y en serie,
   # para que la carga de los demás no los haga fallar.
   $cores = [Math]::Max(1, [Environment]::ProcessorCount)
+  if ($Juego -eq 'Vigilia') {
+    # Vigilia solo depende de lo suyo, del canal de actualizaciones y de
+    # los textos (docs/specs/vigil_distribution.md): sus pruebas y nada de
+    # los otros juegos, que corren completas en sus propios releases.
+    Step 'flutter test (Vigilia: juego, actualizaciones y textos)'
+    Run $Flutter @('test', "--concurrency=$cores", 'test/games', 'test/core/update', 'test/i18n')
+  } else {
   $suites = Get-ChildItem (Join-Path $Root 'test') -Directory |
     Where-Object { $_.Name -ne 'perf' -and
       (Get-ChildItem $_.FullName -Recurse -Filter '*_test.dart' | Select-Object -First 1) } |
@@ -217,6 +226,7 @@ if (-not $SkipChecks) {
   Run $Flutter @('test', '--concurrency=1', 'test/perf')
   Step 'flutter test --tags perf (solos, en serie)'
   Run $Flutter (@('test', '--concurrency=1', '--tags', 'perf') + $suites)
+  }
 }
 
 # --- 3. Build release (flavor del juego) ----------------------------------

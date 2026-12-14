@@ -62,6 +62,10 @@ bundle tenga exactamente un `.exe`, el del juego.
 .\tool\release.ps1 -Juego Vigilia -Version 0.1.0 -Notes "..."           # publica
 ```
 
+Las pruebas del release de Vigilia son solo `test/games`,
+`test/core/update` y `test/i18n` (unos segundos); `flutter analyze` sigue
+siendo de todo el repo. Los otros juegos corren todas en sus releases.
+
 Con `-Juego Vigilia`: escribe solo `lib/app/vigil_version.dart` (el
 pubspec no se toca; el build number del exe es el del pubspec), compila
 `main_survivor.dart` con el exe propio, usa `installer\ecos_vigilia.iss`,
