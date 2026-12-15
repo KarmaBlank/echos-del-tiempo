@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:echos_del_tiempo/app/design/design.dart';
 import 'package:echos_del_tiempo/app/theme/retro_hover_card.dart';
 import 'package:echos_del_tiempo/features/inventory/domain/item_text.dart';
@@ -179,7 +181,12 @@ void main() {
             of: find.byKey(const ValueKey('retro-tip-scroll')),
             matching: find.byType(Scrollable)))
         .position;
-    expect(pos.maxScrollExtent, greaterThan(0), reason: 'scrolleable');
+    // v0.13.4: la ayuda va en el pie fijo (fuera del scroll); si todo
+    // entra en el alto no hace falta scrollear, y si no entra, scrollea.
+    final content = tester.getSize(find.byKey(const ValueKey('inv-cmp-tip')));
+    expect(pos.maxScrollExtent,
+        closeTo(math.max(0, content.height - pos.viewportDimension), 1),
+        reason: 'scrolleable');
     expect(RetroHoverCard.anyShowing, isTrue);
     await mouse.removePointer();
   });

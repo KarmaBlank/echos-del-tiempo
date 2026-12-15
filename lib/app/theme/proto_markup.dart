@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show PointerEnterEvent, PointerExitEvent;
 import 'package:material_ui/material_ui.dart';
 
 import '../design/ds_gold.dart';
@@ -166,18 +167,30 @@ TextSpan _parseProtoSpan(String markup,
     final (name, kids, st) = stack.removeLast();
     final parent = stack.isEmpty ? root : stack.last.$2;
     final tip = name == 'term' ? termTips.remove(stack.length) : null;
+    void enter(PointerEnterEvent _) => ProtoTerms.hovered.value = tip;
+    void exit(PointerExitEvent _) {
+      if (ProtoTerms.hovered.value == tip) ProtoTerms.hovered.value = null;
+    }
+
+    // The paragraph hit-tests only the leaf span under the mouse: every
+    // piece of the word carries the hover, not just the wrapper.
+    InlineSpan hover(InlineSpan s) => s is TextSpan
+        ? TextSpan(
+            text: s.text,
+            style: s.style,
+            children: s.children?.map(hover).toList(),
+            mouseCursor: SystemMouseCursors.help,
+            onEnter: enter,
+            onExit: exit)
+        : s;
     parent.add(tip == null
         ? TextSpan(style: st, children: kids)
         : TextSpan(
             style: st,
-            children: kids,
+            children: [for (final k in kids) hover(k)],
             mouseCursor: SystemMouseCursors.help,
-            onEnter: (_) => ProtoTerms.hovered.value = tip,
-            onExit: (_) {
-              if (ProtoTerms.hovered.value == tip) {
-                ProtoTerms.hovered.value = null;
-              }
-            }));
+            onEnter: enter,
+            onExit: exit));
     children = parent;
   }
 

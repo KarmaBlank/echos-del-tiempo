@@ -1,8 +1,10 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n/i18n_providers.dart';
 import '../design/ds_tokens.dart';
 import 'proto_colors.dart';
 import 'proto_markup.dart';
@@ -137,6 +139,7 @@ class RetroHoverCard extends StatefulWidget {
       // Un clic fuera de la caja abierta (y de su objetivo) la cierra
       // (fijada o no; ui_style.md § "Tooltips anclados").
       if (e is PointerDownEvent) _active?._onOutside(e);
+      if (e is PointerHoverEvent) _active?._onHover(e.position);
     });
   }
 
@@ -241,13 +244,24 @@ class _RetroHoverCardState extends State<RetroHoverCard> {
     });
   }
 
-  void _show() {
+  void _show({Offset? at}) {
     if (!mounted || !_routeCurrent || RetroHoverCard.suppressed) return;
     // Sin Overlay (un widget suelto en un test) no hay dónde dibujarla.
     if (Overlay.maybeOf(context) == null) return;
     final other = RetroHoverCard._active;
     // Una caja fijada no se reemplaza al pasar por otra casilla.
     if (other != null && other != this && other._pinned) return;
+    // El mouse está leyendo otra caja (pasó del objetivo a la caja): las
+    // casillas que quedan debajo no la reemplazan.
+    if (at != null &&
+        other != null &&
+        other != this &&
+        other._overCard &&
+        other._overCardAt != at &&
+        other._nearCard(at)) {
+      return;
+    }
+    if (other == this && _overCard) setState(() => _overCard = false);
     if (other != null && other != this) other._hide();
     RetroHoverCard.syncModifiers();
     RetroHoverCard._active = this;
@@ -258,6 +272,43 @@ class _RetroHoverCardState extends State<RetroHoverCard> {
 
   final _boxKey = GlobalKey();
   final _scroll = ScrollController();
+
+  /// El mouse pasó del objetivo a la caja sin fijarla (item_tip_blocks.md
+  /// § 1.5): la caja sigue abierta y toma el mouse (palabras subrayadas)
+  /// hasta que el puntero sale de ella; al salir se cierra.
+  bool _overCard = false;
+
+  /// Dónde salió del objetivo hacia la caja: si en ese mismo movimiento
+  /// entra a otra casilla (un salto directo), esa casilla la reemplaza.
+  Offset? _overCardAt;
+
+  /// Rectángulo global de la caja (`null` si no está dibujada).
+  Rect? _cardRect() {
+    final box = _boxKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || !box.attached) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  /// ¿[p] está sobre la caja o en la separación con su objetivo?
+  bool _nearCard(Offset p) =>
+      _cardRect()?.inflate(widget.gap + 2).contains(p) ?? false;
+
+  bool _overTargetAt(Offset p) {
+    final t = context.findRenderObject();
+    if (t is! RenderBox || !t.hasSize || !t.attached) return false;
+    return (t.localToGlobal(Offset.zero) & t.size).contains(p);
+  }
+
+  /// Movimiento del mouse con la caja abierta (rastreador global).
+  void _onHover(Offset p) {
+    if (!mounted || !_overCard || _pinned) return;
+    if (_nearCard(p)) return;
+    if (_overTargetAt(p)) {
+      setState(() => _overCard = false);
+      return;
+    }
+    _hide();
+  }
 
   /// Clic (cualquier botón) fuera de la caja: la cierra. Lo llama el
   /// rastreador de entrada de [RetroHoverCard].
@@ -289,6 +340,7 @@ class _RetroHoverCardState extends State<RetroHoverCard> {
 
   void _hide() {
     _byKeyboard = false;
+    _overCard = false;
     _overTarget = false;
     _downAt = null;
     if (_pinned && mounted) {
@@ -301,8 +353,18 @@ class _RetroHoverCardState extends State<RetroHoverCard> {
   }
 
   /// Salida del objetivo: sin fijar, se cierra en el acto.
-  void _leave() {
+  void _leave([Offset? at]) {
     if (_pinned) return;
+    // Sale hacia la caja: queda abierta para leerla (item_tip_blocks.md
+    // § 1.5); se cierra cuando el mouse sale de la caja.
+    if (at != null &&
+        widget.interactive &&
+        _portal.isShowing &&
+        _nearCard(at)) {
+      _overCardAt = at;
+      setState(() => _overCard = true);
+      return;
+    }
     _hide();
   }
 
@@ -385,8 +447,12 @@ class _RetroHoverCardState extends State<RetroHoverCard> {
         // Solo fijada toma el mouse (scroll, ▸); si no, es atravesable:
         // nunca tapa la casilla de al lado ni los botones de abajo.
         final box = RetroTipPinned(pinned: _pinned, child: _box(ctx));
-        final child = _pinned ? box : IgnorePointer(child: box);
-        final area = _areaRect();
+        final child =
+            _pinned || _overCard ? box : IgnorePointer(child: box);
+        var area = _areaRect();
+        // La zona es para lo que está adentro: un objetivo de afuera (la
+        // EQUIPADA) usa toda la pantalla, sin cortarse ni scrollear.
+        if (area != null && !area.contains(rect.center)) area = null;
         if (area == null) {
           return Positioned.fill(
             child: CustomSingleChildLayout(
@@ -425,14 +491,14 @@ class _RetroHoverCardState extends State<RetroHoverCard> {
             ? _show()
             : _hide(),
         child: MouseRegion(
-          onEnter: (_) {
+          onEnter: (e) {
             _overTarget = true;
             _byKeyboard = false;
-            _show();
+            _show(at: e.position);
           },
-          onExit: (_) {
+          onExit: (e) {
             _overTarget = false;
-            _leave();
+            _leave(e.position);
           },
           // Clic izquierdo: fija o suelta; otro botón o un arrastre la
           // esconden.
@@ -507,45 +573,81 @@ class _RetroHoverCardState extends State<RetroHoverCard> {
           // La letra nunca se achica: si no entra en el alto máximo, la
           // caja scrollea con la rueda (ui_style.md § "Tooltips cortos").
           child: LayoutBuilder(
-            builder: (context, c) => RawScrollbar(
-              key: const ValueKey('retro-tip-scroll'),
-              controller: _scroll,
-              thumbVisibility: true,
-              thumbColor: ProtoColors.buttonBorder,
-              thickness: 4,
-              child: SingleChildScrollView(
-                controller: _scroll,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: c.maxWidth),
-                  child: RetroTipBounds(
-                    // Columnas solo si no entra en la pantalla entera;
-                    // si no entra en el lugar de su lado, scrollea.
-                    maxHeight: _columnsBound(ctx, c.maxHeight),
-                    child: widget.hint == null
-                        ? Builder(builder: widget.builder)
-                        // La ayuda corta en el ancho de la ficha: nunca
-                        // la ensancha (una ayuda larga con texto grande
-                        // la hacía más ancha que la columna).
-                        : _HintBelow(
-                            gap: 4,
-                            children: [
-                              Builder(builder: widget.builder),
-                              Text(
-                                  _pinned
-                                      ? 'Fijado · Esc o clic afuera: soltar'
-                                      : widget.hint!,
-                                  key: const ValueKey('retro-tip-hint'),
-                                  style: RetroHoverCard.textStyle.copyWith(
-                                      fontSize: RetroType.small * 0.85,
-                                      color: ProtoColors.dim)),
-                            ],
-                          ),
+            // Cuerpo (scrollea si no entra) + pie fijo: la explicación de
+            // la palabra subrayada y la ayuda siempre a la vista, con el
+            // ancho del cuerpo (nunca lo ensanchan).
+            builder: (context, c) => _TipColumn(
+              gap: 4,
+              children: [
+                RawScrollbar(
+                  key: const ValueKey('retro-tip-scroll'),
+                  controller: _scroll,
+                  thumbVisibility: true,
+                  thumbColor: ProtoColors.buttonBorder,
+                  thickness: 4,
+                  child: SingleChildScrollView(
+                    controller: _scroll,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: c.maxWidth),
+                      child: RetroTipBounds(
+                        // Columnas solo si no entra en la pantalla entera;
+                        // si no entra en el lugar de su lado, scrollea.
+                        maxHeight: _columnsBound(ctx, c.maxHeight),
+                        child: Builder(builder: widget.builder),
+                      ),
+                    ),
                   ),
                 ),
-              ),
+                const RetroTipTermDetail(),
+                if (widget.hint == null)
+                  const SizedBox.shrink()
+                else
+                  Text(
+                      _pinned
+                          ? _tipStrings(ctx).t('ui.inventory.item.tip_pinned')
+                          : widget.hint!,
+                      key: const ValueKey('retro-tip-hint'),
+                      style: RetroHoverCard.textStyle.copyWith(
+                          fontSize: RetroType.small * 0.85,
+                          color: ProtoColors.dim)),
+              ],
             ),
           ),
         ),
+      );
+}
+
+/// Textos de la caja (ayuda de fijada). Sin `ProviderScope` (widget
+/// suelto en un test) usa un contenedor propio.
+ProviderContainer? _tipFallback;
+Strings _tipStrings(BuildContext context) {
+  try {
+    return ProviderScope.containerOf(context, listen: false)
+        .read(stringsProvider);
+  } on StateError {
+    return (_tipFallback ??= ProviderContainer()).read(stringsProvider);
+  }
+}
+
+/// La explicación de la palabra subrayada bajo el mouse
+/// ([ProtoTerms.hovered]; item_tip_blocks.md § 1.5). En una caja de tip
+/// va en su pie fijo, siempre visible aunque el cuerpo scrollee.
+class RetroTipTermDetail extends StatelessWidget {
+  const RetroTipTermDetail({super.key});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<String?>(
+        valueListenable: ProtoTerms.hovered,
+        builder: (context, tip, _) => tip == null || tip.isEmpty
+            ? const SizedBox.shrink()
+            : Container(
+                key: const ValueKey('tip-term-detail'),
+                padding: const EdgeInsets.only(top: 4),
+                decoration: const BoxDecoration(
+                    border:
+                        Border(top: BorderSide(color: ProtoColors.dim))),
+                child: ProtoText(tip),
+              ),
       );
 }
 
@@ -929,69 +1031,78 @@ class _RetroTipFoldsState extends State<RetroTipFolds> {
   }
 
   @override
-  Widget build(BuildContext context) => ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: widget.maxWidth),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // `<hr>`: the separator block, a thin rule.
-            for (final (i, part) in widget.summary.split('<hr>').indexed) ...[
-              if (i > 0)
-                Container(
-                    key: ValueKey('tip-rule-$i'),
-                    height: 1,
-                    margin: const EdgeInsets.symmetric(vertical: 3),
-                    color: ProtoColors.dim),
-              ProtoText(part),
+  Widget build(BuildContext context) {
+    final inCard = RetroTipPinned.of(context) != null;
+    return LayoutBuilder(builder: (context, c) {
+      // El texto ocupa todo el ancho interior de la caja (de su mínimo a
+      // [maxWidth]); la caja nunca queda más ancha que el texto.
+      final w = c.maxWidth.isFinite && c.maxWidth < widget.maxWidth
+          ? c.maxWidth
+          : widget.maxWidth;
+      // In a hover card: at least the card's inner minimum width.
+      final floor = inCard
+          ? DsMetrics.tooltipMinWidthOf(context) - DsMetrics.tooltipInset
+          : c.minWidth;
+      final minW = floor < w ? floor : w;
+      return ConstrainedBox(
+        constraints: BoxConstraints(minWidth: minW, maxWidth: w),
+        child: IntrinsicWidth(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // `<hr>`: the separator block, a thin rule.
+              for (final (i, part)
+                  in widget.summary.split('<hr>').indexed) ...[
+                if (i > 0)
+                  Container(
+                      key: ValueKey('tip-rule-$i'),
+                      height: 1,
+                      margin: const EdgeInsets.symmetric(vertical: 3),
+                      color: ProtoColors.dim),
+                ProtoText(part),
+              ],
+              for (final (t, b) in widget.sections)
+                if (b.isNotEmpty)
+                  RetroTipFold(title: t, body: b, maxWidth: w),
+              // Underlined word under the mouse: its explanation at the
+              // foot (item_tip_blocks.md § 1.5). Inside a hover card it
+              // goes in the card's fixed foot instead (always visible).
+              if (!inCard)
+                const Padding(
+                    padding: EdgeInsets.only(top: 4),
+                    child: RetroTipTermDetail()),
             ],
-            for (final (t, b) in widget.sections)
-              if (b.isNotEmpty)
-                RetroTipFold(title: t, body: b, maxWidth: widget.maxWidth),
-            // Underlined word under the mouse: its explanation at the
-            // foot (item_tip_blocks.md § 1.5).
-            ValueListenableBuilder<String?>(
-              valueListenable: ProtoTerms.hovered,
-              builder: (context, tip, _) => tip == null || tip.isEmpty
-                  ? const SizedBox.shrink()
-                  : Container(
-                      key: const ValueKey('tip-term-detail'),
-                      margin: const EdgeInsets.only(top: 4),
-                      padding: const EdgeInsets.only(top: 4),
-                      decoration: const BoxDecoration(
-                          border: Border(
-                              top: BorderSide(color: ProtoColors.dim))),
-                      child: ProtoText(tip),
-                    ),
-            ),
-          ],
+          ),
         ),
       );
+    });
+  }
 }
 
-/// [children] = (contenido, ayuda): la ayuda va debajo con el ancho del
-/// contenido (se parte en líneas si no entra), sin agrandar la caja.
-class _HintBelow extends MultiChildRenderObjectWidget {
-  const _HintBelow({required this.gap, required super.children});
+/// Cuerpo + pie de una caja de tip: [children] = (cuerpo, explicación,
+/// ayuda). El cuerpo toma el ancho (entre el mínimo y el máximo de la
+/// caja); el pie va debajo con ese mismo ancho y siempre entra: si falta
+/// alto, el que se achica (y scrollea) es el cuerpo.
+class _TipColumn extends MultiChildRenderObjectWidget {
+  const _TipColumn({required this.gap, required super.children});
 
   final double gap;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderHintBelow(gap);
+      _RenderTipColumn(gap);
 
   @override
-  void updateRenderObject(BuildContext context, _RenderHintBelow r) =>
+  void updateRenderObject(BuildContext context, _RenderTipColumn r) =>
       r.gap = gap;
 }
 
-class _HintParentData extends ContainerBoxParentData<RenderBox> {}
-
-class _RenderHintBelow extends RenderBox
+class _RenderTipColumn extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _HintParentData>,
         RenderBoxContainerDefaultsMixin<RenderBox, _HintParentData> {
-  _RenderHintBelow(this._gap);
+  _RenderTipColumn(this._gap);
 
   double _gap;
   set gap(double v) {
@@ -1010,15 +1121,38 @@ class _RenderHintBelow extends RenderBox
   @override
   void performLayout() {
     final body = firstChild!;
-    final hint = childAfter(body)!;
-    body.layout(constraints.loosen(), parentUsesSize: true);
-    final w = body.size.width;
-    hint.layout(BoxConstraints(maxWidth: w), parentUsesSize: true);
+    final feet = <RenderBox>[];
+    for (var c = childAfter(body); c != null; c = childAfter(c)) {
+      feet.add(c);
+    }
+    final maxH = constraints.maxHeight;
+    body.layout(
+        BoxConstraints(maxWidth: constraints.maxWidth, maxHeight: maxH),
+        parentUsesSize: true);
+    final w = body.size.width < constraints.minWidth
+        ? constraints.minWidth
+        : body.size.width;
+    var extra = 0.0;
+    for (final f in feet) {
+      f.layout(BoxConstraints(minWidth: w, maxWidth: w), parentUsesSize: true);
+      if (f.size.height > 0) extra += _gap + f.size.height;
+    }
+    if (maxH.isFinite && body.size.height + extra > maxH) {
+      final h = maxH - extra;
+      body.layout(
+          BoxConstraints(
+              minWidth: w, maxWidth: w, maxHeight: h < 0 ? 0 : h),
+          parentUsesSize: true);
+    }
+    var y = 0.0;
     (body.parentData! as _HintParentData).offset = Offset.zero;
-    (hint.parentData! as _HintParentData).offset =
-        Offset(0, body.size.height + _gap);
-    size = constraints
-        .constrain(Size(w, body.size.height + _gap + hint.size.height));
+    y += body.size.height;
+    for (final f in feet) {
+      if (f.size.height > 0) y += _gap;
+      (f.parentData! as _HintParentData).offset = Offset(0, y);
+      y += f.size.height;
+    }
+    size = constraints.constrain(Size(w, y));
   }
 
   @override
@@ -1029,3 +1163,5 @@ class _RenderHintBelow extends RenderBox
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
       defaultHitTestChildren(result, position: position);
 }
+
+class _HintParentData extends ContainerBoxParentData<RenderBox> {}
