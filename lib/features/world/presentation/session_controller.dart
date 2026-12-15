@@ -1585,6 +1585,30 @@ class SessionController extends StateNotifier<SessionView?> {
   }
 
   /// HP fraction of the boss in the current battle (1 with none).
+  /// The battle has an outcome (the final blow landed).
+  bool get trailerBattleWon => _s?.battle?.state.outcome != null;
+
+  /// Scene party (scene_director.md § 4): [classes] join as AI allies at
+  /// the player's level, with their class' starting kit. Never saved:
+  /// they are not account slots.
+  int trailerSceneCompanions(List<String> classes) {
+    final s = _s, me = _homeMe;
+    if (!_trailer || s == null || me == null) return 0;
+    var n = 0;
+    for (final (i, cls) in classes.indexed) {
+      final id = '$localId-scene$i';
+      if (s.players.containsKey(id)) continue;
+      final step = engine.addCompanion(
+          s, id, PlayerProfile(classId: cls, level: me.level + 20),
+          leaderId: localId);
+      if (step == null) continue;
+      _auto.add(id);
+      _commit(step);
+      n++;
+    }
+    return n;
+  }
+
   double get trailerBossHp {
     final b = _s?.battle;
     if (b == null) return 1;
@@ -1631,6 +1655,29 @@ class SessionController extends StateNotifier<SessionView?> {
   }
 
   /// ULT al 100 % de toda la party en la pelea actual (§ 3.6).
+  /// Scene pacing (scene_director.md § 4): the boss never has more than
+  /// [f] of its life, so every phase reads in a few blows.
+  void trailerCapBossHp(double f) {
+    if (!_trailer) return;
+    _setAll((x) {
+      final b = x.battle;
+      if (b == null) return x;
+      final foes = b.state.enemies.where((e) => e.maxHp > 0).toList();
+      if (foes.isEmpty) return x;
+      final e = foes.reduce((a, c) => a.maxHp >= c.maxHp ? a : c);
+      final cap = (e.maxHp * f).round();
+      if (e.hp > cap) e.hp = cap;
+      return x;
+    });
+  }
+
+  /// The current mine level as text rows (scene planning, § 3).
+  List<String> get trailerMineRows {
+    final lvl = mineLevel, p = place;
+    if (lvl == null) return const [];
+    return MiningRules.rowsOf(lvl, town.mine(p));
+  }
+
   void trailerFullUlt() {
     if (!_trailer) return;
     _setAll((x) {

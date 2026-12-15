@@ -21,6 +21,7 @@ class SceneSpec {
     this.helpers = 0,
     this.bombs = 0,
     this.boss,
+    this.party = const [],
     this.script = const [],
   });
 
@@ -44,6 +45,9 @@ class SceneSpec {
   final bool mineFresh;
   final int helpers, bombs;
   final String? boss;
+
+  /// Boss scenes: classes of the AI allies that join the fight.
+  final List<String> party;
   final List<SceneStep> script;
 
   static SceneSpec parse(String source) {
@@ -78,6 +82,7 @@ class SceneSpec {
       helpers: (mine['helpers'] as num?)?.toInt() ?? 0,
       bombs: (mine['bombs'] as num?)?.toInt() ?? 0,
       boss: j['boss'] as String?,
+      party: [for (final c in (j['party'] as List? ?? const [])) c as String],
       script: [
         for (final s in (j['script'] as List?) ?? const [])
           SceneStep.fromJson(s as Map<String, dynamic>),

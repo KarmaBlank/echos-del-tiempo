@@ -91,6 +91,8 @@ abstract final class SceneRunner {
       await Future<void>.delayed(const Duration(milliseconds: 1000));
     }
     if (spec.place == ScenePlace.boss) {
+      // Allies join in the town, as the party does (solo_party.md § 3.1).
+      _log('companions: ${c.trailerSceneCompanions(spec.party)}');
       // The real way in: propose the zone mission, ready up, arrive.
       for (var i = 0; i < 60 && c.view?.mode != SessionMode.field; i++) {
         c.trailerStartBossMission(spec.boss ?? '');
@@ -99,6 +101,9 @@ abstract final class SceneRunner {
       await Future<void>.delayed(const Duration(milliseconds: 1500));
     }
     c.trailerStageScene(spec);
+    for (final (y, r) in c.trailerMineRows.indexed) {
+      _log('row ${y.toString().padLeft(2)} $r');
+    }
     if (spec.place == ScenePlace.mine && spec.helpers > 0) {
       _log('helpers hired: ${c.trailerHireMiners(spec.helpers)}');
     }
@@ -122,9 +127,16 @@ abstract final class SceneRunner {
         ..dir = 1;
       c.trailerSpawnBoss(spec.boss ?? 'reyLimo');
       c.trailerAutoBattle(true);
-      _watchBoss(c);
+      // The recorder starts once the battle is on, after its entrance
+      // banner (§ 4): the ready file comes from the watch.
+      _watchBoss(c, path);
+      return;
     }
-    // The recorder starts on this file (§ 5).
+    _ready(path);
+  }
+
+  /// The recorder starts on this file (§ 5).
+  static void _ready(String path) {
     _log('ready');
     File('$path.ready').writeAsStringSync(DateTime.now().toIso8601String());
   }
@@ -133,22 +145,30 @@ abstract final class SceneRunner {
 
   /// The ULT is ready when the boss drops under a third, so the final
   /// blow is the ULT cinematic (§ 4).
-  static void _watchBoss(SessionController c) {
+  static void _watchBoss(SessionController c, String path) {
     _watch?.cancel();
-    var ult = false, fought = false;
-    _watch = Timer.periodic(const Duration(milliseconds: 200), (t) {
+    var ult = false, ended = 0.0, inBattle = 0.0, ready = false;
+    _watch = Timer.periodic(const Duration(milliseconds: 100), (t) {
       final battle = c.view?.mode == SessionMode.battle;
-      if (battle) fought = true;
-      if (!ult && battle && c.trailerBossHp < 0.34) {
+      if (battle) inBattle += 0.1;
+      if (!ready && inBattle >= 1.6) {
+        ready = true;
+        _ready(path);
+      }
+      if (battle && c.trailerBossHp > 0.4) c.trailerCapBossHp(0.4);
+      // The ULT lands late in the clip, as its high point.
+      if (!ult && battle && inBattle > 12 && c.trailerBossHp < 0.3) {
         ult = true;
         c.trailerFullUlt();
       }
-      // The fight is over (the final blow played): the recorder stops on
-      // this file (§ 5).
-      if (fought && !battle) {
+      // The final blow landed: the body falls, then the recorder stops on
+      // this file, before any summary (§ 5).
+      if (c.trailerBattleWon || (inBattle > 0 && !battle)) ended += 0.1;
+      if (ended >= 1.8) {
         t.cancel();
+        if (!ready) _ready(path);
         _log('done');
-        if (_path case final p?) File('$p.done').writeAsStringSync('done');
+        File('$path.done').writeAsStringSync('done');
       }
     });
   }

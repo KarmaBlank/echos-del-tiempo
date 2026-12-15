@@ -1529,9 +1529,12 @@ class BattleViewState extends State<BattleView>
       // Perillas de Editor → LAYOUT (battle_presentation.md § "Cámara y
       // encuadre", § "Textos flotantes").
       final doc = _layoutDoc;
+      // A clean recording frame comes one step closer (scene_director.md
+      // § 5): the fighters read big on a clip.
       final zoomOut = BattleBarLayout.spec
-          .param(doc, BattleBarLayout.cameraZoomOut)
-          .round();
+              .param(doc, BattleBarLayout.cameraZoomOut)
+              .round() -
+          (CleanFrame.on.value ? 2 : 0);
       final floatMargin =
           BattleBarLayout.spec.param(doc, BattleBarLayout.floatTopMargin);
       // Franja adaptable: la grande solo si no baja el zoom de la arena.

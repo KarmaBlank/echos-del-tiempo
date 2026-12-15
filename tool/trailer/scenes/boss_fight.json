@@ -2,6 +2,7 @@
   "id": "boss_fight",
   "boss": "reyLimo",
   "place": "boss",
+  "party": ["maga", "tirador"],
   "hour": 0.3,
   "weather": "clear",
   "zoom": 1,

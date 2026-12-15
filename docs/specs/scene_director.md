@@ -66,7 +66,9 @@ así el antes/después se corta de la misma toma.
 ## 4. Lugar
 
 - `town`: el pueblo (con el preset de § 3).
-- `mine`: viaja como el jugador (pueblo → bioma → primera mina).
+- `mine`: el log de la escena vuelca el nivel como filas de texto
+  (`#` roca, `r`/`d` vetas, `X` formación, `*` cofre, `W` piedra guía)
+  para planear el túnel. Viaja como el jugador (pueblo → bioma → primera mina).
   `mine.fresh` (por defecto) deja el nivel sin excavar: roca alrededor
   de la entrada. `mine.lit` la ilumina entera. `mine.helpers` levanta la
   estación y contrata ayudantes por el camino normal (la escena paga oro
@@ -77,8 +79,12 @@ así el antes/después se corta de la misma toma.
   delante del personaje. El piloto lo golpea (arranque con ventaja,
   como el jugador) y la pelea corre en **automático** (la IA de los
   compañeros juega por el jugador); la ULT se carga al llegar el jefe a
-  ⅓ de vida. Al terminar la pelea (golpe final incluido) la escena deja
-  `.done` y el grabador corta ahí: el clip nunca muestra el resumen.
+  ⅓ de vida (y pasados 12 s, para que sea el cierre). `party` suma
+  aliados de IA por clase (20 niveles arriba, sin guardarse); en la
+  escena el jefe nunca tiene más del 40 % de vida por fase, así la pelea
+  entra en 20–30 s. La grabación empieza 1,6 s después de entrar a la
+  batalla (sin el cartel de entrada). Al terminar la pelea (golpe final incluido) la escena deja
+  `.done` 1,8 s después del golpe final (el cuerpo cae) y el grabador corta ahí: el clip nunca muestra el resumen.
 
 ## 5. Grabación
 
