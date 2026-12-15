@@ -96,9 +96,16 @@ TextStyle _title(double size, [Color color = ProtoColors.cream]) =>
     ]);
 
 TextStyle _body([Color color = RetroPalette.ink]) =>
-    RetroType.style(RetroType.body, color: color);
+    _read(RetroType.body, color: color);
 
-TextStyle _muted() => RetroType.style(RetroType.small, color: RetroPalette.muted);
+/// Reading text of Vigil (small/body sizes, reading font) a notch bigger:
+/// the shared sizes read too small on its dense cards.
+const survivorReadScale = 1.3;
+
+TextStyle _read(double size, {Color? color}) => RetroType.style(size, color: color)
+    .copyWith(fontSize: size * survivorReadScale);
+
+TextStyle _muted() => _read(RetroType.small, color: RetroPalette.muted);
 
 /// Pixel-art image, nearest-neighbour.
 class _Pix extends StatelessWidget {
@@ -335,10 +342,10 @@ class _TitleState extends State<SurvivorTitleScreen> {
                   style: _body(sel ? ProtoColors.gold : RetroPalette.ink)),
               Text(d.t('trait.${h.trait.name}.name'),
                   textAlign: TextAlign.center,
-                  style: RetroType.style(RetroType.small, color: ProtoColors.mint)),
+                  style: _read(RetroType.small, color: ProtoColors.mint)),
               Text(d.t('active.${h.active.name}.name'),
                   textAlign: TextAlign.center,
-                  style: RetroType.style(RetroType.small, color: ProtoColors.holy)),
+                  style: _read(RetroType.small, color: ProtoColors.holy)),
               Text(
                   d.t('title.hero_stats', {
                     'hp': h.maxHp.round(),
@@ -391,9 +398,10 @@ class _TitleState extends State<SurvivorTitleScreen> {
           _Pix(d.sprites.misc[a.sprite], size: 16),
           const SizedBox(width: 3),
           Flexible(
-            child: Text(d.t('ach.needs'),
-                overflow: TextOverflow.ellipsis,
-                style: _body(ProtoColors.purple)),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(d.t('ach.needs'), style: _body(ProtoColors.purple)),
+            ),
           ),
         ]),
       );
@@ -443,7 +451,7 @@ class _TitleState extends State<SurvivorTitleScreen> {
             Text(d.t('map.${m.id}.name'),
                 textAlign: TextAlign.center,
                 overflow: TextOverflow.ellipsis,
-                style: RetroType.style(RetroType.small,
+                style: _read(RetroType.small,
                     color: open
                         ? (beaten ? ProtoColors.gold : ProtoColors.cream)
                         : RetroPalette.muted)),
@@ -599,18 +607,29 @@ class _TitleState extends State<SurvivorTitleScreen> {
           ]),
           const SizedBox(height: 4),
           Expanded(child: Text(d.t('perk.${p.name}.desc'), style: _muted())),
-          if (!maxed) _cost(p.cost(lv)),
-          const SizedBox(height: 2),
-          DsButton(
-            maxed ? d.t('title.maxed') : d.t('title.buy_short'),
-            size: DsButtonSize.compact,
-            onPressed: save.canBuy(p)
-                ? () => setState(() {
-                      save.buy(p);
-                      d.store.save(save);
-                    })
-                : null,
-          ),
+          // Button and price on one line: the text gets the room.
+          Row(children: [
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: DsButton(
+                  maxed ? d.t('title.maxed') : d.t('title.buy_short'),
+                  size: DsButtonSize.compact,
+                  onPressed: save.canBuy(p)
+                      ? () => setState(() {
+                            save.buy(p);
+                            d.store.save(save);
+                          })
+                      : null,
+                ),
+              ),
+            ),
+            if (!maxed) ...[
+              const SizedBox(width: 4),
+              _cost(p.cost(lv), label: false),
+            ],
+          ]),
         ],
       ),
     );
@@ -943,7 +962,7 @@ class _GameState extends State<SurvivorGameScreen>
           _Pix(d.sprites.foes[m.finalBoss], size: 22, opacity: open ? 1 : 0.25),
           Text(d.t('map.${m.id}.name'),
               overflow: TextOverflow.ellipsis,
-              style: RetroType.style(RetroType.small,
+              style: _read(RetroType.small,
                   color: open ? ProtoColors.cream : RetroPalette.muted)),
         ]),
       ),
@@ -1572,7 +1591,7 @@ class TierRow extends StatelessWidget {
                           i <= maxOpen || i == 0
                               ? (i == 0 ? t('tier.normal_desc') : t('tier.desc', {'n': i * 40, 'e': i * 30}))
                               : t('tier.locked'),
-                          style: RetroType.style(RetroType.small, color: RetroPalette.muted)),
+                          style: _read(RetroType.small, color: RetroPalette.muted)),
                     ]),
                 child: InkWell(
                   onTap: i <= math.max(0, maxOpen) ? () => onPick(i) : null,
@@ -1588,7 +1607,7 @@ class TierRow extends StatelessWidget {
                           width: 2),
                     ),
                     child: Text(i == 0 ? t('tier.short_normal') : const ['I', 'II', 'III', 'IV', 'V'][i - 1],
-                        style: RetroType.style(RetroType.small,
+                        style: _read(RetroType.small,
                             color: i <= math.max(0, maxOpen) ? ProtoColors.cream : RetroPalette.muted)),
                   ),
                 ),
