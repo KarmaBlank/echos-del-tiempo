@@ -258,6 +258,33 @@ void main() {
     expect(seen.length, greaterThan(1));
   });
 
+  test('killing the treasure runner ends its event without freezing', () {
+    SurvivorEngine? e;
+    for (var seed = 1; seed < 80 && e == null; seed++) {
+      final t = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')}, seed: seed);
+      t.time = SurvivorCatalog.eventTimes.first - 0.1;
+      run(t, 1, each: () => t.players['h']!.hp = 1e9);
+      if (t.event == RunEvent.runner) e = t;
+    }
+    expect(e, isNotNull);
+    final g = e!;
+    final runners = g.foes.where((f) => f.runner).toList();
+    expect(runners, hasLength(1));
+    // A second runner around (the screenshot had two) and the first one dies.
+    final extra = SFoe(9999, runners.first.kind, runners.first.x + 40,
+        runners.first.y, 50, elite: true)
+      ..runner = true;
+    g.foes.add(extra);
+    final chests = g.chests.length;
+    runners.first.hp = 0;
+    run(g, 0.2, each: () => g.players['h']!.hp = 1e9);
+    expect(g.event, -1);
+    expect(g.eventsWon, 1);
+    expect(g.foes.where((f) => f.runner), isEmpty);
+    expect(g.chests.length, chests + 1);
+    run(g, 2, each: () => g.players['h']!.hp = 1e9);
+  });
+
   test('altar blesses, cursed chest pays three, pings reach the snapshot', () {
     final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
     final p = e.players['h']!..weapons.clear();

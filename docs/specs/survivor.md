@@ -342,3 +342,16 @@ cliente lo interpola entre snapshots igual que enemigos y héroes
 (posición y ángulo por el camino corto). Los orbes cerca del héroe propio
 se corren con la predicción local para no quedar atrás. Un snapshot sin
 id (anfitrión viejo) se dibuja como antes.
+
+### 13.17 Tamaño de la interfaz
+Toda la app se dibuja en un lienzo lógico y se agranda con la ventana:
+escala `min(ancho/1480, alto/830)` entre 1 y 2,5 (1,3 en 1920×1080). El
+mapa de la partida usa zoom `2 / escala`, así se ve la misma porción de
+mundo; solo crecen textos, paneles y botones. El botón de actualizar
+queda arriba a la derecha del título.
+
+### 13.18 Tesoro fugitivo
+Al terminar el evento, los fugitivos que queden se marcan `vanished` y se
+quitan en el siguiente barrido, sin botín. Nunca se sacan de la lista de
+enemigos mientras se recorre (eso congelaba la partida al matar uno). Al
+empezar el evento se quita cualquier fugitivo viejo: uno por vez.
