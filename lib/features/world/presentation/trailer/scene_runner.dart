@@ -20,6 +20,22 @@ abstract final class SceneRunner {
   static bool _seen = false;
   static SceneSpec? _spec;
 
+  /// The zoom level of the loaded scene, over the player's setting.
+  static int? get zoom => _spec?.zoom?.round();
+
+  static bool _autoStarted = false;
+
+  /// True once per run when a scene is loaded: the title screen then
+  /// starts the game on its own.
+  static bool takeAutoStart() {
+    if (_autoStarted ||
+        !FeatureFlags.instance.trailerMode ||
+        _path == null) {
+      return false;
+    }
+    return _autoStarted = true;
+  }
+
   static String? get _path => Platform.environment['ECHOES_SCENE'];
 
   /// Called on each world frame; starts the scene the first time the
@@ -66,11 +82,13 @@ abstract final class SceneRunner {
     final spec = _spec = SceneSpec.parse(await File(path).readAsString());
     ScenePilot.active = null;
     CleanFrame.on.value = true;
-    if (spec.place == ScenePlace.mine && !c.inMine) {
-      c.trailerGoMine();
-      for (var i = 0; i < 100 && !c.inMine; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 100));
+    if (spec.place == ScenePlace.mine) {
+      for (var i = 0; i < 40 && !c.inMine; i++) {
+        c.trailerGoMine();
+        await Future<void>.delayed(const Duration(milliseconds: 500));
       }
+      _log('in mine: ${c.inMine} (${c.place})');
+      await Future<void>.delayed(const Duration(milliseconds: 1000));
     }
     if (spec.place == ScenePlace.boss) {
       // The real way in: propose the zone mission, ready up, arrive.
@@ -81,6 +99,9 @@ abstract final class SceneRunner {
       await Future<void>.delayed(const Duration(milliseconds: 1500));
     }
     c.trailerStageScene(spec);
+    if (spec.place == ScenePlace.mine && spec.helpers > 0) {
+      _log('helpers hired: ${c.trailerHireMiners(spec.helpers)}');
+    }
     if (spec.zoom case final z?) {
       game.worldZoomLevel = WorldZoomRules.clampLevel(z.round());
     }
@@ -92,6 +113,7 @@ abstract final class SceneRunner {
     final origin = spec.place == ScenePlace.town
         ? c.trailerSceneStart(SceneSpec(id: spec.id, start: (0, 0)))!
         : (0, 0);
+    ScenePilot.log = _log;
     ScenePilot.active = ScenePilot(c, spec, origin: origin);
     if (spec.place == ScenePlace.boss) {
       c.local
@@ -113,11 +135,20 @@ abstract final class SceneRunner {
   /// blow is the ULT cinematic (§ 4).
   static void _watchBoss(SessionController c) {
     _watch?.cancel();
-    var ult = false;
+    var ult = false, fought = false;
     _watch = Timer.periodic(const Duration(milliseconds: 200), (t) {
-      if (!ult && c.view?.mode == SessionMode.battle && c.trailerBossHp < 0.34) {
+      final battle = c.view?.mode == SessionMode.battle;
+      if (battle) fought = true;
+      if (!ult && battle && c.trailerBossHp < 0.34) {
         ult = true;
         c.trailerFullUlt();
+      }
+      // The fight is over (the final blow played): the recorder stops on
+      // this file (§ 5).
+      if (fought && !battle) {
+        t.cancel();
+        _log('done');
+        if (_path case final p?) File('$p.done').writeAsStringSync('done');
       }
     });
   }

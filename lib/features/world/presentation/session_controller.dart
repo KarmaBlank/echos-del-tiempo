@@ -1469,6 +1469,13 @@ class SessionController extends StateNotifier<SessionView?> {
     trailerHoldClock(spec.hour);
     final season = WeatherRules.season(town.sky.day);
     debugTown((t) => TownPresets.apply(t, spec.town, season));
+    if (spec.place == ScenePlace.mine && spec.mineFresh) {
+      final place = _s?.place ?? '';
+      debugTown((t) => t.withMine(
+          place,
+          t.mine(place).copyWith(
+              dug: const {}, torches: const {}, miners: const [])));
+    }
     if (spec.bombs > 0) trailerGiveMineSupplies(n: spec.bombs);
     if (spec.helpers > 0) trailerGiveGold(20000);
     closePanel();
@@ -1484,17 +1491,53 @@ class SessionController extends StateNotifier<SessionView?> {
     return (fx + st.$1, fy + st.$2);
   }
 
-  /// Travels to the first level of the first mine of the first biome
-  /// that has one (§ 4).
+  /// Travels toward the first mine of the first biome that has one, one
+  /// leg per call, the player's way (§ 4): town → biome → mine.
   bool trailerGoMine() {
     if (!_trailer) return false;
+    final s = _s;
+    if (s == null || s.mode != SessionMode.lobby) return false;
+    if (MiningRules.parse(s.place) != null) return true;
     for (final b in kBiomes) {
       final lay = biomeLayout(b.id);
       if (lay == null || lay.mines.isEmpty) continue;
       closePanel();
-      return _apply(TravelAction(MiningRules.placeOf(b.id, 0, 1)));
+      if (s.place == b.id) return travelMine(0);
+      return _apply(TravelAction(b.id));
     }
     return false;
+  }
+
+  /// Mine scenes (§ 4): the cart station of this level is up and [n]
+  /// helpers are hired the player's way (the scene pays gold and ingots).
+  int trailerHireMiners(int n) {
+    if (!_trailer || n <= 0) return 0;
+    final place = _s?.place;
+    final level = mineLevel?.level;
+    if (place == null || level == null) return 0;
+    // The scene's crew only: miners of this mine on other levels count
+    // toward the cap, so they step out while the scene runs (not saved).
+    debugTown((t) => t.copyWith(mines: {
+          for (final e in t.mines.entries)
+            e.key: MineWorkRules.sameMine(e.key, place) && e.key != place
+                ? e.value.copyWith(miners: const [])
+                : e.value,
+        }).withMine(place, t.mine(place).copyWith(station: true)));
+    var hired = 0;
+    for (var i = 0; i < n; i++) {
+      final cost = MineWorkRules.hireCost(level);
+      trailerGiveGold(cost.gold);
+      _trailerProfile((pr) => MiningRules.give(pr, cost.ingots));
+      if (hireMiner()) {
+        hired++;
+      } else {
+        final p = _s?.players[localId]?.profile;
+        EcosLog.info('trailer hire refused: station ${mineState.station}, '
+            'owned $myMiners, gold ${p?.credits}/${cost.gold}, '
+            'ingots ${cost.ingots.map((k, v) => MapEntry(k, '${p?.life.ore(k)}/$v'))}');
+      }
+    }
+    return hired;
   }
 
   /// The local player's position in map pixels.

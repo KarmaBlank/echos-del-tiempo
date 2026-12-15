@@ -17,6 +17,7 @@ class SceneSpec {
     this.noclip = false,
     this.mineLit = true,
     this.instantDig = false,
+    this.mineFresh = true,
     this.helpers = 0,
     this.bombs = 0,
     this.boss,
@@ -38,6 +39,9 @@ class SceneSpec {
   final (int, int)? start;
   final bool noclip;
   final bool mineLit, instantDig;
+
+  /// The mine level as never dug (§ 4): rock all around the entrance.
+  final bool mineFresh;
   final int helpers, bombs;
   final String? boss;
   final List<SceneStep> script;
@@ -70,6 +74,7 @@ class SceneSpec {
       noclip: j['noclip'] == true,
       mineLit: mine['lit'] != false,
       instantDig: mine['instantDig'] == true,
+      mineFresh: mine['fresh'] != false,
       helpers: (mine['helpers'] as num?)?.toInt() ?? 0,
       bombs: (mine['bombs'] as num?)?.toInt() ?? 0,
       boss: j['boss'] as String?,

@@ -2,14 +2,19 @@
   "id": "mine_dig",
   "hour": 0.3,
   "place": "mine",
-  "zoom": 1,
-  "mine": {"lit": true, "instantDig": false, "helpers": 3, "bombs": 6},
+  "zoom": 2,
+  "mine": {"lit": true, "fresh": true, "instantDig": false, "helpers": 3, "bombs": 6},
   "script": [
-    {"wait": 1.0},
-    {"face": "right"},
-    {"dig": 6},
     {"wait": 0.6},
+    {"walk": [[36, 5], [35, 6]]},
+    {"face": "left"},
+    {"dig": 5},
+    {"walk": [[34, 6]]},
+    {"face": "left"},
+    {"dig": 5},
+    {"walk": [[33, 6]]},
+    {"face": "left"},
     {"bomb": true},
-    {"wait": 2.5}
+    {"wait": 3.0}
   ]
 }

@@ -16,6 +16,15 @@ class ScenePilot {
   /// The pilot driving the local player now, if any.
   static ScenePilot? active;
 
+  /// Where the pilot reports its steps (the scene log).
+  static void Function(String line)? log;
+
+  String get _where {
+    final (px, py) = c.trailerPos;
+    return 'tile (${(px / _ts).floor() - _origin.$1}, '
+        '${(py / _ts).floor() - _origin.$2})';
+  }
+
   final SessionController c;
   final SceneSpec spec;
 
@@ -89,17 +98,23 @@ class ScenePilot {
     if (d < (last ? _ts * 0.18 : _ts * 0.6)) {
       _wp++;
       _stuckFor = 0;
+      _last = null;
       return _steer(dx / math.max(d, 1), dy / math.max(d, 1), dt);
     }
-    // Stuck behind something: skip that tile instead of rubbing a wall.
-    final moved = _last == null
-        ? 1.0
-        : (px - _last!.$1).abs() + (py - _last!.$2).abs();
-    _last = (px, py);
-    _stuckFor = moved < 0.2 ? _stuckFor + dt : 0;
+    // Stuck behind something (no real progress to the tile for 1.2 s,
+    // even sliding along a wall): skip that tile.
+    final best = _last?.$1 ?? double.infinity;
+    if (d < best - 2) {
+      _last = (d, 0);
+      _stuckFor = 0;
+    } else {
+      _stuckFor += dt;
+    }
     if (_stuckFor > 1.2) {
+      log?.call('stuck at $_where, skipping ($tx, $ty)');
       _wp++;
       _stuckFor = 0;
+      _last = null;
     }
     return _steer(dx / d, dy / d, dt);
   }
@@ -161,11 +176,15 @@ class ScenePilot {
         _done++;
         _clock = 0;
       } else if (_clock > 2) {
+        log?.call('${s.kind.name}: $_done/${s.n}, refused');
         _next();
         return (0, 0);
       }
     }
-    if (_done >= s.n) _next();
+    if (_done >= s.n) {
+      log?.call('${s.kind.name}: $_done/${s.n}');
+      _next();
+    }
     return (0, 0);
   }
 
@@ -192,7 +211,8 @@ class ScenePilot {
     }
     _look('up');
     if (_clock > 0.25) {
-      c.farmWork();
+      final ok = c.farmWork();
+      log?.call('harvest ($tx, $ty) from $_where: $ok');
       _done++;
       _phase = _Phase.go;
       _pause = 0.15 + _rng.nextDouble() * 0.3;
@@ -225,6 +245,8 @@ class ScenePilot {
   }
 
   void _next({bool pause = true}) {
+    final done = _step < spec.script.length ? spec.script[_step].kind.name : '-';
+    log?.call('step $_step $done done at $_where');
     _step++;
     _wp = 0;
     _done = 0;

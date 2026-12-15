@@ -589,7 +589,9 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
       game
         ..scaleMode = gfx.scale
         // Pixel-perfect world zoom (exploration.md § Cámara).
-        ..worldZoomLevel = WorldZoomRules.clampLevel(gfx.worldZoom)
+        // A recording scene picks its own zoom (scene_director.md § 2).
+        ..worldZoomLevel =
+            WorldZoomRules.clampLevel(SceneRunner.zoom ?? gfx.worldZoom)
         ..particleDensity = gfx.particles.factor
         // Water reflections (water_reflections.md § 6).
         ..reflectionLevel = gfx.reflections
@@ -1217,7 +1219,9 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
                             // Grupo compacto: sin compañeros propios.
                             !s.playerList.any((p) => p.isCompanion)) +
                         8,
-                    child: PauseMenuButton(onPressed: _openPause),
+                    child: Offstage(
+                        offstage: TrailerUi.hideHud.value,
+                        child: PauseMenuButton(onPressed: _openPause)),
                   ),
                   if (view.duel case final duel?)
                     Positioned.fill(

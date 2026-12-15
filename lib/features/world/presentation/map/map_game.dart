@@ -111,6 +111,7 @@ import '../../../../game_engine/rules/town_dressing_rules.dart';
 import 'town_dressing_layer.dart';
 import '../../../../app/design/ds_ui_icon.dart';
 import '../trailer/scene_pilot.dart';
+import '../../../../core/trailer/clean_frame.dart';
 
 /// Lee la entrada de movimiento (-1..1 en cada eje). Por defecto, el
 /// estado del teclado físico (WASD / flechas).
@@ -994,8 +995,12 @@ class MapGame extends Game {
     // el mundo").
     canvas.save();
     canvas.clipRect(frame.clip);
-    paintMapLabels(canvas, labels, dst, vw.toDouble(), labelPen,
-        backdrop: labelBackdrop, zoom: zoom);
+    // A clean recording frame shows the world only: no names, signs or
+    // marks (scene_director.md § 5).
+    if (!CleanFrame.on.value) {
+      paintMapLabels(canvas, labels, dst, vw.toDouble(), labelPen,
+          backdrop: labelBackdrop, zoom: zoom);
+    }
     canvas.translate(dst.left, dst.top);
     canvas.scale(dst.width / vw,
         frame.pixelScale == null ? dst.height / vh : dst.width / vw);

@@ -38,10 +38,12 @@ import 'ult_cinematic.dart';
 import 'ult_fx.dart';
 import '../combat_strings.dart';
 import '../../../../app/design/ds_ui_icon.dart';
+import '../../../../core/trailer/clean_frame.dart';
 
 /// Primitivas de dibujo en el lienzo virtual (sin antialias, texto con
 /// sombra como `txt` del prototipo).
 class _Pen {
+  static final _letters = RegExp(r'[A-Za-zÀ-ÿ]');
   final fill = Paint()..isAntiAlias = false;
   final stroke = Paint()
     ..style = PaintingStyle.stroke
@@ -95,6 +97,9 @@ class _Pen {
   /// [outline], contorno negro de `size/8` px (números de ULT).
   void text(Canvas c, String s, double x, double y, Color color, double size,
       {bool center = true, bool shadow = true, bool outline = false}) {
+    // A clean recording frame keeps numbers (damage, heals) and drops
+    // every word: names, banners, titles (scene_director.md § 5).
+    if (CleanFrame.on.value && _letters.hasMatch(s)) return;
     final fg = _layout(s, color, size);
     final left = center ? x - fg.width / 2 : x;
     final top = y - fg.computeDistanceToActualBaseline(TextBaseline.alphabetic);
@@ -159,7 +164,8 @@ class BattleScenePainter extends CustomPainter {
     final sh = g.top;
     final rs = ui.PictureRecorder();
     final cs = Canvas(rs, Rect.fromLTWH(0, 0, vw.toDouble(), sh.toDouble()));
-    _timeline(cs, f);
+    // A clean recording frame has no turn strip (scene_director.md § 5).
+    if (!CleanFrame.on.value) _timeline(cs, f);
     final ps = rs.endRecording();
     final strip = ps.toImageSync(vw, sh);
     ps.dispose();
@@ -241,7 +247,7 @@ class BattleScenePainter extends CustomPainter {
     }
 
     // 4. HUD de la escena.
-    _hud(canvas, f, vp, shk);
+    if (!CleanFrame.on.value) _hud(canvas, f, vp, shk);
     canvas.restore();
 
     // 5. Transición mapa → arena (§ "Arenas" → "Transición").
@@ -1185,9 +1191,11 @@ class BattleScenePainter extends CustomPainter {
               .roundToDouble();
           mark(f.text ?? '', p.dx, y, size, 1);
           _pen.text(c, f.text ?? '', p.dx, y, f.color, size);
-        case FxKind.tag when age < BattleFx.tagMs:
+        // Word tags and banners are boxes of text: none in a clean
+        // recording frame (scene_director.md § 5).
+        case FxKind.tag when age < BattleFx.tagMs && !CleanFrame.on.value:
           _tag(c, vp, f, age, u, labels[f.who], minTop);
-        case FxKind.warn when age < BattleFx.warnMs:
+        case FxKind.warn when age < BattleFx.warnMs && !CleanFrame.on.value:
           _warnBanner(c, vp, f, age, u);
         default:
           break;
@@ -1197,7 +1205,8 @@ class BattleScenePainter extends CustomPainter {
     for (final live in scene.fx) {
       final f = live.fx;
       final age = live.age(t);
-      if (f.kind != FxKind.reaction ||
+      if (CleanFrame.on.value ||
+          f.kind != FxKind.reaction ||
           f.reaction?.part != ReactionPart.banner ||
           age < 0 ||
           age >= f.durationMs) {

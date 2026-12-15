@@ -3,8 +3,8 @@
     python tool/trailer/record_scene.py <scene-id> <seconds> [--vertical]
         [--out DIR] [--exe PATH] [--keep-open]
 
-Opens the trailer build with ECHOES_SCENE, walks the title menu to the
-test world, waits for the scene's ready file and records the window's
+Opens the trailer build with ECHOES_SCENE (it enters the last world and
+character played on its own), waits for the scene's ready file and records the window's
 client area at 60 fps (1920x1080 h264). With --vertical it also writes a
 1080x1920 cut of the centre (the camera follows the player).
 
@@ -30,10 +30,6 @@ OUT = ROOT / 'docs' / 'business' / 'karmagames' / 'raw'
 LOCK = Path(os.environ.get('LOCALAPPDATA', '')) / 'Claude-Data' / 'claude_pzs8sxrjxfjjc' / \
     'side-session-notes' / 'local_902db9c0-ab2a-4da5-a43b-4386f1b0584b' / 'pantalla.lock'
 TITLE = 'Echoes of the Unwritten'
-
-# Title menu, in client pixels of a 1920x1080 window (PLAY → CO-OP →
-# HOST ROOM → CONTINUE with the selected world → HOST ROOM).
-MENU = [(960, 484), (960, 580), (960, 455), (217, 1025), (224, 1025)]
 
 u = ctypes.windll.user32
 
@@ -68,15 +64,6 @@ def client_rect(top):
     return p.x, p.y, r.right - r.left, r.bottom - r.top
 
 
-def click(view, x, y, scale):
-    lp = (int(y * scale[1]) << 16) | int(x * scale[0])
-    u.PostMessageW(view, 0x200, 0, lp)
-    time.sleep(0.15)
-    u.PostMessageW(view, 0x201, 1, lp)
-    time.sleep(0.09)
-    u.PostMessageW(view, 0x202, 0, lp)
-
-
 def main():
     a = argparse.ArgumentParser()
     a.add_argument('scene')
@@ -94,6 +81,8 @@ def main():
     ready.unlink(missing_ok=True)
     log = Path(f'{scene}.log')
     log.unlink(missing_ok=True)
+    done = Path(f'{scene}.done')
+    done.unlink(missing_ok=True)
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
     stamp = f'{datetime.date.today():%Y%m%d}'
@@ -105,13 +94,8 @@ def main():
         env = dict(os.environ, ECHOES_SCENE=str(scene))
         game = subprocess.Popen([args.exe], env=env, cwd=str(Path(args.exe).parent))
         top, view = window()
-        time.sleep(10)
-        x, y, w, h = client_rect(top)
-        scale = (w / 1920, h / 1080)
-        for mx, my in MENU:
-            click(view, mx, my, scale)
-            time.sleep(2.5)
-        for _ in range(240):
+        # The trailer build enters the world on its own with a scene.
+        for _ in range(360):
             if ready.exists():
                 break
             time.sleep(0.25)
@@ -128,7 +112,17 @@ def main():
                '-draw_mouse', '0', '-t', str(args.seconds), '-i', 'desktop',
                '-vf', vf, '-c:v', 'libx264', '-preset', 'fast', '-crf', '16', '-r', '60',
                str(out)]
-        subprocess.run(cmd, check=True)
+        # Stops at the scene's end signal (a boss fight ends on its final
+        # blow) or after the given seconds, whichever comes first.
+        rec = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+        while rec.poll() is None:
+            if done.exists():
+                time.sleep(0.4)
+                rec.communicate(b'q')
+                break
+            time.sleep(0.1)
+        if rec.wait() not in (0, 255):
+            sys.exit('ffmpeg failed')
         print(out)
         if args.vertical:
             vout = out.with_name(out.stem + '_vertical.mp4')
@@ -139,6 +133,7 @@ def main():
             print(vout)
     finally:
         ready.unlink(missing_ok=True)
+        done.unlink(missing_ok=True)
         if game is not None and not args.keep_open:
             game.terminate()
             try:
