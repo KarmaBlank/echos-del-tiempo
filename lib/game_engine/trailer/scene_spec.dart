@@ -22,6 +22,8 @@ class SceneSpec {
     this.bombs = 0,
     this.boss,
     this.party = const [],
+    this.ult,
+    this.menu = false,
     this.script = const [],
   });
 
@@ -48,6 +50,14 @@ class SceneSpec {
 
   /// Boss scenes: classes of the AI allies that join the fight.
   final List<String> party;
+
+  /// Index in [party] of the only companion whose ULT is filled, -1 for
+  /// the player; null fills the whole party.
+  final int? ult;
+
+  /// Boss scenes: the player picks actions in the command menu on
+  /// camera instead of fighting on auto (scene_director.md § 4).
+  final bool menu;
   final List<SceneStep> script;
 
   static SceneSpec parse(String source) {
@@ -83,6 +93,8 @@ class SceneSpec {
       bombs: (mine['bombs'] as num?)?.toInt() ?? 0,
       boss: j['boss'] as String?,
       party: [for (final c in (j['party'] as List? ?? const [])) c as String],
+      ult: (j['ult'] as num?)?.toInt(),
+      menu: j['menu'] == true,
       script: [
         for (final s in (j['script'] as List?) ?? const [])
           SceneStep.fromJson(s as Map<String, dynamic>),

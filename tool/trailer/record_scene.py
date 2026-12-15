@@ -91,7 +91,7 @@ def main():
     take_lock()
     game = None
     try:
-        env = dict(os.environ, ECHOES_SCENE=str(scene))
+        env = dict(os.environ, ECHOES_SCENE=str(scene), ECHOES_LANG='en')
         game = subprocess.Popen([args.exe], env=env, cwd=str(Path(args.exe).parent))
         top, view = window()
         # The trailer build enters the world on its own with a scene.
@@ -103,6 +103,11 @@ def main():
             sys.exit('the scene never became ready\n' +
                      (log.read_text(encoding='utf-8') if log.exists() else '(no scene log: '
                       'the world never loaded)'))
+        # Desktop capture: the game stays on top while it records, or any
+        # window over it ends up in the clip.
+        u.SetWindowPos(top, -1, 0, 0, 0, 0, 0x0001 | 0x0002)  # TOPMOST
+        u.SetForegroundWindow(top)
+        time.sleep(0.3)
         x, y, w, h = client_rect(top)
         w -= w % 2
         h -= h % 2

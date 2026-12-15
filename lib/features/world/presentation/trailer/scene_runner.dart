@@ -6,10 +6,12 @@ import 'package:flutter/scheduler.dart';
 import '../../../../app/feature_flags.dart';
 import '../../../../core/trailer/clean_frame.dart';
 import '../../../../game_engine/models/game_session.dart';
+import '../../../../game_engine/rules/world_rules.dart';
 import '../../../../game_engine/rules/world_zoom_rules.dart';
 import '../../../../game_engine/trailer/scene_spec.dart';
 import '../map/map_game.dart';
 import '../session_controller.dart';
+import 'menu_pilot.dart';
 import 'scene_pilot.dart';
 
 /// Loads the scene named by `ECHOES_SCENE` once the world is up and
@@ -118,6 +120,21 @@ abstract final class SceneRunner {
     final origin = spec.place == ScenePlace.town
         ? c.trailerSceneStart(SceneSpec(id: spec.id, start: (0, 0)))!
         : (0, 0);
+    if (spec.place == ScenePlace.town) {
+      // Solid tiles around the fountain ('#'), to plan clear walks.
+      final m = c.map;
+      for (var y = -10; y <= 10; y++) {
+        final row = StringBuffer('${y.toString().padLeft(3)} ');
+        for (var x = -16; x <= 16; x++) {
+          row.write(x == 0 && y == 0
+              ? 'O'
+              : WorldRules.isSolid(m, origin.$1 + x, origin.$2 + y)
+                  ? '#'
+                  : '.');
+        }
+        _log('town $row');
+      }
+    }
     ScenePilot.log = _log;
     ScenePilot.active = ScenePilot(c, spec, origin: origin);
     if (spec.place == ScenePlace.boss) {
@@ -126,10 +143,15 @@ abstract final class SceneRunner {
         ..fy = 0
         ..dir = 1;
       c.trailerSpawnBoss(spec.boss ?? 'reyLimo');
-      c.trailerAutoBattle(true);
+      if (spec.menu) {
+        CleanFrame.menu.value = true;
+        MenuPilot(_log, ult: spec.ult == -1).start();
+      } else {
+        c.trailerAutoBattle(true);
+      }
       // The recorder starts once the battle is on, after its entrance
       // banner (§ 4): the ready file comes from the watch.
-      _watchBoss(c, path);
+      _watchBoss(c, path, spec.ult);
       return;
     }
     _ready(path);
@@ -145,7 +167,7 @@ abstract final class SceneRunner {
 
   /// The ULT is ready when the boss drops under a third, so the final
   /// blow is the ULT cinematic (§ 4).
-  static void _watchBoss(SessionController c, String path) {
+  static void _watchBoss(SessionController c, String path, int? ultBy) {
     _watch?.cancel();
     var ult = false, ended = 0.0, inBattle = 0.0, ready = false;
     _watch = Timer.periodic(const Duration(milliseconds: 100), (t) {
@@ -155,16 +177,19 @@ abstract final class SceneRunner {
         ready = true;
         _ready(path);
       }
-      if (battle && c.trailerBossHp > 0.4) c.trailerCapBossHp(0.4);
+      if (battle && !ult && c.trailerBossHp > 0.4) c.trailerCapBossHp(0.4);
       // The ULT lands late in the clip, as its high point.
-      if (!ult && battle && inBattle > 12 && c.trailerBossHp < 0.3) {
+      if (!ult && battle && inBattle > 21) {
         ult = true;
-        c.trailerFullUlt();
+        // Low enough that the ULT is the final blow.
+        c.trailerCapBossHp(0.06, all: true);
+        _log('ult: ${c.trailerFullUlt(companion: ultBy)}');
       }
       // The final blow landed: the body falls, then the recorder stops on
       // this file, before any summary (§ 5).
       if (c.trailerBattleWon || (inBattle > 0 && !battle)) ended += 0.1;
-      if (ended >= 1.8) {
+      // Off the battle screen the summary is next: stop right away.
+      if (ended >= 1.8 || (inBattle > 0 && !battle)) {
         t.cancel();
         if (!ready) _ready(path);
         _log('done');

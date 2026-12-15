@@ -376,9 +376,22 @@ class BattleViewState extends State<BattleView>
     return foes.first.id;
   }
 
+  /// The battle on screen, for the scene director's menu pilot.
+  static BattleViewState? live;
+
+  /// It is the local player's turn and the menu takes keys.
+  bool get awaitingCommand {
+    final cur = widget.battle.current;
+    return mounted && widget.canAct && cur != null && cur.isPlayer;
+  }
+
+  /// The acting hero's ULT charge.
+  double get actingUlt => widget.battle.current?.ult ?? 0;
+
   @override
   void initState() {
     super.initState();
+    live = this;
     _ticker = createTicker((elapsed) {
       final dt = (elapsed - _last).inMicroseconds / 1000;
       _last = elapsed;
@@ -389,6 +402,7 @@ class BattleViewState extends State<BattleView>
 
   @override
   void dispose() {
+    if (live == this) live = null;
     _langSub?.close();
     _clearLogHistory();
     _ticker.dispose();
@@ -710,7 +724,7 @@ class BattleViewState extends State<BattleView>
       description: '<b>★ ${du.name}</b> <span class="k">'
           '${_s.t('ui.combat.duo.kind', {
             'kind': w == null ? 'class' : 'weapon',
-            'a': protoEsc(cur.name),
+            'a': protoEsc(combatantName(cur)),
             'b': protoEsc(q.name)
           })}</span><br>'
           '${_s.t('ui.combat.duo.pair', {
@@ -1459,12 +1473,17 @@ class BattleViewState extends State<BattleView>
     final b = widget.battle;
     return ColoredBox(
       color: ProtoColors.bg,
-      child: LayoutBuilder(builder: (context, cons) {
+      // A recording takes no mouse: no hover card or tooltip shows
+      // wherever the cursor rests (scene_director.md § 5).
+      child: IgnorePointer(
+        ignoring: CleanFrame.on.value,
+        child: LayoutBuilder(builder: (context, cons) {
         final size = cons.biggest;
         // A clean recording frame: the scene over the whole window, no
         // command bar (scene_director.md § 5).
         final clean = CleanFrame.on.value;
-        final barH = clean
+        final bar = !clean || CleanFrame.menu.value;
+        final barH = !bar
             ? 0.0
             : barHeight(size.height, RetroType.factorOf(context),
                 compactParty ? 1 : b.party.length, compactParty);
@@ -1476,7 +1495,7 @@ class BattleViewState extends State<BattleView>
                 // La escena usa solo el alto que deja la barra: nunca
                 // queda tapada.
                 Expanded(child: _scene(b)),
-                if (!clean)
+                if (bar)
                 SizedBox(
                   height: barH,
                   child: Padding(
@@ -1508,7 +1527,7 @@ class BattleViewState extends State<BattleView>
               ),
           ],
         );
-      }),
+      })),
     );
   }
 
@@ -1663,7 +1682,7 @@ class BattleViewState extends State<BattleView>
                 ),
               ),
             // El objetivo: nombre, vida y quiebre (arriba a la izquierda).
-            if (!clean)
+            if (!clean || CleanFrame.menu.value)
             if (_foes.where((e) => e.id == target).firstOrNull case final tg?)
               Positioned(
                 left: 8,
@@ -1755,14 +1774,14 @@ class BattleViewState extends State<BattleView>
     } else if (widget.companions.contains(cur.id)) {
       // Compañero con AUTO (sin AUTO se abre la ventana de comandos).
       who = _s.t('ui.combat.turn.companion', {
-        'name': protoEsc(cur.name),
+        'name': protoEsc(combatantName(cur)),
         'auto': '${widget.auto.contains(cur.id)}'
       });
     } else if (cur.isPlayer) {
-      who = '<b>${_s.t('ui.combat.turn.of', {'name': protoEsc(cur.name)})}</b>';
+      who = '<b>${_s.t('ui.combat.turn.of', {'name': protoEsc(combatantName(cur))})}</b>';
     } else {
       who = '<b style="color:#ff6b81">${_s.t('ui.combat.turn.of', {
-            'name': protoEsc(cur.name)
+            'name': protoEsc(combatantName(cur))
           })}</b>';
     }
     var mine = '';

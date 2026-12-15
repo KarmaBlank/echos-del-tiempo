@@ -1595,11 +1595,21 @@ class SessionController extends StateNotifier<SessionView?> {
     final s = _s, me = _homeMe;
     if (!_trailer || s == null || me == null) return 0;
     var n = 0;
-    for (final (i, cls) in classes.indexed) {
+    for (final (i, entry) in classes.indexed) {
       final id = '$localId-scene$i';
       if (s.players.containsKey(id)) continue;
+      // `class` or `class:weaponId`, so a scene picks the ULT it shows.
+      final [cls, ...w] = entry.split(':');
       final step = engine.addCompanion(
-          s, id, PlayerProfile(classId: cls, level: me.level + 20),
+          s,
+          id,
+          PlayerProfile(
+              // Names that read the same in every language.
+              name: const ['Rowan', 'Lyra', 'Kael'][i % 3],
+              classId: cls,
+              level: me.level + 20,
+              inventory: w,
+              equipped: w.firstOrNull),
           leaderId: localId);
       if (step == null) continue;
       _auto.add(id);
@@ -1657,16 +1667,20 @@ class SessionController extends StateNotifier<SessionView?> {
   /// ULT al 100 % de toda la party en la pelea actual (§ 3.6).
   /// Scene pacing (scene_director.md § 4): the boss never has more than
   /// [f] of its life, so every phase reads in a few blows.
-  void trailerCapBossHp(double f) {
+  void trailerCapBossHp(double f, {bool all = false}) {
     if (!_trailer) return;
     _setAll((x) {
       final b = x.battle;
       if (b == null) return x;
       final foes = b.state.enemies.where((e) => e.maxHp > 0).toList();
       if (foes.isEmpty) return x;
-      final e = foes.reduce((a, c) => a.maxHp >= c.maxHp ? a : c);
-      final cap = (e.maxHp * f).round();
-      if (e.hp > cap) e.hp = cap;
+      // `all`: the escorts too, so one area ULT ends the fight.
+      for (final e in all
+          ? foes
+          : [foes.reduce((a, c) => a.maxHp >= c.maxHp ? a : c)]) {
+        final cap = math.max(1, (e.maxHp * f).round());
+        if (e.hp > cap) e.hp = cap;
+      }
       return x;
     });
   }
@@ -1678,17 +1692,29 @@ class SessionController extends StateNotifier<SessionView?> {
     return MiningRules.rowsOf(lvl, town.mine(p));
   }
 
-  void trailerFullUlt() {
-    if (!_trailer) return;
+  /// Fills the ULT of the party, or only of scene [companion]; returns
+  /// the ids filled.
+  List<String> trailerFullUlt({int? companion}) {
+    if (!_trailer) return const [];
+    final filled = <String>{};
     _setAll((x) {
       final b = x.battle;
       if (b == null) return x;
       for (final c in b.state.party) {
+        if (companion != null &&
+            (companion < 0
+                ? c.id != localId
+                : !c.id.contains('scene$companion'))) {
+          filled.add('skip ${c.id}');
+          continue;
+        }
         c.ult = 100;
+        filled.add(c.id);
       }
       return x;
     });
     _emit();
+    return filled.toList();
   }
 
   /// Teletransporta al tile ([tx], [ty]) del mapa actual (§ 3.3).
