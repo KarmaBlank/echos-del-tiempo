@@ -60,6 +60,8 @@ characters:
     idle: characters/tirador/aura_trampero.png
 
 # `scale`: multiplicador de dibujo (`sc` del prototipo). Por defecto 1.
+# `faces: left`: el dibujo mira a la izquierda (por defecto, a la
+# derecha); quien lo dibuja lo espeja según hacia dónde camina.
 # `float`: flota en el aire (murciélagos y espectros del prototipo, que
 # reusan sus formas base). Por defecto false.
 enemies:
@@ -93,8 +95,10 @@ enemies:
   # v0.2 — arte propio (tool/export_sprites.dart, misma tubería).
   arana:
     idle: enemies/arana/idle.png
+    faces: left
   lobo:
     idle: enemies/lobo/idle.png
+    faces: left
   murcielagoHielo:
     idle: enemies/murcielagoHielo/idle.png
     float: true
@@ -104,13 +108,16 @@ enemies:
     idle: enemies/esqueleto/idle.png
   caballeroCaido:
     idle: enemies/caballeroCaido/idle.png
+    faces: left
   cristalHielo:
     idle: enemies/cristalHielo/idle.png
   matriarca:
     idle: enemies/matriarca/idle.png
+    faces: left
     scale: 1.8
   sierpe:
     idle: enemies/sierpe/idle.png
+    faces: left
     scale: 1.8
   caballeroHueco:
     idle: enemies/caballeroHueco/idle.png
@@ -118,24 +125,29 @@ enemies:
   # v0.3 — zonas 6–10 (tool/export_sprites.dart, misma tubería).
   ecoSombra:
     idle: enemies/ecoSombra/idle.png
+    faces: left
     float: true
   guardianReloj:
     idle: enemies/guardianReloj/idle.png
   hechicera:
     idle: enemies/hechicera/idle.png
+    faces: left
     scale: 1.7
   ecoHechicera:
     idle: enemies/ecoHechicera/idle.png
     scale: 1.4
   salamandra:
     idle: enemies/salamandra/idle.png
+    faces: left
   golemMagma:
     idle: enemies/golemMagma/idle.png
   bestiaMagma:
     idle: enemies/bestiaMagma/idle.png
+    faces: left
     scale: 1.9
   necrofago:
     idle: enemies/necrofago/idle.png
+    faces: left
   almaErrante:
     idle: enemies/almaErrante/idle.png
     float: true

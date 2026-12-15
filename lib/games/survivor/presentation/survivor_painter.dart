@@ -51,6 +51,11 @@ class SurvivorFx {
   /// Fire, frost, sparks and smoke (survivor_particles.dart).
   final particles = SurvivorParticles();
 
+  /// Afterimages of dashing heroes: heroId, x, y, flip, fire tint, life
+  /// left (0..1).
+  final ghosts = <(String, double, double, bool, bool, double)>[];
+  final _lastGhost = <String, (double, double)>{};
+
   /// Element particles for a mark (§ 10): every hit of an element looks
   /// like that element.
   void _particlesFor(int k, double x, double y, double val) {
@@ -139,7 +144,8 @@ class SurvivorFx {
           _items.add(_Fx(k, x, y, val, val >= 1 ? 0.9 : 0.35));
           if (val >= 1) shake = math.max(shake, 14);
         case MarkKind.bossChest || MarkKind.chestOpen:
-          _items.add(_Fx(MarkKind.chestOpen, x, y, val, 0.8));
+          _items.add(_Fx(MarkKind.chestOpen, x, y,
+              k == MarkKind.bossChest ? 1 : 0, 0.8));
           banners[k] = 2.5;
           shake = math.max(shake, 6);
         case MarkKind.siege || MarkKind.finalBoss || MarkKind.bossSpawn:
@@ -168,10 +174,33 @@ class SurvivorFx {
     }
     final me = v.hero(localId);
     if (me != null && me.hurt) shake = math.max(shake, 3);
+    for (final h in v.heroes) {
+      if (!h.dashing) {
+        _lastGhost.remove(h.id);
+        continue;
+      }
+      final last = _lastGhost[h.id];
+      if (last != null &&
+          (h.x - last.$1).abs() + (h.y - last.$2).abs() < 14) {
+        continue;
+      }
+      _lastGhost[h.id] = (h.x, h.y);
+      ghosts.add((h.heroId, h.x, h.y, h.flip,
+          h.def.active == ActiveKind.dash, 1));
+    }
   }
 
   void tick(double dt) {
     particles.tick(dt);
+    for (var i = ghosts.length - 1; i >= 0; i--) {
+      final g = ghosts[i];
+      final life = g.$6 - dt * 3.5;
+      if (life <= 0) {
+        ghosts.removeAt(i);
+      } else {
+        ghosts[i] = (g.$1, g.$2, g.$3, g.$4, g.$5, life);
+      }
+    }
     eventBanner = math.max(0, eventBanner - dt);
     for (var i = pings.length - 1; i >= 0; i--) {
       final p = pings[i];
@@ -281,10 +310,14 @@ class SurvivorPainter extends CustomPainter {
     for (final h in view.heroes) {
       _auras(canvas, h);
     }
+    for (final g in fx.ghosts) {
+      _hero(canvas, g.$1, g.$2, g.$3, g.$4,
+          opacity: 0.55 * g.$6, ghost: g.$5 ? kFire : ProtoColors.cream);
+    }
     // Foes and heroes drawn back to front.
     final drawables = <(double, void Function())>[
       for (final f in view.foes)
-        if (viewRect.contains(Offset(f.x, f.y))) (f.y, () => _foe(canvas, f, cx)),
+        if (viewRect.contains(Offset(f.x, f.y))) (f.y, () => _foe(canvas, f)),
       for (final h in view.heroes) (h.y, () => _heroState(canvas, h)),
     ]..sort((a, b) => a.$1.compareTo(b.$1));
     for (final d in drawables) {
@@ -331,8 +364,8 @@ class SurvivorPainter extends CustomPainter {
           _ring(ProtoColors.purple, 0.8 * (1 - k), 2));
       canvas.drawCircle(Offset(c.$1, c.$2), 18,
           Paint()..color = ProtoColors.purple.withValues(alpha: 0.35));
-      _icon(canvas, sprites.misc['cofre'], c.$1, c.$2 - 4 + math.sin(clock * 5) * 2, 22,
-          tint: const Color(0xFFC08BFF));
+      _icon(canvas, sprites.misc['chest_gold'] ?? sprites.misc['cofre'], c.$1,
+          c.$2 - 4 + math.sin(clock * 5) * 2, 24);
       if ((clock * 8).floor() % 3 == 0) fx.particles.element(Element.echo, c.$1, c.$2, n: 1);
     }
     if (view.altar case final a?) {
@@ -434,7 +467,8 @@ class SurvivorPainter extends CustomPainter {
     final bob = math.sin(clock * 4) * 2;
     canvas.drawCircle(Offset(x, y), 16 + math.sin(clock * 6) * 2,
         Paint()..color = ProtoColors.gold.withValues(alpha: 0.18));
-    _icon(canvas, sprites.misc['cofre'], x, y - 4 + bob, 20);
+    _icon(canvas, sprites.misc['chest_wood'] ?? sprites.misc['cofre'], x,
+        y - 4 + bob, 22);
   }
 
   // -------------------------------------------------------------- sprites
@@ -474,7 +508,7 @@ class SurvivorPainter extends CustomPainter {
     canvas.restore();
   }
 
-  void _foe(Canvas canvas, ViewFoe f, double heroX) {
+  void _foe(Canvas canvas, ViewFoe f) {
     final img = sprites.foes[f.def.id];
     final scale = (sprites.foeScale[f.def.id] ?? 1) * (f.elite ? 1.45 : 1);
     final r = f.radius;
@@ -508,8 +542,13 @@ class SurvivorPainter extends CustomPainter {
         paint.colorFilter =
             ColorFilter.mode(kFrost.withValues(alpha: 0.35), BlendMode.srcATop);
       }
+      // Turn toward where it walks (§ 13.20): the drawing's own side
+      // comes from the manifest.
+      final walksLeft = f.status & 64 != 0;
       _sprite(canvas, img, f.x, f.y + r * 0.6, scale,
-          flip: heroX < f.x, paint: paint, bob: bob);
+          flip: walksLeft != sprites.foeFacesLeft.contains(f.def.id),
+          paint: paint,
+          bob: bob);
     }
     _statusFx(canvas, f, top);
     if (f.hp < 1 && !f.def.boss) {
@@ -597,14 +636,19 @@ class SurvivorPainter extends CustomPainter {
       bool echo = false,
       bool hurt = false,
       bool downed = false,
-      bool invuln = false}) {
+      bool invuln = false,
+      Color? ghost}) {
     final img = sprites.heroes[heroId];
     canvas.drawOval(
         Rect.fromCenter(center: Offset(x, y + 2), width: 14, height: 5),
         Paint()..color = Color.fromRGBO(0, 0, 0, 0.35 * opacity));
     if (img == null) return;
     final paint = Paint()..filterQuality = FilterQuality.none;
-    if (echo) {
+    if (ghost != null) {
+      paint.colorFilter = ColorFilter.mode(
+          ghost.withValues(alpha: 0.7), BlendMode.srcATop);
+      paint.color = Color.fromRGBO(255, 255, 255, opacity);
+    } else if (echo) {
       paint.colorFilter = ColorFilter.mode(
           ProtoColors.mint.withValues(alpha: 0.55), BlendMode.srcATop);
       paint.color = Color.fromRGBO(255, 255, 255, opacity);
@@ -831,6 +875,13 @@ class SurvivorPainter extends CustomPainter {
           canvas.drawCircle(c, f.v * (0.4 + 0.6 * k), _ring(kFrost, 1 - k, 4));
           _burst(canvas, f.x, f.y, 12, f.v, Colors.white, k, size: 2.5);
         case MarkKind.chestOpen:
+          _icon(
+              canvas,
+              sprites.misc[f.v >= 1 ? 'chest_gold_open' : 'chest_wood_open'],
+              f.x,
+              f.y - 4,
+              22,
+              opacity: (1 - k * k).clamp(0, 1));
           canvas.drawCircle(c, 20 + 60 * k, _ring(ProtoColors.gold, 1 - k, 3));
           _burst(canvas, f.x, f.y, 16, 50, ProtoColors.gold, k, size: 3, spin: k);
         case MarkKind.riftBlast:

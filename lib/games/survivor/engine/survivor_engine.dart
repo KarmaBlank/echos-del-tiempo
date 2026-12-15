@@ -68,6 +68,12 @@ class SHero {
   double invuln = 0;
   double frenzy = 0;
 
+  /// Dash or roll in course: seconds left, speed, whether it burns foes
+  /// on the way, and who it already hit.
+  double dashLeft = 0, dashVx = 0, dashVy = 0, dashPower = 1;
+  bool dashBurns = false;
+  final dashHits = <int>{};
+
   /// Altar blessing: more damage and speed while it lasts (§ 13.10).
   double blessing = 0;
   double activeCd = 0;
@@ -162,11 +168,25 @@ class SFoe {
   /// The treasure runner: flees, does no harm, leaves riches.
   bool runner = false;
 
+  /// Walking toward the left (the sprite turns that way).
+  bool faceLeft = false;
+
   /// Gone without a trace (a runner when its event ends): no loot.
   bool vanished = false;
 
   /// Element → seconds left (§ 4.4).
   final status = <Element, double>{};
+
+  /// Element → the two-element weapon that put it there (see `_hit`).
+  final statusSrc = <Element, String>{};
+
+  /// Seconds until this foe can suffer another combo.
+  double comboCd = 0;
+
+  /// Boss freezes in a row (each one shorter) and the time until one of
+  /// them is forgotten.
+  int freezes = 0;
+  double chillTimer = 0;
   double get radius => def.radius * (elite ? 1.4 : 1);
   bool has(Element e) => (status[e] ?? 0) > 0;
 }
@@ -478,10 +498,14 @@ class SurvivorEngine {
         p.fx = p.inX / l;
         p.fy = p.inY / l;
       }
-      final (nx, ny) = layout.pushOut(
-          p.x + p.inX * p.speed * dt, p.y + p.inY * p.speed * dt, 7);
-      p.x = nx;
-      p.y = ny;
+      if (p.dashLeft > 0) {
+        _stepDash(p, dt);
+      } else {
+        final (nx, ny) = layout.pushOut(
+            p.x + p.inX * p.speed * dt, p.y + p.inY * p.speed * dt, 7);
+        p.x = nx;
+        p.y = ny;
+      }
       // Trait damage factor.
       var mul = 1.0;
       if (p.trait == HeroTrait.fury) {
@@ -919,6 +943,8 @@ class SurvivorEngine {
         if (d > 1) {
           vx = dx / d * speed;
           vy = dy / d * speed;
+          // Face where it walks; a mostly vertical step keeps the side.
+          if (dx.abs() > d * 0.2) f.faceLeft = dx < 0;
         }
       }
       final cx = (f.x / 32).floor(), cy = (f.y / 32).floor();
@@ -968,6 +994,14 @@ class SurvivorEngine {
   /// Burn ticks and status timers (§ 4.4).
   void _statuses(double dt) {
     for (final f in foes) {
+      f.comboCd = math.max(0, f.comboCd - dt);
+      if (f.chillTimer > 0) {
+        f.chillTimer -= dt;
+        if (f.chillTimer <= 0 && f.freezes > 0) {
+          f.freezes--;
+          f.chillTimer = SurvivorCatalog.bossFreezeDecay;
+        }
+      }
       if (f.status.isEmpty) continue;
       if (f.has(Element.fire)) {
         f.hp -= (4 + time / 40) * dt * (f.def.boss ? 2 : 1);
@@ -977,6 +1011,7 @@ class SurvivorEngine {
         final left = f.status[e]! - dt;
         if (left <= 0) {
           f.status.remove(e);
+          f.statusSrc.remove(e);
         } else {
           f.status[e] = left;
         }
@@ -1079,24 +1114,13 @@ class SurvivorEngine {
     switch (p.def.active) {
       case ActiveKind.dash:
         _mark(MarkKind.dash, p.x, p.y, math.atan2(uy, ux));
-        final hitSet = <int>{};
-        for (var s = 0; s < 13; s++) {
-          _blink(p, ux * 10, uy * 10);
-          for (final f in foes) {
-            if (hitSet.contains(f.uid)) continue;
-            final fx = f.x - p.x, fy = f.y - p.y;
-            if (fx * fx + fy * fy < (26 + f.radius) * (26 + f.radius)) {
-              hitSet.add(f.uid);
-              _hit(f, 30 * power, p.id, fx, fy, knock: 320, el: Element.fire);
-            }
-          }
-        }
+        _startDash(p, ux, uy, ActiveKind.dash, power);
         p.invuln = 0.35;
       case ActiveKind.frostNova:
         _mark(MarkKind.nova, p.x, p.y, 130);
         _area(p, 130, (f) {
           _hit(f, 15 * power, p.id, f.x - p.x, f.y - p.y, el: Element.frost);
-          f.frozen = math.max(f.frozen, f.def.boss ? 0.6 : 2);
+          _freeze(f, f.def.boss ? 0.6 : 2);
         });
       case ActiveKind.aegis:
         _mark(MarkKind.aegis, p.x, p.y, 150);
@@ -1108,9 +1132,7 @@ class SurvivorEngine {
         }
       case ActiveKind.roll:
         _mark(MarkKind.roll, p.x, p.y, math.atan2(uy, ux));
-        for (var s = 0; s < 15; s++) {
-          _blink(p, ux * 10, uy * 10);
-        }
+        _startDash(p, ux, uy, ActiveKind.roll, power);
         p.invuln = 0.5;
       case ActiveKind.frenzy:
         _mark(MarkKind.frenzy, p.x, p.y, 0);
@@ -1138,7 +1160,7 @@ class SurvivorEngine {
       case ActiveKind.snare:
         _mark(MarkKind.snare, p.x, p.y, 150);
         _area(p, 150, (f) {
-          f.frozen = math.max(f.frozen, f.def.boss ? 1 : 3);
+          _freeze(f, f.def.boss ? 1 : 3);
         });
     }
   }
@@ -1157,6 +1179,38 @@ class SurvivorEngine {
           el: WeaponKind.riposte.element,
           el2: evo ? WeaponKind.riposte.evoElement : Element.none);
     });
+  }
+
+  /// Dash and roll travel for a moment instead of teleporting (§ 1.1):
+  /// the hero is seen crossing the gap, and a client can predict it.
+  void _startDash(SHero p, double ux, double uy, ActiveKind kind, double power) {
+    final (dist, secs) = SurvivorCatalog.dashTravel(kind);
+    p
+      ..dashLeft = secs
+      ..dashVx = ux * dist / secs
+      ..dashVy = uy * dist / secs
+      ..dashBurns = kind == ActiveKind.dash
+      ..dashPower = power
+      ..dashHits.clear();
+  }
+
+  void _stepDash(SHero p, double dt) {
+    final t = math.min(dt, p.dashLeft);
+    p.dashLeft -= dt;
+    final dx = p.dashVx * t, dy = p.dashVy * t;
+    final steps = math.max(1, (math.sqrt(dx * dx + dy * dy) / 10).ceil());
+    for (var s = 0; s < steps; s++) {
+      _blink(p, dx / steps, dy / steps);
+      if (!p.dashBurns) continue;
+      for (final f in [...foes]) {
+        if (p.dashHits.contains(f.uid)) continue;
+        final fx = f.x - p.x, fy = f.y - p.y;
+        if (fx * fx + fy * fy < (26 + f.radius) * (26 + f.radius)) {
+          p.dashHits.add(f.uid);
+          _hit(f, 30 * p.dashPower, p.id, fx, fy, knock: 320, el: Element.fire);
+        }
+      }
+    }
   }
 
   void _blink(SHero p, double dx, double dy) {
@@ -1591,8 +1645,13 @@ class SurvivorEngine {
     }
     final hero = _heroOf(owner);
     if (f.hp > 0) {
-      _applyElement(f, el, hero);
-      _applyElement(f, el2, hero);
+      // A two-element weapon marks its statuses as its own: they never
+      // set each other off (§ 4.4), only another weapon's or ally's do.
+      final src = el2 == Element.none
+          ? null
+          : '$owner/${el.index}/${el2.index}';
+      _applyElement(f, el, hero, src: src);
+      _applyElement(f, el2, hero, src: src);
       if (hero?.trait == HeroTrait.elemental && _rng.nextDouble() < 0.35) {
         _applyElement(f, Element.values[1 + _rng.nextInt(3)], hero);
       }
@@ -1609,16 +1668,37 @@ class SurvivorEngine {
     }
   }
 
-  void _applyElement(SFoe f, Element e, SHero? hero) {
+  void _applyElement(SFoe f, Element e, SHero? hero, {String? src}) {
     if (e == Element.none || f.hp <= 0) return;
-    for (final other in f.status.keys.toList()) {
-      if (other != e && f.has(other)) {
+    if (f.comboCd <= 0) {
+      for (final other in f.status.keys.toList()) {
+        if (other == e || !f.has(other)) continue;
+        if (src != null && f.statusSrc[other] == src) continue;
         f.status.remove(other);
+        f.statusSrc.remove(other);
+        f.comboCd = SurvivorCatalog.comboCooldown;
         _combo(f, e, other, hero);
         return;
       }
     }
     f.status[e] = SurvivorCatalog.statusSeconds * (hero?.statusMul ?? 1);
+    if (src == null) {
+      f.statusSrc.remove(e);
+    } else {
+      f.statusSrc[e] = src;
+    }
+  }
+
+  /// Freezes [f] for [secs]. Bosses only slow down, and each freeze in a
+  /// row lasts half the one before (§ 4.4): no boss is held forever.
+  void _freeze(SFoe f, double secs) {
+    if (f.def.boss) {
+      secs *= math.pow(0.5, f.freezes).toDouble();
+      f.freezes++;
+      f.chillTimer = SurvivorCatalog.bossFreezeDecay;
+      if (secs < 0.1) return;
+    }
+    f.frozen = math.max(f.frozen, secs);
   }
 
   void _combo(SFoe f, Element a, Element b, SHero? hero) {
@@ -1643,8 +1723,10 @@ class SurvivorEngine {
       _burst(f.x, f.y, 60, base * 1.5, owner, spread: Element.fire);
     } else {
       _mark(MarkKind.combo, f.x, f.y, Combo.shatter.index.toDouble());
-      _hit(f, base + f.maxHp * (f.def.boss ? 0.03 : 0.25), owner, 0, 0, knock: 0);
-      f.frozen = math.max(f.frozen, f.def.boss ? 0.4 : 1.5);
+      // Bosses take a flat blow, not a share of their life.
+      _hit(f, f.def.boss ? base * 3 : base + f.maxHp * 0.25, owner, 0, 0,
+          knock: 0);
+      if (!f.def.boss) _freeze(f, 1.5);
     }
   }
 
@@ -2003,18 +2085,40 @@ class SurvivorEngine {
   // Snapshot (§ 8.3)
   // ------------------------------------------------------------------
 
+  /// Half-size of the box around a reader's hero that its snapshot
+  /// covers: a widest screen shows about 500 x 210 world units each way,
+  /// plus a margin so nothing pops in at the edge.
+  static const snapshotReachX = 640.0, snapshotReachY = 340.0;
+
   static int _statusBits(SFoe f) =>
       (f.has(Element.fire) ? 1 : 0) |
       (f.has(Element.frost) ? 2 : 0) |
       (f.has(Element.shock) ? 4 : 0) |
       (f.has(Element.echo) ? 8 : 0) |
       (f.frozen > 0 ? 16 : 0) |
-      (f.runner ? 32 : 0);
+      (f.runner ? 32 : 0) |
+      (f.faceLeft ? 64 : 0);
 
   /// [sinceMark]: the reader's cursor; only newer marks are sent.
-  Map<String, Object?> toSnapshot({int sinceMark = 0}) => {
+  ///
+  /// [viewX]/[viewY]: the reader's hero. Foes, weapons, gems and rifts
+  /// far off its screen are left out (§ 13.19): they are most of the
+  /// bytes and nobody there can see them.
+  Map<String, Object?> toSnapshot(
+      {int sinceMark = 0,
+      double? viewX,
+      double? viewY,
+      bool withGems = true}) {
+    bool near(double x, double y) =>
+        viewX == null ||
+        viewY == null ||
+        ((x - viewX).abs() < snapshotReachX &&
+            (y - viewY).abs() < snapshotReachY);
+    final firstMark = (sinceMark - _marksDropped).clamp(0, marks.length);
+    return {
         't': 's',
         'mc': markCount,
+        'm0': _marksDropped + firstMark,
         'tm': (time * 10).round(),
         'lv': level,
         'xp': xp,
@@ -2056,23 +2160,25 @@ class SurvivorEngine {
               p.blessing.ceil(),
               p.combos,
               p.revivesGiven,
+              p.dashLeft > 0 ? 1 : 0,
             ]
         ],
-        'e': [
+        // Flat rows of 6 (uid, kind, x, y, life %, flags): a third
+        // fewer bytes than one list per foe (§ 13.19).
+        'e2': [
           for (final f in foes)
-            [
+            if (near(f.x, f.y)) ...[
               f.uid,
               f.kind,
               f.x.round(),
               f.y.round(),
               (f.hp / f.maxHp * 100).ceil(),
-              f.flash > 0 ? 1 : 0,
-              f.elite ? 1 : 0,
-              _statusBits(f),
+              (f.flash > 0 ? 1 : 0) | (f.elite ? 2 : 0) | _statusBits(f) << 2,
             ]
         ],
         'pr': [
           for (final s in shots)
+            if (near(s.x, s.y))
             [
               s.kind.index,
               s.x.round(),
@@ -2091,15 +2197,24 @@ class SurvivorEngine {
               s.id == 0 ? (s.id = ++_shotUid) : s.id,
             ]
         ],
-        'g': [
-          for (final g in gems) [g.$1.round(), g.$2.round(), g.$3 > 4 ? 1 : 0]
-        ],
+        // Gems lie still: flat (x, y, big) triples, and only when asked
+        // ([withGems]); a snapshot without them keeps the last ones.
+        if (withGems)
+          'g2': [
+            for (final g in gems)
+              if (near(g.$1, g.$2)) ...[
+                g.$1.round(),
+                g.$2.round(),
+                g.$3 > 4 ? 1 : 0
+              ]
+          ],
         'ec': [
           for (final e in echoes)
             [e.heroId, e.x.round(), e.y.round(), e.fx < 0 ? -1 : 1]
         ],
         'hz': [
           for (final r in rifts)
+            if (near(r.x, r.y))
             [r.x.round(), r.y.round(), r.r.round(), ((1 - r.fuse / r.total) * 100).round()]
         ],
         'ch': [
@@ -2114,8 +2229,7 @@ class SurvivorEngine {
           if (zone case final z?) ...[z.$1.round(), z.$2.round(), z.$3.round()]
         ],
         'm': [
-          for (final m in marks.skip(
-              (sinceMark - _marksDropped).clamp(0, marks.length)))
+          for (final m in marks.skip(firstMark))
             [
               m.$1,
               m.$2.round(),
@@ -2126,4 +2240,5 @@ class SurvivorEngine {
             ]
         ],
       };
+  }
 }

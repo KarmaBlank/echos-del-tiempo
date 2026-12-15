@@ -431,6 +431,17 @@ abstract final class SurvivorCatalog {
 
   /// Standing next to a fallen ally this long revives it (§ 6).
   static const reviveSeconds = 3.0;
+
+  /// A foe suffers at most one combo in this many seconds (§ 4.4).
+  static const comboCooldown = 0.5;
+
+  /// Seconds after which a boss forgets one of its recent freezes.
+  static const bossFreezeDecay = 4.0;
+
+  /// Distance and seconds of a dash or a roll (§ 1.1). Same reach as the
+  /// old instant jump, but crossed in a blink the eye can follow.
+  static (double, double) dashTravel(ActiveKind kind) =>
+      kind == ActiveKind.roll ? (150, 0.2) : (130, 0.16);
   static const reviveRange = 42.0;
 
   /// Elemental status length, in seconds (§ 4.4).
