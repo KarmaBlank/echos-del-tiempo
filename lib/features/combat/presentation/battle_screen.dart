@@ -1779,6 +1779,9 @@ class BattleViewState extends State<BattleView>
       });
     } else if (cur.isPlayer) {
       who = '<b>${_s.t('ui.combat.turn.of', {'name': protoEsc(combatantName(cur))})}</b>';
+    } else if (CleanFrame.on.value) {
+      // Recorded scenes show no enemy names (scene_director.md).
+      who = '';
     } else {
       who = '<b style="color:#ff6b81">${_s.t('ui.combat.turn.of', {
             'name': protoEsc(combatantName(cur))

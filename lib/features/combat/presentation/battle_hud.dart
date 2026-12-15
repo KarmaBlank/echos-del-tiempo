@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import '../../../core/i18n/battle_log_text.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/trailer/clean_frame.dart';
 import '../../../core/i18n/catalog_names.dart';
 import '../../../core/i18n/data_text.dart';
 import '../../../game_engine/catalog_text_keys.dart';
@@ -1435,7 +1436,8 @@ class TargetBar extends StatelessWidget {
           children: [
             Row(children: [
               Flexible(
-                child: Text(combatantName(e),
+                // Recorded scenes show no enemy names (scene_director.md).
+                child: Text(CleanFrame.on.value ? '' : combatantName(e),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: DsText.body(DsColors.danger)),
