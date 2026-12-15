@@ -291,6 +291,7 @@
   "ui.inventory.item.new_tag": "",
   "ui.inventory.item.search": "",
   "ui.inventory.item.tip_hint": "",
+  "ui.inventory.item.tip_pinned": "",
   "ui.inventory.menu.action.compare": "",
   "ui.inventory.menu.action.drop": "",
   "ui.inventory.menu.action.equip": "",

@@ -291,6 +291,7 @@
   "ui.inventory.item.new_tag": "NEW",
   "ui.inventory.item.search": "SEARCH",
   "ui.inventory.item.tip_hint": "Alt: detail · Shift: compare · click: pin",
+  "ui.inventory.item.tip_pinned": "Pinned · Esc or click outside: release",
   "ui.inventory.menu.action.compare": "Compare",
   "ui.inventory.menu.action.drop": "Drop",
   "ui.inventory.menu.action.equip": "Equip",

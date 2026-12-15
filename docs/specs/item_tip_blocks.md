@@ -20,6 +20,18 @@ deciden **qué** se ve y **en qué orden**.
 5. Lo que tiene más explicación (habilidades, elemento, peso, pasiva) va
    subrayado: el detalle aparece al pie de la ficha mientras el mouse
    está sobre la palabra.
+   - El pie es fijo (v0.13.4): la explicación y la ayuda van debajo del
+     cuerpo, fuera de su scroll, así que siempre se ven aunque la ficha
+     no entre entera (si falta alto, scrollea el cuerpo).
+   - Sin fijar la ficha se puede leer: si el mouse sale de la casilla
+     hacia la ficha (cruzando la separación entre las dos), la ficha
+     queda abierta y toma el mouse hasta que el puntero sale de ella;
+     ahí se cierra. Las casillas que quedan debajo no la reemplazan
+     mientras tanto. Un salto directo de la casilla a otra casilla la
+     cambia al instante, como siempre (la ficha sigue sin capturar el
+     mouse mientras está sobre su casilla).
+   - Cada trozo de la palabra lleva el hover (el párrafo solo detecta el
+     trozo de texto bajo el mouse, no el `<term>` que lo envuelve).
 6. Todo texto pasa por i18n (`ui.inventory.tip.*`).
 
 ## 2. Bloques
