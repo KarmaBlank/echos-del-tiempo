@@ -21,11 +21,16 @@ class WebRTCNetSession extends ProtocolNetSession {
     super.maxPlayers,
     super.game,
     math.Random? random,
+    this.lossyLane = false,
   })  : _signaling = signaling,
         _random = random ?? math.Random();
 
   final SignalingService _signaling;
   final math.Random _random;
+
+  /// When joining, also open the lossy channel ([lossyLabel]). Off for
+  /// the RPG, whose hosts don't know that channel.
+  final bool lossyLane;
 
   static const _config = <String, dynamic>{
     'iceServers': [
@@ -47,6 +52,11 @@ class WebRTCNetSession extends ProtocolNetSession {
   /// Conexiones a medio armar que el host acepta a la vez (las de más se
   /// ignoran; el protocolo igual rechaza al quinto jugador).
   static const maxPeerConnections = 6;
+
+  /// Label of the second, lossy channel (unordered, no retransmits) a
+  /// client opens when [lossyLane] is on; the host takes it as that
+  /// link's lossy lane.
+  static const lossyLabel = 'fast';
 
   String? _code;
   bool _host = false;
@@ -118,6 +128,10 @@ class WebRTCNetSession extends ProtocolNetSession {
       // cliente ya no hace falta (deja de escuchar candidatos; en REST,
       // de consultar).
       pc.onDataChannel = (channel) {
+        if (channel.label == lossyLabel) {
+          link.attachLossy(channel);
+          return;
+        }
         link.attach(channel, onOpen: link.stopSignaling);
         onPeer(link);
       };
@@ -187,6 +201,13 @@ class WebRTCNetSession extends ProtocolNetSession {
     };
     final channel = await pc.createDataChannel(
         'game', RTCDataChannelInit()..ordered = true);
+    if (lossyLane) {
+      link.attachLossy(await pc.createDataChannel(
+          lossyLabel,
+          RTCDataChannelInit()
+            ..ordered = false
+            ..maxRetransmits = 0));
+    }
     final opened = Completer<void>();
     link.attach(channel, onOpen: () {
       link.stopSignaling();
@@ -305,7 +326,7 @@ class _IceQueue {
 }
 
 /// Un `RTCDataChannel` (y su `RTCPeerConnection`) como [PeerLink].
-class _RtcLink implements PeerLink {
+class _RtcLink implements LossyPeerLink {
   _RtcLink(this._pc, {required void Function(_RtcLink) onClosed})
       : _onClosed = onClosed {
     _pc.onConnectionState = (s) {
@@ -319,6 +340,8 @@ class _RtcLink implements PeerLink {
   final RTCPeerConnection _pc;
   final void Function(_RtcLink) _onClosed;
   RTCDataChannel? _channel;
+  RTCDataChannel? _lossy;
+  bool _lossyOpen = false;
   final _in = StreamController<String>();
   final _subs = <StreamSubscription<Object?>>[];
   bool _closed = false;
@@ -334,6 +357,29 @@ class _RtcLink implements PeerLink {
     };
     if (channel.state == RTCDataChannelState.RTCDataChannelOpen) onOpen?.call();
   }
+
+  /// The lossy lane: its messages join the same [incoming] stream.
+  void attachLossy(RTCDataChannel channel) {
+    _lossy = channel;
+    channel.onMessage = (m) {
+      if (!m.isBinary && !_in.isClosed) _in.add(m.text);
+    };
+    channel.onDataChannelState = (s) {
+      _lossyOpen = s == RTCDataChannelState.RTCDataChannelOpen;
+    };
+    _lossyOpen = channel.state == RTCDataChannelState.RTCDataChannelOpen;
+  }
+
+  @override
+  void sendLossy(String text) {
+    final ch = _lossy;
+    if (_closed || ch == null || !_lossyOpen) return send(text);
+    unawaited(ch.send(RTCDataChannelMessage(text)).catchError((Object _) {}));
+  }
+
+  @override
+  int get queued =>
+      (_channel?.bufferedAmount ?? 0) + (_lossy?.bufferedAmount ?? 0);
 
   bool _opened = false;
   Timer? _expiry;
@@ -385,6 +431,11 @@ class _RtcLink implements PeerLink {
       unawaited(s.cancel());
     }
     _subs.clear();
+    try {
+      await _lossy?.close();
+    } on Object {
+      // ya cerrado
+    }
     try {
       await _channel?.close();
     } on Object {

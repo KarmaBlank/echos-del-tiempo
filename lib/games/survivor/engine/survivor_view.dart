@@ -50,7 +50,25 @@ class SurvivorView {
         blessing: r.length > 20 ? _n(r[20]).toInt() : 0,
         combos: r.length > 21 ? _n(r[21]).toInt() : 0,
         revivesGiven: r.length > 22 ? _n(r[22]).toInt() : 0,
+        dashing: r.length > 23 && r[23] == 1,
       ));
+    }
+    final e2 = j['e2'];
+    if (e2 is List) {
+      for (var i = 0; i + 5 < e2.length; i += 6) {
+        final kind = _n(e2[i + 1]).toInt();
+        if (kind < 0 || kind >= SurvivorCatalog.foes.length) continue;
+        final flags = _n(e2[i + 5]).toInt();
+        v.foes.add(ViewFoe(
+            _n(e2[i]).toInt(),
+            SurvivorCatalog.foes[kind],
+            _n(e2[i + 2]),
+            _n(e2[i + 3]),
+            _n(e2[i + 4]) / 100,
+            flags & 1 != 0,
+            flags & 2 != 0,
+            flags >> 2));
+      }
     }
     for (final r in _rows(j['e'])) {
       if (r.length < 8) continue;
@@ -65,6 +83,13 @@ class SurvivorView {
       if (k < 0 || k >= ShotKind.values.length) continue;
       v.shots.add(ViewShot(ShotKind.values[k], _n(r[1]), _n(r[2]), _n(r[3]),
           r[4] == 1, _el(r[5]), _el(r[6]), r.length > 7 ? _n(r[7]).toInt() : 0));
+    }
+    final g2 = j['g2'];
+    v.hasGems = g2 is List || j['g'] is List;
+    if (g2 is List) {
+      for (var i = 0; i + 2 < g2.length; i += 3) {
+        v.gems.add((_n(g2[i]), _n(g2[i + 1]), g2[i + 2] == 1));
+      }
     }
     for (final r in _rows(j['g'])) {
       if (r.length < 3) continue;
@@ -99,12 +124,27 @@ class SurvivorView {
       if (r.length < 4) continue;
       v.marks.add((_n(r[0]).toInt(), _n(r[1]), _n(r[2]), _n(r[3])));
     }
+    v.firstMark = j['m0'] is num
+        ? _n(j['m0']).toInt()
+        : v.markCount - v.marks.length;
+    v.stamp = _n(j['q']).toInt();
     return v;
   }
 
   final Map<String, Object?> json;
   double time = 0;
   int level = 1, xp = 0, xpToNext = 1, bossesKilled = 0, markCount = 0;
+
+  /// Index (counting every mark of the run) of the first one in [marks]:
+  /// snapshots repeat recent marks in case one is lost (§ 13.19).
+  int firstMark = 0;
+
+  /// Host clock when the snapshot was sent, in ms (0 = not stamped).
+  int stamp = 0;
+
+  /// False when the snapshot left gems out (they didn't change much):
+  /// keep drawing the previous ones.
+  bool hasGems = true;
   int map = 0, seed = 0;
   bool finalSpawned = false;
 
@@ -201,7 +241,12 @@ class ViewHero {
       required this.frenzy,
       this.blessing = 0,
       this.combos = 0,
-      this.revivesGiven = 0});
+      this.revivesGiven = 0,
+      this.dashing = false});
+
+  /// Mid dash or roll (drawn with afterimages). A client sets its own
+  /// hero's from its prediction.
+  bool dashing;
 
   /// Combos set off and allies raised this run (achievements).
   final int combos, revivesGiven;

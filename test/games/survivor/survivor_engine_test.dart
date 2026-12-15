@@ -144,6 +144,58 @@ void main() {
     expect(e.combos, greaterThan(0));
   });
 
+  test('an evolved weapon never sets off combos with itself', () {
+    final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+    final p = e.players['h']!;
+    p.weapons
+      ..clear()
+      ..[WeaponKind.daggers] = SurvivorCatalog.evoLevel;
+    final boss = SFoe(999, SurvivorCatalog.foeIndex('reyLimo'), p.x + 50,
+        p.y, 1e6);
+    e.foes
+      ..clear()
+      ..add(boss);
+    var frozenTime = 0.0;
+    run(e, 6, each: () {
+      p.hp = 1e9;
+      e.foes.removeWhere((f) => f != boss);
+      if (boss.frozen > 0) frozenTime += 1 / 60;
+    });
+    expect(e.combos, 0);
+    expect(frozenTime, 0);
+  });
+
+  test('a boss is never held frozen for long', () {
+    final e = SurvivorEngine(heroes: {
+      'h': const PlayerSetup('maga'),
+      'p1': const PlayerSetup('maga'),
+    });
+    final a = e.players['h']!, b = e.players['p1']!;
+    a.weapons
+      ..clear()
+      ..[WeaponKind.prism] = SurvivorCatalog.evoLevel;
+    b.weapons
+      ..clear()
+      ..[WeaponKind.daggers] = SurvivorCatalog.evoLevel;
+    b.x = a.x;
+    b.y = a.y;
+    final boss = SFoe(999, SurvivorCatalog.foeIndex('reyLimo'), a.x + 50,
+        a.y, 1e6);
+    e.foes
+      ..clear()
+      ..add(boss);
+    var frozenTime = 0.0;
+    run(e, 10, each: () {
+      a.hp = b.hp = 1e9;
+      e.foes.removeWhere((f) => f != boss);
+      if (boss.frozen > 0) frozenTime += 1 / 60;
+    });
+    // Two players' elements still combo, but the boss keeps moving.
+    expect(e.combos, greaterThan(0));
+    expect(e.combos, lessThanOrEqualTo(10 * 2 + 1));
+    expect(frozenTime, lessThan(3));
+  });
+
   test('a maxed weapon with its partner passive offers an evolution', () {
     final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
     final p = e.players['h']!;

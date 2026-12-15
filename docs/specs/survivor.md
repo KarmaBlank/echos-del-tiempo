@@ -355,3 +355,53 @@ Al terminar el evento, los fugitivos que queden se marcan `vanished` y se
 quitan en el siguiente barrido, sin botín. Nunca se sacan de la lista de
 enemigos mientras se recorre (eso congelaba la partida al matar uno). Al
 empezar el evento se quita cualquier fugitivo viejo: uno por vez.
+
+### 13.19 Red fluida (protocolo 2)
+- **Dos carriles.** El cliente abre, además del canal `game` (ordenado y
+  confiable), un canal `fast` sin orden ni reintentos. Las instantáneas
+  van por `fast`: una perdida no frena a las que siguen. Todo lo demás
+  (sala, elecciones, pausa, ping) sigue por `game`. Si `fast` no está
+  abierto, la instantánea va por `game`. Un enlace con más de 48 KB en
+  cola se saltea instantáneas hasta vaciarse.
+- **Una instantánea por jugador, de lo que tiene cerca.** Enemigos,
+  proyectiles, gemas y grietas a más de 640 × 340 unidades de su héroe no
+  se mandan. Héroes, ecos, cofres y objetos del evento van siempre.
+- **Formato compacto.** Enemigos en filas planas de 6 (`e2`: id, tipo,
+  x, y, vida %, banderas = destello | élite·2 | estado·4). Gemas en ternas
+  planas (`g2`), solo en una de cada dos instantáneas; la que no las trae
+  conserva las anteriores.
+- **Sello y marcas.** Cada instantánea lleva `q` (reloj del anfitrión en
+  ms) y repite las marcas de los tres últimos envíos, con `m0` = índice
+  de la primera. El cliente descarta instantáneas más viejas que la
+  última y marcas que ya mostró.
+- **Colchón de 150 ms.** El cliente dibuja 150 ms en el pasado y desliza
+  enemigos, proyectiles y otros héroes entre las dos instantáneas que
+  rodean ese momento (`SnapshotBuffer`). El reloj de reproducción sigue
+  al del anfitrión y absorbe atrasos de a poco; un salto de más de
+  500 ms se toma de golpe. Menús, vida y elecciones salen de la
+  instantánea más nueva. El héroe propio sigue predicho y se corrige
+  contra la posición más nueva del anfitrión.
+- Medido con 4 héroes en el minuto 7: de unos 14,5 KB a unos 9 KB por
+  instantánea en promedio.
+
+### 13.20 Embestida, combos y orientación
+- **Embestida y voltereta recorren el camino.** La embestida cruza 130
+  unidades en 0,16 s y la voltereta 150 en 0,2 s, moviéndose cuadro a
+  cuadro (la embestida quema a cada enemigo que toca una vez). El héroe
+  deja imágenes que se desvanecen (fuego en la embestida, crema en la
+  voltereta). El cliente las predice al apretar, sin esperar al
+  anfitrión, y no corrige su posición hasta 0,35 s después.
+- **Un arma no se combina consigo misma.** Los estados que pone un arma
+  de dos elementos quedan marcados como suyos: su otro elemento no los
+  dispara. Sí los dispara otra arma o un compañero.
+- **Un combo por enemigo cada 0,5 s.**
+- **Jefes:** el quiebre les hace un golpe fijo (3 × base), no un
+  porcentaje de su vida, y no los congela. Cada congelamiento seguido
+  (nova, trampa) dura la mitad del anterior; se olvida uno cada 4 s.
+- **Los enemigos miran hacia donde caminan.** El motor manda la bandera
+  `64` (camina a la izquierda) en el estado; un paso casi vertical no
+  cambia el lado. El manifiesto marca con `faces: left` los dibujos que
+  miran a la izquierda.
+- **Cofres de Ecos:** los del mapa usan `chest_wood` y el maldito
+  `chest_gold`; al abrirse se ve su versión abierta (dorada si es de
+  jefe).

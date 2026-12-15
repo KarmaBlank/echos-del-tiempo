@@ -24,6 +24,18 @@ abstract class PeerLink {
   Future<void> close();
 }
 
+/// A [PeerLink] that can also send messages that may be lost or arrive
+/// out of order: game snapshots, where a late one is useless and waiting
+/// for a lost one stalls everything behind it.
+abstract class LossyPeerLink implements PeerLink {
+  /// Sends on the lossy lane (or on the normal one while it isn't open).
+  void sendLossy(String text);
+
+  /// Bytes still waiting to go out on both lanes; a sender skips a
+  /// snapshot when this grows instead of piling them up.
+  int get queued;
+}
+
 /// El protocolo de la sala (docs/specs/netcode.md § "Protocolo"),
 /// escrito una sola vez sobre [PeerLink]: `hello` / `welcome` /
 /// `reject`, acciones, `state`, sala llena, ids `h` / `p1`...,

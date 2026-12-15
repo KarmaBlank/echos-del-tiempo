@@ -15,6 +15,9 @@ class SurvivorSprites {
   final foes = <String, ui.Image>{};
   final foeScale = <String, double>{};
 
+  /// Foes whose drawing faces left (`faces: left` in the manifest).
+  final foeFacesLeft = <String>{};
+
   /// `items:` and `ui:` images by id.
   final misc = <String, ui.Image>{};
 
@@ -32,7 +35,8 @@ class SurvivorSprites {
       'varita', 'escudo', 'ancla', 'ballesta', 'prisma', 'cristal',
       'esquirla', 'pocion', 'cofre', 'eco', 'esencia', 'rifle', 'fragmento',
       'espada_escudo', 'vida_mine_bomb', 'vida_decor_lightning_rod',
-      'vida_camp_orb',
+      'vida_camp_orb', 'chest_wood', 'chest_wood_open', 'chest_gold',
+      'chest_gold_open',
     ],
     'ui': [
       'icon_attr_vit', 'icon_attr_agi', 'icon_attr_fue', 'icon_attr_esp', //
@@ -54,6 +58,7 @@ class SurvivorSprites {
       try {
         s.foes[f.id] = (await catalog.enemy(f.id)).image;
         s.foeScale[f.id] = catalog.enemyScale(f.id);
+        if (catalog.enemyFacesLeft(f.id)) s.foeFacesLeft.add(f.id);
       } on Object {
         // idem
       }
