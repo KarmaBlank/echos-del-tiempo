@@ -25,6 +25,10 @@ abstract final class TrailerCheats {
   /// Hora fija como fracción del día completo 0–1 (`null` = corre; § 3.1).
   static double? holdClock;
 
+  /// A recording scene is loaded (scene_director.md § 1): nothing is
+  /// saved, so a staged town never reaches the real world.
+  static bool scene = false;
+
   /// Vuelve todo a la normalidad.
   static void reset() {
     noclip = false;

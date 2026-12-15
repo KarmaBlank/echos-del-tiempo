@@ -1,0 +1,13 @@
+{
+  "id": "boss_fight",
+  "boss": "reyLimo",
+  "place": "boss",
+  "hour": 0.3,
+  "weather": "clear",
+  "zoom": 1,
+  "script": [
+    {"wait": 0.8},
+    {"slash": true},
+    {"wait": 60}
+  ]
+}

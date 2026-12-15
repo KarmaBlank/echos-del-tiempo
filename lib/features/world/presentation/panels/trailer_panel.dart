@@ -8,6 +8,7 @@ import '../../../../game_engine/rules/trailer_cheats.dart';
 import '../../../../game_engine/rules/world_zoom_rules.dart';
 import '../map/map_game.dart';
 import '../session_controller.dart';
+import '../../../../core/trailer/clean_frame.dart';
 
 /// Estado de presentación del modo tráiler (docs/specs/trailer_mode.md
 /// § 2): sin persistencia, vuelve a cero al cerrar el juego.
@@ -16,7 +17,7 @@ abstract final class TrailerUi {
   static final open = ValueNotifier<bool>(false);
 
   /// HUD oculto para tomas limpias.
-  static final hideHud = ValueNotifier<bool>(false);
+  static final hideHud = CleanFrame.on;
 
   /// Clic izquierdo en el mapa: teletransportar.
   static bool clickTeleport = false;

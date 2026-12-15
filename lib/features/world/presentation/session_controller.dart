@@ -148,6 +148,8 @@ import 'world_text.dart';
 import 'town_edit_text.dart';
 import 'world_strings.dart';
 import '../../../game_engine/rules/trailer_cheats.dart';
+import '../../../game_engine/trailer/scene_spec.dart';
+import '../../../game_engine/trailer/town_presets.dart';
 
 /// Ritmo del host local. El prototipo corre `hostTick` cada 50 ms; los
 /// tests suben [timeScale] (más segundos de juego por tick) o apagan el
@@ -1452,6 +1454,101 @@ class SessionController extends StateNotifier<SessionView?> {
     if (!_trailer) return;
     _trailerProfile((pr) =>
         MiningRules.give(pr, {for (final k in kMineSupplies) k: n}));
+  }
+
+  /// Stages [spec] (scene_director.md § 2–4): sky, town preset, cheats
+  /// and supplies. Nothing is saved while a scene is loaded (§ 1).
+  void trailerStageScene(SceneSpec spec) {
+    if (!_trailer) return;
+    TrailerCheats.scene = true;
+    TrailerCheats.noclip = spec.noclip;
+    TrailerCheats.weather = spec.weather;
+    TrailerCheats.mineLit = spec.mineLit;
+    TrailerCheats.instantDig = spec.instantDig;
+    if (spec.season case final season?) trailerSeason(season);
+    trailerHoldClock(spec.hour);
+    final season = WeatherRules.season(town.sky.day);
+    debugTown((t) => TownPresets.apply(t, spec.town, season));
+    if (spec.bombs > 0) trailerGiveMineSupplies(n: spec.bombs);
+    if (spec.helpers > 0) trailerGiveGold(20000);
+    closePanel();
+  }
+
+  /// The tile the scene starts on: town scenes count from the fountain
+  /// (§ 3), the rest are map tiles.
+  (int, int)? trailerSceneStart(SceneSpec spec) {
+    final st = spec.start;
+    if (st == null) return null;
+    if (spec.place != ScenePlace.town) return st;
+    final (fx, fy) = TownPresets.fountain(town);
+    return (fx + st.$1, fy + st.$2);
+  }
+
+  /// Travels to the first level of the first mine of the first biome
+  /// that has one (§ 4).
+  bool trailerGoMine() {
+    if (!_trailer) return false;
+    for (final b in kBiomes) {
+      final lay = biomeLayout(b.id);
+      if (lay == null || lay.mines.isEmpty) continue;
+      closePanel();
+      return _apply(TravelAction(MiningRules.placeOf(b.id, 0, 1)));
+    }
+    return false;
+  }
+
+  /// The local player's position in map pixels.
+  (double, double) get trailerPos => (local.x, local.y);
+
+  /// Boss scenes (§ 4): proposes the zone mission whose boss is [boss]
+  /// (or the first one the world can play) and readies up.
+  bool trailerStartBossMission(String boss) {
+    if (!_trailer) return false;
+    final s = _s;
+    if (s == null) return false;
+    if (s.mode == SessionMode.prep) return setReady(true);
+    if (s.mode != SessionMode.lobby || s.vote != null) return false;
+    final ms = engine.catalog.missions;
+    final m = ms.where((m) => m.boss.contains(boss)).firstOrNull ?? ms.first;
+    return proposeMission(m.id);
+  }
+
+  /// Puts [boss] alone two tiles in front of the local player on the
+  /// current floor of the mission (§ 4).
+  bool trailerSpawnBoss(String boss) {
+    if (!_trailer) return false;
+    final m = _s?.mission;
+    if (m == null) return false;
+    const t = WorldRules.tileSize;
+    final x = local.x + local.fx * t * 2.2, y = local.y + local.fy * t * 2.2;
+    final id = m.enemies.fold(0, (a, e) => e.id > a ? e.id : a) + 1;
+    m.enemies.add(FieldEnemy(
+        id: id,
+        x: x,
+        y: y,
+        homeX: x,
+        homeY: y,
+        group: [boss],
+        boss: true,
+        floor: m.floor));
+    _emit();
+    return true;
+  }
+
+  /// The local player fights on AUTO (the companion AI, § 4).
+  void trailerAutoBattle(bool on) {
+    if (!_trailer) return;
+    on ? _auto.add(localId) : _auto.remove(localId);
+  }
+
+  /// HP fraction of the boss in the current battle (1 with none).
+  double get trailerBossHp {
+    final b = _s?.battle;
+    if (b == null) return 1;
+    final bosses = b.state.enemies.where((e) => e.maxHp > 0).toList();
+    if (bosses.isEmpty) return 1;
+    final e = bosses.reduce((a, c) => a.maxHp >= c.maxHp ? a : c);
+    return e.hp / e.maxHp;
   }
 
   void trailerGiveSeeds({int n = 10}) {
@@ -8452,7 +8549,7 @@ class SessionController extends StateNotifier<SessionView?> {
   /// menú no se guarda nada) y forzado al terminar misión / salir. Si un
   /// guardado falló se reintenta cada [saveEvery] s.
   void _save({bool force = false}) {
-    if (!_persist) return;
+    if (!_persist || TrailerCheats.scene) return;
     final day = _s?.town.sky.day;
     // Día 0 = cielo sin arrancar: pasar a 1 no es un día nuevo.
     final newDay = day != null && (_savedDay ?? 0) > 0 && day != _savedDay;

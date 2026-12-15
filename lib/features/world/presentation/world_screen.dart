@@ -101,6 +101,7 @@ import '../domain/player_locations.dart';
 import 'hud/tutorial_invite.dart';
 import 'panels/trailer_panel.dart';
 import '../../../app/feature_flags.dart';
+import 'trailer/scene_runner.dart';
 
 /// Pantalla raíz del juego: dibuja lo que pide `session.mode` (mapa +
 /// HUD + paneles, batalla o resultado) y reparte el teclado. Ver
@@ -370,6 +371,15 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
       TrailerUi.open.value = !TrailerUi.open.value;
       return KeyEventResult.handled;
     }
+    // F10 plays the loaded recording scene again (scene_director.md § 2).
+    if (FeatureFlags.instance.trailerMode &&
+        event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.f10) {
+      if (_game case final g?) {
+        SceneRunner.restart(ref.read(sessionControllerProvider.notifier), g);
+      }
+      return KeyEventResult.handled;
+    }
     // The end of the era: its buttons take the keys (ending.md § 6).
     if (_era != _EraStep.none) return KeyEventResult.ignored;
     // Cinemática de ascensión: Esc / Enter / Espacio la saltan.
@@ -606,6 +616,9 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
       final view = ref.watch(sessionControllerProvider);
       if (view == null) return const SizedBox.shrink();
       _reclaimFocus();
+      if (FeatureFlags.instance.trailerMode && _game != null) {
+        SceneRunner.poll(controller, _game!);
+      }
       // The map in its rect of the world frame (ui_reform.md § 4.2):
       // every pointer layer and the editors live in it, so their local
       // positions are the canvas's (`tileAtScreen`). Battle, results,
@@ -614,7 +627,8 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
           view.mode != SessionMode.battle &&
           view.mode != SessionMode.result &&
           !controller.editingTown &&
-          !controller.editingHome;
+          !controller.editingHome &&
+          !TrailerUi.hideHud.value;
       final window = MediaQuery.sizeOf(context);
       final mapRect = _mapRect = framed
           ? WorldHudLayout.geometry(context, window).map

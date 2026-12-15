@@ -110,6 +110,7 @@ import '../../../inventory/domain/eco_text.dart';
 import '../../../../game_engine/rules/town_dressing_rules.dart';
 import 'town_dressing_layer.dart';
 import '../../../../app/design/ds_ui_icon.dart';
+import '../trailer/scene_pilot.dart';
 
 /// Lee la entrada de movimiento (-1..1 en cada eje). Por defecto, el
 /// estado del teclado físico (WASD / flechas).
@@ -824,7 +825,9 @@ class MapGame extends Game {
     _watchLifeLevels();
     _frameDt = dt;
     reflections.frameTime(dt * 1000);
-    final (ix, iy) = _input();
+    // A recording scene drives the player (scene_director.md § 6).
+    final (ix, iy) =
+        ScenePilot.active?.tick(math.min(0.05, dt)) ?? _input();
     final editing = controller.editingTown;
     // Edición del pueblo: el personaje se queda quieto y WASD mueve la
     // cámara.
