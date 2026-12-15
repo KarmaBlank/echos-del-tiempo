@@ -24,9 +24,11 @@ hace el personaje, y un **piloto** la juega con movimiento continuo.
 ## 2. Archivo de escena
 
 JSON en `tool/trailer/scenes/<id>.json`. Se elige con la variable de
-entorno `ECHOES_SCENE=<ruta>` al abrir el build de tráiler; la escena
-arranca sola en cuanto el mundo carga (con el menú de siempre: la
-herramienta de grabación lo recorre, § 5). F10 la vuelve a empezar.
+entorno `ECHOES_SCENE=<ruta>` al abrir el build de tráiler: el título
+entra solo con el último mundo y personaje jugados (sin clics), y la
+escena arranca en cuanto el mundo carga. F10 la vuelve a empezar.
+Junto al archivo quedan `<id>.json.log` (pasos del piloto, trabas y
+errores), `.ready` (empieza la grabación) y `.done` (fin de la pelea).
 
 ```json
 {
@@ -39,7 +41,7 @@ herramienta de grabación lo recorre, § 5). F10 la vuelve a empezar.
   "zoom": 1,                    // nivel de zoom del mundo (sus topes)
   "start": [12, 1],             // tile de arranque (en el pueblo, desde la fuente)
   "noclip": false,
-  "mine": { "lit": true, "instantDig": false, "helpers": 3, "bombs": 6 },
+  "mine": { "lit": true, "fresh": true, "instantDig": false, "helpers": 3, "bombs": 6 },
   "boss": "golemReloj",
   "script": [ ... ]             // § 6
 }
@@ -64,16 +66,19 @@ así el antes/después se corta de la misma toma.
 ## 4. Lugar
 
 - `town`: el pueblo (con el preset de § 3).
-- `mine`: viaja a la primera mina del primer bioma con mina
-  (`TravelAction`, como el jugador). `mine.lit` la ilumina entera,
-  `mine.helpers` contrata ayudantes (con oro de la escena), `mine.bombs`
-  da bombas y antorchas.
+- `mine`: viaja como el jugador (pueblo → bioma → primera mina).
+  `mine.fresh` (por defecto) deja el nivel sin excavar: roca alrededor
+  de la entrada. `mine.lit` la ilumina entera. `mine.helpers` levanta la
+  estación y contrata ayudantes por el camino normal (la escena paga oro
+  y lingotes; los de otros niveles de esa mina se apartan mientras dura).
+  `mine.bombs` da bombas y antorchas.
 - `boss`: entra a la primera misión disponible y pone a `boss` (id de
   `kEnemies`, nunca `bestiaMagma` por pedido del dueño de esta tanda)
   delante del personaje. El piloto lo golpea (arranque con ventaja,
-  como el jugador) y la pelea corre en **automático** con el equipo de
-  la escena; la ULT se carga al llegar el jefe a ⅓ de vida para que el
-  golpe final sea la cinemática. La escena termina con la victoria.
+  como el jugador) y la pelea corre en **automático** (la IA de los
+  compañeros juega por el jugador); la ULT se carga al llegar el jefe a
+  ⅓ de vida. Al terminar la pelea (golpe final incluido) la escena deja
+  `.done` y el grabador corta ahí: el clip nunca muestra el resumen.
 
 ## 5. Grabación
 
@@ -81,9 +86,9 @@ así el antes/después se corta de la misma toma.
 
 1. Toma `pantalla.lock` (regla de un solo juego abierto) o espera.
 2. Abre `EchoesOfTheUnwritten.exe` del build de tráiler con
-   `ECHOES_SCENE`, recorre el menú hasta el mundo de prueba.
-3. Espera la señal "escena lista" (archivo `scene_ready` junto al
-   archivo de escena) y graba la ventana a 60 fps con ffmpeg.
+   `ECHOES_SCENE` (entra solo al mundo).
+3. Espera `.ready` y graba el área de la ventana a 60 fps con ffmpeg,
+   sin el puntero, hasta los segundos pedidos o hasta `.done`.
 4. Salida en `docs/business/karmagames/raw/echoes_<id>_<fecha>.mp4`:
    1920×1080 h264. Con `--vertical` además saca un 1080×1920 recortando
    el centro (la cámara sigue al personaje, la acción queda al medio).
@@ -94,10 +99,27 @@ la mina y el jefe son tiles del mapa. El juego abre a pantalla completa
 del mapa (sin bandas del HUD) y sin contador de FPS.
 
 Pedido típico: "escena farm_animals, 15 s" → `record_scene.py
-farm_animals 15`.
+farm_animals 15 --out <carpeta raw>`. Antes hay que compilar el build de
+tráiler en la misma copia (`flutter build windows -t
+lib/app/flavors/main_trailer.dart`).
 
-Al cargar la escena el HUD se oculta y se apagan tooltips, carteles de
-botín y avisos (`TrailerCheats.clean`): en pantalla solo queda el mundo.
+Escenas incluidas: `town_small`, `town_big` (paseo por la plaza),
+`town_small_still`, `town_big_still` (encuadre fijo), `farm_animals`
+(cosecha y corrales), `mine_dig` (picar, bomba, ayudantes),
+`boss_fight` (Rey Limo).
+
+Al cargar la escena se prende `CleanFrame` (`core/trailer/`): sin HUD
+ni contador de FPS, el mapa a ventana completa, sin nombres, carteles ni
+marcas del mapa, sin recuadro de tile apuntado. En batalla: sin barra de
+comandos, franja de turnos, registro, fichas ni menú; el lápiz de texto
+de la escena no dibuja nada con letras (sí los números de daño), y no
+hay carteles de reacción ni de mecánicas. Así no queda texto en ningún
+idioma.
+
+Antes/después del pueblo con el mismo encuadre exacto:
+`town_small_still` y `town_big_still` (personaje quieto en la plaza,
+zoom 1; con zoom alejado la cámara se ajusta al borde del pueblo chico
+y el encuadre cambia).
 
 ## 6. Piloto
 
@@ -124,8 +146,10 @@ sobre un tile que ya no cambia (si la roca ya se rompió, sigue).
 ## 7. Pruebas
 
 - `test/game_engine/trailer/scene_spec_test.dart`: lectura de escenas
-  (campos, faltantes, errores claros).
+  (campos, faltantes, errores claros) y que toda escena de
+  `tool/trailer/scenes/` se lea.
 - `test/game_engine/trailer/town_presets_test.dart`: los presets dan
-  pueblos válidos (sin construcciones encimadas, animales en su corral).
-- `test/features/world/scene_pilot_test.dart`: el piloto llega a cada
-  tile, frena suave y no repite acciones.
+  pueblos válidos (todo pasa por `TownRules.place`), con la fuente en el
+  mismo lugar en el chico y el grande, y corrales con animales.
+- El piloto se verifica grabando: el `.log` de cada escena dice qué paso
+  terminó, dónde, y si se trabó o el juego rechazó una acción.
