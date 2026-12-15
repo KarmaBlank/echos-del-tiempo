@@ -64,9 +64,25 @@ class SurvivorApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         title: deps.t('title.sub'),
         theme: RetroTheme.build(),
+        // Everything (text, panels, buttons) grows with the window (§ 13.17).
+        builder: (context, child) {
+          final size = MediaQuery.sizeOf(context);
+          final k = survivorUiScale(size);
+          if (child == null || k == 1) return child ?? const SizedBox();
+          return FittedBox(
+            fit: BoxFit.fill,
+            child: SizedBox(
+                width: size.width / k, height: size.height / k, child: child),
+          );
+        },
         home: SurvivorTitleScreen(deps: deps),
       );
 }
+
+/// UI scale for a window: 1 up to about 1480×830, then it grows (1.3 at
+/// 1920×1080).
+double survivorUiScale(Size window) =>
+    math.min(window.width / 1480, window.height / 830).clamp(1.0, 2.5);
 
 String formatClock(double seconds) {
   final s = seconds.floor();
@@ -221,7 +237,8 @@ class _TitleState extends State<SurvivorTitleScreen> {
     final p2p = d.transport != null;
     return Scaffold(
       backgroundColor: RetroPalette.night,
-      body: Center(
+      body: Stack(children: [
+        Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
@@ -248,15 +265,18 @@ class _TitleState extends State<SurvivorTitleScreen> {
                 ),
                 const SizedBox(height: 16),
                 Text(d.t('title.controls'), style: _muted()),
-                if (d.updates case final updates?) ...[
-                  const SizedBox(height: 10),
-                  SurvivorUpdateBadge(service: updates, t: d.t),
-                ],
               ],
             ),
           ),
         ),
       ),
+        // Version and updates, always in sight (the grid can fill the page).
+        if (d.updates case final updates?)
+          Positioned(
+              top: 12,
+              right: 16,
+              child: SurvivorUpdateBadge(service: updates, t: d.t)),
+      ]),
     );
   }
 
@@ -966,7 +986,7 @@ class _GameState extends State<SurvivorGameScreen>
             if (e.buttons & kMiddleMouseButton == 0 || me == null) return;
             final box = context.size;
             if (box == null) return;
-            const z = SurvivorPainter.zoom;
+            final z = SurvivorPainter.baseZoom / survivorUiScale(MediaQuery.sizeOf(context));
             s.ping(me.x + (e.localPosition.dx - box.width / 2) / z,
                 me.y + (e.localPosition.dy - box.height / 2) / z);
           },
@@ -978,7 +998,9 @@ class _GameState extends State<SurvivorGameScreen>
               localId: s.localId,
               clock: _clock,
               names: _names,
-              tiles: _tiles),
+              tiles: _tiles,
+              zoom: SurvivorPainter.baseZoom /
+                  survivorUiScale(MediaQuery.sizeOf(context))),
         ),
         ),
       ),

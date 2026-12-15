@@ -162,6 +162,9 @@ class SFoe {
   /// The treasure runner: flees, does no harm, leaves riches.
   bool runner = false;
 
+  /// Gone without a trace (a runner when its event ends): no loot.
+  bool vanished = false;
+
   /// Element → seconds left (§ 4.4).
   final status = <Element, double>{};
   double get radius => def.radius * (elite ? 1.4 : 1);
@@ -630,6 +633,8 @@ class SurvivorEngine {
         if (cursed == null) event = -1;
       case RunEvent.runner:
         eventLeft = 22;
+        // One runner at a time.
+        foes.removeWhere((f) => f.runner);
         final at = _freeSpotNearHero(200, 320);
         final pool = _pool;
         final f = at == null || pool.isEmpty
@@ -661,10 +666,14 @@ class SurvivorEngine {
     cursed = null;
     altar = null;
     zone = null;
+    // Leftover runners vanish on the next reap. Never remove them here:
+    // this runs while _reap walks [foes].
     for (final f in foes) {
-      if (f.runner) f.hp = 0;
+      if (f.runner && f.hp > 0) {
+        f.hp = 0;
+        f.vanished = true;
+      }
     }
-    foes.removeWhere((f) => f.runner && f.hp <= 0);
   }
 
   void _stepEvent(double dt) {
@@ -1822,7 +1831,7 @@ class SurvivorEngine {
 
   void _reap() {
     for (final f in foes) {
-      if (f.hp > 0) continue;
+      if (f.hp > 0 || f.vanished) continue;
       _mark(MarkKind.death, f.x, f.y, f.def.boss ? 1 : (f.elite ? 0.5 : 0));
       if (f.def.boss) {
         bossesKilled++;

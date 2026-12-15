@@ -211,7 +211,8 @@ class SurvivorPainter extends CustomPainter {
       required this.localId,
       required this.clock,
       required this.names,
-      required this.tiles});
+      required this.tiles,
+      this.zoom = baseZoom});
 
   final SurvivorView view;
   final SurvivorSprites sprites;
@@ -223,7 +224,12 @@ class SurvivorPainter extends CustomPainter {
   /// The world's tile layer (cached chunks), drawing the run's biome.
   final TileLayerCache tiles;
 
-  static const zoom = 2.0;
+  /// World pixels per screen pixel, before the UI scale (§ 13.17).
+  static const baseZoom = 2.0;
+
+  /// Zoom on the (UI-scaled) canvas: [baseZoom] / UI scale, so the world
+  /// looks the same while panels and text grow.
+  final double zoom;
   static final _pixel = Paint()..filterQuality = FilterQuality.none;
 
   @override
