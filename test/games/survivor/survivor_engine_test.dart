@@ -227,6 +227,113 @@ void main() {
     expect(p.evoAxis[WeaponKind.blade], 'spd');
   });
 
+  group('phase 2: challenge (§ 13.21)', () {
+    SFoe lone(SurvivorEngine e, String id, double dx, {bool elite = false}) {
+      final p = e.players.values.first;
+      final f = SFoe(900, SurvivorCatalog.foeIndex(id), p.x + dx, p.y, 1e6,
+          elite: elite);
+      if (f.def.boss) f.brain = BossBrain(SurvivorCatalog.bossKit(f.def.id));
+      e.foes
+        ..clear()
+        ..add(f);
+      return f;
+    }
+
+    test('every foe has a role and every boss a kit', () {
+      final roles = {for (final f in SurvivorCatalog.foes) if (!f.boss) f.role};
+      expect(roles, containsAll(FoeRole.values));
+      for (final f in SurvivorCatalog.foes.where((f) => f.boss)) {
+        expect(SurvivorCatalog.bossKits, contains(f.id), reason: f.id);
+      }
+    });
+
+    test('a shooter warns, then spits a shot that hurts heroes', () {
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+      final p = e.players['h']!;
+      p.weapons.clear();
+      final f = lone(e, 'esqueleto', 200);
+      var aimed = false, spat = false;
+      for (var i = 0; i < 60 * 6; i++) {
+        e.foes.removeWhere((x) => !identical(x, f));
+        e.step(1 / 60);
+        aimed |= f.aim > 0;
+        spat |= e.foeShots.isNotEmpty;
+      }
+      expect(aimed, isTrue);
+      expect(spat, isTrue);
+      expect(p.hp, lessThan(p.maxHp));
+    });
+
+    test('an armored foe takes less from the front than from behind', () {
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+      final f = lone(e, 'caballeroCaido', 100);
+      f.fx = -1;
+      f.fy = 0;
+      final hp0 = f.hp;
+      e.step(0); // nothing
+      // Blow from the hero side (moving +x into a foe looking -x).
+      e.debugHit(f, 100, 'h', 1, 0);
+      final front = hp0 - f.hp;
+      final hp1 = f.hp;
+      e.debugHit(f, 100, 'h', -1, 0);
+      final back = hp1 - f.hp;
+      expect(back, greaterThan(front * 3));
+    });
+
+    test('boss altars make it immune until a hero breaks them', () {
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+      final p = e.players['h']!;
+      p.weapons.clear();
+      final b = lone(e, 'centinela', 300);
+      e.bossAltars.add(SBossAltar(b.uid, p.x, p.y));
+      final hp0 = b.hp;
+      e.debugHit(b, 500, 'h', 1, 0);
+      expect(b.hp, hp0);
+      final snap = e.toSnapshot();
+      final v = SurvivorView.fromJson(snap);
+      expect(v.bossAltars, hasLength(1));
+      expect(v.bosses[b.uid]?.immune, isTrue);
+      for (var i = 0; i < 60 * 3; i++) {
+        p.hp = p.maxHp;
+        e.step(1 / 60);
+      }
+      expect(e.bossAltars, isEmpty);
+      e.debugHit(b, 500, 'h', 1, 0);
+      expect(b.hp, lessThan(hp0));
+    });
+
+    test('a boss runs all its attacks and the screen gets them', () {
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')}, tier: 2);
+      final p = e.players['h']!;
+      p.weapons.clear();
+      final b = lone(e, 'reyLimo', 150);
+      final seen = <BossMove>{};
+      var pooled = false, leapt = false;
+      for (var i = 0; i < 60 * 60; i++) {
+        p.hp = p.maxHp;
+        e.step(1 / 60);
+        if (b.brain!.move case final m?) seen.add(m);
+        pooled |= e.pools.isNotEmpty;
+        leapt |= b.brain!.height > 0;
+      }
+      expect(seen, containsAll(SurvivorCatalog.bossKit('reyLimo').moves));
+      expect(pooled && leapt, isTrue);
+    });
+
+    test('weakness hurts more and resistance less', () {
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+      final b = lone(e, 'reyLimo', 300);
+      final kit = SurvivorCatalog.bossKit('reyLimo');
+      var hp = b.hp;
+      e.debugHit(b, 100, 'h', 0, 0, el: kit.weak);
+      final weak = hp - b.hp;
+      hp = b.hp;
+      e.debugHit(b, 100, 'h', 0, 0, el: kit.resist);
+      final resist = hp - b.hp;
+      expect(weak, greaterThan(resist * 1.5));
+    });
+  });
+
   group('phase 3: variety (§ 13.23)', () {
     test('offers respect five weapons, four passives and banishes', () {
       final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});

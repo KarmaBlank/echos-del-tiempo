@@ -23,8 +23,10 @@ abstract final class MarkKind {
   /// A player's ping (value = the player's slot in the party).
   static const ping = 31;
 
+  /// A boss enters its second phase; a boss altar breaks (§ 13.21).
+  static const bossPhase = 32, altarBreak = 33;
+
   /// The necromancer calls its horde; the engineer overclocks (§ 13.23).
-  /// 32 and 33 are kept for the bosses' phase and altars.
   static const horde = 34, overclock = 35;
 }
 
@@ -212,6 +214,25 @@ class SFoe {
   /// them is forgotten.
   int freezes = 0;
   double chillTimer = 0;
+
+  /// Elite traits, one bit per [EliteTrait] (§ 13.21).
+  int traits = 0;
+  bool hasTrait(EliteTrait t) => traits & (1 << t.index) != 0;
+
+  /// Shield trait: damage it soaks before life, and the wait before it
+  /// grows back.
+  double shield = 0, shieldMax = 0, shieldWait = 0;
+
+  /// Shooters and summoners: seconds to the next attack; a shooter aims
+  /// ([aim] > 0, drawn as a warning) before it spits.
+  double attackCd = 2, aim = 0;
+  double aimX = 0, aimY = 0;
+
+  /// Where it looks (toward its hero): armored foes are hard in front.
+  double fx = 1, fy = 0;
+
+  /// Attacks and phases, bosses only.
+  BossBrain? brain;
   double get radius => def.radius * (elite ? 1.4 : 1);
   bool has(Element e) => (status[e] ?? 0) > 0;
 }
@@ -240,7 +261,10 @@ enum ShotKind {
   /// Not shots: the necromancer's minions and the engineer's turrets,
   /// sent with the shots so clients glide them the same way.
   minion,
-  turret
+  turret,
+
+  /// A foe's or boss's shot (§ 13.21): it hurts heroes, not foes.
+  spit
 }
 
 /// A minion or a turret (§ 13.23).
@@ -313,10 +337,75 @@ class SEcho {
 
 /// A rift (§ 3.5): warns, then blows up.
 class SRift {
-  SRift(this.x, this.y, this.r, this.fuse) : total = fuse;
+  SRift(this.x, this.y, this.r, this.fuse, {this.damage, this.hurtsFoes = true})
+      : total = fuse;
   final double x, y, r;
   double fuse;
   final double total;
+
+  /// Damage to heroes inside (null = the usual rift blast).
+  final double? damage;
+  final bool hurtsFoes;
+}
+
+/// A boss's attack state (§ 13.21).
+class BossBrain {
+  BossBrain(this.kit);
+  final BossKit kit;
+
+  /// Seconds to the next attack.
+  double cd = 3;
+
+  /// The attack under way (null = walking) and its clock.
+  BossMove? move;
+  BossMove? last;
+  double busy = 0, total = 0;
+  int phase = 1;
+
+  /// Ward: the only element that hurts it, and for how long.
+  Element ward = Element.none;
+  double wardLeft = 0;
+
+  /// The phase that already raised altars (once per phase).
+  int altarsPhase = 0;
+
+  /// Leap: from and to; height above the ground (drawn).
+  double fromX = 0, fromY = 0, toX = 0, toY = 0, height = 0;
+
+  /// Charge: warning left, direction, distance left, heroes already hit.
+  double warn = 0, dirX = 0, dirY = 0, left = 0;
+  final struck = <String>{};
+  SLane? lane;
+
+  /// Ring: waves left, time to the next, turning angle.
+  int waves = 0;
+  double waveClock = 0, angle = 0;
+}
+
+/// A burning puddle (§ 13.21). Boss ones chase the nearest hero.
+class SPool {
+  SPool(this.x, this.y, this.r, this.life, this.dps, {this.speed = 0})
+      : total = life;
+  double x, y;
+  final double r, dps, speed, total;
+  double life;
+}
+
+/// The lane a boss is about to ram along: drawn red while it waits.
+class SLane {
+  SLane(this.x1, this.y1, this.x2, this.y2, this.w, this.warn) : total = warn;
+  final double x1, y1, x2, y2, w, total;
+  double warn;
+}
+
+/// A boss altar: while one stands, its boss takes no damage. A hero
+/// standing on it breaks it.
+class SBossAltar {
+  SBossAltar(this.boss, this.x, this.y);
+  final int boss;
+  final double x, y;
+  double progress = 0;
+  double life = 30;
 }
 
 /// The whole simulation, pure Dart (§ 7). Only the host runs it; clients
@@ -373,6 +462,12 @@ class SurvivorEngine {
 
   /// Minions and turrets of the signature weapons (§ 13.23).
   final pets = <SPet>[];
+
+  /// Foe projectiles, puddles, ram lanes and boss altars (§ 13.21).
+  final foeShots = <SShot>[];
+  final pools = <SPool>[];
+  final lanes = <SLane>[];
+  final bossAltars = <SBossAltar>[];
   final _delayed = <(double, void Function())>[];
 
   /// Short-lived visual marks: kind ([MarkKind]), x, y, angle or value.
@@ -518,6 +613,7 @@ class SurvivorEngine {
     _moveFoes(dt);
     _statuses(dt);
     _hurtPlayers(dt);
+    _stepHazards(dt);
     _revive(dt);
     for (final p in players.values) {
       if (!p.downed) _fireWeapons(p, dt);
@@ -587,7 +683,14 @@ class SurvivorEngine {
     final pool = <int>[];
     final minute = time ~/ 60;
     for (final w in mapDef.waves.entries) {
-      if (w.key <= minute) pool.addAll(w.value.map(SurvivorCatalog.foeIndex));
+      for (final id in w.value) {
+        final i = SurvivorCatalog.foeIndex(id);
+        // Vigil I and up: shooters come two minutes early (§ 13.21).
+        final early = tier >= SurvivorCatalog.tierShootersEarly &&
+            i >= 0 &&
+            SurvivorCatalog.foes[i].role == FoeRole.shooter;
+        if ((early ? math.max(0, w.key - 2) : w.key) <= minute) pool.add(i);
+      }
     }
     return pool;
   }
@@ -622,8 +725,33 @@ class SurvivorEngine {
       final elite = time > 90 &&
           _rng.nextDouble() < 0.012 &&
           foes.where((f) => f.elite).length < 2;
-      _spawnFoe(pool[i], elite: elite);
+      if (SurvivorCatalog.foes[pool[i]].role == FoeRole.pack && !elite) {
+        _spawnPack(pool[i]);
+      } else {
+        _spawnFoe(pool[i], elite: elite);
+      }
     }
+  }
+
+  /// A pack (§ 13.21): a few fast foes together, ahead of where a hero
+  /// walks, so they cut the way instead of trailing behind.
+  void _spawnPack(int kind) {
+    final alive = _standing.toList();
+    if (alive.isEmpty) return;
+    final p = alive[_rng.nextInt(alive.length)];
+    final moving = p.inX != 0 || p.inY != 0;
+    final a = moving
+        ? math.atan2(p.fy, p.fx) + (_rng.nextDouble() - 0.5) * 1.2
+        : _rng.nextDouble() * math.pi * 2;
+    final cx = p.x + math.cos(a) * 400, cy = p.y + math.sin(a) * 290;
+    final n = 3 + _rng.nextInt(2) + players.length ~/ 2;
+    for (var k = 0; k < n && foes.length < SurvivorCatalog.maxFoes; k++) {
+      final b = k * math.pi * 2 / n;
+      _spawnFoe(kind,
+          at: ((cx + math.cos(b) * 22).clamp(24.0, layout.width - 24),
+              (cy + math.sin(b) * 22).clamp(24.0, layout.height - 24)));
+    }
+    _spawnDebt -= n * 0.6;
   }
 
   SFoe? _spawnFoe(int kind, {bool elite = false, (double, double)? at}) {
@@ -662,6 +790,17 @@ class SurvivorEngine {
             (elite ? 6 : 1);
     final hpTier = 1 + 0.4 * tier;
     final f = SFoe(_uid++, kind, x, y, def.hp * scale * hpTier * SurvivorCatalog.foeLife, elite: elite);
+    if (def.boss) f.brain = BossBrain(SurvivorCatalog.bossKit(def.id));
+    if (elite && !def.boss) {
+      // One trait, two from Vigil III (§ 13.21).
+      final traits = [...EliteTrait.values]..shuffle(_rng);
+      final n = tier >= SurvivorCatalog.tierTwoTraits ? 2 : 1;
+      for (final t in traits.take(n)) {
+        f.traits |= 1 << t.index;
+      }
+      if (f.hasTrait(EliteTrait.shield)) f.shield = f.shieldMax = f.maxHp * 0.5;
+    }
+    f.attackCd = 1 + _rng.nextDouble() * 2;
     foes.add(f);
     return f;
   }
@@ -720,6 +859,8 @@ class SurvivorEngine {
           event = -1;
         } else {
           f.runner = true;
+          f.traits = 0;
+          f.shield = f.shieldMax = 0;
         }
       case RunEvent.zone:
         eventLeft = 24;
@@ -884,11 +1025,15 @@ class SurvivorEngine {
       _mark(MarkKind.riftBlast, r.x, r.y, r.r);
       for (final p in _standing) {
         final dx = p.x - r.x, dy = p.y - r.y;
-        if (dx * dx + dy * dy < r.r * r.r) _damageHero(p, 18 + time / 12);
+        if (dx * dx + dy * dy < r.r * r.r) {
+          _damageHero(p, r.damage ?? 18 + time / 12);
+        }
       }
-      for (final f in foes) {
-        final dx = f.x - r.x, dy = f.y - r.y;
-        if (dx * dx + dy * dy < r.r * r.r) _hit(f, 80, '', dx, dy);
+      if (r.hurtsFoes) {
+        for (final f in [...foes]) {
+          final dx = f.x - r.x, dy = f.y - r.y;
+          if (dx * dx + dy * dy < r.r * r.r) _hit(f, 80, '', dx, dy);
+        }
       }
     }
     rifts.removeWhere((r) => r.fuse <= 0);
@@ -972,20 +1117,35 @@ class SurvivorEngine {
     final grid = _foeGrid();
     for (final f in foes) {
       f.flash = math.max(0, f.flash - dt);
+      // A boss mid-attack finishes it even when frozen.
       if (f.frozen > 0) {
         f.frozen -= dt;
-        continue;
+        if (f.brain?.move == null) continue;
       }
       final t = _nearestHero(f.x, f.y);
-      var vx = 0.0, vy = 0.0;
-      final speed = (f.runner ? 78 : f.def.speed) *
-          (f.has(Element.frost) ? 0.55 : 1);
       if (t != null) {
+        final dx = t.x - f.x, dy = t.y - f.y;
+        final d = math.sqrt(dx * dx + dy * dy);
+        if (d > 0.01) {
+          f.fx = dx / d;
+          f.fy = dy / d;
+        }
+      }
+      if (f.brain != null && _bossStep(f, t, dt)) continue;
+      var vx = 0.0, vy = 0.0;
+      var speed = (f.runner ? 78 : f.def.speed) *
+          (f.has(Element.frost) ? 0.55 : 1) *
+          (f.def.role == FoeRole.pack ? 1.15 : 1) *
+          (f.hasTrait(EliteTrait.swift) ? 1.6 : 1);
+      // Shooters keep their distance, summoners run away (§ 13.21).
+      final keep = t == null ? 1.0 : _keepAway(f, t, dt);
+      speed *= keep.abs();
+      if (t != null && keep != 0) {
         // Commons walk the field around obstacles; bosses go straight.
         final step =
             f.def.boss || f.runner ? null : layout.next(flow, f.x, f.y);
         var gx = step?.$1 ?? t.x, gy = step?.$2 ?? t.y;
-        if (f.runner) {
+        if (f.runner || keep < 0) {
           // Runs away from the nearest hero.
           gx = f.x * 2 - t.x;
           gy = f.y * 2 - t.y;
@@ -1031,6 +1191,303 @@ class SurvivorEngine {
     }
   }
 
+  // ------------------------------------------------------------------
+  // Roles, bosses and hazards (§ 13.21)
+  // ------------------------------------------------------------------
+
+  /// One blow (or one second of contact) of a foe of [def], scaled like
+  /// contact damage: time, map, Vigil level.
+  double _foeBlow(FoeDef def, double k) =>
+      def.damage *
+      (1 + time / 300) *
+      (0.8 + 0.2 * mapDef.difficulty) *
+      (1 + 0.2 * tier) *
+      k;
+
+  /// What share of a blow of elements [el]/[el2] gets through: 0 while
+  /// boss altars stand or a ward refuses the element, more on the boss's
+  /// weakness, less on its resistance.
+  double _guard(SFoe f, Element el, Element el2) {
+    final b = f.brain;
+    if (b == null) return 1;
+    if (bossAltars.any((a) => a.boss == f.uid)) return 0;
+    if (b.ward != Element.none && el != b.ward && el2 != b.ward) return 0;
+    var k = 1.0;
+    if (b.kit.weak != Element.none && (el == b.kit.weak || el2 == b.kit.weak)) {
+      k *= 1.5;
+    }
+    if (b.kit.resist != Element.none &&
+        (el == b.kit.resist || el2 == b.kit.resist)) {
+      k *= 0.5;
+    }
+    return k;
+  }
+
+  /// Shooters and summoners: speed factor toward their hero; 0 holds the
+  /// spot, negative backs away. Also runs their attacks.
+  double _keepAway(SFoe f, SHero t, double dt) {
+    final role = f.def.role;
+    if (f.runner || (role != FoeRole.shooter && role != FoeRole.summoner)) {
+      return 1;
+    }
+    final dx = t.x - f.x, dy = t.y - f.y;
+    final d = math.sqrt(dx * dx + dy * dy);
+    f.attackCd -= dt;
+    if (role == FoeRole.shooter) {
+      if (f.aim > 0) {
+        // Aiming: stands still, then spits at where the hero was when
+        // the warning started.
+        f.aim -= dt;
+        if (f.aim <= 0) {
+          final (ux, uy) = _dir(f.x, f.y, f.aimX, f.aimY);
+          foeShots.add(SShot(ShotKind.spit, '', f.x, f.y, ux * 125, uy * 125,
+              damage: _foeBlow(f.def, f.elite ? 1.3 : 0.9),
+              life: 4.5,
+              radius: 6));
+          f.attackCd = 2.6 + _rng.nextDouble();
+        }
+        return 0;
+      }
+      if (f.attackCd <= 0 && d < 330) {
+        f.aim = 0.55;
+        f.aimX = t.x;
+        f.aimY = t.y;
+        return 0;
+      }
+      return d < 150 ? -0.8 : (d < 230 ? 0 : 1);
+    }
+    // Summoner: calls a few of the weakest foes of the map and flees.
+    if (f.attackCd <= 0 && d < 420) {
+      f.attackCd = 6;
+      final pool = _pool;
+      if (pool.isNotEmpty && foes.length < SurvivorCatalog.maxFoes - 10) {
+        _mark(MarkKind.bossSpawn, f.x, f.y, -1);
+        for (var k = 0; k < 3; k++) {
+          final a = _rng.nextDouble() * math.pi * 2;
+          final at = (f.x + math.cos(a) * 30, f.y + math.sin(a) * 30);
+          _later(0, () => _spawnFoe(pool.first, at: at));
+        }
+      }
+    }
+    return d < 200 ? -1 : (d < 320 ? 0 : 1);
+  }
+
+  /// Runs a boss's attacks. True while the attack moves it (leap,
+  /// charge) or holds it still (ring): its usual walk is skipped.
+  bool _bossStep(SFoe f, SHero? t, double dt) {
+    final b = f.brain!;
+    if (b.phase == 1 && f.hp < f.maxHp * 0.5) {
+      b.phase = 2;
+      b.cd = math.min(b.cd, 1);
+      _mark(MarkKind.bossPhase, f.x, f.y, f.kind.toDouble());
+    }
+    if (b.wardLeft > 0) {
+      b.wardLeft -= dt;
+      if (b.wardLeft <= 0) b.ward = Element.none;
+    }
+    final move = b.move;
+    if (move == null) {
+      b.cd -= dt;
+      if (b.cd <= 0 && t != null) _bossStart(f, b, t);
+      return b.move == BossMove.leap ||
+          b.move == BossMove.charge ||
+          b.move == BossMove.ring;
+    }
+    b.busy -= dt;
+    switch (move) {
+      case BossMove.leap:
+        final k = (1 - b.busy / b.total).clamp(0.0, 1.0);
+        f.x = b.fromX + (b.toX - b.fromX) * k;
+        f.y = b.fromY + (b.toY - b.fromY) * k;
+        b.height = math.sin(math.pi * k) * 80;
+        if (b.busy <= 0) {
+          b.height = 0;
+          _bossDone(f, b);
+        }
+      case BossMove.charge:
+        if (b.warn > 0) {
+          b.warn -= dt;
+          b.lane?.warn = math.max(0, b.warn);
+          break;
+        }
+        final step = math.min(b.left, 640 * dt);
+        b.left -= step;
+        f.x = (f.x + b.dirX * step).clamp(16.0, layout.width - 16);
+        f.y = (f.y + b.dirY * step).clamp(16.0, layout.height - 16);
+        final reach = f.radius + 22;
+        for (final p in _standing) {
+          if (b.struck.contains(p.id)) continue;
+          final dx = p.x - f.x, dy = p.y - f.y;
+          if (dx * dx + dy * dy < reach * reach) {
+            b.struck.add(p.id);
+            _damageHero(p, _foeBlow(f.def, 1.5));
+          }
+        }
+        if (b.left <= 0) _bossDone(f, b);
+      case BossMove.ring:
+        b.waveClock -= dt;
+        if (b.waveClock <= 0 && b.waves > 0) {
+          b.waves--;
+          b.waveClock = 0.55;
+          const n = 20;
+          for (var i = 0; i < n; i++) {
+            // Three gaps two shots wide.
+            if (i % 7 < 2) continue;
+            final a = b.angle + i * math.pi * 2 / n;
+            foeShots.add(SShot(ShotKind.spit, '', f.x, f.y,
+                math.cos(a) * 115, math.sin(a) * 115,
+                damage: _foeBlow(f.def, 0.6), life: 5, radius: 7,
+                el: Element.echo));
+          }
+          b.angle += 0.3;
+        }
+        if (b.waves <= 0 && b.waveClock <= 0) _bossDone(f, b);
+      default:
+        _bossDone(f, b);
+    }
+    return true;
+  }
+
+  void _bossDone(SFoe f, BossBrain b) {
+    b.last = b.move;
+    b.move = null;
+    if (b.lane != null) lanes.remove(b.lane);
+    b.lane = null;
+    b.cd = (b.phase >= 2 ? 3.2 : 4.8) + _rng.nextDouble();
+  }
+
+  void _bossStart(SFoe f, BossBrain b, SHero t) {
+    final third = b.phase >= 2 || tier >= SurvivorCatalog.tierThirdMove;
+    final options = [
+      for (final m in b.kit.moves.take(third ? 3 : 2))
+        if (m != b.last &&
+            !(m == BossMove.altars && b.altarsPhase == b.phase) &&
+            !(m == BossMove.ward && b.wardLeft > 0))
+          m
+    ];
+    if (options.isEmpty) {
+      b.cd = 1;
+      return;
+    }
+    final m = options[_rng.nextInt(options.length)];
+    b.move = m;
+    switch (m) {
+      case BossMove.leap:
+        b.busy = b.total = 1.2;
+        b.fromX = f.x;
+        b.fromY = f.y;
+        b.toX = t.x.clamp(30.0, layout.width - 30);
+        b.toY = t.y.clamp(30.0, layout.height - 30);
+        rifts.add(SRift(b.toX, b.toY, 76, 1.2,
+            damage: _foeBlow(f.def, 1.8), hurtsFoes: false));
+      case BossMove.charge:
+        final (ux, uy) = _dir(f.x, f.y, t.x, t.y);
+        b.dirX = ux;
+        b.dirY = uy;
+        b.left = 470;
+        b.warn = 0.75;
+        b.busy = 9;
+        b.struck.clear();
+        final lane = SLane(f.x, f.y, f.x + ux * 470, f.y + uy * 470,
+            (f.radius + 22) * 2, 0.75);
+        b.lane = lane;
+        lanes.add(lane);
+      case BossMove.ring:
+        b.waves = 3;
+        b.waveClock = 0.35;
+        b.angle = _rng.nextDouble() * math.pi * 2;
+        b.busy = 9;
+      case BossMove.pools:
+        final long = tier >= SurvivorCatalog.tierLongPools ? 2 : 1;
+        for (var k = 0; k < (b.phase >= 2 ? 3 : 2); k++) {
+          final a = _rng.nextDouble() * math.pi * 2;
+          pools.add(SPool(f.x + math.cos(a) * 50, f.y + math.sin(a) * 50, 34,
+              8.0 * long, _foeBlow(f.def, 0.55),
+              speed: 34 + 6.0 * k));
+        }
+        _mark(MarkKind.slam, f.x, f.y, 60);
+      case BossMove.summon:
+        final pool = _pool;
+        if (pool.isNotEmpty) {
+          for (var k = 0; k < 2 + players.length; k++) {
+            final a = k * math.pi * 2 / (2 + players.length);
+            final at = (f.x + math.cos(a) * 90, f.y + math.sin(a) * 90);
+            _later(0, () => _spawnFoe(pool.last, at: at, elite: true));
+          }
+          _mark(MarkKind.bossSpawn, f.x, f.y, -1);
+        }
+      case BossMove.altars:
+        b.altarsPhase = b.phase;
+        final n = players.length > 2 ? 4 : 3;
+        final a0 = _rng.nextDouble() * math.pi * 2;
+        for (var k = 0; k < n; k++) {
+          final a = a0 + k * math.pi * 2 / n;
+          for (var d = 360.0; d >= 160; d -= 50) {
+            final x = (f.x + math.cos(a) * d).clamp(40.0, layout.width - 40);
+            final y = (f.y + math.sin(a) * d).clamp(40.0, layout.height - 40);
+            if (!layout.blocked(x, y, 16)) {
+              bossAltars.add(SBossAltar(f.uid, x, y));
+              break;
+            }
+          }
+        }
+        _mark(MarkKind.bossPhase, f.x, f.y, f.kind.toDouble());
+      case BossMove.ward:
+        final els = [Element.fire, Element.frost, Element.shock, Element.echo]
+          ..remove(b.kit.resist);
+        b.ward = els[_rng.nextInt(els.length)];
+        b.wardLeft = 7;
+    }
+  }
+
+  /// Foe shots, puddles and boss altars.
+  void _stepHazards(double dt) {
+    for (final s in foeShots) {
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.life -= dt;
+      for (final p in _standing) {
+        final r = s.radius + 7;
+        final dx = p.x - s.x, dy = p.y - s.y;
+        if (dx * dx + dy * dy < r * r) {
+          _damageHero(p, s.damage);
+          s.life = 0;
+          break;
+        }
+      }
+    }
+    foeShots.removeWhere((s) =>
+        s.life <= 0 ||
+        s.x < 0 ||
+        s.y < 0 ||
+        s.x > layout.width ||
+        s.y > layout.height);
+    for (final pl in pools) {
+      pl.life -= dt;
+      if (pl.speed > 0) {
+        final t = _nearestHero(pl.x, pl.y);
+        if (t != null) {
+          final (ux, uy) = _dir(pl.x, pl.y, t.x, t.y);
+          pl.x += ux * pl.speed * dt;
+          pl.y += uy * pl.speed * dt;
+        }
+      }
+      for (final p in _standing) {
+        final dx = p.x - pl.x, dy = p.y - pl.y;
+        if (dx * dx + dy * dy < pl.r * pl.r) _damageHero(p, pl.dps * dt);
+      }
+    }
+    pools.removeWhere((pl) => pl.life <= 0);
+    for (final a in bossAltars) {
+      a.life -= dt;
+      final near = _standing.any((p) =>
+          (p.x - a.x) * (p.x - a.x) + (p.y - a.y) * (p.y - a.y) < 36 * 36);
+      if (near) a.progress += dt / 1.8;
+      if (a.progress >= 1) _mark(MarkKind.altarBreak, a.x, a.y, 0);
+    }
+    bossAltars.removeWhere((a) => a.progress >= 1 || a.life <= 0);
+  }
+
   Map<int, List<SFoe>> _foeGrid() {
     final grid = <int, List<SFoe>>{};
     for (final f in foes) {
@@ -1048,6 +1505,12 @@ class SurvivorEngine {
     for (final f in foes) {
       f.comboCd = math.max(0, f.comboCd - dt);
       f.fuseCd = math.max(0, f.fuseCd - dt);
+      if (f.shieldMax > 0) {
+        f.shieldWait -= dt;
+        if (f.shieldWait <= 0) {
+          f.shield = math.min(f.shieldMax, f.shield + f.shieldMax * 0.25 * dt);
+        }
+      }
       if (f.chillTimer > 0) {
         f.chillTimer -= dt;
         if (f.chillTimer <= 0 && f.freezes > 0) {
@@ -1057,7 +1520,10 @@ class SurvivorEngine {
       }
       if (f.status.isEmpty) continue;
       if (f.has(Element.fire)) {
-        f.hp -= (4 + time / 40) * dt * (f.def.boss ? 2 : 1);
+        f.hp -= (4 + time / 40) *
+            dt *
+            (f.def.boss ? 2 : 1) *
+            _guard(f, Element.fire, Element.none);
         if (f.hp <= 0) _credit(f);
       }
       for (final e in f.status.keys.toList()) {
@@ -1105,12 +1571,14 @@ class SurvivorEngine {
         if (f.frozen > 0 || f.runner) continue;
         final r = f.radius + 8;
         final dx = f.x - p.x, dy = f.y - p.y;
+        if (f.brain?.height case final h? when h > 8) continue;
         if (dx * dx + dy * dy < r * r) {
-          dps += f.def.damage *
-              (1 + time / 300) *
-              (0.8 + 0.2 * mapDef.difficulty) *
-              (f.elite ? 1.5 : 1) *
-              (1 + 0.2 * tier);
+          final hit = _foeBlow(f.def, f.elite ? 1.5 : 1);
+          dps += hit;
+          // Vampire elites heal on what they bite (§ 13.21).
+          if (f.hasTrait(EliteTrait.vampire)) {
+            f.hp = math.min(f.maxHp, f.hp + hit * 3 * dt);
+          }
         }
       }
       // A crowd hurts, but never kills in under ~3 s (§ 6).
@@ -1390,7 +1858,7 @@ class SurvivorEngine {
     final dm = p.might * _weaponMight(p, w, lv);
     final area = p.reach * (evo ? _axis(p.evoAxis[w]).$2 : 1);
     final el = _element(p, w), el2 = evo ? w.evoElement : Element.none;
-    final leash = 230 * p.reach;
+    final leash = 300 * p.reach;
     for (var i = 0; i < mine.length; i++) {
       final m = mine[i];
       m.cd -= dt;
@@ -1424,7 +1892,7 @@ class SurvivorEngine {
         m.cd = (0.6 - 0.03 * l) *
             p.haste *
             (evo ? _axis(p.evoAxis[w]).$3 : 1);
-        final dmg = (15 + 4.5 * l) * dm;
+        final dmg = (19 + 5 * l) * dm;
         final target = t;
         _hit(target, dmg, p.id, target.x - m.x, target.y - m.y,
             knock: 60, el: el, el2: el2);
@@ -1487,7 +1955,7 @@ class SurvivorEngine {
       t.faceLeft = dx < 0;
       final (ux, uy) = _dir(t.x, t.y, f.x, f.y);
       shots.add(SShot(ShotKind.quarrel, p.id, t.x, t.y - 6, ux * 380, uy * 380,
-          damage: (12 + 4.5 * l) * dm,
+          damage: (16 + 5 * l) * dm,
           life: 1.2,
           pierce: 1 + (evo ? 2 : 0),
           radius: 6,
@@ -1862,13 +2330,37 @@ class SurvivorEngine {
   // Damage, elements and combos (§ 4.4)
   // ------------------------------------------------------------------
 
+  /// A plain blow from outside the simulation (tests and tools).
+  void debugHit(SFoe f, double damage, String owner, double dx, double dy,
+          {Element el = Element.none}) =>
+      _hit(f, damage, owner, dx, dy, el: el, knock: 0, quiet: true);
+
   void _hit(SFoe f, double damage, String owner, double dx, double dy,
       {double knock = 140,
       Element el = Element.none,
       Element el2 = Element.none,
       bool quiet = false}) {
     if (f.hp <= 0) return;
-    final dmg = damage * (f.has(Element.shock) ? 1.25 : 1);
+    var dmg = damage * (f.has(Element.shock) ? 1.25 : 1) * _guard(f, el, el2);
+    if (f.def.role == FoeRole.armored) {
+      // Hard in front, soft behind (§ 13.21). [dx, dy] points from the
+      // blow into the foe; facing the blow means looking against it.
+      final d = math.sqrt(dx * dx + dy * dy);
+      if (d > 0.01) {
+        final dot = (dx * f.fx + dy * f.fy) / d;
+        dmg *= dot < -0.3 ? 0.35 : (dot > 0.3 ? 1.5 : 1);
+      }
+    }
+    if (f.shield > 0 && dmg > 0) {
+      final soak = math.min(f.shield, dmg);
+      f.shield -= soak;
+      dmg -= soak;
+      f.shieldWait = 4;
+    }
+    if (dmg <= 0) {
+      f.flash = 0.05;
+      return;
+    }
     f.hp -= dmg;
     f.lastDamage = dmg;
     if (owner.isNotEmpty) f.lastHit = owner;
@@ -2253,10 +2745,12 @@ class SurvivorEngine {
   }
 
   void _reap() {
+    final splits = <(int, double, double)>[];
     for (final f in foes) {
       if (f.hp > 0 || f.vanished) continue;
       _mark(MarkKind.death, f.x, f.y, f.def.boss ? 1 : (f.elite ? 0.5 : 0));
       if (f.def.boss) {
+        if (f.brain?.lane case final l?) lanes.remove(l);
         bossesKilled++;
         for (var i = 0; i < 12; i++) {
           final a = i * math.pi / 6;
@@ -2278,9 +2772,25 @@ class SurvivorEngine {
       } else {
         gems.add((f.x, f.y, f.def.xp * (f.elite ? 5 : 1)));
         if (f.elite && chests.isEmpty && _rng.nextBool()) chests.add((f.x, f.y));
+        if (f.def.role == FoeRole.bomber) {
+          rifts.add(SRift(f.x, f.y, 52, 1.0,
+              damage: _foeBlow(f.def, 1.4), hurtsFoes: false));
+        }
+        if (f.hasTrait(EliteTrait.splitter)) splits.add((f.kind, f.x, f.y));
+        if (tier >= SurvivorCatalog.tierDeathPools && _rng.nextDouble() < 0.12) {
+          pools.add(SPool(f.x, f.y, 24, 4, _foeBlow(f.def, 0.5)));
+        }
       }
     }
     foes.removeWhere((f) => f.hp <= 0);
+    bossAltars.removeWhere((a) => !foes.any((f) => f.uid == a.boss));
+    // A splitter breaks into three smaller foes of its kind.
+    for (final (kind, x, y) in splits) {
+      for (var k = 0; k < 3; k++) {
+        final a = k * math.pi * 2 / 3;
+        _spawnFoe(kind, at: (x + math.cos(a) * 18, y + math.sin(a) * 18));
+      }
+    }
     if (gems.length > 400) gems.removeRange(0, gems.length - 400);
   }
 
@@ -2519,7 +3029,11 @@ class SurvivorEngine {
       (f.has(Element.echo) ? 8 : 0) |
       (f.frozen > 0 ? 16 : 0) |
       (f.runner ? 32 : 0) |
-      (f.faceLeft ? 64 : 0);
+      (f.faceLeft ? 64 : 0) |
+      // Elite traits (4 bits) and a shooter's aim (§ 13.21).
+      f.traits << 7 |
+      (f.aim > 0 ? 1 << 11 : 0) |
+      (f.shield > 0 ? 1 << 12 : 0);
 
   /// [sinceMark]: the reader's cursor; only newer marks are sent.
   ///
@@ -2638,6 +3152,61 @@ class SurvivorEngine {
                     .index,
                 0,
                 m.id == 0 ? (m.id = ++_shotUid) : m.id,
+              ],
+          for (final s in foeShots)
+            if (near(s.x, s.y))
+              [
+                ShotKind.spit.index,
+                s.x.round(),
+                s.y.round(),
+                math.atan2(s.vy, s.vx).toStringAsFixed(2),
+                0,
+                s.el.index,
+                0,
+                s.id == 0 ? (s.id = ++_shotUid) : s.id,
+              ]
+        ],
+        // Puddles (x, y, r, life %), ram lanes (x1, y1, x2, y2, width,
+        // warning %), boss altars (x, y, progress %), flat (§ 13.21).
+        'pl': [
+          for (final p in pools)
+            if (near(p.x, p.y)) ...[
+              p.x.round(),
+              p.y.round(),
+              p.r.round(),
+              (p.life / p.total * 100).ceil()
+            ]
+        ],
+        'ln': [
+          for (final l in lanes) ...[
+            l.x1.round(),
+            l.y1.round(),
+            l.x2.round(),
+            l.y2.round(),
+            l.w.round(),
+            ((1 - l.warn / l.total) * 100).round()
+          ]
+        ],
+        'ba': [
+          for (final a in bossAltars) ...[
+            a.x.round(),
+            a.y.round(),
+            (a.progress * 100).round()
+          ]
+        ],
+        // Bosses: uid, weak, resist, ward, phase, height, shielded by
+        // altars.
+        'bs': [
+          for (final f in foes)
+            if (f.brain case final b?)
+              [
+                f.uid,
+                b.kit.weak.index,
+                b.kit.resist.index,
+                b.ward.index,
+                b.phase,
+                b.height.round(),
+                bossAltars.any((a) => a.boss == f.uid) ? 1 : 0,
               ]
         ],
         // Gems lie still: flat (x, y, big) triples, and only when asked

@@ -409,5 +409,15 @@
   "ui.survivor.ach.engineer.name": "Still standing",
   "ui.survivor.ach.engineer.desc": "Win {n} runs.",
   "ui.survivor.ach.last_stand.name": "On the edge",
-  "ui.survivor.ach.last_stand.desc": "Win a run on Vigil {n} or higher."
+  "ui.survivor.ach.last_stand.desc": "Win a run on Vigil {n} or higher.",
+  "ui.survivor.boss.weak": "Weak to {element}",
+  "ui.survivor.boss.resist": "Resists {element}",
+  "ui.survivor.boss.ward": "Only {element} hurts it",
+  "ui.survivor.boss.immune": "IMMUNE: break its altars",
+  "ui.survivor.boss.phase2": "ENRAGED",
+  "ui.survivor.tier.rule1": "Shooters show up from the start.",
+  "ui.survivor.tier.rule2": "Bosses use their third attack from the start.",
+  "ui.survivor.tier.rule3": "Elites bring two traits.",
+  "ui.survivor.tier.rule4": "Boss puddles last twice as long.",
+  "ui.survivor.tier.rule5": "Any foe may leave a puddle when it dies."
 }

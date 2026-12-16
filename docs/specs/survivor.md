@@ -406,6 +406,63 @@ empezar el evento se quita cualquier fugitivo viejo: uno por vez.
   `chest_gold`; al abrirse se ve su versión abierta (dorada si es de
   jefe).
 
+### 13.21 Desafío (fase 2)
+
+**Roles de enemigos.** Mismos sprites, comportamientos distintos:
+- Caminante: va derecho al héroe más cercano.
+- Jauría (lobo, araña, murciélago de hielo, siervo espectral): rápidos,
+  vienen en grupo y cortan el paso.
+- Tirador (esqueleto, ojo del abismo, elemental de escarcha, vigilante
+  del vacío): se queda a 150–230 px. Avisa con un "!" rojo 0,55 s y
+  escupe un tiro lento a donde estaba el héroe.
+- Acorazado (caballero caído, gólem de magma, guardián del reloj,
+  cristal de hielo): de frente recibe 35 % del daño, de espaldas 150 %.
+- Bombardero (alma errante, salamandra): al morir deja un círculo rojo
+  que explota a 1 s.
+- Invocador (necrófago, eco sombra): llama a 3 enemigos débiles cada
+  6 s y se aleja.
+
+**Élites.** Además de la vida, traen un rasgo que se ve en el color del
+aura:
+- Veloz (rayo): +60 % velocidad.
+- Escudo (blanco): escudo de media vida que se recarga si no lo golpean.
+- Vampiro (rojo): se cura al pegar.
+- Divisor (verde): al morir se parte en tres más chicos.
+
+**Jefes.** Cada jefe tiene tres ataques, todos avisados antes de pegar.
+El tercero llega con la furia, a media vida.
+- Salto: marca rojo donde cae.
+- Embestida: carril rojo con flechas.
+- Anillo: tiros con huecos para pasar.
+- Charcos: persiguen despacio y queman.
+- Invocación: una ola de élites.
+- Altares: mientras quede uno, el jefe es inmune. Pararse encima 1,8 s
+  lo rompe, y en el borde aparece una placa urgente.
+- Guarda: durante 7 s solo le hace daño un elemento.
+
+Cada jefe tiene un elemento débil (×1,5) y uno que resiste (×0,5). Se
+ven bajo su barra junto con FURIA, la guarda o INMUNE. La tabla está en
+`SurvivorCatalog.bossKits`.
+
+**Niveles de Vigilia.** Cada nivel suma una regla a las anteriores. Se
+ven en el tooltip del nivel.
+- I: tiradores desde el principio.
+- II: jefes con su tercer ataque desde el inicio.
+- III: élites con dos rasgos.
+- IV: los charcos de jefe duran el doble.
+- V: cualquier enemigo puede dejar un charco al morir.
+
+**Red.**
+- Disparos enemigos: `ShotKind.spit`.
+- Charcos `pl`: x, y, radio, vida %.
+- Carriles `ln`: x1, y1, x2, y2, ancho, aviso %.
+- Altares de jefe `ba`: x, y, progreso %.
+- Jefes `bs`: uid, débil, resiste, guarda, fase, altura, inmune.
+- Bits del enemigo: rasgos de élite (128–1024), apuntando (2048),
+  escudo (4096).
+
+Protocolo 6.
+
 ### 13.22 Interfaz, sala y música (fase 4)
 
 **Música.** Vigilia tiene un tema propio (`vigil.calm`, `vigil.horde`,
@@ -536,6 +593,9 @@ Las pasivas bloqueadas viajan en la misma lista que las armas (`lk`).
 
 **Protocolo 5.** La fila del héroe suma afinidades, descartes restantes
 y ejes. Las versiones anteriores no entran a estas salas.
+
+Fase 2 (§ 13.21) les subió vida (115 y 125), daño y alcance de
+esbirros para que sigan a la par.
 
 **Capturas.** `tool/shots/vigil_variety_shots_test.dart` saca a los dos
 héroes nuevos y las cartas de afinidad, evolución y descarte en

@@ -409,5 +409,15 @@
   "ui.survivor.ach.engineer.name": "屹立之作",
   "ui.survivor.ach.engineer.desc": "赢得{n}局。",
   "ui.survivor.ach.last_stand.name": "悬崖边缘",
-  "ui.survivor.ach.last_stand.desc": "在守夜{n}或更高难度获胜。"
+  "ui.survivor.ach.last_stand.desc": "在守夜{n}或更高难度获胜。",
+  "ui.survivor.boss.weak": "弱点：{element}",
+  "ui.survivor.boss.resist": "抗性：{element}",
+  "ui.survivor.boss.ward": "仅{element}可造成伤害",
+  "ui.survivor.boss.immune": "无敌：摧毁它的祭坛",
+  "ui.survivor.boss.phase2": "狂怒",
+  "ui.survivor.tier.rule1": "射手从一开始就出现。",
+  "ui.survivor.tier.rule2": "首领一开始就使用第三种攻击。",
+  "ui.survivor.tier.rule3": "精英拥有两种特性。",
+  "ui.survivor.tier.rule4": "首领的火池持续时间翻倍。",
+  "ui.survivor.tier.rule5": "任何敌人死亡时都可能留下火池。"
 }

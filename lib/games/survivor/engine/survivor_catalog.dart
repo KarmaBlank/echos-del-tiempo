@@ -206,6 +206,62 @@ enum MetaPerk {
 }
 
 /// An enemy: an existing `enemies:` sprite with survivor stats.
+/// How a common foe fights (§ 13.21). Same sprites, new behaviour.
+enum FoeRole {
+  /// Walks straight at the nearest hero.
+  walker,
+
+  /// Fast, comes in groups that cut the way.
+  pack,
+
+  /// Keeps its distance and spits a slow, warned shot.
+  shooter,
+
+  /// Tough from the front, weak from behind.
+  armored,
+
+  /// Leaves a red circle that blows up a second after it dies.
+  bomber,
+
+  /// Calls minions and runs away.
+  summoner,
+}
+
+/// What an elite brings besides more life (§ 13.21), shown by its aura.
+enum EliteTrait { swift, shield, vampire, splitter }
+
+/// A boss attack (§ 13.21). Every one is warned before it lands.
+enum BossMove {
+  /// Jumps; the landing spot glows red, then it falls on it.
+  leap,
+
+  /// Altars far apart: while one stands, the boss takes no damage.
+  altars,
+
+  /// Puddles that slowly chase the nearest hero and burn.
+  pools,
+
+  /// Marks a lane, waits, then rams along it.
+  charge,
+
+  /// A turning ring of shots with gaps to slip through.
+  ring,
+
+  /// A wave of elites around it.
+  summon,
+
+  /// For a while only one element hurts it.
+  ward,
+}
+
+/// A boss's attacks (the third one comes at half life, or from the start
+/// on Vigil II and up), the element it fears and the one it shrugs off.
+class BossKit {
+  const BossKit(this.moves, {required this.weak, required this.resist});
+  final List<BossMove> moves;
+  final Element weak, resist;
+}
+
 class FoeDef {
   const FoeDef(this.id,
       {required this.hp,
@@ -213,8 +269,12 @@ class FoeDef {
       required this.damage,
       required this.radius,
       required this.xp,
-      this.boss = false});
+      this.boss = false,
+      this.role = FoeRole.walker});
   final String id;
+
+  /// How it fights (§ 13.21). Bosses use [SurvivorCatalog.bossKit].
+  final FoeRole role;
   final double hp;
   final double speed;
 
@@ -358,14 +418,14 @@ abstract final class SurvivorCatalog {
         active: ActiveKind.snare,
         cost: 850),
     HeroDef('maga_nigromante',
-        maxHp: 95,
+        maxHp: 115,
         speed: 108,
         weapon: WeaponKind.minions,
         trait: HeroTrait.necromancy,
         active: ActiveKind.horde,
         cost: 900),
     HeroDef('tirador_francotirador',
-        maxHp: 110,
+        maxHp: 125,
         speed: 104,
         weapon: WeaponKind.turret,
         trait: HeroTrait.engineering,
@@ -380,23 +440,23 @@ abstract final class SurvivorCatalog {
   static const foes = <FoeDef>[
     FoeDef('slime', hp: 12, speed: 40, damage: 6, radius: 9, xp: 1),
     FoeDef('bat', hp: 8, speed: 72, damage: 5, radius: 8, xp: 1),
-    FoeDef('lobo', hp: 22, speed: 76, damage: 8, radius: 10, xp: 2),
-    FoeDef('esqueleto', hp: 36, speed: 46, damage: 10, radius: 10, xp: 2),
-    FoeDef('arana', hp: 18, speed: 92, damage: 7, radius: 9, xp: 2),
+    FoeDef('lobo', hp: 22, speed: 76, damage: 8, radius: 10, xp: 2, role: FoeRole.pack),
+    FoeDef('esqueleto', hp: 36, speed: 46, damage: 10, radius: 10, xp: 2, role: FoeRole.shooter),
+    FoeDef('arana', hp: 18, speed: 92, damage: 7, radius: 9, xp: 2, role: FoeRole.pack),
     FoeDef('ghost', hp: 30, speed: 56, damage: 9, radius: 10, xp: 2),
-    FoeDef('necrofago', hp: 60, speed: 50, damage: 12, radius: 11, xp: 3),
-    FoeDef('almaErrante', hp: 26, speed: 96, damage: 8, radius: 9, xp: 3),
-    FoeDef('caballeroCaido', hp: 110, speed: 42, damage: 16, radius: 12, xp: 5),
-    FoeDef('salamandra', hp: 50, speed: 86, damage: 12, radius: 10, xp: 4),
-    FoeDef('ecoSombra', hp: 70, speed: 80, damage: 14, radius: 10, xp: 5),
-    FoeDef('golemMagma', hp: 180, speed: 38, damage: 20, radius: 14, xp: 8),
-    FoeDef('ojoAbismo', hp: 90, speed: 70, damage: 16, radius: 11, xp: 6),
-    FoeDef('guardianReloj', hp: 55, speed: 52, damage: 12, radius: 11, xp: 3),
-    FoeDef('murcielagoHielo', hp: 16, speed: 90, damage: 7, radius: 8, xp: 2),
-    FoeDef('elementalEscarcha', hp: 45, speed: 50, damage: 11, radius: 11, xp: 3),
-    FoeDef('cristalHielo', hp: 80, speed: 30, damage: 14, radius: 12, xp: 4),
-    FoeDef('vigilanteVacio', hp: 85, speed: 60, damage: 15, radius: 11, xp: 5),
-    FoeDef('siervoEspectral', hp: 35, speed: 88, damage: 10, radius: 9, xp: 3),
+    FoeDef('necrofago', hp: 60, speed: 50, damage: 12, radius: 11, xp: 3, role: FoeRole.summoner),
+    FoeDef('almaErrante', hp: 26, speed: 96, damage: 8, radius: 9, xp: 3, role: FoeRole.bomber),
+    FoeDef('caballeroCaido', hp: 110, speed: 42, damage: 16, radius: 12, xp: 5, role: FoeRole.armored),
+    FoeDef('salamandra', hp: 50, speed: 86, damage: 12, radius: 10, xp: 4, role: FoeRole.bomber),
+    FoeDef('ecoSombra', hp: 70, speed: 80, damage: 14, radius: 10, xp: 5, role: FoeRole.summoner),
+    FoeDef('golemMagma', hp: 180, speed: 38, damage: 20, radius: 14, xp: 8, role: FoeRole.armored),
+    FoeDef('ojoAbismo', hp: 90, speed: 70, damage: 16, radius: 11, xp: 6, role: FoeRole.shooter),
+    FoeDef('guardianReloj', hp: 55, speed: 52, damage: 12, radius: 11, xp: 3, role: FoeRole.armored),
+    FoeDef('murcielagoHielo', hp: 16, speed: 90, damage: 7, radius: 8, xp: 2, role: FoeRole.pack),
+    FoeDef('elementalEscarcha', hp: 45, speed: 50, damage: 11, radius: 11, xp: 3, role: FoeRole.shooter),
+    FoeDef('cristalHielo', hp: 80, speed: 30, damage: 14, radius: 12, xp: 4, role: FoeRole.armored),
+    FoeDef('vigilanteVacio', hp: 85, speed: 60, damage: 15, radius: 11, xp: 5, role: FoeRole.shooter),
+    FoeDef('siervoEspectral', hp: 35, speed: 88, damage: 10, radius: 9, xp: 3, role: FoeRole.pack),
     // Bosses.
     FoeDef('reyLimo', hp: 1400, speed: 40, damage: 20, radius: 26, xp: 40, boss: true),
     FoeDef('matriarca', hp: 1900, speed: 50, damage: 22, radius: 24, xp: 50, boss: true),
@@ -410,6 +470,47 @@ abstract final class SurvivorCatalog {
     FoeDef('devorador', hp: 7000, speed: 54, damage: 32, radius: 30, xp: 150, boss: true),
     FoeDef('heraldoEras', hp: 9500, speed: 58, damage: 36, radius: 32, xp: 200, boss: true),
   ];
+
+  /// Every boss's attacks and elements (§ 13.21).
+  static const bossKits = <String, BossKit>{
+    'reyLimo': BossKit([BossMove.leap, BossMove.pools, BossMove.summon],
+        weak: Element.fire, resist: Element.frost),
+    'matriarca': BossKit([BossMove.summon, BossMove.charge, BossMove.pools],
+        weak: Element.fire, resist: Element.shock),
+    'golemReloj': BossKit([BossMove.ring, BossMove.charge, BossMove.ward],
+        weak: Element.shock, resist: Element.fire),
+    'sierpe': BossKit([BossMove.charge, BossMove.pools, BossMove.ring],
+        weak: Element.frost, resist: Element.fire),
+    'caballeroHueco': BossKit([BossMove.charge, BossMove.leap, BossMove.summon],
+        weak: Element.shock, resist: Element.frost),
+    'hechicera': BossKit([BossMove.ring, BossMove.pools, BossMove.ward],
+        weak: Element.echo, resist: Element.fire),
+    'bestiaMagma': BossKit([BossMove.leap, BossMove.pools, BossMove.charge],
+        weak: Element.frost, resist: Element.fire),
+    'centinela': BossKit([BossMove.ring, BossMove.leap, BossMove.altars],
+        weak: Element.shock, resist: Element.frost),
+    'espectroCoronado': BossKit([BossMove.summon, BossMove.ring, BossMove.altars],
+        weak: Element.fire, resist: Element.echo),
+    'devorador': BossKit([BossMove.leap, BossMove.pools, BossMove.altars],
+        weak: Element.echo, resist: Element.shock),
+    'heraldoEras': BossKit([BossMove.ring, BossMove.ward, BossMove.altars],
+        weak: Element.echo, resist: Element.frost),
+  };
+
+  static BossKit bossKit(String id) =>
+      bossKits[id] ??
+      const BossKit([BossMove.leap, BossMove.ring],
+          weak: Element.none, resist: Element.none);
+
+  /// Rules each Vigil level adds on top of the ones before (§ 13.21):
+  /// I shooters come early, II bosses use their third attack at once,
+  /// III elites bring two traits, IV boss puddles last twice as long,
+  /// V every foe may leave a puddle when it dies.
+  static const tierShootersEarly = 1,
+      tierThirdMove = 2,
+      tierTwoTraits = 3,
+      tierLongPools = 4,
+      tierDeathPools = 5;
 
   static int foeIndex(String id) => foes.indexWhere((f) => f.id == id);
 
