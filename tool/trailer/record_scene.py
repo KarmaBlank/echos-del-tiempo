@@ -14,6 +14,7 @@ closes only the game it opened and deletes the lock.
 """
 
 import argparse
+import re
 import ctypes
 import ctypes.wintypes as wt
 import datetime
@@ -69,8 +70,10 @@ CAPTURE_LAG = 0.15
 
 
 def add_sfx(out, log, t0):
-    """Lays the game's own SFX (the tap log: epoch µs, volume, file) under
+    """Lays the game's own SFX (the tap log: epoch us, volume, file) under
     the clip at their times, as a stereo track; no music, no other app."""
+    import numpy as np
+    rate = 48000
     events = []
     if log.exists():
         for line in log.read_text(encoding='utf-8').splitlines():
@@ -78,38 +81,33 @@ def add_sfx(out, log, t0):
             t = int(us) / 1e6 - t0 - CAPTURE_LAG
             if t >= 0:
                 events.append((t, float(vol), path))
-    files = sorted({p for _, _, p in events})
+    probe = subprocess.run([ffmpeg(), '-i', str(out)], capture_output=True, text=True).stderr
+    hh, mm, ss = re.search(r'Duration: (\d+):(\d+):([\d.]+)', probe).groups()
+    n = int((int(hh) * 3600 + int(mm) * 60 + float(ss)) * rate)
+    mix = np.zeros((n, 2), np.float32)
+    sounds = {}
+    for t, vol, path in events:
+        if path not in sounds:
+            raw = subprocess.run([ffmpeg(), '-loglevel', 'error', '-i', path, '-f', 'f32le',
+                                  '-ac', '2', '-ar', str(rate), '-'],
+                                 capture_output=True, check=True).stdout
+            sounds[path] = np.frombuffer(raw, np.float32).reshape(-1, 2)
+        a = sounds[path]
+        i = int(t * rate)
+        if i >= n:
+            continue
+        k = min(len(a), n - i)
+        mix[i:i + k] += a[:k] * vol
+    np.clip(mix, -1, 1, out=mix)
+    wav = out.with_name(out.stem + '_a.f32')
+    wav.write_bytes(mix.tobytes())
     tmp = out.with_name(out.stem + '_a.mp4')
-    cmd = [ffmpeg(), '-y', '-loglevel', 'error', '-i', str(out)]
-    if not events:
-        # A silent track, so every clip has the same streams.
-        cmd += ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-shortest',
-                '-map', '0:v', '-map', '1:a']
-    else:
-        for f in files:
-            cmd += ['-i', f]
-        parts, labels = [], []
-        uses = {f: [e for e in events if e[2] == f] for f in files}
-        for k, f in enumerate(files):
-            n = len(uses[f])
-            outs = ''.join(f'[s{k}_{i}]' for i in range(n))
-            parts.append(f'[{k + 1}:a]aresample=48000,aformat=channel_layouts=stereo,'
-                         f'asplit={n}{outs}' if n > 1 else
-                         f'[{k + 1}:a]aresample=48000,aformat=channel_layouts=stereo[s{k}_0]')
-            for i, (t, vol, _) in enumerate(uses[f]):
-                ms = int(t * 1000)
-                parts.append(f'[s{k}_{i}]volume={vol:.3f},adelay={ms}|{ms}[e{k}_{i}]')
-                labels.append(f'[e{k}_{i}]')
-        parts.append(f'{"".join(labels)}amix=inputs={len(labels)}:normalize=0:'
-                     f'dropout_transition=0,alimiter=limit=0.95,apad[mix]')
-        script = out.with_name(out.stem + '_a.txt')
-        script.write_text(';\n'.join(parts), encoding='utf-8')
-        cmd += ['-filter_complex_script', str(script), '-map', '0:v', '-map', '[mix]',
-                '-shortest']
-    cmd += ['-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', str(tmp)]
-    subprocess.run(cmd, check=True)
+    subprocess.run([ffmpeg(), '-y', '-loglevel', 'error', '-i', str(out),
+                    '-f', 'f32le', '-ar', str(rate), '-ac', '2', '-i', str(wav),
+                    '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac',
+                    '-b:a', '192k', str(tmp)], check=True)
+    wav.unlink(missing_ok=True)
     tmp.replace(out)
-    out.with_name(out.stem + '_a.txt').unlink(missing_ok=True)
 
 
 def main():
@@ -166,11 +164,14 @@ def main():
         w -= w % 2
         h -= h % 2
         vf = f'scale=1920:1080:flags=lanczos,format=yuv420p'
-        cmd = [ffmpeg(), '-y', '-loglevel', 'error', '-f', 'gdigrab', '-framerate', '60',
-               '-offset_x', str(x), '-offset_y', str(y), '-video_size', f'{w}x{h}',
-               '-draw_mouse', '0', '-t', str(args.seconds), '-i', 'desktop',
-               '-vf', vf, '-c:v', 'libx264', '-preset', 'fast', '-crf', '16', '-r', '60',
-               str(out)]
+        # Windows Graphics Capture of the game window itself: another
+        # window over it never ends up in the clip.
+        src = (f'gfxcapture=hwnd={top}:capture_cursor=0:max_framerate=60,'
+               'hwdownload,format=bgra')
+        cmd = [ffmpeg(), '-y', '-loglevel', 'error', '-f', 'lavfi', '-i', src,
+               '-t', str(args.seconds),
+               '-vf', 'fps=60,' + vf, '-c:v', 'libx264', '-preset', 'fast', '-crf', '16',
+               '-r', '60', str(out)]
         # Stops at the scene's end signal (a boss fight ends on its final
         # blow) or after the given seconds, whichever comes first.
         t0 = time.time()
