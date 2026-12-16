@@ -684,7 +684,7 @@ rango 7 (`SurvivorCatalog.affinityRank`).
 |---|---|---|---|---|
 | Fuego | quemadura por segundo, en % del golpe que la prendió (se suma a la quemadura normal) | 15 % | 47 % | 63 % |
 | Escarcha | frenado | 45 % | 65 % | 75 % |
-| | chance de congelar 1 s por golpe | 0 % | 48 % | 72 % |
+| | chance de congelar 1 s por golpe | 10 % | 50 % | 70 % |
 | | frío por segundo, en % del golpe (el doble congelado) | 6 % | 30 % | 42 % |
 | Rayo | daño extra que recibe el electrizado | 25 % | 45 % | 55 % |
 | Eco | el golpe resuena al instante por este % extra | 10 % | 42 % | 58 % |
@@ -701,14 +701,15 @@ daño.
 robo de vida (§ 13.25): esbirros, torretas, Contraataque y orbes del
 tomo incluidos. No los ecos ni los golpes extra de una fusión.
 
-**Que se vea.** Los números están a la vista:
-- tooltip del arma: "Rango 3: quema 31 % (39 % al subir) del golpe por
-  segundo";
-- carta de subir un arma con afinidad: la misma línea, para que se vea
-  cuánto gana;
-- carta de afinidad: el rango al elegirla y lo que llega a ser
-  evolucionada ("15 % (47 % evolucionada)"), más que sube con el arma y
-  con otras armas de la misma afinidad.
+**Que se vea.** El jugador nunca ve la palabra "rango": ve qué hace la
+afinidad, con números cortos.
+- Tooltip del arma: lo que hace hoy ("Escarcha: frena 50 % · congela
+  30 % de los golpes · el frío hace 18 % del golpe por segundo").
+- Carta de subir un arma con afinidad: "Escarcha al subir" y una fila
+  por número con el valor de hoy, la flecha verde (`icon_up`) y el valor
+  nuevo en verde ("Frena 50 % ▲ 55 %").
+- Carta de afinidad: lo que hace al elegirla y "Mejora con cada nivel
+  del arma".
 
 **Protocolo 9.** No cambia la fila del héroe (el cliente calcula el
 rango con los niveles y afinidades que ya viajan), pero cambian las

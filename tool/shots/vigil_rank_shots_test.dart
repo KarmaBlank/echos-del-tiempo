@@ -21,7 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 // Vigil § 13.26: affinity ranks on the affinity card, on the card that
 // levels a weapon with an affinity, and in the weapon's tooltip.
 // Run: flutter test tool/shots/vigil_rank_shots_test.dart
-const out = 'docs/release_shots/vigil-v0.6.3';
+const out = 'docs/release_shots/vigil-v0.6.4';
 const sizes = <String, Size>{
   '1280x720': Size(1280, 720),
   '1920x1080': Size(1920, 1080),

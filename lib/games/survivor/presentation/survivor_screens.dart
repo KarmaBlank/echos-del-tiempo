@@ -1442,6 +1442,7 @@ class _GameState extends State<SurvivorGameScreen>
     String? hint, rankText;
     Widget? hintLine;
     Color? rankColor;
+    Widget? rankWidget;
     Element? accentEl;
     if (o == 'heal') {
       name = d.t('option.heal.name');
@@ -1542,11 +1543,8 @@ class _GameState extends State<SurvivorGameScreen>
         final el = _weaponElement(me, id) ?? Element.none;
         final kind = me.leeches(id) ? 'leech' : el.name;
         final r = me.rank(id), next = me.rank(id, level: have + 1);
-        rankText = d.t('hud.rank', {
-          'r': r,
-          'effect': _rankEffect(kind, r, next),
-        });
-        rankColor = kind == 'leech' ? _leechColor : elementColor(el);
+        rankWidget = _rankGrowth(
+            kind, r, next, kind == 'leech' ? _leechColor : elementColor(el));
       }
     }
     final accent = accentEl != null
@@ -1622,6 +1620,10 @@ class _GameState extends State<SurvivorGameScreen>
                   ],
                   const SizedBox(height: 8),
                   Text(desc, style: _body()),
+                  if (rankWidget != null) ...[
+                    const SizedBox(height: 6),
+                    rankWidget,
+                  ],
                   if (rankText != null) ...[
                     const SizedBox(height: 6),
                     Text(rankText, style: _body(rankColor ?? RetroPalette.ink)),
@@ -1656,13 +1658,14 @@ class _GameState extends State<SurvivorGameScreen>
   Widget? _rankLine(ViewHero me, String weapon) {
     final r = me.rank(weapon);
     if (r == 0) return null;
-    final lv = me.weapons[weapon] ?? 0;
-    final next = lv < SurvivorCatalog.evoLevel ? me.rank(weapon, level: lv + 1) : r;
     final leech = me.leeches(weapon);
     final el = _weaponElement(me, weapon) ?? Element.none;
+    // The tooltip says what it does now; the level-up card says what
+    // the next level adds.
+    final kind = leech ? 'leech' : el.name;
     final text = d.t('hud.rank', {
-      'r': r,
-      'effect': _rankEffect(leech ? 'leech' : el.name, r, next),
+      'name': _affinityName(kind),
+      'effect': _rankEffect(kind, r, r),
     });
     return leech
         ? _iconLine(d.sprites.misc['icon_heart'], text, color: _leechColor)
@@ -1671,7 +1674,7 @@ class _GameState extends State<SurvivorGameScreen>
 
   /// What rank [r] of an affinity does, each figure followed by what it
   /// becomes at rank [next] when that is higher (§ 13.26).
-  String _rankEffect(String kind, int r, int next, {bool evo = false}) {
+  String _rankEffect(String kind, int r, int next) {
     String pct(double Function(int) f) {
       String fmt(double x) {
         final v = x * 100;
@@ -1681,9 +1684,7 @@ class _GameState extends State<SurvivorGameScreen>
       }
 
       final a = fmt(f(r)), b = fmt(f(next));
-      return a == b
-          ? '$a%'
-          : d.t(evo ? 'option.pct_evo' : 'hud.pct_up', {'a': a, 'b': b});
+      return a == b ? '$a%' : d.t('hud.pct_from_to', {'a': a, 'b': b});
     }
 
     return switch (kind) {
@@ -1703,16 +1704,70 @@ class _GameState extends State<SurvivorGameScreen>
     };
   }
 
-  /// The rank line of an affinity card: what it does when picked, up to
-  /// the evolution, and that sharing it raises it.
+  /// The figures of an affinity, as (label key, value by rank).
+  static List<(String, double Function(int))> _rankStats(String kind) =>
+      switch (kind) {
+        'fire' => [('burn', SurvivorCatalog.burnPct)],
+        'frost' => [
+            ('slow', SurvivorCatalog.slowPct),
+            ('freeze', SurvivorCatalog.freezePct),
+            ('bite', SurvivorCatalog.bitePct),
+          ],
+        'shock' => [('amp', SurvivorCatalog.ampPct)],
+        'echo' => [('reson', SurvivorCatalog.resonPct)],
+        'leech' => [
+            ('heal', SurvivorCatalog.leechPct),
+            ('cap', SurvivorCatalog.leechCapPct),
+          ],
+        _ => const [],
+      };
+
+  static String _pctText(double x) {
+    final v = x * 100;
+    return v == v.roundToDouble() || v >= 10
+        ? '${v.round()}%'
+        : '${v.toStringAsFixed(1)}%';
+  }
+
+  /// The level-up card of a weapon with an affinity (§ 13.26): its name
+  /// and one row per figure, "Frena 50% [up] 55%", the new value green.
+  Widget _rankGrowth(String kind, int r, int next, Color color) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(d.t('option.rank_up', {'name': _affinityName(kind)}),
+              style: _body(color)),
+          for (final (key, f) in _rankStats(kind))
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text('${d.t('stat.$key')}  ', style: _muted()),
+                Text(_pctText(f(r)), style: _body()),
+                if (_pctText(f(next)) != _pctText(f(r))) ...[
+                  const SizedBox(width: 4),
+                  _Pix(d.sprites.misc['icon_up'], size: 12),
+                  const SizedBox(width: 4),
+                  Text(_pctText(f(next)), style: _body(ProtoColors.mint)),
+                ],
+              ]),
+            ),
+        ],
+      );
+
+  /// The line of an affinity card: what it does when picked, and that
+  /// it grows with the weapon (§ 13.26).
   String _rankPreview(ViewHero me, String kind, int index) {
-    final same = me.sharing(index) + 1;
-    final r = SurvivorCatalog.affinityRank(SurvivorCatalog.affinityLevel, same);
-    final top = SurvivorCatalog.affinityRank(SurvivorCatalog.evoLevel, same);
-    return '${d.t('hud.rank', {
-          'r': r,
-          'effect': _rankEffect(kind, r, top, evo: true),
-        })} ${d.t('option.rank_set')}';
+    final r = SurvivorCatalog.affinityRank(
+        SurvivorCatalog.affinityLevel, me.sharing(index) + 1);
+    final e = _rankEffect(kind, r, r);
+    return d.t('option.rank_new',
+        {'effect': e.isEmpty ? e : e[0].toUpperCase() + e.substring(1)});
+  }
+
+  /// "Escarcha", "Robo de vida": the affinity's name for its lines.
+  String _affinityName(String kind) {
+    final n = kind == 'leech' ? d.t('rank.leech_name') : d.t('element.$kind');
+    return n.isEmpty ? n : n[0].toUpperCase() + n.substring(1);
   }
 
   /// The potion: its flask and the liquid tinted red, like the item.
