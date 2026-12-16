@@ -22,6 +22,10 @@ abstract final class MarkKind {
 
   /// A player's ping (value = the player's slot in the party).
   static const ping = 31;
+
+  /// The necromancer calls its horde; the engineer overclocks (§ 13.23).
+  /// 32 and 33 are kept for the bosses' phase and altars.
+  static const horde = 34, overclock = 35;
 }
 
 /// Who joins a run: the hero and the permanent perks of its player
@@ -56,6 +60,25 @@ class SHero {
 
   /// For the achievements: combos set off and allies raised.
   int combos = 0, revivesGiven = 0;
+
+  /// Element each weapon picked at level 5 and the axis it evolved on
+  /// (`dmg`, `spd`, `area`), § 13.23.
+  final affinity = <WeaponKind, Element>{};
+  final evoAxis = <WeaponKind, String>{};
+
+  /// Options thrown out for this run, and how many more it can throw.
+  final banished = <String>{};
+  int banishes = SurvivorCatalog.banishes;
+
+  /// Seconds left of double damage (Adrenaline), of the horde
+  /// (necromancer) and of the overclock (engineer).
+  double adrenaline = 0, horde = 0, overclock = 0;
+
+  /// Kills toward the next spark (Spark).
+  int sparkKills = 0;
+
+  /// Last Stand is on: the passive and under half life.
+  bool get lastStand => passive(PassiveKind.lastStand) > 0 && hp < maxHp / 2;
   int metaLevel(MetaPerk m) => (meta[m.name] ?? 0).clamp(0, m.maxLevel);
 
   double x, y;
@@ -108,7 +131,8 @@ class SHero {
       (1 +
           0.08 * passive(PassiveKind.agility) +
           0.05 * metaLevel(MetaPerk.agility)) *
-      (blessing > 0 ? 1.15 : 1);
+      (blessing > 0 ? 1.15 : 1) *
+      (lastStand ? 1 + 0.08 * passive(PassiveKind.lastStand) : 1);
   double get might =>
       (1 + 0.12 * passive(PassiveKind.might) + 0.10 * metaLevel(MetaPerk.might)) *
       stepMul *
@@ -180,8 +204,9 @@ class SFoe {
   /// Element → the two-element weapon that put it there (see `_hit`).
   final statusSrc = <Element, String>{};
 
-  /// Seconds until this foe can suffer another combo.
-  double comboCd = 0;
+  /// Seconds until this foe can suffer another combo, or another fusion
+  /// of an evolved weapon (§ 13.23).
+  double comboCd = 0, fuseCd = 0;
 
   /// Boss freezes in a row (each one shorter) and the time until one of
   /// them is forgotten.
@@ -210,7 +235,23 @@ enum ShotKind {
   bomb,
   shard,
   rod,
-  vortex
+  vortex,
+
+  /// Not shots: the necromancer's minions and the engineer's turrets,
+  /// sent with the shots so clients glide them the same way.
+  minion,
+  turret
+}
+
+/// A minion or a turret (§ 13.23).
+class SPet {
+  SPet(this.owner, this.x, this.y, {this.turret = false});
+  final String owner;
+  final bool turret;
+  double x, y;
+  double cd = 0;
+  bool faceLeft = false;
+  int id = 0;
 }
 
 class SShot {
@@ -301,7 +342,9 @@ class SurvivorEngine {
       if (p.metaLevel(MetaPerk.arsenal) > 0) {
         final spare = WeaponKind.values
             .where((w) =>
-                !p.weapons.containsKey(w) && !p.locked.contains(w.name))
+                !p.weapons.containsKey(w) &&
+                !w.signature &&
+                !p.locked.contains(w.name))
             .toList();
         p.weapons[spare[_rng.nextInt(spare.length)]] = 1;
       }
@@ -327,6 +370,9 @@ class SurvivorEngine {
   final echoes = <SEcho>[];
   final rifts = <SRift>[];
   final chests = <(double, double)>[];
+
+  /// Minions and turrets of the signature weapons (§ 13.23).
+  final pets = <SPet>[];
   final _delayed = <(double, void Function())>[];
 
   /// Short-lived visual marks: kind ([MarkKind]), x, y, angle or value.
@@ -437,6 +483,7 @@ class SurvivorEngine {
     players.remove(id);
     shots.removeWhere((s) => s.owner.split('~').first == id);
     echoes.removeWhere((e) => e.owner == id);
+    pets.removeWhere((m) => m.owner == id);
     _checkDefeat();
   }
 
@@ -491,6 +538,9 @@ class SurvivorEngine {
       p.frenzy = math.max(0, p.frenzy - dt);
       p.blessing = math.max(0, p.blessing - dt);
       p.activeCd = math.max(0, p.activeCd - dt);
+      p.adrenaline = math.max(0, p.adrenaline - dt);
+      p.horde = math.max(0, p.horde - dt);
+      p.overclock = math.max(0, p.overclock - dt);
       if (p.downed) continue;
       p.hp = math.min(p.maxHp, p.hp + p.regen * dt);
       if (p.inX != 0 || p.inY != 0) {
@@ -518,6 +568,8 @@ class SurvivorEngine {
       if (p.trait == HeroTrait.bloodthirst) {
         mul *= 1 + 0.8 * (1 - p.hp / p.maxHp);
       }
+      if (p.adrenaline > 0) mul *= 2;
+      if (p.lastStand) mul *= 1 + 0.1 * p.passive(PassiveKind.lastStand);
       p.stepMul = mul;
       p.trailClock += dt;
       while (p.trailClock >= SurvivorCatalog.echoSample) {
@@ -995,6 +1047,7 @@ class SurvivorEngine {
   void _statuses(double dt) {
     for (final f in foes) {
       f.comboCd = math.max(0, f.comboCd - dt);
+      f.fuseCd = math.max(0, f.fuseCd - dt);
       if (f.chillTimer > 0) {
         f.chillTimer -= dt;
         if (f.chillTimer <= 0 && f.freezes > 0) {
@@ -1162,7 +1215,16 @@ class SurvivorEngine {
         _area(p, 150, (f) {
           _freeze(f, f.def.boss ? 1 : 3);
         });
+      case ActiveKind.horde:
+        _mark(MarkKind.horde, p.x, p.y, 90);
+        p.horde = 8;
+      case ActiveKind.overclock:
+        _mark(MarkKind.overclock, p.x, p.y, 0);
+        p.overclock = 5;
     }
+    // Adrenaline (§ 13.23): the ability is followed by double damage.
+    final adr = p.passive(PassiveKind.adrenaline);
+    if (adr > 0) p.adrenaline = 1.5 + 0.5 * adr;
   }
 
   /// The riposte (§ 4.1): a frozen shockwave every time the hero is hit.
@@ -1239,13 +1301,21 @@ class SurvivorEngine {
       }
       // The riposte answers hits (_damageHero), it never fires alone.
       if (w == WeaponKind.riposte) continue;
+      if (w == WeaponKind.minions) {
+        _minions(p, lv, dt);
+        continue;
+      }
+      if (w == WeaponKind.turret) {
+        _turrets(p, lv, dt);
+        continue;
+      }
       final cd = (p.cooldowns[w] ?? 0) - dt;
       if (cd > 0) {
         p.cooldowns[w] = cd;
         continue;
       }
       final evo = lv >= SurvivorCatalog.evoLevel;
-      p.cooldowns[w] = _cooldown(w, lv) * p.haste * (evo ? 0.8 : 1) +
+      p.cooldowns[w] = _cooldown(w, lv) * p.haste * (evo ? _axis(p.evoAxis[w]).$3 : 1) +
           cd.clamp(-0.05, 0).toDouble();
       _fire(w, lv, p.id, p.x, p.y, p.fx, p.fy, p.might, p.reach);
     }
@@ -1273,7 +1343,157 @@ class SurvivorEngine {
       WeaponKind.rod => 6.0 - 0.3 * l,
       WeaponKind.vortex => 5.0 - 0.25 * l,
       WeaponKind.tome => 0,
+      WeaponKind.minions => 1.6 - 0.08 * l,
+      WeaponKind.turret => 1.8 - 0.1 * l,
     };
+  }
+
+  /// Damage, area and cooldown factors of an evolution by its axis
+  /// (§ 13.23); no axis = the old even evolution.
+  static (double, double, double) _axis(String? a) => switch (a) {
+        'dmg' => (1.9, 1.15, 0.85),
+        'spd' => (1.3, 1.15, 0.55),
+        'area' => (1.3, 1.6, 0.85),
+        _ => (1.5, 1.25, 0.8),
+      };
+
+  /// The element a hero's weapon hits with: its affinity or its own.
+  static Element _element(SHero? h, WeaponKind w) => h?.affinity[w] ?? w.element;
+
+  /// Damage factor of a weapon for its hero: evolution axis, and +20%
+  /// when the affinity doubled down on the weapon's own element.
+  static double _weaponMight(SHero? h, WeaponKind w, int lv) =>
+      (lv >= SurvivorCatalog.evoLevel ? _axis(h?.evoAxis[w]).$1 : 1) *
+      (h?.affinity[w] != null && h?.affinity[w] == w.element ? 1.2 : 1);
+
+  // ------------------------------------------------------------------
+  // Signature weapons (§ 13.23)
+  // ------------------------------------------------------------------
+
+  /// The necromancer's minions: they go for the foes near their master,
+  /// strike with its damage, area and haste, and never die.
+  void _minions(SHero p, int lv, double dt) {
+    const w = WeaponKind.minions;
+    final l = math.min(lv, SurvivorCatalog.maxWeaponLevel);
+    final evo = lv >= SurvivorCatalog.evoLevel;
+    final want = 3 + l ~/ 2 + (evo ? 1 : 0) + (p.horde > 0 ? 3 : 0);
+    final mine = [for (final m in pets) if (m.owner == p.id && !m.turret) m];
+    while (mine.length < want) {
+      final a = mine.length * 2.1;
+      final m = SPet(p.id, p.x + math.cos(a) * 20, p.y + math.sin(a) * 20);
+      pets.add(m);
+      mine.add(m);
+    }
+    while (mine.length > want) {
+      pets.remove(mine.removeLast());
+    }
+    final dm = p.might * _weaponMight(p, w, lv);
+    final area = p.reach * (evo ? _axis(p.evoAxis[w]).$2 : 1);
+    final el = _element(p, w), el2 = evo ? w.evoElement : Element.none;
+    final leash = 230 * p.reach;
+    for (var i = 0; i < mine.length; i++) {
+      final m = mine[i];
+      m.cd -= dt;
+      SFoe? t;
+      var bd = leash * leash;
+      for (final f in foes) {
+        if (f.runner) continue;
+        final hx = f.x - p.x, hy = f.y - p.y;
+        if (hx * hx + hy * hy > leash * leash) continue;
+        final d = (f.x - m.x) * (f.x - m.x) + (f.y - m.y) * (f.y - m.y);
+        if (d < bd) {
+          bd = d;
+          t = f;
+        }
+      }
+      final a = i * math.pi * 2 / mine.length + time * 0.8;
+      final gx = t?.x ?? p.x + math.cos(a) * 28;
+      final gy = t?.y ?? p.y + math.sin(a) * 22;
+      final dx = gx - m.x, dy = gy - m.y;
+      final d = math.sqrt(dx * dx + dy * dy);
+      final reach = (t?.radius ?? 0) + 10;
+      if (d > reach) {
+        final step = math.min(d - reach, 200 * dt);
+        final (nx, ny) =
+            layout.pushOut(m.x + dx / d * step, m.y + dy / d * step, 5);
+        m.x = nx;
+        m.y = ny;
+      }
+      if (dx.abs() > 1) m.faceLeft = dx < 0;
+      if (t != null && d <= reach + 2 && m.cd <= 0) {
+        m.cd = (0.6 - 0.03 * l) *
+            p.haste *
+            (evo ? _axis(p.evoAxis[w]).$3 : 1);
+        final dmg = (15 + 4.5 * l) * dm;
+        final target = t;
+        _hit(target, dmg, p.id, target.x - m.x, target.y - m.y,
+            knock: 60, el: el, el2: el2);
+        // A small cleave around the one it bit.
+        final r = 30 * area;
+        for (final o in [...foes]) {
+          if (identical(o, target)) continue;
+          final ox = o.x - target.x, oy = o.y - target.y;
+          if (ox * ox + oy * oy < r * r) {
+            _hit(o, dmg * 0.6, p.id, ox, oy, knock: 40, quiet: true);
+          }
+        }
+      }
+    }
+  }
+
+  /// The engineer's turrets: one is planted where it stands every few
+  /// seconds; the oldest goes when there are too many, and any left far
+  /// behind is taken apart.
+  void _turrets(SHero p, int lv, double dt) {
+    const w = WeaponKind.turret;
+    final l = math.min(lv, SurvivorCatalog.maxWeaponLevel);
+    final evo = lv >= SurvivorCatalog.evoLevel;
+    final ax = _axis(p.evoAxis[w]);
+    final dm = p.might * _weaponMight(p, w, lv);
+    final area = p.reach * (evo ? ax.$2 : 1);
+    final cdMul = evo ? ax.$3 : 1.0;
+    final el = _element(p, w), el2 = evo ? w.evoElement : Element.none;
+    final mine = [for (final m in pets) if (m.owner == p.id && m.turret) m];
+    for (final t in [...mine]) {
+      final dx = t.x - p.x, dy = t.y - p.y;
+      if (dx * dx + dy * dy > 560 * 560) {
+        pets.remove(t);
+        mine.remove(t);
+        _mark(MarkKind.shardPop, t.x, t.y, 0);
+      }
+    }
+    final cap = 2 + l ~/ 3 + (evo ? 1 : 0);
+    final cd = (p.cooldowns[w] ?? 0) - dt;
+    p.cooldowns[w] = cd;
+    if (cd <= 0) {
+      p.cooldowns[w] = (3.5 - 0.15 * l) * p.haste * cdMul;
+      if (mine.length >= cap) pets.remove(mine.removeAt(0));
+      final t = SPet(p.id, p.x, p.y, turret: true);
+      pets.add(t);
+      mine.add(t);
+    }
+    for (final t in mine) {
+      t.cd -= dt * (p.overclock > 0 ? 2 : 1);
+      if (t.cd > 0) continue;
+      final near = _nearestFoes(t.x, t.y, 1);
+      if (near.isEmpty) continue;
+      final f = near.first;
+      final range = 270 * area;
+      final dx = f.x - t.x, dy = f.y - t.y;
+      if (dx * dx + dy * dy > range * range) continue;
+      // Closer to its engineer, it fires faster.
+      final pd = (t.x - p.x) * (t.x - p.x) + (t.y - p.y) * (t.y - p.y);
+      t.cd = (0.6 - 0.03 * l) * p.haste * cdMul * (pd < 140 * 140 ? 0.75 : 1);
+      t.faceLeft = dx < 0;
+      final (ux, uy) = _dir(t.x, t.y, f.x, f.y);
+      shots.add(SShot(ShotKind.quarrel, p.id, t.x, t.y - 6, ux * 380, uy * 380,
+          damage: (12 + 4.5 * l) * dm,
+          life: 1.2,
+          pierce: 1 + (evo ? 2 : 0),
+          radius: 6,
+          el: el,
+          el2: el2));
+    }
   }
 
   SHero? _heroOf(String owner) => players[owner.split('~').first];
@@ -1284,14 +1504,14 @@ class SurvivorEngine {
     final hero = _heroOf(owner);
     final l = math.min(lv, SurvivorCatalog.maxWeaponLevel);
     final evo = lv >= SurvivorCatalog.evoLevel;
-    final dm = might * (echo ? echoMul : 1) * (evo ? 1.5 : 1);
-    final area = reach * (evo ? 1.25 : 1);
+    final dm = might * (echo ? echoMul : 1) * _weaponMight(hero, w, lv);
+    final area = reach * (evo ? _axis(hero?.evoAxis[w]).$2 : 1);
     final extra = (evo ? 1 : 0) +
         (w.projectile
             ? (hero?.trait == HeroTrait.volley ? 1 : 0) +
                 (hero?.amountBonus ?? 0)
             : 0);
-    var el = w.element;
+    var el = _element(hero, w);
     final el2 = evo ? w.evoElement : Element.none;
     if (echo) echoVolleys++;
     SShot shot(ShotKind k, double sx, double sy, double vx, double vy,
@@ -1527,6 +1747,24 @@ class SurvivorEngine {
         shots.add(shot(ShotKind.vortex, vx, vy, 0, 0,
             damage: (6 + 3 * l) * dm, life: 2.5 + (evo ? 1 : 0), radius: 0)
           ..blast = 110 * area);
+      case WeaponKind.minions:
+        // An echo of the necromancer: a burst of spirits where it stood.
+        final r = 55 * area;
+        _mark(MarkKind.nova, x, y, r);
+        for (final f in [...foes]) {
+          final dx = f.x - x, dy = f.y - y;
+          if (dx * dx + dy * dy < r * r) {
+            _hit(f, (8 + 3 * l) * dm, owner, dx, dy, el: el, el2: el2, quiet: true);
+          }
+        }
+      case WeaponKind.turret:
+        // An echo of the engineer: one bolt at the nearest foe.
+        final t = _nearestFoes(x, y, 1);
+        if (t.isNotEmpty) {
+          final (ux, uy) = _dir(x, y, t[0].x, t[0].y);
+          shots.add(shot(ShotKind.quarrel, x, y, ux * 380, uy * 380,
+              damage: (9 + 3.5 * l) * dm, life: 1.2, radius: 6));
+        }
       case WeaponKind.riposte:
       case WeaponKind.tome:
         break;
@@ -1655,14 +1893,117 @@ class SurvivorEngine {
       if (hero?.trait == HeroTrait.elemental && _rng.nextDouble() < 0.35) {
         _applyElement(f, Element.values[1 + _rng.nextInt(3)], hero);
       }
+      // An evolved weapon fuses its two elements (§ 13.23).
+      if (el2 != Element.none &&
+          el != Element.none &&
+          owner.isNotEmpty &&
+          f.fuseCd <= 0) {
+        f.fuseCd = 0.4;
+        _fuse(f, el, el2, owner, dmg);
+      }
     }
     if (f.hp <= 0) _credit(f);
+  }
+
+  /// What an evolved weapon's two elements do together (§ 13.23). The
+  /// same element twice is "pure": its own effect, doubled. Follow-up
+  /// blows carry no second element, so they never fuse again.
+  void _fuse(SFoe f, Element a, Element b, String owner, double dmg) {
+    void show(Combo c) => _mark(MarkKind.combo, f.x, f.y, c.index.toDouble());
+    void chain(int n, double k, {Element el = Element.none}) {
+      final x = f.x, y = f.y;
+      _later(0, () {
+        for (final o in _nearestFoes(x, y, n + 1)) {
+          if (identical(o, f)) continue;
+          final dx = o.x - x, dy = o.y - y;
+          if (dx * dx + dy * dy > 110 * 110) continue;
+          _mark(MarkKind.zap, x, y, math.atan2(dy, dx));
+          _hit(o, dmg * k, owner, dx, dy, knock: 0, el: el, quiet: true);
+        }
+      });
+    }
+
+    void again(double after, double k, {Element el = Element.none}) =>
+        _later(after, () {
+          if (f.hp > 0) _hit(f, dmg * k, owner, 0, 0, knock: 0, el: el, quiet: true);
+        });
+
+    final pair = {a, b};
+    if (a == b) {
+      switch (a) {
+        case Element.fire:
+          show(Combo.overload);
+          f.status[Element.fire] = SurvivorCatalog.statusSeconds * 2;
+          again(0, 0.5, el: Element.fire);
+        case Element.frost:
+          show(Combo.shatter);
+          _freeze(f, 0.8);
+        case Element.shock:
+          show(Combo.overload);
+          chain(3, 0.6, el: Element.shock);
+        case Element.echo:
+          show(Combo.resonance);
+          again(0.5, 1);
+        case Element.none:
+          break;
+      }
+    } else if (pair.containsAll([Element.fire, Element.frost])) {
+      // Steam: a cloud that slows and burns whoever is in it.
+      show(Combo.steam);
+      final x = f.x, y = f.y;
+      _later(0, () {
+        for (final o in [...foes]) {
+          final dx = o.x - x, dy = o.y - y;
+          if (dx * dx + dy * dy > 48 * 48) continue;
+          o.status[Element.frost] = 1.5;
+          o.status[Element.fire] = 1.5;
+          _hit(o, dmg * 0.3, owner, dx, dy, knock: 0, quiet: true);
+        }
+      });
+    } else if (pair.containsAll([Element.fire, Element.shock])) {
+      // Plasma: jumps to two foes nearby and sets them on fire.
+      show(Combo.overload);
+      chain(2, 0.6, el: Element.fire);
+    } else if (pair.containsAll([Element.frost, Element.shock])) {
+      // Crystal: freezes; hitting it frozen bursts it in shards.
+      show(Combo.shatter);
+      if (f.frozen > 0) {
+        f.frozen = 0;
+        final x = f.x, y = f.y;
+        _later(0, () => _burst(x, y, 55, dmg * 0.8, owner));
+      } else {
+        _freeze(f, 0.6);
+      }
+    } else if (pair.containsAll([Element.echo, Element.fire])) {
+      // Ember echo: the blow comes again a second later.
+      show(Combo.resonance);
+      again(1, 0.7, el: Element.fire);
+    } else if (pair.containsAll([Element.echo, Element.frost])) {
+      // Pause: the foe's time stops for a moment.
+      show(Combo.resonance);
+      _freeze(f, f.def.boss ? 0.3 : 0.7);
+    } else if (pair.containsAll([Element.echo, Element.shock])) {
+      // Resonance: bounces on, harder each time.
+      show(Combo.resonance);
+      chain(1, 1.3, el: Element.shock);
+    }
   }
 
   void _credit(SFoe f) {
     final hero = _heroOf(f.lastHit);
     if (hero == null) return;
     hero.kills++;
+    // Spark (§ 13.23): every few kills, a burst where the foe fell.
+    final sp = hero.passive(PassiveKind.spark);
+    if (sp > 0 && ++hero.sparkKills >= 12 - 2 * sp) {
+      hero.sparkKills = 0;
+      final x = f.x, y = f.y, id = hero.id;
+      final dmg = (18 + time / 8) * hero.might;
+      _later(0, () {
+        _mark(MarkKind.combo, x, y, Combo.overload.index.toDouble());
+        _burst(x, y, 70, dmg, id, spread: Element.shock);
+      });
+    }
     if (hero.trait == HeroTrait.bloodthirst && !hero.downed) {
       hero.hp = math.min(hero.maxHp, hero.hp + 1.5);
     }
@@ -2031,30 +2372,101 @@ class SurvivorEngine {
   // Level-up offers (§ 4.3)
   // ------------------------------------------------------------------
 
+  /// The next level-up offer (§ 13.23):
+  /// - a weapon that reached [SurvivorCatalog.affinityLevel] first picks
+  ///   its element (four cards);
+  /// - a maxed weapon with its partner passive picks its evolution axis
+  ///   (three cards);
+  /// - else three draws by weight: what the hero has comes three times as
+  ///   often as something new; rare and epic passives less; never what it
+  ///   threw out, what is locked, or another hero's signature weapon.
   List<String> _rollOffer(SHero p) {
-    final evos = <String>[
-      for (final e in p.weapons.entries)
-        if (e.value == SurvivorCatalog.maxWeaponLevel &&
-            p.passive(e.key.partner) > 0)
-          'e:${e.key.name}',
-    ];
-    final pool = <String>[];
+    for (final e in p.weapons.entries) {
+      if (e.value >= SurvivorCatalog.affinityLevel &&
+          e.value < SurvivorCatalog.evoLevel &&
+          e.key != WeaponKind.prism &&
+          !p.affinity.containsKey(e.key)) {
+        return [
+          for (final el in const [
+            Element.fire,
+            Element.frost,
+            Element.shock,
+            Element.echo
+          ])
+            'a:${e.key.name}:${el.name}'
+        ];
+      }
+    }
+    for (final e in p.weapons.entries) {
+      if (e.value == SurvivorCatalog.maxWeaponLevel &&
+          p.passive(e.key.partner) > 0) {
+        return [
+          for (final axis in const ['dmg', 'spd', 'area']) 'e:${e.key.name}:$axis'
+        ];
+      }
+    }
+    final cands = <(String, double)>[];
     for (final w in WeaponKind.values) {
+      final key = 'w:${w.name}';
+      if (p.banished.contains(key)) continue;
       final lv = p.weapons[w];
-      if (lv == null &&
-          p.weapons.length < SurvivorCatalog.maxWeapons &&
-          !p.locked.contains(w.name)) {
-        pool.add('w:${w.name}');
-      } else if (lv != null && lv < SurvivorCatalog.maxWeaponLevel) {
-        pool.add('w:${w.name}');
+      if (lv == null) {
+        if (!w.signature &&
+            p.weapons.length < SurvivorCatalog.maxWeapons &&
+            !p.locked.contains(w.name)) {
+          cands.add((key, 1));
+        }
+      } else if (lv < SurvivorCatalog.maxWeaponLevel) {
+        cands.add((key, 3));
       }
     }
     for (final k in PassiveKind.values) {
-      if (p.passive(k) < SurvivorCatalog.maxLevel) pool.add('p:${k.name}');
+      final key = 'p:${k.name}';
+      if (p.banished.contains(key) || p.locked.contains(k.name)) continue;
+      final lv = p.passive(k);
+      if (lv == 0) {
+        if (p.passives.length < SurvivorCatalog.maxPassives) {
+          cands.add((key, switch (k.rarity) {
+            Rarity.common => 1.0,
+            Rarity.rare => 0.45,
+            Rarity.epic => 0.2,
+          }));
+        }
+      } else if (lv < SurvivorCatalog.maxLevel) {
+        cands.add((key, 3));
+      }
     }
-    pool.shuffle(_rng);
-    final offer = [...evos.take(1), ...pool].take(3).toList();
+    final offer = <String>[];
+    while (offer.length < 3 && cands.isNotEmpty) {
+      final total = cands.fold(0.0, (a, c) => a + c.$2);
+      var r = _rng.nextDouble() * total;
+      var i = 0;
+      while (i < cands.length - 1 && r >= cands[i].$2) {
+        r -= cands[i].$2;
+        i++;
+      }
+      offer.add(cands.removeAt(i).$1);
+    }
     return offer.isEmpty ? const ['heal'] : offer;
+  }
+
+  /// Throws option [index] out for the rest of the run and puts a fresh
+  /// one in its place (§ 13.23).
+  void banish(String id, int index) {
+    final p = players[id];
+    if (p == null || p.pendingPicks <= 0 || p.banishes <= 0) return;
+    if (index < 0 || index >= p.offer.length) return;
+    final o = p.offer[index];
+    if (!o.startsWith('w:') && !o.startsWith('p:')) return;
+    p.banishes--;
+    p.banished.add(o);
+    final fresh = [for (final x in _rollOffer(p)) if (!p.offer.contains(x)) x];
+    final next = [...p.offer]..removeAt(index);
+    if (fresh.isNotEmpty && fresh.first.length > 1 && !fresh.first.startsWith('a:') &&
+        !fresh.first.startsWith('e:')) {
+      next.insert(index, fresh.first);
+    }
+    p.offer = next.isEmpty ? const ['heal'] : next;
   }
 
   void _apply(SHero p, String id) {
@@ -2062,22 +2474,32 @@ class SurvivorEngine {
       p.hp = math.min(p.maxHp, p.hp + p.maxHp * 0.3);
       return;
     }
-    final name = id.substring(2);
-    if (id.startsWith('e:')) {
-      final w = WeaponKind.byName(name);
-      if (w != null && p.weapons[w] == SurvivorCatalog.maxWeaponLevel) {
-        p.weapons[w] = SurvivorCatalog.evoLevel;
-      }
-    } else if (id.startsWith('w:')) {
-      final w = WeaponKind.byName(name);
-      if (w == null) return;
-      p.weapons[w] =
-          math.min(SurvivorCatalog.maxWeaponLevel, (p.weapons[w] ?? 0) + 1);
-    } else {
-      final k = PassiveKind.byName(name);
-      if (k == null) return;
-      p.passives[k] = math.min(SurvivorCatalog.maxLevel, p.passive(k) + 1);
-      if (k == PassiveKind.vitality) p.hp = math.min(p.maxHp, p.hp + 20);
+    final parts = id.split(':');
+    if (parts.length < 2) return;
+    final name = parts[1];
+    switch (parts[0]) {
+      case 'a':
+        final w = WeaponKind.byName(name);
+        final el = Element.values
+            .where((e) => parts.length > 2 && e.name == parts[2])
+            .firstOrNull;
+        if (w != null && el != null && el != Element.none) p.affinity[w] = el;
+      case 'e':
+        final w = WeaponKind.byName(name);
+        if (w != null && p.weapons[w] == SurvivorCatalog.maxWeaponLevel) {
+          p.weapons[w] = SurvivorCatalog.evoLevel;
+          if (parts.length > 2) p.evoAxis[w] = parts[2];
+        }
+      case 'w':
+        final w = WeaponKind.byName(name);
+        if (w == null) return;
+        p.weapons[w] =
+            math.min(SurvivorCatalog.maxWeaponLevel, (p.weapons[w] ?? 0) + 1);
+      default:
+        final k = PassiveKind.byName(name);
+        if (k == null) return;
+        p.passives[k] = math.min(SurvivorCatalog.maxLevel, p.passive(k) + 1);
+        if (k == PassiveKind.vitality) p.hp = math.min(p.maxHp, p.hp + 20);
     }
   }
 
@@ -2161,6 +2583,13 @@ class SurvivorEngine {
               p.combos,
               p.revivesGiven,
               p.dashLeft > 0 ? 1 : 0,
+              // § 13.23: affinities (weapon:element index), banishes
+              // left, evolution axes (weapon:axis).
+              [for (final a in p.affinity.entries) '${a.key.name}:${a.value.index}']
+                  .join(','),
+              p.banishes,
+              [for (final a in p.evoAxis.entries) '${a.key.name}:${a.value}']
+                  .join(','),
             ]
         ],
         // Flat rows of 6 (uid, kind, x, y, life %, flags): a third
@@ -2195,7 +2624,21 @@ class SurvivorEngine {
               s.el.index,
               s.el2.index,
               s.id == 0 ? (s.id = ++_shotUid) : s.id,
-            ]
+            ],
+          for (final m in pets)
+            if (near(m.x, m.y))
+              [
+                (m.turret ? ShotKind.turret : ShotKind.minion).index,
+                m.x.round(),
+                m.y.round(),
+                m.faceLeft ? '3.14' : '0.00',
+                0,
+                _element(players[m.owner],
+                        m.turret ? WeaponKind.turret : WeaponKind.minions)
+                    .index,
+                0,
+                m.id == 0 ? (m.id = ++_shotUid) : m.id,
+              ]
         ],
         // Gems lie still: flat (x, y, big) triples, and only when asked
         // ([withGems]); a snapshot without them keeps the last ones.

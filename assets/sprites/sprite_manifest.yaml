@@ -31,6 +31,9 @@ characters:
     idle: characters/maga/cronomante.png
   maga_elementalista:
     idle: characters/maga/elementalista.png
+  # Vigilia's necromancer: the mage in a dark robe (survivor.md § 13.23).
+  maga_nigromante:
+    idle: characters/maga/nigromante.png
   paladin_templario:
     idle: characters/paladin/templario.png
   paladin_guardian:

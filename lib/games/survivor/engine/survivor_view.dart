@@ -51,6 +51,14 @@ class SurvivorView {
         combos: r.length > 21 ? _n(r[21]).toInt() : 0,
         revivesGiven: r.length > 22 ? _n(r[22]).toInt() : 0,
         dashing: r.length > 23 && r[23] == 1,
+        affinity: r.length > 24 ? _levels(r[24]) : const {},
+        banishes: r.length > 25 ? _n(r[25]).toInt() : 0,
+        evoAxis: r.length > 26
+            ? {
+                for (final part in _csv(r[26]))
+                  if (part.contains(':')) part.split(':').first: part.split(':').last
+              }
+            : const {},
       ));
     }
     final e2 = j['e2'];
@@ -242,7 +250,16 @@ class ViewHero {
       this.blessing = 0,
       this.combos = 0,
       this.revivesGiven = 0,
-      this.dashing = false});
+      this.dashing = false,
+      this.affinity = const {},
+      this.banishes = 0,
+      this.evoAxis = const {}});
+
+  /// Weapon → element index picked at level 5; weapon → evolution axis;
+  /// options it can still throw out (§ 13.23).
+  final Map<String, int> affinity;
+  final Map<String, String> evoAxis;
+  final int banishes;
 
   /// Mid dash or roll (drawn with afterimages). A client sets its own
   /// hero's from its prediction.

@@ -27,7 +27,7 @@ abstract final class Stat {
 }
 
 /// What an achievement gives.
-enum RewardKind { weapon, hero, essence }
+enum RewardKind { weapon, hero, essence, passive }
 
 class Achievement {
   const Achievement(this.id, this.stat, this.target, this.reward, this.value,
@@ -37,7 +37,7 @@ class Achievement {
   final int target;
   final RewardKind reward;
 
-  /// Weapon name, hero id or essence amount.
+  /// Weapon name, hero id, essence amount or passive name.
   final String value;
 
   /// Icon of the goal.
@@ -64,6 +64,17 @@ abstract final class Achievements {
         'maga_elementalista', sprite: 'icon_skill'),
     Achievement('veteran', Stat.bestTier, 2, RewardKind.hero,
         'tirador_trampero', sprite: 'icon_defend'),
+    // Winning opens new things for the draw (§ 13.23).
+    Achievement('dawn_rush', Stat.wins, 1, RewardKind.passive, 'adrenaline',
+        sprite: 'icon_attack'),
+    Achievement('necromancy', Stat.wins, 2, RewardKind.hero,
+        'maga_nigromante', sprite: 'eco'),
+    Achievement('spark_win', Stat.wins, 3, RewardKind.passive, 'spark',
+        sprite: 'icon_skill'),
+    Achievement('engineer', Stat.wins, 4, RewardKind.hero,
+        'tirador_francotirador', sprite: 'cofre'),
+    Achievement('last_stand', Stat.bestTier, 1, RewardKind.passive,
+        'lastStand', sprite: 'icon_heart'),
     Achievement('regular', Stat.runs, 10, RewardKind.essence, '300',
         sprite: 'icon_heart'),
     Achievement('massacre', Stat.bestKills, 1500, RewardKind.essence, '400',
@@ -75,7 +86,8 @@ abstract final class Achievements {
   /// Weapons that start locked: the reward of some achievement.
   static final lockedWeapons = {
     for (final a in all)
-      if (a.reward == RewardKind.weapon) a.value
+      if (a.reward == RewardKind.weapon || a.reward == RewardKind.passive)
+        a.value
   };
 
   /// Heroes that need their achievement before they can be bought.

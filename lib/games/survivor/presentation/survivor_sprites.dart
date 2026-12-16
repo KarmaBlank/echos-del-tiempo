@@ -36,7 +36,7 @@ class SurvivorSprites {
       'esquirla', 'pocion', 'cofre', 'eco', 'esencia', 'rifle', 'fragmento',
       'espada_escudo', 'vida_mine_bomb', 'vida_decor_lightning_rod',
       'vida_camp_orb', 'chest_wood', 'chest_wood_open', 'chest_gold',
-      'chest_gold_open',
+      'chest_gold_open', 'vida_gear_forja_martillo',
     ],
     'ui': [
       'icon_attr_vit', 'icon_attr_agi', 'icon_attr_fue', 'icon_attr_esp', //
@@ -63,6 +63,9 @@ class SurvivorSprites {
         // idem
       }
     }
+    // The necromancer's minions show as the skeleton (§ 13.23).
+    final skel = s.foes['esqueleto'];
+    if (skel != null) s.misc['esqueleto'] = skel;
     for (final e in catalog.entries) {
       final want = _misc[e.section];
       if (want == null || !want.contains(e.key) || e.animation != 'idle') {
@@ -88,8 +91,10 @@ class SurvivorSprites {
   /// Icon of a level-up option (`w:axe`, `p:might`, `heal`).
   ui.Image? optionIcon(String option) {
     if (option == 'heal') return misc['pocion'];
-    final name = option.substring(2);
-    if (option.startsWith('w:') || option.startsWith('e:')) {
+    final name = option.split(':').length > 1 ? option.split(':')[1] : '';
+    if (option.startsWith('w:') ||
+        option.startsWith('e:') ||
+        option.startsWith('a:')) {
       final w = WeaponKind.byName(name);
       return w == null ? null : misc[w.sprite];
     }

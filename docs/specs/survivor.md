@@ -462,3 +462,81 @@ Protocolo 4: las versiones anteriores no entran a estas salas.
 **Capturas.** `tool/shots/vigil_screens_shots_test.dart` saca título,
 sala, partida, embestida y subida de nivel en 1280×720, 1366×768,
 1280×1024, 1920×1080, 2560×1440 y 3440×1440.
+
+### 13.23 Variedad (fase 3)
+
+**Espacios.** Cinco armas y cuatro pasivas (antes seis y sin tope). Lo
+que queda afuera es lo que hace distintas dos partidas.
+
+**Sorteo con peso.** Cada carta de subida se sortea por peso: mejorar
+algo que ya tenés pesa 3, algo nuevo pesa 1, una pasiva rara 0,45 y
+una épica 0,2. Nunca salen lo descartado, lo bloqueado ni el arma
+insignia de otro héroe.
+
+**Descartar.** Cada héroe puede descartar 2 cartas por partida (botón
+DESCARTAR bajo la carta). La carta no vuelve a salir y se repone con
+otra. Mensaje `bn` con el índice.
+
+**Pasivas con condición.**
+- Adrenalina (rara): después de la habilidad, 2 + 0,5 × nivel segundos
+  de daño doble.
+- Chispa (rara): cada 12 − 2 × nivel bajas, una explosión de rayo donde
+  cayó el enemigo.
+- Último aliento (épica): con menos de media vida, +8 % velocidad y
+  +10 % daño por nivel.
+
+**Afinidad.** Cuando un arma llega a nivel 5, la próxima subida ofrece
+cuatro cartas: fuego, escarcha, rayo o eco (tecla 4 para la cuarta).
+El arma pega con ese elemento desde ahí. Elegir su propio elemento
+suma +20 % de daño. El prisma no elige: ya los tiene todos.
+
+**Evolución con eje.** Con el arma al máximo y su pasiva compañera,
+la subida ofrece tres ejes:
+- DAÑO: ×1,9 daño, ×1,15 área, ×0,85 recarga.
+- VELOCIDAD: ×1,3 daño, ×1,15 área, ×0,55 recarga.
+- ÁREA: ×1,3 daño, ×1,6 área, ×0,85 recarga.
+
+El arma evolucionada suma su segundo elemento y **fusiona** los dos en
+cada golpe (como mucho cada 0,4 s por enemigo):
+
+| Fusión | Elementos | Efecto |
+|---|---|---|
+| Vapor | fuego + escarcha | nube que frena y quema |
+| Plasma | fuego + rayo | salta a 2 enemigos y los incendia |
+| Cristal | escarcha + rayo | congela; si ya estaba congelado, estalla |
+| Eco ígneo | eco + fuego | el golpe se repite 1 s después |
+| Pausa | eco + escarcha | congela un instante (menos a jefes) |
+| Resonancia | eco + rayo | rebota ×1,3 a otro enemigo |
+| Puro | el mismo dos veces | el efecto propio, doble |
+
+La carta de afinidad avisa qué fusión dará y la de evolución la explica.
+
+**Héroes con arma insignia.** Sus armas no salen para nadie más.
+- **Nigromante** (`maga_nigromante`, la maga con túnica oscura;
+  900 de esencia). No ataca. Esbirros sin vida (3 + nivel/2) muerden a
+  los enemigos cerca de ella y vuelven siempre. Usan su daño, área y
+  recarga. Habilidad **Horda**: 3 esbirros más durante 8 s.
+- **Ingeniera** (`tirador_francotirador`, 900 de esencia). Planta una
+  torreta a sus pies cada 3,5 s (2 + nivel/3 a la vez; la más vieja se
+  va). Las torretas a más de 560 px se desarman. Disparan 25 % más
+  rápido si ella está cerca. Habilidad **Sobrecarga**: el doble de
+  rápido durante 5 s.
+
+Esbirros y torretas viajan con los disparos (`ShotKind.minion` y
+`ShotKind.turret`), con su id para suavizarlos.
+
+**Desbloqueos al ganar.**
+- 1 victoria: Adrenalina.
+- 2: Nigromante.
+- 3: Chispa.
+- 4: Ingeniera.
+- Ganar en Vigilia I o más: Último aliento.
+
+Las pasivas bloqueadas viajan en la misma lista que las armas (`lk`).
+
+**Protocolo 5.** La fila del héroe suma afinidades, descartes restantes
+y ejes. Las versiones anteriores no entran a estas salas.
+
+**Capturas.** `tool/shots/vigil_variety_shots_test.dart` saca a los dos
+héroes nuevos y las cartas de afinidad, evolución y descarte en
+1280×720 y 1920×1080.

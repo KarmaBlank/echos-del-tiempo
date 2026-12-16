@@ -10,7 +10,22 @@ enum Element { none, fire, frost, shock, echo }
 enum Combo { steam, overload, shatter, resonance }
 
 /// Hero passive that changes how it plays (§ 1.1).
-enum HeroTrait { fury, affinity, bulwark, volley, bloodthirst, chrono, elemental, trapper }
+enum HeroTrait {
+  fury,
+  affinity,
+  bulwark,
+  volley,
+  bloodthirst,
+  chrono,
+  elemental,
+  trapper,
+
+  /// Necromancer: its minions get its damage, area and haste (§ 13.23).
+  necromancy,
+
+  /// Engineer: its turrets fire faster the closer it stands.
+  engineering
+}
 
 /// Hero active ability, on Space (§ 1.1).
 enum ActiveKind {
@@ -21,7 +36,13 @@ enum ActiveKind {
   frenzy(15),
   rewind(12),
   storm(12),
-  snare(10);
+  snare(10),
+
+  /// Necromancer: three more minions for a while (§ 13.23).
+  horde(14),
+
+  /// Engineer: turrets fire twice as fast for a while.
+  overclock(12);
 
   const ActiveKind(this.cooldown);
   final double cooldown;
@@ -50,6 +71,10 @@ class HeroDef {
   final int cost;
 }
 
+/// How often an upgrade shows up (§ 13.23): rare and epic ones change
+/// how the hero plays, not just a number.
+enum Rarity { common, rare, epic }
+
 /// Passive upgrades (§ 4.2). [sprite] is a `ui:` id.
 enum PassiveKind {
   vitality('icon_attr_vit'),
@@ -60,10 +85,20 @@ enum PassiveKind {
   magnet('icon_star'),
   armor('icon_defend'),
   growth('icon_up'),
-  amount('icon_dual');
+  amount('icon_dual'),
 
-  const PassiveKind(this.sprite);
+  /// After the active ability, a few seconds of double damage.
+  adrenaline('icon_attack', Rarity.rare),
+
+  /// Every few kills a spark bursts where the foe fell.
+  spark('icon_skill', Rarity.rare),
+
+  /// Under half life: faster and harder hitting.
+  lastStand('icon_heart', Rarity.epic);
+
+  const PassiveKind(this.sprite, [this.rarity = Rarity.common]);
   final String sprite;
+  final Rarity rarity;
 
   static PassiveKind? byName(String n) {
     for (final p in values) {
@@ -96,7 +131,19 @@ enum WeaponKind {
   riposte('espada_escudo', Element.frost, PassiveKind.armor, Element.shock),
   rod('vida_decor_lightning_rod', Element.shock, PassiveKind.spirit,
       Element.echo),
-  vortex('vida_camp_orb', Element.frost, PassiveKind.magnet, Element.echo);
+  vortex('vida_camp_orb', Element.frost, PassiveKind.magnet, Element.echo),
+
+  /// Signature of the necromancer: minions that fight for it.
+  minions('esqueleto', Element.echo, PassiveKind.spirit,
+      Element.frost),
+
+  /// Signature of the engineer: turrets planted where it stands.
+  turret('vida_gear_forja_martillo', Element.shock, PassiveKind.reach,
+      Element.fire);
+
+  /// Signature weapons (§ 13.23): only their hero has them, they are
+  /// never offered to anyone else.
+  bool get signature => this == minions || this == turret;
 
   const WeaponKind(this.sprite, this.element, this.partner, this.evoElement);
   final String sprite;
@@ -206,6 +253,21 @@ class MapDef {
   final int treeClusters;
 }
 
+/// The fusion of an evolved weapon's two elements (§ 13.23), as an id
+/// for its text: steam, plasma, crystal, ember, pause, resonance, or
+/// `pure_<element>` when both are the same.
+String fusionId(Element a, Element b) {
+  if (a == b) return 'pure_${a.name}';
+  final p = {a, b};
+  bool has(Element x, Element y) => p.contains(x) && p.contains(y);
+  if (has(Element.fire, Element.frost)) return 'steam';
+  if (has(Element.fire, Element.shock)) return 'plasma';
+  if (has(Element.frost, Element.shock)) return 'crystal';
+  if (has(Element.echo, Element.fire)) return 'ember';
+  if (has(Element.echo, Element.frost)) return 'pause';
+  return 'resonance';
+}
+
 abstract final class SurvivorCatalog {
   /// The final boss appears at this second; killing it wins (§ 2).
   static const runSeconds = 600.0;
@@ -224,7 +286,16 @@ abstract final class SurvivorCatalog {
   static const maxLevel = 5;
   static const maxWeaponLevel = 8;
   static const evoLevel = 9;
-  static const maxWeapons = 6;
+  /// Five weapons and four passives (§ 13.23): what is left out is what
+  /// makes two builds different.
+  static const maxWeapons = 5;
+  static const maxPassives = 4;
+
+  /// Level where a weapon picks its element (§ 13.23).
+  static const affinityLevel = 5;
+
+  /// Options a hero can throw out for the rest of the run.
+  static const banishes = 2;
 
   /// Bounded square arena, in world pixels.
   static const arenaHalf = 1400.0;
@@ -286,6 +357,20 @@ abstract final class SurvivorCatalog {
         trait: HeroTrait.trapper,
         active: ActiveKind.snare,
         cost: 850),
+    HeroDef('maga_nigromante',
+        maxHp: 95,
+        speed: 108,
+        weapon: WeaponKind.minions,
+        trait: HeroTrait.necromancy,
+        active: ActiveKind.horde,
+        cost: 900),
+    HeroDef('tirador_francotirador',
+        maxHp: 110,
+        speed: 104,
+        weapon: WeaponKind.turret,
+        trait: HeroTrait.engineering,
+        active: ActiveKind.overclock,
+        cost: 900),
   ];
 
   static HeroDef hero(String id) =>

@@ -149,6 +149,8 @@ class SurvivorAudio {
         MarkKind.eventWon => (Sfx.achUnlock, 1, 1),
         MarkKind.eventLost => (Sfx.weaken, 1, 0.8),
         MarkKind.ping => (Sfx.mark, 0.25, 0.9),
+        MarkKind.horde => (Sfx.echoSummon, 0.3, 0.9),
+        MarkKind.overclock => (Sfx.phaseShift, 0.3, 0.9),
         _ => null,
       };
 

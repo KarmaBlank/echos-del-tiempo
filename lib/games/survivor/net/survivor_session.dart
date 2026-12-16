@@ -74,7 +74,8 @@ Map<String, int> parseMeta(Object? raw) => {
 Set<String> parseLocked(Object? raw) => {
       if (raw is List)
         for (final w in raw)
-          if (WeaponKind.byName('$w') != null) '$w'
+          if (WeaponKind.byName('$w') != null || PassiveKind.byName('$w') != null)
+            '$w'
     };
 
 enum SessionPhase { lobby, playing, closed }
@@ -82,7 +83,7 @@ enum SessionPhase { lobby, playing, closed }
 /// Protocol constants (§ 8.2): a different game or version is rejected.
 abstract final class SurvivorWire {
   static const game = 'vigil';
-  static const version = 4;
+  static const version = 5;
   static const snapshotHz = 15.0;
 
   /// A link with this many bytes still queued skips snapshots until it
@@ -114,6 +115,9 @@ abstract class SurvivorSession {
   void pick(int index);
   void useActive();
   void reroll();
+
+  /// Throws out option [index] of the offer for the rest of the run.
+  void banish(int index);
 
   /// Pauses ([on]) or resumes the whole room; anyone can do both.
   void setPaused(bool on);
@@ -297,6 +301,9 @@ class SurvivorHost implements SurvivorSession {
         if (x is num && y is num) engine?.ping(id, x.toDouble(), y.toDouble());
       case 'rr':
         engine?.reroll(id);
+      case 'bn':
+        final i = m['i'];
+        if (i is int) engine?.banish(id, i);
     }
   }
 
@@ -362,6 +369,9 @@ class SurvivorHost implements SurvivorSession {
 
   @override
   void reroll() => engine?.reroll(hostId);
+
+  @override
+  void banish(int index) => engine?.banish(hostId, index);
 
   @override
   void chooseMap(int index) {
@@ -619,6 +629,9 @@ class SurvivorClient implements SurvivorSession {
   @override
   void chooseHero(String heroId) =>
       _send({'t': 'hero', 'h': SurvivorCatalog.hero(heroId).id});
+
+  @override
+  void banish(int index) => _send({'t': 'bn', 'i': index});
 
   @override
   void setReady(bool on) => _send({'t': 'rd', 'on': on});
