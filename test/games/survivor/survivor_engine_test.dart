@@ -227,6 +227,43 @@ void main() {
     expect(p.evoAxis[WeaponKind.blade], 'spd');
   });
 
+  test('life steal is a fifth affinity that keeps the element and heals', () {
+    double after(bool steal) {
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')}, seed: 3);
+      final p = e.players['h']!;
+      p.weapons[WeaponKind.blade] = SurvivorCatalog.affinityLevel;
+      p.pendingPicks = 1;
+      p.offer = const [];
+      e.gems.add((p.x, p.y, 999));
+      e.step(0.016);
+      expect(p.offer, hasLength(5));
+      expect(p.offer.last, 'a:blade:leech');
+      e.pick('h', steal ? 4 : 0);
+      p.pendingPicks = 0;
+      p.offer = const [];
+      if (steal) {
+        expect(p.leech, contains(WeaponKind.blade));
+        expect(p.affinity, isNot(contains(WeaponKind.blade)));
+        expect(SurvivorView.fromJson(e.toSnapshot()).hero('h')!.leeches('blade'), isTrue);
+      }
+      final f = SFoe(900, 0, p.x + 40, p.y, 1e6);
+      e.foes
+        ..clear()
+        ..add(f);
+      p.hp = p.maxHp / 2;
+      for (var i = 0; i < 180; i++) {
+        p.inX = 1;
+        f.x = p.x + 40;
+        f.y = p.y;
+        e.step(1 / 60);
+      }
+      return p.hp;
+    }
+
+    final plain = after(false), steal = after(true);
+    expect(steal, greaterThan(plain));
+  });
+
   group('everything maxed (§ 13.24)', () {
     SurvivorEngine maxed() {
       final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});

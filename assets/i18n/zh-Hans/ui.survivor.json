@@ -427,5 +427,8 @@
   "ui.survivor.option.surge.desc": "一切已满级：本局剩余时间伤害+{pct}%。可叠加。",
   "ui.survivor.hud.potion_key": "Q键或点击",
   "ui.survivor.hud.potion_tip": "恢复{pct}%生命。满血时不会使用。",
-  "ui.survivor.hud.evo_effects": "伤害+50%，范围更大，并附加{element}。"
+  "ui.survivor.hud.evo_effects": "伤害+50%，范围更大，并附加{element}。",
+  "ui.survivor.option.leech.tag": "亲和 · 生命偷取",
+  "ui.survivor.option.leech.desc": "保持{element}属性，每次命中恢复伤害的{pct}%（每秒有上限）。",
+  "ui.survivor.hud.leech": "生命偷取：恢复伤害的{pct}%。"
 }

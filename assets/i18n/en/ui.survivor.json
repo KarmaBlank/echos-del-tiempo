@@ -427,5 +427,8 @@
   "ui.survivor.option.surge.desc": "Everything is maxed: +{pct}% damage for the rest of the run. Stacks.",
   "ui.survivor.hud.potion_key": "Q key or click",
   "ui.survivor.hud.potion_tip": "Heals {pct}% of your life. Not used at full life.",
-  "ui.survivor.hud.evo_effects": "+50% damage, more area and adds {element}."
+  "ui.survivor.hud.evo_effects": "+50% damage, more area and adds {element}.",
+  "ui.survivor.option.leech.tag": "AFFINITY · LIFE STEAL",
+  "ui.survivor.option.leech.desc": "Stays {element} and every blow heals you {pct}% of the damage (capped per second).",
+  "ui.survivor.hud.leech": "Life steal: heals {pct}% of the damage."
 }

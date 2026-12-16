@@ -363,6 +363,16 @@ abstract final class SurvivorCatalog {
   static const potionHeal = 0.4;
   static const surgeStep = 0.05;
 
+  /// Life steal (§ 13.25), the fifth affinity: the weapon keeps its own
+  /// element and each blow heals [leechRate] of the damage it dealt, at
+  /// most [leechCap] of the hero's life per second ([leechCapEvo] once
+  /// the weapon evolved). On the wire it is affinity index
+  /// [leechAffinity], past every element.
+  static const leechRate = 0.06;
+  static const leechCap = 0.025;
+  static const leechCapEvo = 0.04;
+  static const leechAffinity = 9;
+
   /// Bounded square arena, in world pixels.
   static const arenaHalf = 1400.0;
 

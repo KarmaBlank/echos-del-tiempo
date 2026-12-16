@@ -543,7 +543,8 @@ otra. Mensaje `bn` con el índice.
   +10 % daño por nivel.
 
 **Afinidad.** Cuando un arma llega a nivel 5, la próxima subida ofrece
-cuatro cartas: fuego, escarcha, rayo o eco (tecla 4 para la cuarta).
+cuatro cartas: fuego, escarcha, rayo o eco (tecla 4 para la cuarta),
+y una quinta de robo de vida (§ 13.25).
 El arma pega con ese elemento desde ahí. Elegir su propio elemento
 suma +20 % de daño. El prisma no elige: ya los tiene todos.
 
@@ -635,3 +636,33 @@ confundirse con las pociones.
 **Protocolo 7.** La fila del héroe suma pociones guardadas y desbordes
 (campos 27 y 28); mensaje `po` para tomar una poción. Las versiones
 anteriores no entran a estas salas.
+
+### 13.25 Robo de vida
+
+**Quinta carta de afinidad.** Cuando un arma llega a nivel 5, además de
+fuego, escarcha, rayo y eco sale **Robo de vida** (tecla 5). No es un
+elemento: el arma conserva el suyo y además cada golpe cura al héroe un
+**6 % del daño**.
+
+**Tope.** Se puede robar como mucho un 2,5 % de la vida máxima por
+segundo (4 % si alguna de sus armas con robo ya evolucionó). Sin tope,
+con muchas bajas el héroe no podría morir.
+
+**Evolución y fusión.** El arma evoluciona igual que cualquiera: suma su
+segundo elemento y fusiona **su propio elemento** con ese. No existe
+"robo de vida + fuego": una espada con robo sigue siendo de fuego, se
+fusiona como fuego (Plasma con rayo) y además roba vida.
+
+**Qué roba.** Roban los golpes y los disparos de esa arma, incluidos
+esbirros y torretas si la tienen. También el Contraataque y los
+orbes del tomo. No roban los ecos ni los golpes extra de una fusión.
+
+**HUD.** La carta va con borde rojo. El tooltip del arma suma la línea
+"Robo de vida: cura un 6 % del daño" con un corazón.
+
+**Protocolo 8.** En la fila del héroe, el robo viaja como afinidad
+`arma:9` (`SurvivorCatalog.leechAffinity`). Las versiones anteriores no
+entran a estas salas.
+
+**Capturas.** `tool/shots/vigil_leech_shots_test.dart`: las cinco cartas
+y el tooltip, en 1280×720 y 1920×1080.

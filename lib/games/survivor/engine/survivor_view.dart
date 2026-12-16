@@ -296,6 +296,9 @@ class ViewHero {
   /// Weapon → element index picked at level 5; weapon → evolution axis;
   /// options it can still throw out (§ 13.23).
   final Map<String, int> affinity;
+
+  /// [weapon] picked life steal as its affinity (§ 13.25).
+  bool leeches(String weapon) => affinity[weapon] == SurvivorCatalog.leechAffinity;
   final Map<String, String> evoAxis;
   final int banishes;
 
