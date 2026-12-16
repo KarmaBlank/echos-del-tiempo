@@ -83,7 +83,7 @@ enum SessionPhase { lobby, playing, closed }
 /// Protocol constants (§ 8.2): a different game or version is rejected.
 abstract final class SurvivorWire {
   static const game = 'vigil';
-  static const version = 6;
+  static const version = 7;
   static const snapshotHz = 15.0;
 
   /// A link with this many bytes still queued skips snapshots until it
@@ -115,6 +115,9 @@ abstract class SurvivorSession {
   void pick(int index);
   void useActive();
   void reroll();
+
+  /// Drinks one of the hero's kept potions (§ 13.24).
+  void drinkPotion();
 
   /// Throws out option [index] of the offer for the rest of the run.
   void banish(int index);
@@ -304,6 +307,8 @@ class SurvivorHost implements SurvivorSession {
       case 'bn':
         final i = m['i'];
         if (i is int) engine?.banish(id, i);
+      case 'po':
+        engine?.drinkPotion(id);
     }
   }
 
@@ -361,6 +366,9 @@ class SurvivorHost implements SurvivorSession {
 
   @override
   void useActive() => engine?.useActive(hostId);
+
+  @override
+  void drinkPotion() => engine?.drinkPotion(hostId);
 
   @override
   void setPaused(bool on) => engine?.setPaused(hostId, on);
@@ -632,6 +640,9 @@ class SurvivorClient implements SurvivorSession {
 
   @override
   void banish(int index) => _send({'t': 'bn', 'i': index});
+
+  @override
+  void drinkPotion() => _send({'t': 'po'});
 
   @override
   void setReady(bool on) => _send({'t': 'rd', 'on': on});

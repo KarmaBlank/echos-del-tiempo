@@ -159,7 +159,7 @@
   "ui.survivor.option.new": "",
   "ui.survivor.option.level": "",
   "ui.survivor.option.evo": "",
-  "ui.survivor.option.evo_desc": "",
+  "ui.survivor.option.evo_desc": "伤害+50%，范围更大，并附加{element}。武器8级且搭档被动满级时开启。",
   "ui.survivor.lobby.room": "",
   "ui.survivor.lobby.copy": "",
   "ui.survivor.lobby.copied": "",
@@ -339,7 +339,7 @@
   "ui.survivor.end.close_room": "",
   "ui.survivor.option.evolves_with": "满级并拥有{name}时进化。",
   "ui.survivor.option.evolves": "可进化为{name}。",
-  "ui.survivor.hud.evo_ready": "可以进化：升级时留意。",
+  "ui.survivor.hud.evo_ready": "可以进化：升级时会出现。",
   "ui.survivor.lobby.ready_btn": "准备",
   "ui.survivor.lobby.unready": "取消准备",
   "ui.survivor.lobby.ready": "已准备",
@@ -419,5 +419,13 @@
   "ui.survivor.tier.rule2": "首领一开始就使用第三种攻击。",
   "ui.survivor.tier.rule3": "精英拥有两种特性。",
   "ui.survivor.tier.rule4": "首领的火池持续时间翻倍。",
-  "ui.survivor.tier.rule5": "任何敌人死亡时都可能留下火池。"
+  "ui.survivor.tier.rule5": "任何敌人死亡时都可能留下火池。",
+  "ui.survivor.option.potion.name": "储存药水",
+  "ui.survivor.option.potion.desc": "留着以后用：按Q恢复{pct}%生命。最多{max}瓶。",
+  "ui.survivor.option.potion.tag": "已有 {n}",
+  "ui.survivor.option.surge.name": "溢出",
+  "ui.survivor.option.surge.desc": "一切已满级：本局剩余时间伤害+{pct}%。可叠加。",
+  "ui.survivor.hud.potion_key": "Q键或点击",
+  "ui.survivor.hud.potion_tip": "恢复{pct}%生命。满血时不会使用。",
+  "ui.survivor.hud.evo_effects": "伤害+50%，范围更大，并附加{element}。"
 }

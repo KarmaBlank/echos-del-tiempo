@@ -59,6 +59,8 @@ class SurvivorView {
                   if (part.contains(':')) part.split(':').first: part.split(':').last
               }
             : const {},
+        potions: r.length > 27 ? _n(r[27]).toInt() : 0,
+        surge: r.length > 28 ? _n(r[28]).toInt() : 0,
       ));
     }
     final e2 = j['e2'];
@@ -284,7 +286,12 @@ class ViewHero {
       this.dashing = false,
       this.affinity = const {},
       this.banishes = 0,
-      this.evoAxis = const {}});
+      this.evoAxis = const {},
+      this.potions = 0,
+      this.surge = 0});
+
+  /// Potions kept for later and overflow damage stacks (§ 13.24).
+  final int potions, surge;
 
   /// Weapon → element index picked at level 5; weapon → evolution axis;
   /// options it can still throw out (§ 13.23).

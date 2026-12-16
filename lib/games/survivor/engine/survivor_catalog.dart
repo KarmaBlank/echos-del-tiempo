@@ -357,6 +357,12 @@ abstract final class SurvivorCatalog {
   /// Options a hero can throw out for the rest of the run.
   static const banishes = 2;
 
+  /// With everything maxed (§ 13.24): potions a hero can keep, how much
+  /// of its life one heals, and the damage each overflow stack adds.
+  static const maxPotions = 3;
+  static const potionHeal = 0.4;
+  static const surgeStep = 0.05;
+
   /// Bounded square arena, in world pixels.
   static const arenaHalf = 1400.0;
 

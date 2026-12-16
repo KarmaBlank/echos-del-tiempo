@@ -547,8 +547,8 @@ cuatro cartas: fuego, escarcha, rayo o eco (tecla 4 para la cuarta).
 El arma pega con ese elemento desde ahí. Elegir su propio elemento
 suma +20 % de daño. El prisma no elige: ya los tiene todos.
 
-**Evolución con eje.** Con el arma al máximo y su pasiva compañera,
-la subida ofrece tres ejes:
+**Evolución con eje.** Con el arma al máximo y su pasiva compañera
+**al máximo** (§ 13.24), la subida ofrece tres ejes:
 - DAÑO: ×1,9 daño, ×1,15 área, ×0,85 recarga.
 - VELOCIDAD: ×1,3 daño, ×1,15 área, ×0,55 recarga.
 - ÁREA: ×1,3 daño, ×1,6 área, ×0,85 recarga.
@@ -600,3 +600,38 @@ esbirros para que sigan a la par.
 **Capturas.** `tool/shots/vigil_variety_shots_test.dart` saca a los dos
 héroes nuevos y las cartas de afinidad, evolución y descarte en
 1280×720 y 1920×1080.
+
+### 13.24 Evolución clara y todo al máximo
+
+**Evolución solo con la pasiva al máximo.** La carta de evolución sale
+recién cuando el arma está en nivel 8 **y** su pasiva compañera en
+nivel 5. Antes, con la pasiva en nivel 1, ya salía y no coincidía con
+el texto. El marco dorado del arma en el HUD sigue la misma regla.
+
+**Íconos en las pistas.** Toda pista de evolución lleva el ícono de lo
+que nombra al lado del texto:
+- carta de arma y carta de afinidad: "Evoluciona con [ícono] Vitalidad
+  al máximo";
+- carta de pasiva: "Lleva a [ícono del arma] Bastión Ardiente";
+- tooltip del arma y de la pasiva en el HUD: la misma línea.
+
+Así, al subir de nivel, se reconoce la pasiva por su dibujo.
+
+**Tooltip del arma evolucionada.** Dice qué tiene: +50 % de daño, más
+área y el elemento que suma; el eje que eligió (DAÑO, VELOCIDAD o ÁREA);
+y la fusión de sus dos elementos con su efecto.
+
+**Con todo al máximo.** Cuando no queda nada por subir, cada subida,
+cofre o cofre maldito ofrece tres cartas en vez de la poción de siempre:
+- **Poción guardada**: se guarda (hasta 3) y se toma con **Q** o con
+  clic en el HUD; cura 40 %. Con la vida llena no se gasta. Con 3
+  guardadas no sale.
+- **Desborde**: +5 % de daño hasta el final del nivel; se acumula.
+- **Poción**: cura 30 % ya, como antes.
+
+La segunda vida del Altar pasó a mostrarse con el ícono de eco para no
+confundirse con las pociones.
+
+**Protocolo 7.** La fila del héroe suma pociones guardadas y desbordes
+(campos 27 y 28); mensaje `po` para tomar una poción. Las versiones
+anteriores no entran a estas salas.

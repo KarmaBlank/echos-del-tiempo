@@ -72,6 +72,8 @@ class SurvivorFx {
         pt.element(Element.echo, x, y, n: 18);
       case MarkKind.overclock:
         pt.shockBurst(x, y, 8);
+      case MarkKind.potion:
+        pt.element(Element.frost, x, y, n: 12);
       case MarkKind.mineBlast:
         pt.explosion(x, y, val);
       case MarkKind.riftBlast:

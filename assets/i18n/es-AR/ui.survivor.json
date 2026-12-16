@@ -159,7 +159,7 @@
   "ui.survivor.option.new": "NUEVA",
   "ui.survivor.option.level": "NV {n}",
   "ui.survivor.option.evo": "EVOLUCIÓN",
-  "ui.survivor.option.evo_desc": "+50% de daño, más área y suma {element}. Se abre con el arma en nivel 8 y su pasiva compañera.",
+  "ui.survivor.option.evo_desc": "+50% de daño, más área y suma {element}. Se abre con el arma en nivel 8 y su pasiva compañera al máximo.",
   "ui.survivor.lobby.room": "SALA {code}",
   "ui.survivor.lobby.copy": "COPIAR",
   "ui.survivor.lobby.copied": "¡Copiado!",
@@ -339,7 +339,7 @@
   "ui.survivor.end.close_room": "CERRAR SALA",
   "ui.survivor.option.evolves_with": "Evoluciona con {name} al máximo.",
   "ui.survivor.option.evolves": "Lleva a {name}.",
-  "ui.survivor.hud.evo_ready": "Lista para evolucionar: buscala al subir de nivel.",
+  "ui.survivor.hud.evo_ready": "Lista para evolucionar: aparece al subir de nivel.",
   "ui.survivor.lobby.ready_btn": "LISTO",
   "ui.survivor.lobby.unready": "NO ESTOY LISTO",
   "ui.survivor.lobby.ready": "LISTO",
@@ -419,5 +419,13 @@
   "ui.survivor.tier.rule2": "Los jefes usan su tercer ataque desde el inicio.",
   "ui.survivor.tier.rule3": "Las élites traen dos rasgos.",
   "ui.survivor.tier.rule4": "Los charcos de los jefes duran el doble.",
-  "ui.survivor.tier.rule5": "Cualquier enemigo puede dejar un charco al morir."
+  "ui.survivor.tier.rule5": "Cualquier enemigo puede dejar un charco al morir.",
+  "ui.survivor.option.potion.name": "Poción guardada",
+  "ui.survivor.option.potion.desc": "Te la guardás para después: con Q curás un {pct}% de la vida. Hasta {max}.",
+  "ui.survivor.option.potion.tag": "TENÉS {n}",
+  "ui.survivor.option.surge.name": "Desborde",
+  "ui.survivor.option.surge.desc": "Ya tenés todo al máximo: +{pct}% de daño hasta el final del nivel. Se acumula.",
+  "ui.survivor.hud.potion_key": "Tecla Q o clic",
+  "ui.survivor.hud.potion_tip": "Cura un {pct}% de la vida. No se gasta con la vida llena.",
+  "ui.survivor.hud.evo_effects": "+50% de daño, más área y suma {element}."
 }
