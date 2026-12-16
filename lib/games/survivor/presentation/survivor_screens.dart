@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show exit;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -407,6 +408,12 @@ class _TitleState extends State<SurvivorTitleScreen> {
               DsButton(d.t('options.title'),
                   onPressed: () => SurvivorOptionsDialog.open(context, au, d.t)),
             ],
+            const SizedBox(height: 8),
+            // Closes the game; the save is already on disk.
+            DsButton(d.t('title.quit'), onPressed: () {
+              _persist();
+              exit(0);
+            }),
             if (!p2p) ...[
               const SizedBox(height: 8),
               Text(d.t('title.no_p2p'), style: _muted()),

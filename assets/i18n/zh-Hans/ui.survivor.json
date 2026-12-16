@@ -347,5 +347,6 @@
   "ui.survivor.lobby.host": "房主",
   "ui.survivor.lobby.ready_count": "{n}/{max} 已准备",
   "ui.survivor.lobby.choose": "选择",
-  "ui.survivor.lobby.chosen": "已选择"
+  "ui.survivor.lobby.chosen": "已选择",
+  "ui.survivor.title.quit": "退出游戏"
 }

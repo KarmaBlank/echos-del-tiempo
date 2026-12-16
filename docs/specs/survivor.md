@@ -447,7 +447,7 @@ menta, el que gana en dorado), qué hace y, chico, a qué evolución lleva
 (un arma: con qué pasiva evoluciona; una pasiva: qué evolución abre
 para un arma que ya tenés). Ancho según el texto, entre 220 y 290.
 
-**Sala.** El título ya no tiene héroes ni altar: solo nombre, mapa,
+**Sala.** El título ya no tiene héroes ni altar: solo nombre, mapa, SALIR DEL JUEGO,
 nivel y cómo jugar (solo, crear, unirse). Solo también pasa por la sala.
 En la sala, a la izquierda: código con botón de copiar, los asientos
 (héroe, nombre y estado ANFITRIÓN / LISTO / ELIGIENDO), mapa y nivel

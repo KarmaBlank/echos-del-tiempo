@@ -347,5 +347,6 @@
   "ui.survivor.lobby.host": "ANFITRIÓN",
   "ui.survivor.lobby.ready_count": "{n} de {max} listos",
   "ui.survivor.lobby.choose": "ELEGIR",
-  "ui.survivor.lobby.chosen": "ELEGIDO"
+  "ui.survivor.lobby.chosen": "ELEGIDO",
+  "ui.survivor.title.quit": "SALIR DEL JUEGO"
 }

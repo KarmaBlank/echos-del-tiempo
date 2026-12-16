@@ -347,5 +347,6 @@
   "ui.survivor.lobby.host": "HOST",
   "ui.survivor.lobby.ready_count": "{n} of {max} ready",
   "ui.survivor.lobby.choose": "CHOOSE",
-  "ui.survivor.lobby.chosen": "CHOSEN"
+  "ui.survivor.lobby.chosen": "CHOSEN",
+  "ui.survivor.title.quit": "QUIT GAME"
 }
