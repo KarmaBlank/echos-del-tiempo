@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:get_it/get_it.dart';
 
@@ -39,6 +40,7 @@ import '../audio/audioplayers_music_player.dart';
 import '../audio/audioplayers_sfx_player.dart';
 import '../audio/music/music_service.dart';
 import '../audio/sfx_service.dart';
+import '../audio/sfx_tap_player.dart';
 import '../persistence/ecos_log.dart';
 import '../persistence/exit_guard.dart';
 import '../settings/frame_limiter.dart';
@@ -194,7 +196,12 @@ void registerSharedDependencies(
   );
   // Sonido real con audioplayers (docs/specs/audio.md § "Reproducción").
   // Los tests no pasan por acá: usan su propio reproductor o el no-op.
-  sl.registerLazySingleton<SfxPlayer>(() => AudioplayersSfxPlayer());
+  sl.registerLazySingleton<SfxPlayer>(() {
+    final player = AudioplayersSfxPlayer();
+    // The scene recorder asks for a log of every sound (scene_director.md).
+    final tap = Platform.environment['ECHOES_SFX_LOG'];
+    return tap == null ? player : SfxTapPlayer(player, tap);
+  });
   sl.registerLazySingleton<SfxService>(
     () => SfxService(player: sl<SfxPlayer>()),
   );

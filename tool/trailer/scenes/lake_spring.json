@@ -1,0 +1,14 @@
+{
+  "id": "lake_spring",
+  "season": "spring",
+  "hour": 0.3,
+  "weather": "clear",
+  "town": "keep",
+  "place": "town",
+  "zoom": 1,
+  "start": [0, 3],
+  "script": [
+    {"face": "down"},
+    {"wait": 30}
+  ]
+}
