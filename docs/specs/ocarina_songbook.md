@@ -1207,3 +1207,95 @@ Notation: `note/steps`, one line per bar. A step is a sixteenth note in 4/4 (16 
   2 | E5/4 G5/4 F#5/8 |
   3 | A5/12 rest/4 |
 ```
+
+## Vigilia (calma) (`vigil.calm`)
+
+- Mood: Vigil, first night: one ocarina keeping watch.
+- Key: D dorian
+- Tempo: 112 bpm, 4 beats per bar, 16 bars
+- Notes used: A4 (low A (subhole note)), A#4 (low A#, accidental: half-hole or alternate fingering (see your ocarina chart)), C5 (low C (all main holes closed)), C#5 (C#, accidental: half-hole or alternate fingering (see your ocarina chart)), D5 (D), E5 (E), F5 (F), G5 (G), A5 (A), A#5 (A# / Bb, accidental: half-hole or alternate fingering (see your ocarina chart)), C6 (high C (thumb note))
+
+```
+  1 | D5/6 A4/2 C5/4 D5/4 |
+  2 | E5/6 D5/2 C5/4 A4/4 |
+  3 | F5/6 E5/2 D5/4 A#4/4 |
+  4 | C5/8 E5/4 G5/4 |
+  5 | A5/6 G5/2 F5/4 D5/4 |
+  6 | C5/6 F5/2 A5/4 G5/4 |
+  7 | G5/4 E5/4 C5/4 E5/4 |
+  8 | C#5/12 E5/4 |
+  9 | D5/4 F5/4 A#5/8 |
+ 10 | A5/4 G5/4 E5/8 |
+ 11 | F5/6 E5/2 D5/4 A4/4 |
+ 12 | C5/6 E5/2 A5/8 |
+ 13 | A#5/6 A5/2 G5/4 F5/4 |
+ 14 | E5/6 G5/2 C6/8 |
+ 15 | A5/4 F5/4 D5/4 F5/4 |
+ 16 | E5/8 C#5/8 |
+```
+
+## Vigilia (horda) (`vigil.horde`)
+
+- Mood: Vigil, the horde: the same song with a pulse.
+- Key: D dorian
+- Tempo: 112 bpm, 4 beats per bar, 16 bars
+- Notes used: A4 (low A (subhole note)), A#4 (low A#, accidental: half-hole or alternate fingering (see your ocarina chart)), C5 (low C (all main holes closed)), C#5 (C#, accidental: half-hole or alternate fingering (see your ocarina chart)), D5 (D), E5 (E), F5 (F), G5 (G), A5 (A), A#5 (A# / Bb, accidental: half-hole or alternate fingering (see your ocarina chart)), C6 (high C (thumb note))
+
+```
+  1 | D5/6 A4/2 C5/4 D5/4 |
+  2 | E5/6 D5/2 C5/4 A4/4 |
+  3 | F5/6 E5/2 D5/4 A#4/4 |
+  4 | C5/8 E5/4 G5/4 |
+  5 | A5/6 G5/2 F5/4 D5/4 |
+  6 | C5/6 F5/2 A5/4 G5/4 |
+  7 | G5/4 E5/4 C5/4 E5/4 |
+  8 | C#5/12 E5/4 |
+  9 | D5/4 F5/4 A#5/8 |
+ 10 | A5/4 G5/4 E5/8 |
+ 11 | F5/6 E5/2 D5/4 A4/4 |
+ 12 | C5/6 E5/2 A5/8 |
+ 13 | A#5/6 A5/2 G5/4 F5/4 |
+ 14 | E5/6 G5/2 C6/8 |
+ 15 | A5/4 F5/4 D5/4 F5/4 |
+ 16 | E5/8 C#5/8 |
+```
+
+## Vigilia (jefe) (`vigil.boss`)
+
+- Mood: Vigil, the boss: the song at full strength.
+- Key: D dorian
+- Tempo: 112 bpm, 4 beats per bar, 16 bars
+- Notes used: A4 (low A (subhole note)), A#4 (low A#, accidental: half-hole or alternate fingering (see your ocarina chart)), C5 (low C (all main holes closed)), C#5 (C#, accidental: half-hole or alternate fingering (see your ocarina chart)), D5 (D), E5 (E), F5 (F), G5 (G), A5 (A), A#5 (A# / Bb, accidental: half-hole or alternate fingering (see your ocarina chart)), C6 (high C (thumb note))
+
+```
+  1 | D5/6 A4/2 C5/4 D5/4 |
+  2 | E5/6 D5/2 C5/4 A4/4 |
+  3 | F5/6 E5/2 D5/4 A#4/4 |
+  4 | C5/8 E5/4 G5/4 |
+  5 | A5/6 G5/2 F5/4 D5/4 |
+  6 | C5/6 F5/2 A5/4 G5/4 |
+  7 | G5/4 E5/4 C5/4 E5/4 |
+  8 | C#5/12 E5/4 |
+  9 | D5/4 F5/4 A#5/8 |
+ 10 | A5/4 G5/4 E5/8 |
+ 11 | F5/6 E5/2 D5/4 A4/4 |
+ 12 | C5/6 E5/2 A5/8 |
+ 13 | A#5/6 A5/2 G5/4 F5/4 |
+ 14 | E5/6 G5/2 C6/8 |
+ 15 | A5/4 F5/4 D5/4 F5/4 |
+ 16 | E5/8 C#5/8 |
+```
+
+## Vigilia (alba) (`jingle.vigilDawn`)
+
+- Mood: Vigil, dawn: the night breaks.
+- Key: D major
+- Tempo: 140 bpm, 4 beats per bar, 4 bars
+- Notes used: A4 (low A (subhole note)), B4 (low B (subhole note)), C#5 (C#, accidental: half-hole or alternate fingering (see your ocarina chart)), D5 (D), E5 (E), F#5 (F#, accidental: half-hole or alternate fingering (see your ocarina chart)), G5 (G)
+
+```
+  1 | D5/6 A4/2 C#5/4 D5/4 |
+  2 | E5/6 D5/2 B4/4 G5/4 |
+  3 | F#5/6 E5/2 C#5/4 E5/4 |
+  4 | D5/14 rest/2 |
+```

@@ -336,5 +336,17 @@
   "ui.survivor.end.tier_unlocked": "",
   "ui.survivor.end.achievement": "",
   "ui.survivor.end.to_room": "",
-  "ui.survivor.end.close_room": ""
+  "ui.survivor.end.close_room": "",
+  "ui.survivor.option.evolves_with": "满级并拥有{name}时进化。",
+  "ui.survivor.option.evolves": "可进化为{name}。",
+  "ui.survivor.hud.evo_ready": "可以进化：升级时留意。",
+  "ui.survivor.lobby.ready_btn": "准备",
+  "ui.survivor.lobby.unready": "取消准备",
+  "ui.survivor.lobby.ready": "已准备",
+  "ui.survivor.lobby.not_ready": "选择中",
+  "ui.survivor.lobby.host": "房主",
+  "ui.survivor.lobby.ready_count": "{n}/{max} 已准备",
+  "ui.survivor.lobby.choose": "选择",
+  "ui.survivor.lobby.chosen": "已选择",
+  "ui.survivor.title.quit": "退出游戏"
 }

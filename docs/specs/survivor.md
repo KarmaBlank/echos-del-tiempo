@@ -405,3 +405,60 @@ empezar el evento se quita cualquier fugitivo viejo: uno por vez.
 - **Cofres de Ecos:** los del mapa usan `chest_wood` y el maldito
   `chest_gold`; al abrirse se ve su versión abierta (dorada si es de
   jefe).
+
+### 13.22 Interfaz, sala y música (fase 4)
+
+**Música.** Vigilia tiene un tema propio (`vigil.calm`, `vigil.horde`,
+`vigil.boss`, `lib/core/audio/music/tracks/vigil_theme.dart`): una sola
+melodía de ocarina en Re dórico, 112 bpm, 16 compases, en tres capas
+con la misma tonalidad, tempo y largo, así el cambio suena a la misma
+pieza que crece. Calma al empezar; horda desde el minuto 3 o mientras
+hay un evento; jefe mientras hay un jefe vivo. Ganar toca el alba
+(`jingle.vigilDawn`, la primera frase en Re mayor). Ya no rota entre
+piezas del mundo.
+
+**HUD.** Todo menos la barra de experiencia vive en una zona segura de
+16:9 centrada (`survivorSafeWidth`): en pantallas ultra anchas el mapa
+se ve más ancho pero los paneles no se van a los bordes.
+- Arriba al centro, una placa: reloj, nivel, bajas, nivel de vigilia y
+  cuánto falta para el alba.
+- Arriba a la izquierda, el grupo con su vida.
+- Abajo a la izquierda, armas (32 px) y pasivas (24 px) con puntos de
+  nivel; un arma lista para evolucionar (nivel máximo y su pasiva
+  pareja) lleva marco dorado.
+- Abajo al centro, la vida grande con números y, debajo, la habilidad.
+- En el mapa, cada héroe lleva un aro a los pies con el color de su
+  jugador (rojo un instante al recibir daño), una barra de vida bajo
+  los pies y, los compañeros, su nombre en su color.
+- La barra del jefe va debajo de la placa del reloj.
+
+**Escala.** La interfaz se arma para 1480×830 y se achica hasta 0,8
+(1280×720 entra entera) o crece hasta 2,5.
+
+**Indicadores fuera de pantalla.** Una placa en el borde con el ícono
+del objetivo (cara del compañero, jefe, corredor del tesoro, cofre,
+cofre maldito, altar), el color del objetivo, la distancia en metros y
+una flecha hacia afuera. Compañero caído y jefe laten. Las placas se
+quedan entre la placa del reloj y el panel de armas, sin taparlos.
+
+**Subida de nivel.** Cada tarjeta: ícono grande con marco, nombre,
+etiqueta NUEVO / NV n / EVOLUCIÓN, puntos de nivel (los que tiene en
+menta, el que gana en dorado), qué hace y, chico, a qué evolución lleva
+(un arma: con qué pasiva evoluciona; una pasiva: qué evolución abre
+para un arma que ya tenés). Ancho según el texto, entre 220 y 290.
+
+**Sala.** El título ya no tiene héroes ni altar: solo nombre, mapa, SALIR DEL JUEGO,
+nivel y cómo jugar (solo, crear, unirse). Solo también pasa por la sala.
+En la sala, a la izquierda: código con botón de copiar, los asientos
+(héroe, nombre y estado ANFITRIÓN / LISTO / ELIGIENDO), mapa y nivel
+(los elige el anfitrión) y los botones. A la derecha, la tienda con dos
+pestañas, Héroes y Altar, cada una grilla con el detalle del elegido a
+la derecha: cada jugador gasta su esencia ahí, elige héroe y lo que
+compra llega al anfitrión (`me`). LISTO viaja como `rd`; la fila de
+cada asiento en `lobby` suma `ready` (0/1). Empezar limpia los LISTO.
+El anfitrión puede empezar aunque falte alguno; ve cuántos están listos.
+Protocolo 4: las versiones anteriores no entran a estas salas.
+
+**Capturas.** `tool/shots/vigil_screens_shots_test.dart` saca título,
+sala, partida, embestida y subida de nivel en 1280×720, 1366×768,
+1280×1024, 1920×1080, 2560×1440 y 3440×1440.

@@ -336,5 +336,17 @@
   "ui.survivor.end.tier_unlocked": "¡Se abrió {tier} en este mapa!",
   "ui.survivor.end.achievement": "¡Logro: {name}!",
   "ui.survivor.end.to_room": "VOLVER A LA SALA",
-  "ui.survivor.end.close_room": "CERRAR SALA"
+  "ui.survivor.end.close_room": "CERRAR SALA",
+  "ui.survivor.option.evolves_with": "Evoluciona con {name} al máximo.",
+  "ui.survivor.option.evolves": "Lleva a {name}.",
+  "ui.survivor.hud.evo_ready": "Lista para evolucionar: buscala al subir de nivel.",
+  "ui.survivor.lobby.ready_btn": "LISTO",
+  "ui.survivor.lobby.unready": "NO ESTOY LISTO",
+  "ui.survivor.lobby.ready": "LISTO",
+  "ui.survivor.lobby.not_ready": "ELIGIENDO",
+  "ui.survivor.lobby.host": "ANFITRIÓN",
+  "ui.survivor.lobby.ready_count": "{n} de {max} listos",
+  "ui.survivor.lobby.choose": "ELEGIR",
+  "ui.survivor.lobby.chosen": "ELEGIDO",
+  "ui.survivor.title.quit": "SALIR DEL JUEGO"
 }

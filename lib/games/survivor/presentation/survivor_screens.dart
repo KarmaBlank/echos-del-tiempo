@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show exit;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -79,10 +80,17 @@ class SurvivorApp extends StatelessWidget {
       );
 }
 
-/// UI scale for a window: 1 up to about 1480×830, then it grows (1.3 at
-/// 1920×1080).
+/// UI scale for a window: the screens are laid out for 1480×830 and the
+/// whole UI shrinks a little below that (1280×720 fits, § 13.22) and
+/// grows above it (1.3 at 1920×1080).
 double survivorUiScale(Size window) =>
-    math.min(window.width / 1480, window.height / 830).clamp(1.0, 2.5);
+    math.min(window.width / 1480, window.height / 830).clamp(0.8, 2.5);
+
+/// Width of the HUD's safe zone (§ 13.22): at most 16:9, centred. On an
+/// ultra-wide screen the map is wider but the panels stay near the
+/// middle.
+double survivorSafeWidth(Size logical) =>
+    math.min(logical.width, logical.height * 16 / 9);
 
 String formatClock(double seconds) {
   final s = seconds.floor();
@@ -219,10 +227,10 @@ class _TitleState extends State<SurvivorTitleScreen> {
   /// The vigil level picked, never above what's open on the map.
   int get _tier => save.tier.clamp(0, math.max(0, save.maxTierOpen(_map)));
 
+  /// Solo also goes through the room: hero and altar are there.
   Future<SurvivorSession> _solo() async => SurvivorHost(_local)
     ..chooseMap(_map)
-    ..chooseTier(_tier)
-    ..start();
+    ..chooseTier(_tier);
 
   Future<SurvivorSession> _create() async {
     final host = SurvivorHost(_local, transport: d.transport!());
@@ -260,17 +268,18 @@ class _TitleState extends State<SurvivorTitleScreen> {
                 const SizedBox(height: 8),
                 Text(d.t('title.tagline'), style: _muted()),
                 const SizedBox(height: 20),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(flex: 6, child: _heroes()),
-                    const SizedBox(width: 16),
-                    SizedBox(width: 300, child: _play(p2p)),
-                    const SizedBox(width: 16),
-                    Expanded(flex: 6, child: _altar()),
-                  ],
-                ),
-                const SizedBox(height: 16),
+                // Heroes and the altar live in the room now (§ 13.22):
+                // here you only pick where and how to play.
+                SizedBox(width: 420, child: _play(p2p)),
+                const SizedBox(height: 12),
+                Text(
+                    d.t('title.records', {
+                      'time': formatClock(save.bestSeconds),
+                      'kills': save.bestKills,
+                      'wins': save.wins,
+                    }),
+                    style: _muted()),
+                const SizedBox(height: 8),
                 Text(d.t('title.controls'), style: _muted()),
               ],
             ),
@@ -286,125 +295,6 @@ class _TitleState extends State<SurvivorTitleScreen> {
       ]),
     );
   }
-
-  Widget _heroes() => _Panel(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(d.t('title.heroes'), style: _title(RetroType.label)),
-            const SizedBox(height: 10),
-            GridView.count(
-              crossAxisCount: 4,
-              shrinkWrap: true,
-              mainAxisSpacing: 6,
-              crossAxisSpacing: 6,
-              childAspectRatio: 0.52,
-              physics: const NeverScrollableScrollPhysics(),
-              children: [
-                for (final h in SurvivorCatalog.heroes) _heroCard(h),
-              ],
-            ),
-          ],
-        ),
-      );
-
-  Widget _heroCard(HeroDef h) {
-    final sel = save.heroId == h.id;
-    final owned = save.owns(h.id);
-    return DsTooltip(
-      card: DsTooltipCard(
-        title: d.t('hero.${h.id}'),
-        subtitle: d.t('trait.${h.trait.name}.desc'),
-        children: [
-          Text(d.t('active.${h.active.name}.desc'), style: _muted()),
-        ],
-      ),
-      child: InkWell(
-        onTap: owned
-            ? () => setState(() {
-                  save.heroId = h.id;
-                  _persist();
-                })
-            : null,
-        child: _Panel(
-          padding: 6,
-          highlight: sel ? ProtoColors.gold : null,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                _Pix(d.sprites.heroes[h.id], size: 40, opacity: owned ? 1 : 0.35),
-                _Pix(d.sprites.misc[h.weapon.sprite], size: 20),
-              ]),
-              const SizedBox(height: 2),
-              Text(d.t('hero.${h.id}'),
-                  textAlign: TextAlign.center,
-                  style: _body(sel ? ProtoColors.gold : RetroPalette.ink)),
-              Text(d.t('trait.${h.trait.name}.name'),
-                  textAlign: TextAlign.center,
-                  style: _read(RetroType.small, color: ProtoColors.mint)),
-              Text(d.t('active.${h.active.name}.name'),
-                  textAlign: TextAlign.center,
-                  style: _read(RetroType.small, color: ProtoColors.holy)),
-              Text(
-                  d.t('title.hero_stats', {
-                    'hp': h.maxHp.round(),
-                    'weapon': d.t('weapon.${h.weapon.name}.name'),
-                  }),
-                  textAlign: TextAlign.center,
-                  style: _muted()),
-              if (!owned && save.heroGated(h.id)) ...[
-                const Spacer(),
-                _gate(Achievements.forHero(h.id)!),
-              ] else if (!owned) ...[
-                const Spacer(),
-                _cost(h.cost),
-                const SizedBox(height: 3),
-                Row(children: [
-                  Expanded(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: DsButton(d.t('title.unlock_short'),
-                          size: DsButtonSize.compact,
-                          onPressed: save.canUnlock(h.id)
-                              ? () => setState(() {
-                                    save.unlock(h.id);
-                                    _persist();
-                                  })
-                              : null),
-                    ),
-                  ),
-                ]),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// "Needs achievement X", with its goal and progress on hover.
-  Widget _gate(Achievement a) => DsTooltip(
-        card: DsTooltipCard(
-            title: d.t('ach.${a.id}.name'),
-            subtitle: d.t('ach.locked_by'),
-            children: [
-              Text(d.t('ach.${a.id}.desc', {'n': a.target}), style: _muted()),
-              Text(d.t('ach.progress',
-                      {'n': math.min(save.stat(a.stat), a.target), 'max': a.target}),
-                  style: _body(ProtoColors.gold)),
-            ]),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          _Pix(d.sprites.misc[a.sprite], size: 16),
-          const SizedBox(width: 3),
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(d.t('ach.needs'), style: _body(ProtoColors.purple)),
-            ),
-          ),
-        ]),
-      );
 
   Widget _maps() => GridView.count(
         crossAxisCount: SurvivorCatalog.maps.length,
@@ -518,6 +408,12 @@ class _TitleState extends State<SurvivorTitleScreen> {
               DsButton(d.t('options.title'),
                   onPressed: () => SurvivorOptionsDialog.open(context, au, d.t)),
             ],
+            const SizedBox(height: 8),
+            // Closes the game; the save is already on disk.
+            DsButton(d.t('title.quit'), onPressed: () {
+              _persist();
+              exit(0);
+            }),
             if (!p2p) ...[
               const SizedBox(height: 8),
               Text(d.t('title.no_p2p'), style: _muted()),
@@ -534,106 +430,6 @@ class _TitleState extends State<SurvivorTitleScreen> {
         ),
       );
 
-  Widget _altar() => _Panel(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(children: [
-              Expanded(child: Text(d.t('title.shop'), style: _title(RetroType.label))),
-              _essenceTip(Row(mainAxisSize: MainAxisSize.min, children: [
-                Text(d.t('title.you_have'), style: _muted()),
-                const SizedBox(width: 6),
-                _Pix(d.sprites.misc['icon_diamond'], size: 28, tint: ProtoColors.gold),
-                const SizedBox(width: 4),
-                Text('${save.essence}', style: _title(RetroType.label, ProtoColors.gold)),
-              ])),
-            ]),
-            const SizedBox(height: 10),
-            GridView.count(
-              crossAxisCount: 3,
-              shrinkWrap: true,
-              mainAxisSpacing: 6,
-              crossAxisSpacing: 6,
-              childAspectRatio: 1.05,
-              physics: const NeverScrollableScrollPhysics(),
-              children: [for (final p in MetaPerk.values) _perkCard(p)],
-            ),
-            const SizedBox(height: 10),
-            Text(
-                d.t('title.records', {
-                  'time': formatClock(save.bestSeconds),
-                  'kills': save.bestKills,
-                  'wins': save.wins,
-                }),
-                style: _muted()),
-          ],
-        ),
-      );
-
-  /// What essence is, on hover of any essence amount.
-  Widget _essenceTip(Widget child) => DsTooltip(
-        card: DsTooltipCard(
-            title: d.t('title.essence_name'),
-            children: [Text(d.t('title.essence_tip'), style: _muted())]),
-        child: child,
-      );
-
-  /// A price: the essence icon and the amount (red if it's not enough).
-  Widget _cost(int n, {bool label = true}) =>
-      _essenceTip(Row(mainAxisSize: MainAxisSize.min, children: [
-        if (label) ...[Text(d.t('title.cost'), style: _muted()), const SizedBox(width: 4)],
-        _Pix(d.sprites.misc['icon_diamond'], size: 18, tint: ProtoColors.gold),
-        const SizedBox(width: 2),
-        Text('$n',
-            style: _body(save.essence >= n ? ProtoColors.gold : ProtoColors.red)),
-      ]));
-
-  Widget _perkCard(MetaPerk p) {
-    final lv = save.perk(p);
-    final maxed = lv >= p.maxLevel;
-    return _Panel(
-      padding: 8,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            _Pix(d.sprites.misc[p.sprite], size: 20),
-            const SizedBox(width: 6),
-            Expanded(
-                child: Text(d.t('perk.${p.name}.name'),
-                    style: _body(), overflow: TextOverflow.ellipsis)),
-            Text(d.t('title.level_of', {'n': lv, 'max': p.maxLevel}),
-                style: _body(ProtoColors.gold)),
-          ]),
-          const SizedBox(height: 4),
-          Expanded(child: Text(d.t('perk.${p.name}.desc'), style: _muted())),
-          // Button and price on one line: the text gets the room.
-          Row(children: [
-            Expanded(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: DsButton(
-                  maxed ? d.t('title.maxed') : d.t('title.buy_short'),
-                  size: DsButtonSize.compact,
-                  onPressed: save.canBuy(p)
-                      ? () => setState(() {
-                            save.buy(p);
-                            d.store.save(save);
-                          })
-                      : null,
-                ),
-              ),
-            ),
-            if (!maxed) ...[
-              const SizedBox(width: 4),
-              _cost(p.cost(lv), label: false),
-            ],
-          ]),
-        ],
-      ),
-    );
-  }
 }
 
 // ======================================================================
@@ -839,106 +635,134 @@ class _GameState extends State<SurvivorGameScreen>
 
   // ---------------------------------------------------------------- lobby
 
+  /// The room (§ 13.22): the party on the left (code, seats with their
+  /// READY, map and level), the shop on the right (heroes and altar,
+  /// each a grid with its detail). Everyone spends their own essence
+  /// here without leaving.
   Widget _lobby() {
     final code = s.roomCode;
+    final me = _mySeat;
+    final ready = s.seats.where((x) => x.ready).length;
     return Center(
-      child: SizedBox(
-        width: 760,
-        child: _Panel(
-          padding: 20,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(code == null ? d.t('lobby.solo') : d.t('lobby.room', {'code': code}),
-                  style: _title(RetroType.heading, ProtoColors.gold)),
-              const SizedBox(height: 6),
-              Text(d.t('lobby.map', {
-                'map': d.t('map.${SurvivorCatalog.maps[s.mapIndex].id}.name')
-              }), style: _body(ProtoColors.mint)),
-              if (s.isHost) ...[
-                const SizedBox(height: 6),
-                SizedBox(
-                  width: 420,
-                  child: GridView.count(
-                    crossAxisCount: SurvivorCatalog.maps.length,
-                    shrinkWrap: true,
-                    mainAxisSpacing: 4,
-                    crossAxisSpacing: 4,
-                    childAspectRatio: 0.9,
-                    physics: const NeverScrollableScrollPhysics(),
-                    children: [
-                      for (var i = 0; i < SurvivorCatalog.maps.length; i++)
-                        _mapChip(i),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1360),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(
+              width: 380,
+              child: _Panel(
+                padding: 16,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(code == null ? d.t('lobby.solo') : d.t('lobby.room', {'code': code}),
+                        style: _title(RetroType.heading, ProtoColors.gold)),
+                    if (code != null) ...[
+                      const SizedBox(height: 6),
+                      Row(children: [
+                        Expanded(child: Text(d.t('lobby.share'), style: _muted())),
+                        DsButton(_copied ? d.t('lobby.copied') : d.t('lobby.copy'),
+                            size: DsButtonSize.compact, onPressed: () {
+                          unawaited(Clipboard.setData(ClipboardData(text: code)));
+                          setState(() => _copied = true);
+                        }),
+                      ]),
                     ],
-                  ),
-                ),
-                const SizedBox(height: 6),
-                SizedBox(
-                  width: 420,
-                  child: TierRow(
-                      t: d.t,
-                      current: s.tier,
-                      maxOpen: _save.maxTierOpen(s.mapIndex),
-                      onPick: (i) => setState(() => s.chooseTier(i))),
-                ),
-              ] else
-                Text(tierName(d.t, s.tier),
-                    style: _body(s.tier > 0 ? ProtoColors.red : ProtoColors.cream)),
-              if (code != null) ...[
-                const SizedBox(height: 8),
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Text(d.t('lobby.share'), style: _muted()),
-                  const SizedBox(width: 8),
-                  DsButton(_copied ? d.t('lobby.copied') : d.t('lobby.copy'),
-                      size: DsButtonSize.compact, onPressed: () {
-                    unawaited(Clipboard.setData(ClipboardData(text: code)));
-                    setState(() => _copied = true);
-                  }),
-                ]),
-              ],
-              const SizedBox(height: 16),
-              Row(children: [
-                for (var i = 0; i < SurvivorCatalog.maxPlayers; i++)
-                  Expanded(child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: _seat(i < s.seats.length ? s.seats[i] : null),
-                  )),
-              ]),
-              const SizedBox(height: 16),
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                for (final h in SurvivorCatalog.heroes)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: InkWell(
-                      onTap: _owned.contains(h.id) ? () => s.chooseHero(h.id) : null,
-                      child: _Panel(
-                        padding: 6,
-                        highlight: _mySeat?.heroId == h.id ? ProtoColors.gold : null,
-                        child: _Pix(d.sprites.heroes[h.id],
-                            size: 40, opacity: _owned.contains(h.id) ? 1 : 0.3),
+                    const SizedBox(height: 12),
+                    for (var i = 0; i < SurvivorCatalog.maxPlayers; i++)
+                      if (code != null || i < s.seats.length)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: _seat(i < s.seats.length ? s.seats[i] : null),
+                        ),
+                    const SizedBox(height: 8),
+                    Text(d.t('lobby.map', {
+                      'map': d.t('map.${SurvivorCatalog.maps[s.mapIndex].id}.name')
+                    }), style: _body(ProtoColors.mint)),
+                    const SizedBox(height: 6),
+                    if (s.isHost) ...[
+                      GridView.count(
+                        crossAxisCount: SurvivorCatalog.maps.length,
+                        shrinkWrap: true,
+                        mainAxisSpacing: 4,
+                        crossAxisSpacing: 4,
+                        childAspectRatio: 0.9,
+                        physics: const NeverScrollableScrollPhysics(),
+                        children: [
+                          for (var i = 0; i < SurvivorCatalog.maps.length; i++)
+                            _mapChip(i),
+                        ],
                       ),
-                    ),
-                  ),
-              ]),
-              const SizedBox(height: 16),
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                DsButton(d.t('lobby.leave'), onPressed: () => Navigator.pop(context)),
-                const SizedBox(width: 12),
-                if (s.isHost)
-                  DsButton(d.t('lobby.start'),
-                      kind: DsButtonKind.primary, onPressed: s.start)
-                else
-                  Text(d.t('lobby.waiting'), style: _muted()),
-              ]),
-            ],
-          ),
+                      const SizedBox(height: 6),
+                      TierRow(
+                          t: d.t,
+                          current: s.tier,
+                          maxOpen: _save.maxTierOpen(s.mapIndex),
+                          onPick: (i) => setState(() => s.chooseTier(i))),
+                    ] else
+                      Text(tierName(d.t, s.tier),
+                          style: _body(s.tier > 0 ? ProtoColors.red : ProtoColors.cream)),
+                    const SizedBox(height: 16),
+                    if (s.isHost) ...[
+                      if (code != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text(
+                              d.t('lobby.ready_count',
+                                  {'n': ready, 'max': s.seats.length}),
+                              textAlign: TextAlign.center,
+                              style: _body(ready == s.seats.length
+                                  ? ProtoColors.mint
+                                  : RetroPalette.muted)),
+                        ),
+                      DsButton(d.t('lobby.start'),
+                          kind: DsButtonKind.primary, onPressed: s.start),
+                    ] else ...[
+                      DsButton(
+                          me?.ready == true
+                              ? d.t('lobby.unready')
+                              : d.t('lobby.ready_btn'),
+                          kind: me?.ready == true
+                              ? DsButtonKind.secondary
+                              : DsButtonKind.primary,
+                          onPressed: () => s.setReady(me?.ready != true)),
+                      const SizedBox(height: 6),
+                      Text(d.t('lobby.waiting'),
+                          textAlign: TextAlign.center, style: _muted()),
+                    ],
+                    const SizedBox(height: 8),
+                    DsButton(d.t('lobby.leave'), onPressed: () => Navigator.pop(context)),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: _Shop(
+                d: d,
+                save: _save,
+                hero: me?.heroId ?? _save.heroId,
+                onHero: (id) {
+                  _save.heroId = id;
+                  d.store.save(_save);
+                  s.chooseHero(id);
+                  setState(() {});
+                },
+                onChanged: () {
+                  d.store.save(_save);
+                  s.refreshMe(Map.of(_save.perks), _save.lockedWeapons);
+                  setState(() {});
+                },
+              ),
+            ),
+          ]),
         ),
       ),
     );
   }
 
   late SurvivorSave _save = d.store.load();
-  Set<String> get _owned => _save.heroes;
 
   Widget _mapChip(int i) {
     final m = SurvivorCatalog.maps[i];
@@ -977,17 +801,42 @@ class _GameState extends State<SurvivorGameScreen>
   }
 
   Widget _seat(LobbySeat? seat) => _Panel(
-        padding: 8,
+        padding: 6,
         highlight: seat?.id == s.localId ? ProtoColors.gold : null,
         child: SizedBox(
-          height: 96,
+          height: 44,
           child: seat == null
               ? Center(child: Text(d.t('lobby.empty'), style: _muted()))
-              : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  _Pix(d.sprites.heroes[seat.heroId], size: 48),
-                  Text(seat.name.isEmpty ? seat.id : seat.name,
-                      style: _body(), overflow: TextOverflow.ellipsis),
-                  Text(d.t('hero.${seat.heroId}'), style: _muted()),
+              : Row(children: [
+                  _Pix(d.sprites.heroes[seat.heroId], size: 40),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(seat.name.isEmpty ? seat.id : seat.name,
+                              style: _body(), overflow: TextOverflow.ellipsis),
+                          Text(d.t('hero.${seat.heroId}'), style: _muted()),
+                        ]),
+                  ),
+                  if (s.roomCode != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      color: (seat.ready || seat.id == SurvivorHost.hostId
+                              ? ProtoColors.mint
+                              : RetroPalette.muted)
+                          .withValues(alpha: 0.25),
+                      child: Text(
+                          seat.id == SurvivorHost.hostId
+                              ? d.t('lobby.host')
+                              : seat.ready
+                                  ? d.t('lobby.ready')
+                                  : d.t('lobby.not_ready'),
+                          style: _body(seat.ready || seat.id == SurvivorHost.hostId
+                              ? ProtoColors.mint
+                              : RetroPalette.muted)),
+                    ),
                 ]),
         ),
       );
@@ -1023,62 +872,44 @@ class _GameState extends State<SurvivorGameScreen>
         ),
         ),
       ),
-      // XP bar along the top edge.
+      // XP bar along the top edge, the whole width.
       Positioned(
         left: 0,
         right: 0,
         top: 0,
         child: _bar(v.xp / v.xpToNext, ProtoColors.mint, height: 8),
       ),
+      // Everything else lives in a 16:9 safe zone (§ 13.22).
+      Positioned.fill(
+        child: LayoutBuilder(
+          builder: (context, box) => Center(
+            child: SizedBox(
+              width: survivorSafeWidth(box.biggest),
+              height: box.maxHeight,
+              child: Stack(children: _hud(v, me, boss)),
+            ),
+          ),
+        ),
+      ),
+    ]);
+  }
+
+  /// The run's HUD (§ 13.22): clock plate at the top, party at the top
+  /// left, weapons at the bottom left, life and ability at the bottom
+  /// centre.
+  List<Widget> _hud(SurvivorView v, ViewHero? me, ViewFoe? boss) => [
       Positioned(
         top: 14,
         left: 0,
         right: 0,
-        child: Column(children: [
-          Text(formatClock(v.time), style: _title(RetroType.heading)),
-          Text(d.t('hud.level', {'n': v.level}), style: _body(ProtoColors.mint)),
-          if (v.finalSpawned)
-            Text(d.t('hud.final'), style: _body(ProtoColors.red))
-          else
-            Text(d.t('hud.final_in', {'time': formatClock(SurvivorCatalog.runSeconds - v.time)}),
-                style: _muted()),
-        ]),
+        child: Center(child: _clockPlate(v, me)),
       ),
       Positioned(top: 16, left: 12, child: _party(v)),
-      if (me != null)
-        Positioned(
-          top: 16,
-          right: 12,
-          child: _Panel(
-            padding: 8,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text(d.t('hud.kills', {'n': me.kills}), style: _body(ProtoColors.cream)),
-              const SizedBox(height: 6),
-              Row(children: [
-                for (final w in me.weapons.entries) _slot(
-                    d.sprites.misc[WeaponKind.byName(w.key)?.sprite ?? ''], w.value,
-                    element: WeaponKind.byName(w.key)?.element,
-                    tip: w.value >= SurvivorCatalog.evoLevel
-                        ? d.t('weapon.${w.key}.evo')
-                        : d.t('weapon.${w.key}.name'),
-                    tipBody: d.t('weapon.${w.key}.desc'),
-                    max: SurvivorCatalog.maxWeaponLevel),
-              ]),
-              const SizedBox(height: 4),
-              Row(children: [
-                for (final p in me.passives.entries) _slot(
-                    d.sprites.misc[PassiveKind.byName(p.key)?.sprite ?? ''], p.value,
-                    size: 18,
-                    tip: d.t('passive.${p.key}.name'),
-                    tipBody: d.t('passive.${p.key}.desc'),
-                    max: SurvivorCatalog.maxLevel),
-              ]),
-            ]),
-          ),
-        ),
+      if (me != null && v.status == RunStatus.running)
+        Positioned(bottom: 14, left: 12, child: _kit(me)),
       if (boss != null)
         Positioned(
-          top: 84,
+          top: 128,
           left: 0,
           right: 0,
           child: Center(
@@ -1105,7 +936,7 @@ class _GameState extends State<SurvivorGameScreen>
             top: 170),
       if (me != null && me.blessing > 0)
         Positioned(
-          bottom: 84,
+          bottom: 112,
           left: 0,
           right: 0,
           child: Center(
@@ -1128,12 +959,20 @@ class _GameState extends State<SurvivorGameScreen>
         ),
       if (me != null && v.status == RunStatus.running)
         Positioned(
-            bottom: 14, left: 0, right: 0, child: Center(child: _activeHud(me))),
+            bottom: 14,
+            left: 0,
+            right: 0,
+            child: Center(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+              _life(me),
+              const SizedBox(height: 6),
+              _activeHud(me),
+            ]))),
       if (v.time < 8 && v.status == RunStatus.running)
         _banner(d.t('hud.echo'), ProtoColors.mint, d.sprites.misc['eco'], top: 140),
       if (me != null && me.downed && v.status == RunStatus.running)
         Positioned(
-          bottom: 40,
+          bottom: 130,
           left: 0,
           right: 0,
           child: Center(child: Text(d.t('hud.downed'), style: _body(ProtoColors.gold))),
@@ -1142,8 +981,153 @@ class _GameState extends State<SurvivorGameScreen>
         _picking(v, me),
       if (v.pausedBy != null && v.status == RunStatus.running) _pauseMenu(v),
       if (v.status != RunStatus.running) _end(v, me),
-    ]);
+    ];
+
+  /// Clock, level, kills and the dawn on one plate under the XP bar.
+  Widget _clockPlate(SurvivorView v, ViewHero? me) => _Panel(
+        padding: 8,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(formatClock(v.time), style: _title(RetroType.heading)),
+          const SizedBox(height: 2),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(d.t('hud.level', {'n': v.level}), style: _body(ProtoColors.mint)),
+            if (me != null) ...[
+              const SizedBox(width: 12),
+              Text(d.t('hud.kills', {'n': me.kills}), style: _body()),
+            ],
+            if (v.tier > 0) ...[
+              const SizedBox(width: 12),
+              Text(tierName(d.t, v.tier), style: _body(ProtoColors.red)),
+            ],
+          ]),
+          if (v.finalSpawned)
+            Text(d.t('hud.final'), style: _body(ProtoColors.red))
+          else
+            Text(
+                d.t('hud.final_in',
+                    {'time': formatClock(SurvivorCatalog.runSeconds - v.time)}),
+                style: _body(ProtoColors.gold)),
+        ]),
+      );
+
+  /// Weapons (32 px) and passives (24 px) with level pips; a weapon
+  /// ready to evolve gets a gold frame (§ 13.22).
+  Widget _kit(ViewHero me) => _Panel(
+        padding: 8,
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                for (final w in me.weapons.entries)
+                  _kitSlot(
+                      d.sprites.misc[WeaponKind.byName(w.key)?.sprite ?? ''],
+                      w.value,
+                      SurvivorCatalog.maxWeaponLevel,
+                      size: 32,
+                      element: WeaponKind.byName(w.key)?.element,
+                      ready: w.value == SurvivorCatalog.maxWeaponLevel &&
+                          me.passives.containsKey(
+                              WeaponKind.byName(w.key)?.partner.name),
+                      tip: w.value >= SurvivorCatalog.evoLevel
+                          ? d.t('weapon.${w.key}.evo')
+                          : d.t('weapon.${w.key}.name'),
+                      tipBody: d.t('weapon.${w.key}.desc')),
+              ]),
+              const SizedBox(height: 6),
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                for (final p in me.passives.entries)
+                  _kitSlot(d.sprites.misc[PassiveKind.byName(p.key)?.sprite ?? ''],
+                      p.value, SurvivorCatalog.maxLevel,
+                      size: 24,
+                      tip: d.t('passive.${p.key}.name'),
+                      tipBody: d.t('passive.${p.key}.desc')),
+              ]),
+            ]),
+      );
+
+  Widget _kitSlot(ui.Image? img, int lv, int max,
+      {required double size,
+      Element? element,
+      bool ready = false,
+      required String tip,
+      String? tipBody}) {
+    final evo = lv >= SurvivorCatalog.evoLevel;
+    final frame = evo
+        ? ProtoColors.holy
+        : ready
+            ? ProtoColors.gold
+            : element == null || element == Element.none
+                ? const Color(0xFF3A3550)
+                : elementColor(element);
+    return DsTooltip(
+      card: DsTooltipCard(
+        title: tip,
+        subtitle: evo
+            ? d.t('option.evo')
+            : ready
+                ? d.t('hud.evo_ready')
+                : d.t('hud.level_of', {'n': lv, 'max': max}),
+        children: [if (tipBody != null) Text(tipBody, style: _muted())],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.only(right: 4),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              color: const Color(0xAA000000),
+              border: Border.all(color: frame, width: ready || evo ? 2 : 1),
+            ),
+            child: _Pix(img, size: size),
+          ),
+          const SizedBox(height: 2),
+          // Level pips: lit up to the current level.
+          SizedBox(
+            width: size + 4,
+            child: evo
+                ? Center(
+                    child: Text(d.t('hud.evo'),
+                        style: RetroType.style(RetroType.label,
+                            color: ProtoColors.holy)))
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                        for (var i = 0; i < max; i++)
+                          Container(
+                            width: (size + 4) / max - 1,
+                            height: 3,
+                            margin: const EdgeInsets.only(right: 1),
+                            color: i < lv
+                                ? (ready ? ProtoColors.gold : ProtoColors.mint)
+                                : const Color(0x55FFFFFF),
+                          ),
+                      ]),
+          ),
+        ]),
+      ),
+    );
   }
+
+  /// Life, big, above the ability (§ 13.22).
+  Widget _life(ViewHero me) => SizedBox(
+        width: 300,
+        child: Stack(alignment: Alignment.center, children: [
+          Container(
+            height: 16,
+            decoration: BoxDecoration(
+                border: Border.all(color: const Color(0xFF1A1420), width: 2)),
+            child: _bar(me.hp / me.maxHp,
+                me.hp / me.maxHp < 0.3 ? ProtoColors.red : ProtoColors.green,
+                height: 12),
+          ),
+          Text('${me.hp.ceil()} / ${me.maxHp.round()}',
+              style: RetroType.style(RetroType.label, color: ProtoColors.cream)
+                  .copyWith(shadows: const [
+                Shadow(color: Colors.black, offset: Offset(1, 1))
+              ])),
+        ]),
+      );
 
   Widget _bar(double k, Color c, {double height = 6}) => Container(
         height: height,
@@ -1152,55 +1136,6 @@ class _GameState extends State<SurvivorGameScreen>
         child: FractionallySizedBox(
             widthFactor: k.clamp(0.0, 1.0), child: Container(color: c)),
       );
-
-  Widget _slot(ui.Image? img, int lv,
-      {double size = 24,
-      Element? element,
-      String? tip,
-      String? tipBody,
-      int max = 5}) {
-    final evo = lv >= SurvivorCatalog.evoLevel;
-    final slot = _slotBox(img, lv, size: size, element: element, evo: evo);
-    if (tip == null) return slot;
-    return DsTooltip(
-      card: DsTooltipCard(
-        title: tip,
-        subtitle: evo
-            ? d.t('option.evo')
-            : d.t('hud.level_of', {'n': lv, 'max': max}),
-        children: [if (tipBody != null) Text(tipBody, style: _muted())],
-      ),
-      child: slot,
-    );
-  }
-
-  Widget _slotBox(ui.Image? img, int lv,
-      {required double size, Element? element, required bool evo}) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4),
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border(
-              bottom: BorderSide(
-                  color: element == null || element == Element.none
-                      ? Colors.transparent
-                      : elementColor(element),
-                  width: 2)),
-          color: evo ? ProtoColors.purple.withValues(alpha: 0.4) : null,
-        ),
-        child: Stack(clipBehavior: Clip.none, children: [
-          _Pix(img, size: size),
-          Positioned(
-            right: -2,
-            bottom: -4,
-            child: Text(evo ? d.t('hud.evo') : '$lv',
-                style: RetroType.style(RetroType.label,
-                    color: evo ? ProtoColors.holy : ProtoColors.gold)),
-          ),
-        ]),
-      ),
-    );
-  }
 
   static Color _comboColor(int c) =>
       const [kFrost, kShock, kFrost, kEcho][c.clamp(0, 3)];
@@ -1426,10 +1361,15 @@ class _GameState extends State<SurvivorGameScreen>
         ],
       );
 
+  /// A level-up option (§ 13.22): big icon, level now → next as pips,
+  /// a NEW / EVOLUTION tag, what it does, and (small) what it evolves
+  /// with. The card is as wide as its text needs.
   Widget _optionCard(ViewHero me, int i) {
     final o = me.offer[i];
     final String name, desc, tag;
     var evo = false;
+    var have = 0, max = 0;
+    String? hint;
     if (o == 'heal') {
       name = d.t('option.heal.name');
       desc = d.t('option.heal.desc');
@@ -1444,36 +1384,96 @@ class _GameState extends State<SurvivorGameScreen>
       });
       tag = d.t('option.evo');
     } else {
-      final kind = o.startsWith('w:') ? 'weapon' : 'passive';
+      final weapon = o.startsWith('w:');
+      final kind = weapon ? 'weapon' : 'passive';
       final id = o.substring(2);
       name = d.t('$kind.$id.name');
       desc = d.t('$kind.$id.desc');
-      final have = (kind == 'weapon' ? me.weapons : me.passives)[id];
-      tag = have == null
-          ? d.t('option.new')
-          : d.t('option.level', {'n': have + 1});
+      have = (weapon ? me.weapons : me.passives)[id] ?? 0;
+      max = weapon ? SurvivorCatalog.maxWeaponLevel : SurvivorCatalog.maxLevel;
+      tag = have == 0 ? d.t('option.new') : d.t('option.level', {'n': have + 1});
+      if (weapon) {
+        final partner = WeaponKind.byName(id)?.partner.name;
+        if (partner != null) {
+          hint = d.t('option.evolves_with', {'name': d.t('passive.$partner.name')});
+        }
+      } else {
+        final w = WeaponKind.values
+            .where((w) => w.partner.name == id && me.weapons.containsKey(w.name))
+            .firstOrNull;
+        if (w != null) {
+          hint = d.t('option.evolves', {'name': d.t('weapon.${w.name}.evo')});
+        }
+      }
     }
+    final accent = evo ? ProtoColors.holy : ProtoColors.gold;
     return InkWell(
       onTap: () => s.pick(i),
-      child: SizedBox(
-        width: 210,
-        height: 120,
-        child: _Panel(
-          padding: 8,
-          highlight: evo ? ProtoColors.holy : ProtoColors.gold,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Text('${i + 1}', style: _title(RetroType.label, ProtoColors.gold)),
-              const SizedBox(width: 6),
-              _Pix(d.sprites.optionIcon(o), size: 28),
-              const SizedBox(width: 6),
-              Expanded(child: Text(name, style: _body(), overflow: TextOverflow.ellipsis)),
-            ]),
-            const SizedBox(height: 2),
-            Text(tag, style: _body(evo ? ProtoColors.holy : ProtoColors.mint)),
-            const SizedBox(height: 2),
-            Expanded(child: Text(desc, style: _muted())),
-          ]),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 220, maxWidth: 290, minHeight: 150),
+        child: IntrinsicWidth(
+          child: _Panel(
+            padding: 10,
+            highlight: accent,
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                          color: const Color(0xAA000000),
+                          border: Border.all(color: accent, width: 1.5)),
+                      child: _Pix(d.sprites.optionIcon(o), size: 40),
+                    ),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(name, style: _title(RetroType.label, ProtoColors.cream)),
+                            const SizedBox(height: 4),
+                            if (tag.isNotEmpty)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 5, vertical: 1),
+                                color: (evo || have == 0 ? accent : ProtoColors.mint)
+                                    .withValues(alpha: 0.25),
+                                child: Text(tag,
+                                    style: _body(evo || have == 0
+                                        ? accent
+                                        : ProtoColors.mint)),
+                              ),
+                          ]),
+                    ),
+                    const SizedBox(width: 8),
+                    Text('${i + 1}', style: _title(RetroType.label, ProtoColors.gold)),
+                  ]),
+                  if (max > 0) ...[
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      for (var k = 0; k < max; k++)
+                        Container(
+                          width: 14,
+                          height: 5,
+                          margin: const EdgeInsets.only(right: 2),
+                          color: k < have
+                              ? ProtoColors.mint
+                              : k == have
+                                  ? ProtoColors.gold
+                                  : const Color(0x44FFFFFF),
+                        ),
+                    ]),
+                  ],
+                  const SizedBox(height: 8),
+                  Text(desc, style: _body()),
+                  if (hint != null) ...[
+                    const SizedBox(height: 6),
+                    Text(hint, style: _muted()),
+                  ],
+                ]),
+          ),
         ),
       ),
     );
@@ -1696,4 +1696,274 @@ class _AchievementsDialog extends StatelessWidget {
       ]),
     );
   }
+}
+
+// ======================================================================
+// Room shop (§ 13.22)
+// ======================================================================
+
+/// The room's shop: heroes and altar as tabs, each a grid with the
+/// picked item's detail on the right. Spends this player's essence.
+class _Shop extends StatefulWidget {
+  const _Shop(
+      {required this.d,
+      required this.save,
+      required this.hero,
+      required this.onHero,
+      required this.onChanged});
+  final SurvivorDeps d;
+  final SurvivorSave save;
+
+  /// The hero this player has in the room.
+  final String hero;
+  final ValueChanged<String> onHero;
+
+  /// Essence was spent: save and tell the room.
+  final VoidCallback onChanged;
+
+  @override
+  State<_Shop> createState() => _ShopState();
+}
+
+class _ShopState extends State<_Shop> {
+  int _tab = 0;
+  String? _heroShown;
+  MetaPerk _perkShown = MetaPerk.values.first;
+
+  SurvivorDeps get d => widget.d;
+  SurvivorSave get save => widget.save;
+
+  @override
+  Widget build(BuildContext context) => _Panel(
+        padding: 16,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(children: [
+              Expanded(
+                child: DsTabBar(
+                    tabs: [DsTab(d.t('title.heroes')), DsTab(d.t('title.shop'))],
+                    index: _tab,
+                    onChanged: (i) => setState(() => _tab = i)),
+              ),
+              const SizedBox(width: 12),
+              _essenceTip(Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(d.t('title.you_have'), style: _muted()),
+                const SizedBox(width: 6),
+                _Pix(d.sprites.misc['icon_diamond'], size: 24, tint: ProtoColors.gold),
+                const SizedBox(width: 4),
+                Text('${save.essence}', style: _title(RetroType.label, ProtoColors.gold)),
+              ])),
+            ]),
+            const SizedBox(height: 12),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: _tab == 0 ? _heroGrid() : _perkGrid()),
+              const SizedBox(width: 12),
+              SizedBox(width: 300, child: _tab == 0 ? _heroDetail() : _perkDetail()),
+            ]),
+          ],
+        ),
+      );
+
+  // -------------------------------------------------------------- heroes
+
+  Widget _heroGrid() => GridView.count(
+        crossAxisCount: 4,
+        shrinkWrap: true,
+        mainAxisSpacing: 6,
+        crossAxisSpacing: 6,
+        childAspectRatio: 0.9,
+        physics: const NeverScrollableScrollPhysics(),
+        children: [for (final h in SurvivorCatalog.heroes) _heroTile(h)],
+      );
+
+  Widget _heroTile(HeroDef h) {
+    final owned = save.owns(h.id);
+    final picked = widget.hero == h.id;
+    final shown = (_heroShown ?? widget.hero) == h.id;
+    return InkWell(
+      onTap: () => setState(() => _heroShown = h.id),
+      onDoubleTap: owned ? () => widget.onHero(h.id) : null,
+      child: _Panel(
+        padding: 6,
+        highlight: picked
+            ? ProtoColors.gold
+            : shown
+                ? ProtoColors.cream
+                : null,
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          _Pix(d.sprites.heroes[h.id], size: 44, opacity: owned ? 1 : 0.35),
+          const SizedBox(height: 4),
+          Text(d.t('hero.${h.id}'),
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: _body(picked ? ProtoColors.gold : RetroPalette.ink)),
+          if (!owned) ...[
+            const SizedBox(height: 2),
+            save.heroGated(h.id)
+                ? _Pix(d.sprites.misc[Achievements.forHero(h.id)!.sprite], size: 14)
+                : _cost(h.cost, label: false),
+          ],
+        ]),
+      ),
+    );
+  }
+
+  Widget _heroDetail() {
+    final h = SurvivorCatalog.hero(_heroShown ?? widget.hero);
+    final owned = save.owns(h.id);
+    final picked = widget.hero == h.id;
+    return _Panel(
+      padding: 12,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          _Pix(d.sprites.heroes[h.id], size: 56, opacity: owned ? 1 : 0.5),
+          const SizedBox(width: 8),
+          Expanded(
+              child: Text(d.t('hero.${h.id}'),
+                  style: _title(RetroType.label, ProtoColors.gold))),
+        ]),
+        const SizedBox(height: 8),
+        Row(children: [
+          _Pix(d.sprites.misc[h.weapon.sprite], size: 22),
+          const SizedBox(width: 6),
+          Expanded(
+              child: Text(
+                  d.t('title.hero_stats', {
+                    'hp': h.maxHp.round(),
+                    'weapon': d.t('weapon.${h.weapon.name}.name'),
+                  }),
+                  style: _body())),
+        ]),
+        const SizedBox(height: 8),
+        Text(d.t('trait.${h.trait.name}.name'), style: _body(ProtoColors.mint)),
+        Text(d.t('trait.${h.trait.name}.desc'), style: _muted()),
+        const SizedBox(height: 6),
+        Text(d.t('active.${h.active.name}.name'), style: _body(ProtoColors.holy)),
+        Text(d.t('active.${h.active.name}.desc'), style: _muted()),
+        const SizedBox(height: 12),
+        if (owned)
+          DsButton(picked ? d.t('lobby.chosen') : d.t('lobby.choose'),
+              kind: DsButtonKind.primary,
+              onPressed: picked ? null : () => widget.onHero(h.id))
+        else if (save.heroGated(h.id))
+          _gate(Achievements.forHero(h.id)!)
+        else ...[
+          _cost(h.cost),
+          const SizedBox(height: 6),
+          DsButton(d.t('title.unlock_short'),
+              kind: DsButtonKind.primary,
+              onPressed: save.canUnlock(h.id)
+                  ? () {
+                      save.unlock(h.id);
+                      widget.onChanged();
+                      widget.onHero(h.id);
+                    }
+                  : null),
+        ],
+      ]),
+    );
+  }
+
+  /// "Needs achievement X", with its goal and progress on hover.
+  Widget _gate(Achievement a) => DsTooltip(
+        card: DsTooltipCard(
+            title: d.t('ach.${a.id}.name'),
+            subtitle: d.t('ach.locked_by'),
+            children: [
+              Text(d.t('ach.${a.id}.desc', {'n': a.target}), style: _muted()),
+              Text(d.t('ach.progress',
+                      {'n': math.min(save.stat(a.stat), a.target), 'max': a.target}),
+                  style: _body(ProtoColors.gold)),
+            ]),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          _Pix(d.sprites.misc[a.sprite], size: 16),
+          const SizedBox(width: 3),
+          Flexible(child: Text(d.t('ach.needs'), style: _body(ProtoColors.purple))),
+        ]),
+      );
+
+  // --------------------------------------------------------------- altar
+
+  Widget _perkGrid() => GridView.count(
+        crossAxisCount: 4,
+        shrinkWrap: true,
+        mainAxisSpacing: 6,
+        crossAxisSpacing: 6,
+        childAspectRatio: 1.1,
+        physics: const NeverScrollableScrollPhysics(),
+        children: [for (final p in MetaPerk.values) _perkTile(p)],
+      );
+
+  Widget _perkTile(MetaPerk p) {
+    final lv = save.perk(p);
+    return InkWell(
+      onTap: () => setState(() => _perkShown = p),
+      child: _Panel(
+        padding: 6,
+        highlight: _perkShown == p ? ProtoColors.gold : null,
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          _Pix(d.sprites.misc[p.sprite], size: 28),
+          const SizedBox(height: 4),
+          Text(d.t('perk.${p.name}.name'),
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: _body()),
+          Text(d.t('title.level_of', {'n': lv, 'max': p.maxLevel}),
+              style: _body(lv >= p.maxLevel ? ProtoColors.gold : ProtoColors.mint)),
+        ]),
+      ),
+    );
+  }
+
+  Widget _perkDetail() {
+    final p = _perkShown;
+    final lv = save.perk(p);
+    final maxed = lv >= p.maxLevel;
+    return _Panel(
+      padding: 12,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          _Pix(d.sprites.misc[p.sprite], size: 36),
+          const SizedBox(width: 8),
+          Expanded(
+              child: Text(d.t('perk.${p.name}.name'),
+                  style: _title(RetroType.label, ProtoColors.gold))),
+        ]),
+        const SizedBox(height: 8),
+        Text(d.t('title.level_of', {'n': lv, 'max': p.maxLevel}),
+            style: _body(ProtoColors.mint)),
+        const SizedBox(height: 6),
+        Text(d.t('perk.${p.name}.desc'), style: _body()),
+        const SizedBox(height: 12),
+        if (!maxed) ...[_cost(p.cost(lv)), const SizedBox(height: 6)],
+        DsButton(maxed ? d.t('title.maxed') : d.t('title.buy_short'),
+            kind: DsButtonKind.primary,
+            onPressed: save.canBuy(p)
+                ? () {
+                    save.buy(p);
+                    widget.onChanged();
+                  }
+                : null),
+      ]),
+    );
+  }
+
+  /// What essence is, on hover of any essence amount.
+  Widget _essenceTip(Widget child) => DsTooltip(
+        card: DsTooltipCard(
+            title: d.t('title.essence_name'),
+            children: [Text(d.t('title.essence_tip'), style: _muted())]),
+        child: child,
+      );
+
+  /// A price: the essence icon and the amount (red if it's not enough).
+  Widget _cost(int n, {bool label = true}) =>
+      _essenceTip(Row(mainAxisSize: MainAxisSize.min, children: [
+        if (label) ...[Text(d.t('title.cost'), style: _muted()), const SizedBox(width: 4)],
+        _Pix(d.sprites.misc['icon_diamond'], size: 16, tint: ProtoColors.gold),
+        const SizedBox(width: 2),
+        Text('$n',
+            style: _body(save.essence >= n ? ProtoColors.gold : ProtoColors.red)),
+      ]));
 }

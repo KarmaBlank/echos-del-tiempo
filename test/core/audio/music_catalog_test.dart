@@ -32,6 +32,10 @@ void main() {
       Music.levelUp,
       Music.zoneUnlocked,
       Music.ascension,
+      Music.vigilCalm,
+      Music.vigilHorde,
+      Music.vigilBoss,
+      Music.vigilDawn,
     });
     for (final e in kMusicCatalog.entries) {
       expect(e.value.id, e.key);

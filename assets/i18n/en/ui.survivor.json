@@ -336,5 +336,17 @@
   "ui.survivor.end.tier_unlocked": "{tier} opened on this map!",
   "ui.survivor.end.achievement": "Achievement: {name}!",
   "ui.survivor.end.to_room": "BACK TO ROOM",
-  "ui.survivor.end.close_room": "CLOSE ROOM"
+  "ui.survivor.end.close_room": "CLOSE ROOM",
+  "ui.survivor.option.evolves_with": "Evolves with {name} at max level.",
+  "ui.survivor.option.evolves": "Leads to {name}.",
+  "ui.survivor.hud.evo_ready": "Ready to evolve: look for it on level-up.",
+  "ui.survivor.lobby.ready_btn": "READY",
+  "ui.survivor.lobby.unready": "NOT READY",
+  "ui.survivor.lobby.ready": "READY",
+  "ui.survivor.lobby.not_ready": "CHOOSING",
+  "ui.survivor.lobby.host": "HOST",
+  "ui.survivor.lobby.ready_count": "{n} of {max} ready",
+  "ui.survivor.lobby.choose": "CHOOSE",
+  "ui.survivor.lobby.chosen": "CHOSEN",
+  "ui.survivor.title.quit": "QUIT GAME"
 }

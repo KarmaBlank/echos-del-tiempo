@@ -485,11 +485,11 @@ class SurvivorPainter extends CustomPainter {
     if (angle != 0) canvas.rotate(angle);
     final p = Paint()..filterQuality = FilterQuality.none;
     if (opacity < 1) p.color = Color.fromRGBO(255, 255, 255, opacity);
-    canvas.drawImageRect(
-        img,
-        Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
-        Rect.fromCenter(center: Offset.zero, width: size, height: size),
-        p);
+    // Fit inside a [size] square, keeping the drawing's shape.
+    final iw = img.width.toDouble(), ih = img.height.toDouble();
+    final f = size / math.max(iw, ih);
+    canvas.drawImageRect(img, Rect.fromLTWH(0, 0, iw, ih),
+        Rect.fromCenter(center: Offset.zero, width: iw * f, height: ih * f), p);
     canvas.restore();
   }
 
@@ -697,18 +697,28 @@ class SurvivorPainter extends CustomPainter {
   }
 
   void _heroState(Canvas canvas, ViewHero h) {
-    if (h.id == localId && !h.downed) {
-      canvas.drawCircle(
-          Offset(h.x, h.y + 3), 9, _ring(ProtoColors.gold, 0.5, 1));
+    final slot = view.heroes.indexOf(h);
+    final color = pingColors[(slot < 0 ? 0 : slot) % pingColors.length];
+    if (!h.downed) {
+      // Party-colour ring at the feet so each hero is found in the crowd
+      // (§ 13.22); the own one is brighter and flashes red when hurt.
+      final mine = h.id == localId;
+      canvas.drawOval(
+          Rect.fromCenter(center: Offset(h.x, h.y + 4), width: 26, height: 10),
+          Paint()..color = color.withValues(alpha: mine ? 0.28 : 0.18));
+      canvas.drawOval(
+          Rect.fromCenter(center: Offset(h.x, h.y + 4), width: 26, height: 10),
+          _ring(h.hurt ? ProtoColors.red : color, mine ? 0.95 : 0.6, mine ? 1.6 : 1));
     }
     _hero(canvas, h.heroId, h.x, h.y, h.flip,
         hurt: h.hurt, downed: h.downed, invuln: h.invuln);
-    const w = 18.0;
-    canvas.drawRect(Rect.fromLTWH(h.x - w / 2, h.y + 7, w, 2),
-        Paint()..color = const Color(0xAA000000));
+    const w = 22.0;
+    canvas.drawRect(Rect.fromLTWH(h.x - w / 2 - 1, h.y + 10, w + 2, 4),
+        Paint()..color = const Color(0xCC000000));
+    final k = (h.hp / h.maxHp).clamp(0.0, 1.0);
     canvas.drawRect(
-        Rect.fromLTWH(h.x - w / 2, h.y + 7, w * (h.hp / h.maxHp).clamp(0, 1), 2),
-        Paint()..color = h.id == localId ? ProtoColors.green : ProtoColors.mint);
+        Rect.fromLTWH(h.x - w / 2, h.y + 11, w * k, 2),
+        Paint()..color = k < 0.3 ? ProtoColors.red : ProtoColors.green);
     if (h.downed) {
       canvas.drawArc(Rect.fromCircle(center: Offset(h.x, h.y), radius: 14),
           -math.pi / 2, math.pi * 2 * h.revive, false, _ring(ProtoColors.gold, 1, 2));
@@ -716,7 +726,7 @@ class SurvivorPainter extends CustomPainter {
           _ring(ProtoColors.gold, 0.25 + 0.2 * math.sin(clock * 6), 1));
     }
     if (h.id != localId) {
-      _text(canvas, names[h.id] ?? h.id, h.x, h.y - 30, 5, ProtoColors.cream);
+      _text(canvas, names[h.id] ?? h.id, h.x, h.y - 32, 7, color);
     }
   }
 
@@ -996,69 +1006,97 @@ class SurvivorPainter extends CustomPainter {
     }
   }
 
+  /// Off-screen targets as plates on the screen edge (§ 13.22): the
+  /// target's icon on a dark plate with its colour, the distance and an
+  /// arrow pointing out. Urgent ones (an ally down, a boss) pulse.
   void _offscreenArrows(Canvas canvas, Size size, double cx, double cy,
       double halfW, double halfH) {
-    // Allies first, in their party colour with their hero's face (§ 13.15).
-    for (var i = 0; i < view.heroes.length; i++) {
-      final h = view.heroes[i];
-      if (h.id == localId || h.downed) continue;
-      _arrow(canvas, size, cx, cy, halfW, halfH, h.x, h.y,
-          pingColors[i % pingColors.length],
-          face: sprites.heroes[h.heroId]);
-    }
-    final targets = <(double, double, Color)>[
-      for (final h in view.heroes)
-        if (h.downed && h.id != localId) (h.x, h.y, ProtoColors.gold),
+    final plates = <_Plate>[
+      for (var i = 0; i < view.heroes.length; i++)
+        if (view.heroes[i].id != localId)
+          _Plate(
+              view.heroes[i].x,
+              view.heroes[i].y,
+              view.heroes[i].downed
+                  ? ProtoColors.gold
+                  : pingColors[i % pingColors.length],
+              sprites.heroes[view.heroes[i].heroId],
+              urgent: view.heroes[i].downed,
+              round: true),
       for (final f in view.foes)
-        if (f.def.boss) (f.x, f.y, ProtoColors.red)
-        else if (f.status & 32 != 0) (f.x, f.y, ProtoColors.gold),
-      for (final c in view.chests) (c.$1, c.$2, ProtoColors.cream),
-      if (view.cursed case final c?) (c.$1, c.$2, ProtoColors.purple),
-      if (view.altar case final a?) (a.$1, a.$2, ProtoColors.holy),
-      if (view.zone case final z?) (z.$1, z.$2, FxPalette.fire),
-      for (final p in fx.pings) (p.$1, p.$2, pingColors[p.$3 % pingColors.length]),
+        if (f.def.boss)
+          _Plate(f.x, f.y, ProtoColors.red, sprites.foes[f.def.id], urgent: true)
+        else if (f.status & 32 != 0)
+          _Plate(f.x, f.y, ProtoColors.gold, sprites.foes[f.def.id]),
+      for (final c in view.chests)
+        _Plate(c.$1, c.$2, ProtoColors.cream, sprites.misc['chest_wood']),
+      if (view.cursed case final c?)
+        _Plate(c.$1, c.$2, ProtoColors.purple, sprites.misc['chest_gold']),
+      if (view.altar case final a?)
+        _Plate(a.$1, a.$2, ProtoColors.holy, sprites.misc['icon_diamond'],
+            tint: ProtoColors.holy),
+      if (view.zone case final z?) _Plate(z.$1, z.$2, FxPalette.fire, null),
+      for (final p in fx.pings)
+        _Plate(p.$1, p.$2, pingColors[p.$3 % pingColors.length], null),
     ];
-    for (final t in targets) {
-      _arrow(canvas, size, cx, cy, halfW, halfH, t.$1, t.$2, t.$3);
+    for (final p in plates) {
+      _plate(canvas, size, cx, cy, halfW, halfH, p);
     }
   }
 
-  void _arrow(Canvas canvas, Size size, double cx, double cy, double halfW,
-      double halfH, double tx, double ty, Color color,
-      {ui.Image? face}) {
-    {
-      final t = (tx, ty, color);
-      final dx = t.$1 - cx, dy = t.$2 - cy;
-      if (dx.abs() < halfW && dy.abs() < halfH) return;
-      final a = math.atan2(dy, dx);
-      final k = math.min((halfW - 12) / dx.abs().clamp(1, 1e9),
-          (halfH - 12) / dy.abs().clamp(1, 1e9));
-      final px = size.width / 2 + dx * k * zoom,
-          py = size.height / 2 + dy * k * zoom;
-      canvas.save();
-      canvas.translate(px, py);
-      canvas.rotate(a);
-      canvas.drawPath(
-          Path()
-            ..moveTo(10, 0)
-            ..lineTo(-6, -7)
-            ..lineTo(-6, 7)
-            ..close(),
-          Paint()..color = t.$3);
-      canvas.restore();
-      // Distance in metres (one tile = one metre), pulled inside.
-      final m = (math.sqrt(dx * dx + dy * dy) / 16).round();
-      final lx = px - math.cos(a) * 20, ly = py - math.sin(a) * 14;
-      if (face != null) {
-        canvas.drawCircle(Offset(lx, ly - 12), 10,
-            Paint()..color = const Color(0xCC000000));
-        canvas.drawCircle(Offset(lx, ly - 12), 10, _ring(color, 1, 1.5));
-        _icon(canvas, face, lx, ly - 12, 18);
-        _text(canvas, '${m}m', lx, ly + 4, 9, color);
-      } else {
-        _text(canvas, '${m}m', lx, ly, 9, t.$3);
-      }
+  void _plate(Canvas canvas, Size size, double cx, double cy, double halfW,
+      double halfH, _Plate t) {
+    final dx = t.x - cx, dy = t.y - cy;
+    if (dx.abs() < halfW && dy.abs() < halfH) return;
+    // Screen-pixel size grows with the window like the rest of the HUD.
+    final u = (size.height / 720).clamp(1.0, 2.0);
+    final w = 50 * u, h = 24 * u, margin = 8 * u;
+    final a = math.atan2(dy, dx);
+    // Plates keep clear of the HUD: below the party and clock plates,
+    // above the weapons and life bar.
+    const top = 170.0, bottom = 150.0;
+    final cy0 = (top + size.height - bottom) / 2;
+    final k = math.min(
+        (size.width / 2 - w / 2 - margin) / dx.abs().clamp(1e-3, 1e9),
+        ((dy < 0 ? cy0 - top : size.height - bottom - cy0) - h / 2) /
+            dy.abs().clamp(1e-3, 1e9));
+    final px = size.width / 2 + dx * k, py = cy0 + dy * k;
+    final pulse = t.urgent ? 0.5 + 0.5 * math.sin(clock * 7) : 0.0;
+    final box = RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(px, py), width: w, height: h),
+        Radius.circular(4 * u));
+    if (t.urgent) {
+      canvas.drawRRect(box.inflate(3 * u * pulse),
+          Paint()..color = t.color.withValues(alpha: 0.35 * pulse));
     }
+    canvas.drawRRect(box, Paint()..color = const Color(0xE0100C18));
+    canvas.drawRRect(box, _ring(t.color, 1, 1.5 * u));
+    // The arrow sits on the plate's side that faces the target.
+    final ax = px + math.cos(a) * (w / 2 + 5 * u),
+        ay = py + math.sin(a) * (h / 2 + 5 * u);
+    canvas.save();
+    canvas.translate(ax, ay);
+    canvas.rotate(a);
+    canvas.drawPath(
+        Path()
+          ..moveTo(6 * u, 0)
+          ..lineTo(-3 * u, -5 * u)
+          ..lineTo(-3 * u, 5 * u)
+          ..close(),
+        Paint()..color = t.color);
+    canvas.restore();
+    final ix = px - w / 2 + h / 2;
+    if (t.icon case final img?) {
+      if (t.round) {
+        canvas.drawCircle(Offset(ix, py), h / 2 - 2 * u,
+            Paint()..color = t.color.withValues(alpha: 0.25));
+      }
+      _icon(canvas, img, ix, py, h - 6 * u, tint: t.tint);
+    } else {
+      canvas.drawCircle(Offset(ix, py), 5 * u, Paint()..color = t.color);
+    }
+    final m = (math.sqrt(dx * dx + dy * dy) / 16).round();
+    _text(canvas, '${m}m', px + h / 2 - 2 * u, py, 8 * u, ProtoColors.cream);
   }
 
   void _text(Canvas canvas, String s, double x, double y, double size, Color c) {
@@ -1077,4 +1115,15 @@ class SurvivorPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant SurvivorPainter old) => true;
+}
+
+/// One off-screen target (§ 13.22).
+class _Plate {
+  const _Plate(this.x, this.y, this.color, this.icon,
+      {this.urgent = false, this.round = false, this.tint});
+  final double x, y;
+  final Color color;
+  final ui.Image? icon;
+  final bool urgent, round;
+  final Color? tint;
 }
