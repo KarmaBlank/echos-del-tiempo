@@ -144,7 +144,8 @@ void main() {
     expect(e.combos, greaterThan(0));
   });
 
-  test('an evolved weapon never sets off combos with itself', () {
+  test('an evolved weapon never sets off combos with itself '
+      'and its fusion never holds a boss', () {
     final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
     final p = e.players['h']!;
     p.weapons
@@ -162,7 +163,9 @@ void main() {
       if (boss.frozen > 0) frozenTime += 1 / 60;
     });
     expect(e.combos, 0);
-    expect(frozenTime, 0);
+    // § 13.23: shock + frost fuse into Crystal, which may freeze, but a
+    // boss shakes it off fast.
+    expect(frozenTime, lessThan(2));
   });
 
   test('a boss is never held frozen for long', () {
@@ -208,9 +211,125 @@ void main() {
     // Level up by gems.
     e.gems.add((p.x, p.y, 999));
     e.step(0.016);
-    expect(p.offer, contains('e:blade'));
-    e.pick('h', p.offer.indexOf('e:blade'));
+    // § 13.23: first the weapon picks its element, then its axis.
+    expect(p.offer, contains('a:blade:frost'));
+    e.pick('h', p.offer.indexOf('a:blade:frost'));
+    expect(p.affinity[WeaponKind.blade], Element.frost);
+    if (p.offer.isEmpty || p.pendingPicks == 0) {
+      p.pendingPicks = 1;
+      p.offer = const [];
+      e.gems.add((p.x, p.y, 999));
+      e.step(0.016);
+    }
+    expect(p.offer, contains('e:blade:spd'));
+    e.pick('h', p.offer.indexOf('e:blade:spd'));
     expect(p.weapons[WeaponKind.blade], SurvivorCatalog.evoLevel);
+    expect(p.evoAxis[WeaponKind.blade], 'spd');
+  });
+
+  group('phase 3: variety (§ 13.23)', () {
+    test('offers respect five weapons, four passives and banishes', () {
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+      final p = e.players['h']!;
+      for (final w in [
+        WeaponKind.tome,
+        WeaponKind.staff,
+        WeaponKind.axe,
+        WeaponKind.spear
+      ]) {
+        p.weapons[w] = 1;
+      }
+      for (final k in [
+        PassiveKind.vitality,
+        PassiveKind.agility,
+        PassiveKind.might,
+        PassiveKind.spirit
+      ]) {
+        p.passives[k] = 1;
+      }
+      p.banished.add('w:blade');
+      for (var i = 0; i < 200; i++) {
+        p.pendingPicks = 1;
+        p.offer = const [];
+        e.reroll('h');
+        p.rerolls = 5;
+        e.reroll('h');
+        for (final o in p.offer) {
+          final parts = o.split(':');
+          if (o.startsWith('w:')) {
+            expect(p.weapons.containsKey(WeaponKind.byName(parts[1])), isTrue,
+                reason: o);
+          }
+          if (o.startsWith('p:')) {
+            expect(p.passives.containsKey(PassiveKind.byName(parts[1])), isTrue,
+                reason: o);
+          }
+          expect(o, isNot('w:blade'));
+          expect(o, isNot('w:minions'));
+        }
+      }
+      p.pendingPicks = 1;
+      p.offer = const ['w:staff', 'w:axe', 'p:might'];
+      e.banish('h', 0);
+      expect(p.banished, contains('w:staff'));
+      expect(p.offer, isNot(contains('w:staff')));
+      expect(p.banishes, SurvivorCatalog.banishes - 1);
+    });
+
+    test('signature weapons never show up for other heroes', () {
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+      final p = e.players['h']!;
+      for (var i = 0; i < 300; i++) {
+        p.pendingPicks = 1;
+        p.rerolls = 1;
+        e.reroll('h');
+        expect(p.offer, isNot(contains('w:minions')));
+        expect(p.offer, isNot(contains('w:turret')));
+      }
+    });
+
+    test('the necromancer fights only with minions; the engineer plants turrets',
+        () {
+      for (final (hero, turret) in [
+        ('maga_nigromante', false),
+        ('tirador_francotirador', true)
+      ]) {
+        final e = SurvivorEngine(heroes: {'h': PlayerSetup(hero)});
+        run(e, 30, each: () => e.setInput('h', 0.3, 0.1));
+        final pets = e.pets.where((m) => m.owner == 'h').toList();
+        expect(pets, isNotEmpty, reason: hero);
+        expect(pets.every((m) => m.turret == turret), isTrue, reason: hero);
+        expect(e.players['h']!.kills, greaterThan(0), reason: hero);
+        final snap = e.toSnapshot();
+        final kinds = [
+          for (final r in (snap['pr'] as List)) (r as List).first
+        ];
+        expect(
+            kinds,
+            contains(
+                (turret ? ShotKind.turret : ShotKind.minion).index),
+            reason: hero);
+      }
+    });
+
+    test('conditional passives switch on', () {
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+      final p = e.players['h']!;
+      p.passives[PassiveKind.adrenaline] = 1;
+      p.passives[PassiveKind.lastStand] = 1;
+      final calm = p.speed;
+      e.useActive('h');
+      expect(p.adrenaline, greaterThan(0));
+      p.hp = p.maxHp * 0.3;
+      expect(p.lastStand, isTrue);
+      expect(p.speed, greaterThan(calm));
+    });
+
+    test('every fusion has a name', () {
+      const els = [Element.fire, Element.frost, Element.shock, Element.echo];
+      final ids = {for (final a in els) for (final b in els) fusionId(a, b)};
+      expect(ids, hasLength(10));
+    });
   });
 
   test('every active ability runs and starts its cooldown', () {
@@ -415,7 +534,9 @@ void main() {
     expect(s.maxTierOpen(0), 0);
     s.recordRun(kills: 1600, seconds: 600, bosses: 8, victory: true, map: 0,
         level: 31, combos: 160, revives: 3, events: 5, evolutions: 3);
-    expect(s.lockedWeapons, isEmpty);
+    // One win opens every weapon and Adrenaline; more wins open the
+    // rest (§ 13.23).
+    expect(s.lockedWeapons, {'spark', 'lastStand'});
     expect(s.lastAchieved.map((a) => a.id), containsAll(['dawn', 'slayer', 'massacre', 'ascendant', 'forger']));
     expect(s.canUnlock('maga_cronomante'), isTrue);
     expect(s.canUnlock('tirador_trampero'), isFalse);

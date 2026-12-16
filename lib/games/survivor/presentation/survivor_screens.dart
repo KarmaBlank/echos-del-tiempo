@@ -594,6 +594,7 @@ class _GameState extends State<SurvivorGameScreen>
       LogicalKeyboardKey.digit1 || LogicalKeyboardKey.numpad1 => 0,
       LogicalKeyboardKey.digit2 || LogicalKeyboardKey.numpad2 => 1,
       LogicalKeyboardKey.digit3 || LogicalKeyboardKey.numpad3 => 2,
+      LogicalKeyboardKey.digit4 || LogicalKeyboardKey.numpad4 => 3,
       _ => -1,
     };
     if (i < 0) return KeyEventResult.ignored;
@@ -1025,7 +1026,7 @@ class _GameState extends State<SurvivorGameScreen>
                       w.value,
                       SurvivorCatalog.maxWeaponLevel,
                       size: 32,
-                      element: WeaponKind.byName(w.key)?.element,
+                      element: _weaponElement(me, w.key),
                       ready: w.value == SurvivorCatalog.maxWeaponLevel &&
                           me.passives.containsKey(
                               WeaponKind.byName(w.key)?.partner.name),
@@ -1370,19 +1371,53 @@ class _GameState extends State<SurvivorGameScreen>
     var evo = false;
     var have = 0, max = 0;
     String? hint;
+    Element? accentEl;
     if (o == 'heal') {
       name = d.t('option.heal.name');
       desc = d.t('option.heal.desc');
       tag = '';
+    } else if (o.startsWith('a:')) {
+      // Affinity (§ 13.23): the weapon picks its element.
+      final parts = o.split(':');
+      final w = WeaponKind.byName(parts[1]);
+      final el = Element.values
+          .firstWhere((e) => e.name == parts.last, orElse: () => Element.none);
+      evo = true;
+      accentEl = el;
+      name = d.t('weapon.${parts[1]}.name');
+      tag = d.t('option.affinity', {'element': d.t('element.${el.name}')});
+      desc = w != null && w.element == el
+          ? d.t('option.affinity_same')
+          : d.t('option.affinity_desc', {'element': d.t('element.${el.name}')});
+      if (w != null) {
+        hint = d.t('option.fusion_at', {
+          'fusion': d.t('fusion.${fusionId(el, w.evoElement)}.name'),
+        });
+      }
     } else if (o.startsWith('e:')) {
-      final id = o.substring(2);
+      final parts = o.split(':');
+      final id = parts[1];
       final w = WeaponKind.byName(id);
       evo = true;
       name = d.t('weapon.$id.evo');
-      desc = d.t('option.evo_desc', {
-        'element': d.t('element.${w?.evoElement.name ?? 'none'}'),
-      });
       tag = d.t('option.evo');
+      if (parts.length > 2) {
+        desc = d.t('option.axis.${parts[2]}');
+        if (w != null) {
+          final a = me.affinity[id];
+          final base = a == null || a <= 0 || a >= Element.values.length
+              ? w.element
+              : Element.values[a];
+          if (base != Element.none) {
+            final f = fusionId(base, w.evoElement);
+            hint = '${d.t('fusion.$f.name')}: ${d.t('fusion.$f.desc')}';
+          }
+        }
+      } else {
+        desc = d.t('option.evo_desc', {
+          'element': d.t('element.${w?.evoElement.name ?? 'none'}'),
+        });
+      }
     } else {
       final weapon = o.startsWith('w:');
       final kind = weapon ? 'weapon' : 'passive';
@@ -1406,8 +1441,12 @@ class _GameState extends State<SurvivorGameScreen>
         }
       }
     }
-    final accent = evo ? ProtoColors.holy : ProtoColors.gold;
-    return InkWell(
+    final accent = accentEl != null
+        ? elementColor(accentEl)
+        : evo
+            ? ProtoColors.holy
+            : ProtoColors.gold;
+    final card = InkWell(
       onTap: () => s.pick(i),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minWidth: 220, maxWidth: 290, minHeight: 150),
@@ -1477,6 +1516,14 @@ class _GameState extends State<SurvivorGameScreen>
         ),
       ),
     );
+    // Throw it out for the rest of the run (§ 13.23).
+    if (!(o.startsWith('w:') || o.startsWith('p:')) || me.banishes <= 0) return card;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      card,
+      const SizedBox(height: 4),
+      DsButton(d.t('hud.banish', {'n': me.banishes}),
+          size: DsButtonSize.compact, onPressed: () => s.banish(i)),
+    ]);
   }
 
   Widget _end(SurvivorView v, ViewHero? me) {
@@ -1556,12 +1603,20 @@ class _GameState extends State<SurvivorGameScreen>
 String tierName(String Function(String, [Map<String, Object?>]) t, int tier) =>
     tier == 0 ? t('tier.normal') : t('tier.n', {'n': const ['I', 'II', 'III', 'IV', 'V'][(tier - 1).clamp(0, 4)]});
 
+/// The element a hero's weapon hits with: its affinity or its own.
+Element? _weaponElement(ViewHero me, String weapon) {
+  final a = me.affinity[weapon];
+  if (a != null && a > 0 && a < Element.values.length) return Element.values[a];
+  return WeaponKind.byName(weapon)?.element;
+}
+
 /// What an achievement gives, as one line.
 String rewardText(String Function(String, [Map<String, Object?>]) t, Achievement a) =>
     switch (a.reward) {
       RewardKind.weapon => t('ach.reward_weapon', {'name': t('weapon.${a.value}.name')}),
       RewardKind.hero => t('ach.reward_hero', {'name': t('hero.${a.value}')}),
       RewardKind.essence => t('ach.reward_essence', {'n': a.value}),
+      RewardKind.passive => t('ach.reward_passive', {'name': t('passive.${a.value}.name')}),
     };
 
 /// The vigil levels of a map: Normal and I–V; the ones not won yet are

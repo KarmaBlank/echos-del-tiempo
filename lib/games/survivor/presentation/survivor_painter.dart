@@ -68,6 +68,10 @@ class SurvivorFx {
         }
       case MarkKind.slam || MarkKind.nova || MarkKind.riposte:
         pt.iceBurst(x, y, val);
+      case MarkKind.horde:
+        pt.element(Element.echo, x, y, n: 18);
+      case MarkKind.overclock:
+        pt.shockBurst(x, y, 8);
       case MarkKind.mineBlast:
         pt.explosion(x, y, val);
       case MarkKind.riftBlast:
@@ -301,7 +305,9 @@ class SurvivorPainter extends CustomPainter {
     for (final s in view.shots.where((s) =>
         s.kind == ShotKind.mine ||
         s.kind == ShotKind.vortex ||
-        s.kind == ShotKind.rod)) {
+        s.kind == ShotKind.rod ||
+        s.kind == ShotKind.turret ||
+        s.kind == ShotKind.minion)) {
       _shot(canvas, s);
     }
     for (final e in view.echoes) {
@@ -326,7 +332,9 @@ class SurvivorPainter extends CustomPainter {
     for (final s in view.shots.where((s) =>
         s.kind != ShotKind.mine &&
         s.kind != ShotKind.vortex &&
-        s.kind != ShotKind.rod)) {
+        s.kind != ShotKind.rod &&
+        s.kind != ShotKind.turret &&
+        s.kind != ShotKind.minion)) {
       _shot(canvas, s);
     }
     _altarBeam(canvas);
@@ -810,6 +818,34 @@ class SurvivorPainter extends CustomPainter {
         canvas.drawCircle(Offset(s.x, s.y), 10,
             Paint()..color = FxPalette.frostDeep.withValues(alpha: 0.4));
         _icon(canvas, sprites.misc['vida_camp_orb'], s.x, s.y, 14, opacity: op);
+      case ShotKind.minion:
+        // A spirit of the necromancer (§ 13.23): a ghostly skeleton tinted
+        // by its weapon's element.
+        final img = sprites.foes['esqueleto'];
+        final tint = s.el == Element.none ? FxPalette.echo : elementColor(s.el);
+        canvas.drawOval(
+            Rect.fromCenter(center: Offset(s.x, s.y + 5), width: 14, height: 5),
+            Paint()..color = tint.withValues(alpha: 0.35));
+        if (img != null) {
+          _sprite(canvas, img, s.x, s.y + 5, 0.8,
+              flip: s.angle.abs() > 1.5,
+              bob: math.sin(clock * 9 + s.id) * 1.2,
+              paint: Paint()
+                ..filterQuality = FilterQuality.none
+                ..colorFilter = ColorFilter.mode(
+                    tint.withValues(alpha: 0.45), BlendMode.srcATop));
+        }
+      case ShotKind.turret:
+        // The engineer's turret: a stone base with its gear on top.
+        canvas.drawOval(
+            Rect.fromCenter(center: Offset(s.x, s.y + 4), width: 20, height: 7),
+            Paint()..color = const Color(0x66000000));
+        canvas.drawRect(Rect.fromCenter(center: Offset(s.x, s.y), width: 14, height: 8),
+            Paint()..color = const Color(0xFF4A4458));
+        canvas.drawRect(Rect.fromCenter(center: Offset(s.x, s.y), width: 14, height: 8),
+            _ring(const Color(0xFF1A1420), 1, 1));
+        _icon(canvas, sprites.misc['vida_gear_forja_martillo'], s.x, s.y - 8, 16);
+        if (s.el != Element.none) _glow(canvas, s.x, s.y - 8, s.el, 9, 0.6);
       case ShotKind.mine:
         final pulse = 0.5 + 0.5 * math.sin(clock * 8 + s.x);
         canvas.drawCircle(Offset(s.x, s.y), 6 + pulse * 3,

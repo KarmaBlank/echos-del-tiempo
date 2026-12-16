@@ -69,7 +69,9 @@ class SurvivorSave {
   /// achievement is still pending.
   Set<String> get lockedWeapons => {
         for (final a in Achievements.all)
-          if (a.reward == RewardKind.weapon && !achieved(a)) a.value
+          if ((a.reward == RewardKind.weapon || a.reward == RewardKind.passive) &&
+              !achieved(a))
+            a.value
       };
 
   /// A hero that needs an achievement can't be bought before it.
