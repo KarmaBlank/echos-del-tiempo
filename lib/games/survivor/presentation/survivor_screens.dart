@@ -920,6 +920,10 @@ class _GameState extends State<SurvivorGameScreen>
                 Text(d.t('boss.${boss.def.id}'), style: _title(RetroType.label, ProtoColors.red)),
                 const SizedBox(height: 4),
                 _bar(boss.hp, ProtoColors.red, height: 10),
+                if (v.bosses[boss.uid] case final b?) ...[
+                  const SizedBox(height: 4),
+                  _bossTraits(b),
+                ],
               ]),
             ),
           ),
@@ -1010,6 +1014,32 @@ class _GameState extends State<SurvivorGameScreen>
                 style: _body(ProtoColors.gold)),
         ]),
       );
+
+  /// Under the boss bar (§ 13.21): what hurts it, what it shrugs off,
+  /// its ward and whether its altars still stand.
+  Widget _bossTraits(ViewBoss b) {
+    Widget chip(String text, Color c) => Container(
+          margin: const EdgeInsets.symmetric(horizontal: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+              color: const Color(0xCC0B0A14), border: Border.all(color: c)),
+          child: Text(text, style: _body(c)),
+        );
+    String el(Element e) => d.t('element.${e.name}');
+    return Wrap(alignment: WrapAlignment.center, runSpacing: 4, children: [
+      if (b.immune)
+        chip(d.t('boss.immune'), ProtoColors.purple)
+      else if (b.ward != Element.none)
+        chip(d.t('boss.ward', {'element': el(b.ward)}), _elColor(b.ward))
+      else ...[
+        if (b.weak != Element.none)
+          chip(d.t('boss.weak', {'element': el(b.weak)}), _elColor(b.weak)),
+        if (b.resist != Element.none)
+          chip(d.t('boss.resist', {'element': el(b.resist)}), ProtoColors.cream),
+      ],
+      if (b.phase >= 2) chip(d.t('boss.phase2'), ProtoColors.red),
+    ]);
+  }
 
   /// Weapons (32 px) and passives (24 px) with level pips; a weapon
   /// ready to evolve gets a gold frame (§ 13.22).
@@ -1604,6 +1634,8 @@ String tierName(String Function(String, [Map<String, Object?>]) t, int tier) =>
     tier == 0 ? t('tier.normal') : t('tier.n', {'n': const ['I', 'II', 'III', 'IV', 'V'][(tier - 1).clamp(0, 4)]});
 
 /// The element a hero's weapon hits with: its affinity or its own.
+Color _elColor(Element e) => elementColor(e);
+
 Element? _weaponElement(ViewHero me, String weapon) {
   final a = me.affinity[weapon];
   if (a != null && a > 0 && a < Element.values.length) return Element.values[a];
@@ -1647,6 +1679,12 @@ class TierRow extends StatelessWidget {
                               ? (i == 0 ? t('tier.normal_desc') : t('tier.desc', {'n': i * 40, 'e': i * 30}))
                               : t('tier.locked'),
                           style: _read(RetroType.small, color: RetroPalette.muted)),
+                      // The rule each level adds (§ 13.21), and the ones
+                      // it keeps from below.
+                      for (var k = 1; k <= i && i <= math.max(0, maxOpen); k++)
+                        Text('· ${t('tier.rule$k')}',
+                            style: _read(RetroType.small,
+                                color: k == i ? ProtoColors.red : RetroPalette.muted)),
                     ]),
                 child: InkWell(
                   onTap: i <= math.max(0, maxOpen) ? () => onPick(i) : null,

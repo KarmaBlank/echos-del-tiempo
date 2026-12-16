@@ -409,5 +409,15 @@
   "ui.survivor.ach.engineer.name": "Obra en pie",
   "ui.survivor.ach.engineer.desc": "Ganá {n} partidas.",
   "ui.survivor.ach.last_stand.name": "Al borde",
-  "ui.survivor.ach.last_stand.desc": "Ganá una partida en Vigilia {n} o más."
+  "ui.survivor.ach.last_stand.desc": "Ganá una partida en Vigilia {n} o más.",
+  "ui.survivor.boss.weak": "Débil a {element}",
+  "ui.survivor.boss.resist": "Resiste {element}",
+  "ui.survivor.boss.ward": "Solo le hace daño: {element}",
+  "ui.survivor.boss.immune": "INMUNE: rompé sus altares",
+  "ui.survivor.boss.phase2": "FURIA",
+  "ui.survivor.tier.rule1": "Los tiradores aparecen desde el principio.",
+  "ui.survivor.tier.rule2": "Los jefes usan su tercer ataque desde el inicio.",
+  "ui.survivor.tier.rule3": "Las élites traen dos rasgos.",
+  "ui.survivor.tier.rule4": "Los charcos de los jefes duran el doble.",
+  "ui.survivor.tier.rule5": "Cualquier enemigo puede dejar un charco al morir."
 }

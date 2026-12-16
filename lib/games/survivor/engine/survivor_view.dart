@@ -128,6 +128,25 @@ class SurvivorView {
     if (al.length >= 3) v.altar = (al[0], al[1], al[2] / 100);
     final zn = nums(j['zn']);
     if (zn.length >= 3) v.zone = (zn[0], zn[1], zn[2]);
+    List<double> flat(Object? o) =>
+        o is List ? [for (final x in o) _n(x)] : const [];
+    final pl = flat(j['pl']);
+    for (var i = 0; i + 3 < pl.length; i += 4) {
+      v.pools.add((pl[i], pl[i + 1], pl[i + 2], pl[i + 3] / 100));
+    }
+    final ln = flat(j['ln']);
+    for (var i = 0; i + 5 < ln.length; i += 6) {
+      v.lanes.add((ln[i], ln[i + 1], ln[i + 2], ln[i + 3], ln[i + 4], ln[i + 5] / 100));
+    }
+    final ba = flat(j['ba']);
+    for (var i = 0; i + 2 < ba.length; i += 3) {
+      v.bossAltars.add((ba[i], ba[i + 1], ba[i + 2] / 100));
+    }
+    for (final r in _rows(j['bs'])) {
+      if (r.length < 7) continue;
+      v.bosses[_n(r[0]).toInt()] = ViewBoss(_el(r[1]), _el(r[2]), _el(r[3]),
+          _n(r[4]).toInt(), _n(r[5]), r[6] == 1);
+    }
     for (final r in _rows(j['m'])) {
       if (r.length < 4) continue;
       v.marks.add((_n(r[0]).toInt(), _n(r[1]), _n(r[2]), _n(r[3])));
@@ -189,6 +208,18 @@ class SurvivorView {
   /// x, y, radius, fuse progress 0..1.
   final rifts = <(double, double, double, double)>[];
   final chests = <(double, double)>[];
+
+  /// Puddles: x, y, radius, life left 0..1 (§ 13.21).
+  final pools = <(double, double, double, double)>[];
+
+  /// Ram lanes: x1, y1, x2, y2, width, warning 0..1.
+  final lanes = <(double, double, double, double, double, double)>[];
+
+  /// Boss altars: x, y, progress 0..1.
+  final bossAltars = <(double, double, double)>[];
+
+  /// Boss state by foe uid.
+  final bosses = <int, ViewBoss>{};
 
   /// kind ([MarkKind]), x, y, angle/value.
   final marks = <(int, double, double, double)>[];
@@ -292,9 +323,32 @@ class ViewFoe {
   final double hp;
   final bool flash, elite;
 
-  /// Bits: 1 fire, 2 frost, 4 shock, 8 echo, 16 frozen.
+  /// Bits: 1 fire, 2 frost, 4 shock, 8 echo, 16 frozen, 32 runner,
+  /// 64 walks left, 128..1024 elite traits, 2048 aiming, 4096 shield up.
   final int status;
   double get radius => def.radius * (elite ? 1.4 : 1);
+
+  /// Elite traits, one bit per [EliteTrait].
+  int get traits => (status >> 7) & 15;
+  bool hasTrait(EliteTrait t) => traits & (1 << t.index) != 0;
+
+  /// A shooter about to spit (§ 13.21).
+  bool get aiming => status & (1 << 11) != 0;
+  bool get shielded => status & (1 << 12) != 0;
+}
+
+/// What the screen shows of a boss (§ 13.21).
+class ViewBoss {
+  const ViewBoss(
+      this.weak, this.resist, this.ward, this.phase, this.height, this.immune);
+  final Element weak, resist, ward;
+  final int phase;
+
+  /// Mid leap: drawn this high above its shadow.
+  final double height;
+
+  /// Its altars stand: it takes no damage.
+  final bool immune;
 }
 
 class ViewShot {

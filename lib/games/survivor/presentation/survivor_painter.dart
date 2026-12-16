@@ -293,6 +293,7 @@ class SurvivorPainter extends CustomPainter {
     for (final r in view.rifts) {
       _rift(canvas, r);
     }
+    _hazards(canvas);
     for (final g in view.gems) {
       if (!viewRect.contains(Offset(g.$1, g.$2))) continue;
       _icon(canvas, sprites.misc['icon_diamond'], g.$1, g.$2, g.$3 ? 12 : 8,
@@ -344,6 +345,51 @@ class SurvivorPainter extends CustomPainter {
     _pings(canvas);
     canvas.restore();
     _offscreenArrows(canvas, size, cx, cy, halfW, halfH);
+  }
+
+  /// Puddles, ram lanes and boss altars (§ 13.21): everything that hurts
+  /// is red or burning, and is shown before it lands.
+  void _hazards(Canvas canvas) {
+    for (final (x, y, r, life) in view.pools) {
+      final c = Offset(x, y);
+      final wob = 1 + 0.05 * math.sin(clock * 5 + x);
+      canvas.drawOval(Rect.fromCenter(center: c, width: r * 2 * wob, height: r * 1.5),
+          Paint()..color = FxPalette.fire.withValues(alpha: 0.18 + 0.22 * life));
+      canvas.drawOval(Rect.fromCenter(center: c, width: r * 2 * wob, height: r * 1.5),
+          _ring(FxPalette.fireHot, 0.6 * life + 0.2, 1.5));
+      if ((clock * 10 + x).floor() % 4 == 0) fx.particles.flame(x, y);
+    }
+    for (final (x1, y1, x2, y2, w, k) in view.lanes) {
+      final a = math.atan2(y2 - y1, x2 - x1);
+      final len = math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1));
+      canvas.save();
+      canvas.translate(x1, y1);
+      canvas.rotate(a);
+      final rect = Rect.fromLTWH(0, -w / 2, len, w);
+      canvas.drawRect(rect, Paint()..color = ProtoColors.red.withValues(alpha: 0.12));
+      canvas.drawRect(Rect.fromLTWH(0, -w / 2, len * k, w),
+          Paint()..color = ProtoColors.red.withValues(alpha: 0.28));
+      canvas.drawRect(rect, _ring(ProtoColors.red, 0.5 + 0.5 * math.sin(clock * 20).abs(), 1.5));
+      // Chevrons point where it will go.
+      for (var d = 20.0; d < len; d += 40) {
+        final path = Path()
+          ..moveTo(d - 6, -8)
+          ..lineTo(d + 4, 0)
+          ..lineTo(d - 6, 8);
+        canvas.drawPath(path, _ring(ProtoColors.red, 0.7, 2));
+      }
+      canvas.restore();
+    }
+    for (final (x, y, k) in view.bossAltars) {
+      final c = Offset(x, y);
+      canvas.drawCircle(c, 34, Paint()..color = ProtoColors.purple.withValues(alpha: 0.18));
+      canvas.drawCircle(c, 34, _ring(ProtoColors.purple, 0.8, 1.5));
+      // Standing on it fills the ring.
+      canvas.drawArc(Rect.fromCircle(center: c, radius: 38), -math.pi / 2,
+          math.pi * 2 * k, false, _ring(ProtoColors.gold, 1, 3));
+      _icon(canvas, sprites.misc['cristal'], x, y - 6 + math.sin(clock * 4 + x) * 2, 22,
+          tint: ProtoColors.purple);
+    }
   }
 
   void _rift(Canvas canvas, (double, double, double, double) r) {
@@ -516,17 +562,55 @@ class SurvivorPainter extends CustomPainter {
     canvas.restore();
   }
 
-  void _foe(Canvas canvas, ViewFoe f) {
-    final img = sprites.foes[f.def.id];
-    final scale = (sprites.foeScale[f.def.id] ?? 1) * (f.elite ? 1.45 : 1);
-    final r = f.radius;
+  void _foe(Canvas canvas, ViewFoe f0) {
+    final boss = view.bosses[f0.uid];
+    final lift = boss?.height ?? 0;
+    final img = sprites.foes[f0.def.id];
+    final scale = (sprites.foeScale[f0.def.id] ?? 1) * (f0.elite ? 1.45 : 1);
+    final r = f0.radius;
+    // The shadow stays on the ground while a boss leaps (§ 13.21).
+    final shadowK = 1 - (lift / 120).clamp(0.0, 0.5);
     canvas.drawOval(
         Rect.fromCenter(
-            center: Offset(f.x, f.y + r * 0.5), width: r * 2, height: r * 0.8),
+            center: Offset(f0.x, f0.y + r * 0.5),
+            width: r * 2 * shadowK,
+            height: r * 0.8 * shadowK),
         Paint()..color = const Color(0x55000000));
+    final f = lift > 0
+        ? ViewFoe(f0.uid, f0.def, f0.x, f0.y - lift, f0.hp, f0.flash, f0.elite, f0.status)
+        : f0;
     if (f.elite) {
+      // Each trait has its own aura colour (§ 13.21).
+      final c = f.hasTrait(EliteTrait.swift)
+          ? FxPalette.shock
+          : f.hasTrait(EliteTrait.vampire)
+              ? ProtoColors.red
+              : f.hasTrait(EliteTrait.splitter)
+                  ? ProtoColors.mint
+                  : ProtoColors.purple;
       canvas.drawCircle(Offset(f.x, f.y), r + 4 + math.sin(clock * 6) * 1.5,
-          Paint()..color = ProtoColors.purple.withValues(alpha: 0.3));
+          Paint()..color = c.withValues(alpha: 0.3));
+    }
+    if (f.shielded) {
+      canvas.drawCircle(Offset(f.x, f.y - r * 0.4), r + 7,
+          _ring(ProtoColors.holy, 0.7 + 0.3 * math.sin(clock * 8), 2));
+    }
+    if (boss != null && boss.immune) {
+      canvas.drawCircle(Offset(f.x, f.y - r * 0.4), r + 14,
+          Paint()..color = ProtoColors.purple.withValues(alpha: 0.18));
+      canvas.drawCircle(Offset(f.x, f.y - r * 0.4), r + 14,
+          _ring(ProtoColors.purple, 0.9, 2));
+    }
+    if (boss != null && boss.ward != Element.none) {
+      _glow(canvas, f.x, f.y - r * 0.4, boss.ward, r + 18, 0.5);
+    }
+    if (f.aiming) {
+      // A shooter about to spit: a red "!" over its head.
+      final y = f.y - r * 2.6 - 6;
+      canvas.drawRect(Rect.fromCenter(center: Offset(f.x, y), width: 3, height: 8),
+          Paint()..color = ProtoColors.red);
+      canvas.drawRect(Rect.fromCenter(center: Offset(f.x, y + 7), width: 3, height: 3),
+          Paint()..color = ProtoColors.red);
     }
     final frozen = f.status & 16 != 0;
     final top = f.y + r * 0.6 - (img?.height ?? 16) * scale;
@@ -818,6 +902,13 @@ class SurvivorPainter extends CustomPainter {
         canvas.drawCircle(Offset(s.x, s.y), 10,
             Paint()..color = FxPalette.frostDeep.withValues(alpha: 0.4));
         _icon(canvas, sprites.misc['vida_camp_orb'], s.x, s.y, 14, opacity: op);
+      case ShotKind.spit:
+        // A foe's shot (§ 13.21): a dark core with a red rim, so it reads
+        // apart from every hero weapon.
+        final c = s.el == Element.none ? const Color(0xFFE0445A) : elementColor(s.el);
+        canvas.drawCircle(Offset(s.x, s.y), 7, Paint()..color = c.withValues(alpha: 0.35));
+        canvas.drawCircle(Offset(s.x, s.y), 4.5, Paint()..color = const Color(0xFF1A0A14));
+        canvas.drawCircle(Offset(s.x, s.y), 4.5, _ring(c, 1, 1.5));
       case ShotKind.minion:
         // A spirit of the necromancer (§ 13.23): a ghostly skeleton tinted
         // by its weapon's element.
@@ -1072,6 +1163,10 @@ class SurvivorPainter extends CustomPainter {
         _Plate(a.$1, a.$2, ProtoColors.holy, sprites.misc['icon_diamond'],
             tint: ProtoColors.holy),
       if (view.zone case final z?) _Plate(z.$1, z.$2, FxPalette.fire, null),
+      // Boss altars must be found and broken (§ 13.21).
+      for (final a in view.bossAltars)
+        _Plate(a.$1, a.$2, ProtoColors.purple, sprites.misc['cristal'],
+            urgent: true, tint: ProtoColors.purple),
       for (final p in fx.pings)
         _Plate(p.$1, p.$2, pingColors[p.$3 % pingColors.length], null),
     ];
