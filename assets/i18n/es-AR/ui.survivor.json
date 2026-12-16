@@ -427,5 +427,8 @@
   "ui.survivor.option.surge.desc": "Ya tenés todo al máximo: +{pct}% de daño hasta el final del nivel. Se acumula.",
   "ui.survivor.hud.potion_key": "Tecla Q o clic",
   "ui.survivor.hud.potion_tip": "Cura un {pct}% de la vida. No se gasta con la vida llena.",
-  "ui.survivor.hud.evo_effects": "+50% de daño, más área y suma {element}."
+  "ui.survivor.hud.evo_effects": "+50% de daño, más área y suma {element}.",
+  "ui.survivor.option.leech.tag": "AFINIDAD · ROBO DE VIDA",
+  "ui.survivor.option.leech.desc": "Sigue siendo de {element} y cada golpe te cura un {pct}% del daño (con tope por segundo).",
+  "ui.survivor.hud.leech": "Robo de vida: cura un {pct}% del daño."
 }

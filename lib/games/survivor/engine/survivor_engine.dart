@@ -71,6 +71,11 @@ class SHero {
   final affinity = <WeaponKind, Element>{};
   final evoAxis = <WeaponKind, String>{};
 
+  /// Weapons that picked life steal as their affinity (§ 13.25), and the
+  /// life the hero can still steal this second.
+  final leech = <WeaponKind>{};
+  double leechBudget = 0;
+
   /// Options thrown out for this run, and how many more it can throw.
   final banished = <String>{};
   int banishes = SurvivorCatalog.banishes;
@@ -306,6 +311,9 @@ class SShot {
   final Element el, el2;
   final hit = <int>{};
   double spin = 0;
+
+  /// Fired by a weapon with life steal (§ 13.25).
+  bool leech = false;
   double age = 0;
   bool turned = false;
 
@@ -647,6 +655,14 @@ class SurvivorEngine {
       p.overclock = math.max(0, p.overclock - dt);
       if (p.downed) continue;
       p.hp = math.min(p.maxHp, p.hp + p.regen * dt);
+      if (p.leech.isNotEmpty) {
+        // Life steal refills its per-second allowance (§ 13.25).
+        final cap = p.maxHp *
+            (p.leech.any((w) => (p.weapons[w] ?? 0) >= SurvivorCatalog.evoLevel)
+                ? SurvivorCatalog.leechCapEvo
+                : SurvivorCatalog.leechCap);
+        p.leechBudget = math.min(cap, p.leechBudget + cap * dt);
+      }
       if (p.inX != 0 || p.inY != 0) {
         final l = math.sqrt(p.inX * p.inX + p.inY * p.inY);
         p.fx = p.inX / l;
@@ -1715,7 +1731,8 @@ class SurvivorEngine {
           f.y - p.y,
           knock: 300,
           el: WeaponKind.riposte.element,
-          el2: evo ? WeaponKind.riposte.evoElement : Element.none);
+          el2: evo ? WeaponKind.riposte.evoElement : Element.none,
+          leech: p.leech.contains(WeaponKind.riposte));
     });
   }
 
@@ -1770,31 +1787,49 @@ class SurvivorEngine {
 
   void _fireWeapons(SHero p, double dt) {
     for (final e in p.weapons.entries.toList()) {
-      final w = e.key, lv = e.value;
-      if (w == WeaponKind.tome) {
-        _keepOrbs(p.id, lv, p.reach, p.might, fromEcho: false);
+      final w = e.key;
+      if (!p.leech.contains(w)) {
+        _fireWeapon(p, w, e.value, dt);
         continue;
       }
-      // The riposte answers hits (_damageHero), it never fires alone.
-      if (w == WeaponKind.riposte) continue;
-      if (w == WeaponKind.minions) {
-        _minions(p, lv, dt);
-        continue;
+      // Life steal (§ 13.25): blows struck now and shots fired now steal.
+      final before = shots.length;
+      _leeching = true;
+      _fireWeapon(p, w, e.value, dt);
+      _leeching = false;
+      for (var i = before; i < shots.length; i++) {
+        if (shots[i].owner == p.id) shots[i].leech = true;
       }
-      if (w == WeaponKind.turret) {
-        _turrets(p, lv, dt);
-        continue;
-      }
-      final cd = (p.cooldowns[w] ?? 0) - dt;
-      if (cd > 0) {
-        p.cooldowns[w] = cd;
-        continue;
-      }
-      final evo = lv >= SurvivorCatalog.evoLevel;
-      p.cooldowns[w] = _cooldown(w, lv) * p.haste * (evo ? _axis(p.evoAxis[w]).$3 : 1) +
-          cd.clamp(-0.05, 0).toDouble();
-      _fire(w, lv, p.id, p.x, p.y, p.fx, p.fy, p.might, p.reach);
     }
+  }
+
+  /// Blows dealt right now come from a weapon with life steal.
+  bool _leeching = false;
+
+  void _fireWeapon(SHero p, WeaponKind w, int lv, double dt) {
+    if (w == WeaponKind.tome) {
+      _keepOrbs(p.id, lv, p.reach, p.might, fromEcho: false);
+      return;
+    }
+    // The riposte answers hits (_damageHero), it never fires alone.
+    if (w == WeaponKind.riposte) return;
+    if (w == WeaponKind.minions) {
+      _minions(p, lv, dt);
+      return;
+    }
+    if (w == WeaponKind.turret) {
+      _turrets(p, lv, dt);
+      return;
+    }
+    final cd = (p.cooldowns[w] ?? 0) - dt;
+    if (cd > 0) {
+      p.cooldowns[w] = cd;
+      return;
+    }
+    final evo = lv >= SurvivorCatalog.evoLevel;
+    p.cooldowns[w] = _cooldown(w, lv) * p.haste * (evo ? _axis(p.evoAxis[w]).$3 : 1) +
+        cd.clamp(-0.05, 0).toDouble();
+    _fire(w, lv, p.id, p.x, p.y, p.fx, p.fy, p.might, p.reach);
   }
 
   static double _cooldown(WeaponKind w, int lv) {
@@ -2347,7 +2382,8 @@ class SurvivorEngine {
       {double knock = 140,
       Element el = Element.none,
       Element el2 = Element.none,
-      bool quiet = false}) {
+      bool quiet = false,
+      bool leech = false}) {
     if (f.hp <= 0) return;
     var dmg = damage * (f.has(Element.shock) ? 1.25 : 1) * _guard(f, el, el2);
     if (f.def.role == FoeRole.armored) {
@@ -2382,6 +2418,11 @@ class SurvivorEngine {
       }
     }
     final hero = _heroOf(owner);
+    if ((leech || _leeching) && hero != null && !hero.downed && hero.leechBudget > 0) {
+      final heal = math.min(hero.leechBudget, dmg * SurvivorCatalog.leechRate);
+      hero.leechBudget -= heal;
+      hero.hp = math.min(hero.maxHp, hero.hp + heal);
+    }
     if (f.hp > 0) {
       // A two-element weapon marks its statuses as its own: they never
       // set each other off (§ 4.4), only another weapon's or ally's do.
@@ -2609,7 +2650,8 @@ class SurvivorEngine {
             for (final f in [...foes]) {
               final dx = f.x - s.x, dy = f.y - s.y;
               if (dx * dx + dy * dy < (s.blast + f.radius) * (s.blast + f.radius)) {
-                _hit(f, s.damage, s.owner, dx, dy, knock: 220, el: s.el, el2: s.el2);
+                _hit(f, s.damage, s.owner, dx, dy,
+                    knock: 220, el: s.el, el2: s.el2, leech: s.leech);
               }
             }
           }
@@ -2627,7 +2669,7 @@ class SurvivorEngine {
               if (dx * dx + dy * dy <
                   (s.blast + f.radius) * (s.blast + f.radius)) {
                 _hit(f, s.damage, s.owner, dx, dy,
-                    knock: 240, el: s.el, el2: s.el2);
+                    knock: 240, el: s.el, el2: s.el2, leech: s.leech);
               }
             }
           }
@@ -2647,7 +2689,7 @@ class SurvivorEngine {
               _mark(MarkKind.zap, s.x, s.y - 12, id);
               _mark(MarkKind.zap, f.x, f.y, id);
               _hit(f, s.damage, s.owner, f.x - s.x, f.y - s.y,
-                  knock: 30, el: s.el, el2: s.el2);
+                  knock: 30, el: s.el, el2: s.el2, leech: s.leech);
             }
           }
           continue;
@@ -2668,7 +2710,7 @@ class SurvivorEngine {
             }
             if (hitNow) {
               _hit(f, s.damage, s.owner, 0, 0,
-                  knock: 0, el: s.el, el2: s.el2, quiet: true);
+                  knock: 0, el: s.el, el2: s.el2, quiet: true, leech: s.leech);
             }
           }
           continue;
@@ -2719,7 +2761,13 @@ class SurvivorEngine {
             }
             _hit(f, s.damage, s.owner, s.vx == 0 ? dx : s.vx,
                 s.vy == 0 ? dy : s.vy,
-                el: s.el, el2: s.el2);
+                el: s.el,
+                el2: s.el2,
+                // Orbs outlive the pick, so they ask the hero (§ 13.25).
+                leech: s.leech ||
+                    (s.kind == ShotKind.orb &&
+                        !s.fromEcho &&
+                        (players[s.owner]?.leech.contains(WeaponKind.tome) ?? false)));
             if (s.kind == ShotKind.shard) {
               // The echo of the hit bursts 1.2 s later.
               final owner = s.owner, dmg = s.damage * 1.5;
@@ -2903,7 +2951,8 @@ class SurvivorEngine {
       if (e.value >= SurvivorCatalog.affinityLevel &&
           e.value < SurvivorCatalog.evoLevel &&
           e.key != WeaponKind.prism &&
-          !p.affinity.containsKey(e.key)) {
+          !p.affinity.containsKey(e.key) &&
+          !p.leech.contains(e.key)) {
         return [
           for (final el in const [
             Element.fire,
@@ -2911,7 +2960,9 @@ class SurvivorEngine {
             Element.shock,
             Element.echo
           ])
-            'a:${e.key.name}:${el.name}'
+            'a:${e.key.name}:${el.name}',
+          // § 13.25: or keep its element and steal life.
+          'a:${e.key.name}:leech',
         ];
       }
     }
@@ -3024,6 +3075,9 @@ class SurvivorEngine {
     if (parts.length < 2) return;
     final name = parts[1];
     switch (parts[0]) {
+      case 'a' when parts.length > 2 && parts[2] == 'leech':
+        final w = WeaponKind.byName(name);
+        if (w != null) p.leech.add(w);
       case 'a':
         final w = WeaponKind.byName(name);
         final el = Element.values
@@ -3135,8 +3189,11 @@ class SurvivorEngine {
               p.dashLeft > 0 ? 1 : 0,
               // § 13.23: affinities (weapon:element index), banishes
               // left, evolution axes (weapon:axis).
-              [for (final a in p.affinity.entries) '${a.key.name}:${a.value.index}']
-                  .join(','),
+              [
+                for (final a in p.affinity.entries) '${a.key.name}:${a.value.index}',
+                for (final w in p.leech)
+                  '${w.name}:${SurvivorCatalog.leechAffinity}',
+              ].join(','),
               p.banishes,
               [for (final a in p.evoAxis.entries) '${a.key.name}:${a.value}']
                   .join(','),

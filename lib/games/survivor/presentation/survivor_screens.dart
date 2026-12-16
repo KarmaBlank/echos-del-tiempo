@@ -599,6 +599,7 @@ class _GameState extends State<SurvivorGameScreen>
       LogicalKeyboardKey.digit2 || LogicalKeyboardKey.numpad2 => 1,
       LogicalKeyboardKey.digit3 || LogicalKeyboardKey.numpad3 => 2,
       LogicalKeyboardKey.digit4 || LogicalKeyboardKey.numpad4 => 3,
+      LogicalKeyboardKey.digit5 || LogicalKeyboardKey.numpad5 => 4,
       _ => -1,
     };
     if (i < 0) return KeyEventResult.ignored;
@@ -1067,11 +1068,13 @@ class _GameState extends State<SurvivorGameScreen>
                           ? d.t('weapon.${w.key}.evo')
                           : d.t('weapon.${w.key}.name'),
                       tipBody: d.t('weapon.${w.key}.desc'),
-                      extra: w.value >= SurvivorCatalog.evoLevel
-                          ? _evoEffects(me, w.key)
-                          : [
-                              if (_evolvesWith(w.key) case final line?) line,
-                            ]),
+                      extra: [
+                        if (me.leeches(w.key)) _leechLine(),
+                        if (w.value >= SurvivorCatalog.evoLevel)
+                          ..._evoEffects(me, w.key)
+                        else if (_evolvesWith(w.key) case final line?)
+                          line,
+                      ]),
               ]),
               const SizedBox(height: 6),
               Row(mainAxisSize: MainAxisSize.min, children: [
@@ -1459,6 +1462,24 @@ class _GameState extends State<SurvivorGameScreen>
       tag = me.surge == 0
           ? d.t('option.new')
           : d.t('option.level', {'n': me.surge + 1});
+    } else if (o.startsWith('a:') && o.endsWith(':leech')) {
+      // Life steal (§ 13.25): keeps its element, heals on every blow.
+      final id = o.split(':')[1];
+      final w = WeaponKind.byName(id);
+      evo = true;
+      accentEl = null;
+      name = d.t('weapon.$id.name');
+      tag = d.t('option.leech.tag');
+      desc = d.t('option.leech.desc', {
+        'element': d.t('element.${w?.element.name ?? 'none'}'),
+        'pct': (SurvivorCatalog.leechRate * 100).round(),
+      });
+      if (w != null) {
+        hintLine = _evolvesWith(w.name);
+        hint = d.t('option.fusion_at', {
+          'fusion': d.t('fusion.${fusionId(w.element, w.evoElement)}.name'),
+        });
+      }
     } else if (o.startsWith('a:')) {
       // Affinity (§ 13.23): the weapon picks its element.
       final parts = o.split(':');
@@ -1515,13 +1536,18 @@ class _GameState extends State<SurvivorGameScreen>
     }
     final accent = accentEl != null
         ? elementColor(accentEl)
-        : evo
+        : o.endsWith(':leech')
+            ? _leechColor
+            : evo
             ? ProtoColors.holy
             : ProtoColors.gold;
     final card = InkWell(
       onTap: () => s.pick(i),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 220, maxWidth: 290, minHeight: 150),
+        // Five cards (affinity with life steal) need narrower ones.
+        constraints: me.offer.length >= 5
+            ? const BoxConstraints(minWidth: 190, maxWidth: 230, minHeight: 150)
+            : const BoxConstraints(minWidth: 220, maxWidth: 290, minHeight: 150),
         child: IntrinsicWidth(
           child: _Panel(
             padding: 10,
@@ -1603,6 +1629,14 @@ class _GameState extends State<SurvivorGameScreen>
           size: DsButtonSize.compact, onPressed: () => s.banish(i)),
     ]);
   }
+
+  static const _leechColor = Color(0xFFE0485A);
+
+  /// "Life steal: heals 6% of the damage." with a heart (§ 13.25).
+  Widget _leechLine() => _iconLine(
+      d.sprites.misc['icon_heart'],
+      d.t('hud.leech', {'pct': (SurvivorCatalog.leechRate * 100).round()}),
+      color: _leechColor);
 
   /// The potion: its flask and the liquid tinted red, like the item.
   Widget _potion(double size) => Stack(children: [
