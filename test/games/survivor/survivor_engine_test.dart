@@ -264,6 +264,65 @@ void main() {
     expect(steal, greaterThan(plain));
   });
 
+  group('affinity ranks (§ 13.26)', () {
+    test('grow with the weapon level and with weapons sharing them', () {
+      expect(SurvivorCatalog.affinityRank(4, 1), 0);
+      expect(SurvivorCatalog.affinityRank(5, 1), 1);
+      expect(SurvivorCatalog.affinityRank(8, 1), 4);
+      expect(SurvivorCatalog.affinityRank(SurvivorCatalog.evoLevel, 1), 5);
+      expect(SurvivorCatalog.affinityRank(5, 2), 2);
+      expect(SurvivorCatalog.affinityRank(SurvivorCatalog.evoLevel, 3),
+          SurvivorCatalog.maxRank);
+      expect(SurvivorCatalog.leechPct(5), greaterThan(SurvivorCatalog.leechPct(1)));
+      expect(SurvivorCatalog.leechCapPct(5),
+          greaterThan(SurvivorCatalog.leechCapPct(1)));
+
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+      final p = e.players['h']!;
+      p.weapons
+        ..clear()
+        ..[WeaponKind.blade] = 7
+        ..[WeaponKind.wand] = 5;
+      p.affinity[WeaponKind.blade] = Element.frost;
+      expect(p.rank(WeaponKind.blade), 3);
+      p.affinity[WeaponKind.wand] = Element.frost;
+      expect(p.rank(WeaponKind.blade), 4);
+      expect(p.rank(WeaponKind.wand), 2);
+      final view = SurvivorView.fromJson(e.toSnapshot()).hero('h')!;
+      expect(view.rank('blade'), 4);
+      expect(view.rank('blade', level: 8), 5);
+    });
+
+    test('a ranked fire burns harder and ranked frost freezes and bites', () {
+      double burnLeft(int level, Element el) {
+        final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')}, seed: 5);
+        final p = e.players['h']!;
+        p.weapons
+          ..clear()
+          ..[WeaponKind.blade] = level;
+        p.affinity[WeaponKind.blade] = el;
+        final f = SFoe(901, 0, p.x + 2000, p.y + 2000, 1e6);
+        e.foes
+          ..clear()
+          ..add(f);
+        for (var i = 0; i < 30; i++) {
+          e.debugRankedHit(f, 100, 'h', p.rank(WeaponKind.blade), el: el);
+        }
+        final before = f.hp;
+        e.debugStatus(1);
+        expect(f.has(el), isTrue);
+        if (el == Element.frost && level >= SurvivorCatalog.evoLevel) {
+          expect(f.frozen, greaterThan(0));
+        }
+        return before - f.hp;
+      }
+
+      expect(burnLeft(8, Element.fire), greaterThan(burnLeft(5, Element.fire)));
+      expect(burnLeft(SurvivorCatalog.evoLevel, Element.frost),
+          greaterThan(burnLeft(5, Element.frost)));
+    });
+  });
+
   group('everything maxed (§ 13.24)', () {
     SurvivorEngine maxed() {
       final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});

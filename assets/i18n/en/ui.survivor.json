@@ -429,6 +429,14 @@
   "ui.survivor.hud.potion_tip": "Heals {pct}% of your life. Not used at full life.",
   "ui.survivor.hud.evo_effects": "+50% damage, more area and adds {element}.",
   "ui.survivor.option.leech.tag": "AFFINITY · LIFE STEAL",
-  "ui.survivor.option.leech.desc": "Stays {element} and every blow heals you {pct}% of the damage (capped per second).",
-  "ui.survivor.hud.leech": "Life steal: heals {pct}% of the damage."
+  "ui.survivor.option.leech.desc": "Stays {element} and its blows heal you.",
+  "ui.survivor.hud.rank": "Rank {r}: {effect}",
+  "ui.survivor.rank.fire": "burns {burn} of the blow per second.",
+  "ui.survivor.rank.frost": "slows {slow}, freezes on {freeze} of blows and the cold deals {bite} of the blow per second (double while frozen).",
+  "ui.survivor.rank.shock": "the foe takes {amp} more damage.",
+  "ui.survivor.rank.echo": "the blow resounds for {reson} more.",
+  "ui.survivor.rank.leech": "heals {heal} of the damage, up to {cap} of your life per second.",
+  "ui.survivor.hud.pct_up": "{a}% ({b}% next level)",
+  "ui.survivor.option.pct_evo": "{a}% ({b}% evolved)",
+  "ui.survivor.option.rank_set": "Grows as the weapon levels and when another weapon shares it."
 }

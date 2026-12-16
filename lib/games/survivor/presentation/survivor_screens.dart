@@ -1069,7 +1069,7 @@ class _GameState extends State<SurvivorGameScreen>
                           : d.t('weapon.${w.key}.name'),
                       tipBody: d.t('weapon.${w.key}.desc'),
                       extra: [
-                        if (me.leeches(w.key)) _leechLine(),
+                        if (_rankLine(me, w.key) case final line?) line,
                         if (w.value >= SurvivorCatalog.evoLevel)
                           ..._evoEffects(me, w.key)
                         else if (_evolvesWith(w.key) case final line?)
@@ -1439,8 +1439,9 @@ class _GameState extends State<SurvivorGameScreen>
     final String name, desc, tag;
     var evo = false;
     var have = 0, max = 0;
-    String? hint;
+    String? hint, rankText;
     Widget? hintLine;
+    Color? rankColor;
     Element? accentEl;
     if (o == 'heal') {
       name = d.t('option.heal.name');
@@ -1472,8 +1473,9 @@ class _GameState extends State<SurvivorGameScreen>
       tag = d.t('option.leech.tag');
       desc = d.t('option.leech.desc', {
         'element': d.t('element.${w?.element.name ?? 'none'}'),
-        'pct': (SurvivorCatalog.leechRate * 100).round(),
       });
+      rankText = _rankPreview(me, 'leech', SurvivorCatalog.leechAffinity);
+      rankColor = _leechColor;
       if (w != null) {
         hintLine = _evolvesWith(w.name);
         hint = d.t('option.fusion_at', {
@@ -1493,6 +1495,8 @@ class _GameState extends State<SurvivorGameScreen>
       desc = w != null && w.element == el
           ? d.t('option.affinity_same')
           : d.t('option.affinity_desc', {'element': d.t('element.${el.name}')});
+      rankText = _rankPreview(me, el.name, el.index);
+      rankColor = elementColor(el);
       if (w != null) {
         hintLine = _evolvesWith(w.name);
         hint = d.t('option.fusion_at', {
@@ -1533,6 +1537,17 @@ class _GameState extends State<SurvivorGameScreen>
       max = weapon ? SurvivorCatalog.maxWeaponLevel : SurvivorCatalog.maxLevel;
       tag = have == 0 ? d.t('option.new') : d.t('option.level', {'n': have + 1});
       hintLine = weapon ? _evolvesWith(id) : _leadsTo(me, id);
+      if (weapon && me.rank(id) > 0) {
+        // Leveling a weapon raises its affinity too (§ 13.26).
+        final el = _weaponElement(me, id) ?? Element.none;
+        final kind = me.leeches(id) ? 'leech' : el.name;
+        final r = me.rank(id), next = me.rank(id, level: have + 1);
+        rankText = d.t('hud.rank', {
+          'r': r,
+          'effect': _rankEffect(kind, r, next),
+        });
+        rankColor = kind == 'leech' ? _leechColor : elementColor(el);
+      }
     }
     final accent = accentEl != null
         ? elementColor(accentEl)
@@ -1607,6 +1622,10 @@ class _GameState extends State<SurvivorGameScreen>
                   ],
                   const SizedBox(height: 8),
                   Text(desc, style: _body()),
+                  if (rankText != null) ...[
+                    const SizedBox(height: 6),
+                    Text(rankText, style: _body(rankColor ?? RetroPalette.ink)),
+                  ],
                   if (hintLine != null) ...[
                     const SizedBox(height: 6),
                     hintLine,
@@ -1632,11 +1651,69 @@ class _GameState extends State<SurvivorGameScreen>
 
   static const _leechColor = Color(0xFFE0485A);
 
-  /// "Life steal: heals 6% of the damage." with a heart (§ 13.25).
-  Widget _leechLine() => _iconLine(
-      d.sprites.misc['icon_heart'],
-      d.t('hud.leech', {'pct': (SurvivorCatalog.leechRate * 100).round()}),
-      color: _leechColor);
+  /// "Rank 3: burns 31% (39% on level up) of the blow per second." for
+  /// a weapon with an affinity (§ 13.26); life steal gets its heart.
+  Widget? _rankLine(ViewHero me, String weapon) {
+    final r = me.rank(weapon);
+    if (r == 0) return null;
+    final lv = me.weapons[weapon] ?? 0;
+    final next = lv < SurvivorCatalog.evoLevel ? me.rank(weapon, level: lv + 1) : r;
+    final leech = me.leeches(weapon);
+    final el = _weaponElement(me, weapon) ?? Element.none;
+    final text = d.t('hud.rank', {
+      'r': r,
+      'effect': _rankEffect(leech ? 'leech' : el.name, r, next),
+    });
+    return leech
+        ? _iconLine(d.sprites.misc['icon_heart'], text, color: _leechColor)
+        : Text(text, style: _body(elementColor(el)));
+  }
+
+  /// What rank [r] of an affinity does, each figure followed by what it
+  /// becomes at rank [next] when that is higher (§ 13.26).
+  String _rankEffect(String kind, int r, int next, {bool evo = false}) {
+    String pct(double Function(int) f) {
+      String fmt(double x) {
+        final v = x * 100;
+        return v == v.roundToDouble() || v >= 10
+            ? '${v.round()}'
+            : v.toStringAsFixed(1);
+      }
+
+      final a = fmt(f(r)), b = fmt(f(next));
+      return a == b
+          ? '$a%'
+          : d.t(evo ? 'option.pct_evo' : 'hud.pct_up', {'a': a, 'b': b});
+    }
+
+    return switch (kind) {
+      'fire' => d.t('rank.fire', {'burn': pct(SurvivorCatalog.burnPct)}),
+      'frost' => d.t('rank.frost', {
+          'slow': pct(SurvivorCatalog.slowPct),
+          'freeze': pct(SurvivorCatalog.freezePct),
+          'bite': pct(SurvivorCatalog.bitePct),
+        }),
+      'shock' => d.t('rank.shock', {'amp': pct(SurvivorCatalog.ampPct)}),
+      'echo' => d.t('rank.echo', {'reson': pct(SurvivorCatalog.resonPct)}),
+      'leech' => d.t('rank.leech', {
+          'heal': pct(SurvivorCatalog.leechPct),
+          'cap': pct(SurvivorCatalog.leechCapPct),
+        }),
+      _ => '',
+    };
+  }
+
+  /// The rank line of an affinity card: what it does when picked, up to
+  /// the evolution, and that sharing it raises it.
+  String _rankPreview(ViewHero me, String kind, int index) {
+    final same = me.sharing(index) + 1;
+    final r = SurvivorCatalog.affinityRank(SurvivorCatalog.affinityLevel, same);
+    final top = SurvivorCatalog.affinityRank(SurvivorCatalog.evoLevel, same);
+    return '${d.t('hud.rank', {
+          'r': r,
+          'effect': _rankEffect(kind, r, top, evo: true),
+        })} ${d.t('option.rank_set')}';
+  }
 
   /// The potion: its flask and the liquid tinted red, like the item.
   Widget _potion(double size) => Stack(children: [

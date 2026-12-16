@@ -364,14 +364,45 @@ abstract final class SurvivorCatalog {
   static const surgeStep = 0.05;
 
   /// Life steal (§ 13.25), the fifth affinity: the weapon keeps its own
-  /// element and each blow heals [leechRate] of the damage it dealt, at
-  /// most [leechCap] of the hero's life per second ([leechCapEvo] once
-  /// the weapon evolved). On the wire it is affinity index
-  /// [leechAffinity], past every element.
-  static const leechRate = 0.06;
-  static const leechCap = 0.025;
-  static const leechCapEvo = 0.04;
+  /// element and each blow heals [leechPct] of the damage it dealt, at
+  /// most [leechCapPct] of the hero's life per second. On the wire it is
+  /// affinity index [leechAffinity], past every element.
   static const leechAffinity = 9;
+
+  /// Affinity ranks (§ 13.26): an affinity is rank 1 when it is picked
+  /// (weapon level 5) and gains one per weapon level up to the evolution
+  /// (rank 5). Two weapons with the same affinity give both +1 rank,
+  /// three or more +2, up to [maxRank].
+  static const baseRanks = 5;
+  static const maxRank = 7;
+  static int affinityRank(int weaponLevel, int sameAffinity) {
+    if (weaponLevel < affinityLevel) return 0;
+    final base = (weaponLevel - affinityLevel + 1).clamp(1, baseRanks);
+    final bonus = sameAffinity >= 3 ? 2 : (sameAffinity == 2 ? 1 : 0);
+    return (base + bonus).clamp(1, maxRank);
+  }
+
+  /// Fire: burn per second, as a share of the blow that lit it.
+  static double burnPct(int r) => 0.15 + 0.08 * (r - 1);
+
+  /// Frost: how much it slows (0.45 without rank), the chance a blow
+  /// freezes for [rankFreeze] s, and the cold per second (share of the
+  /// blow, doubled while frozen).
+  static double slowPct(int r) => r <= 0 ? 0.45 : 0.45 + 0.05 * (r - 1);
+  static double freezePct(int r) => r < 2 ? 0 : 0.12 * (r - 1);
+  static double bitePct(int r) => 0.06 * r;
+  static const rankFreeze = 1.0;
+
+  /// Shock: extra damage the shocked foe takes (0.25 without rank).
+  static double ampPct(int r) => r <= 0 ? 0.25 : 0.25 + 0.05 * (r - 1);
+
+  /// Echo: the blow resounds at once for this share of its damage.
+  static double resonPct(int r) => r <= 0 ? 0 : 0.10 + 0.08 * (r - 1);
+
+  /// Life steal: heal per blow and the cap per second, by rank.
+  static double leechPct(int r) => 0.03 + 0.0175 * (r.clamp(1, maxRank) - 1);
+  static double leechCapPct(int r) =>
+      0.015 + 0.00875 * (r.clamp(1, maxRank) - 1);
 
   /// Bounded square arena, in world pixels.
   static const arenaHalf = 1400.0;

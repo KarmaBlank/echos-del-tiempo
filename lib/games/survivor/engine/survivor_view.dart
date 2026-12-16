@@ -299,6 +299,22 @@ class ViewHero {
 
   /// [weapon] picked life steal as its affinity (§ 13.25).
   bool leeches(String weapon) => affinity[weapon] == SurvivorCatalog.leechAffinity;
+
+  /// Rank of [weapon]'s affinity (§ 13.26), 0 without one; [level]
+  /// asks what it would be at another weapon level.
+  int rank(String weapon, {int? level}) {
+    final a = affinity[weapon];
+    if (a == null) return 0;
+    final same = affinity.entries
+        .where((e) => e.value == a && weapons.containsKey(e.key))
+        .length;
+    return SurvivorCatalog.affinityRank(level ?? weapons[weapon] ?? 0, same);
+  }
+
+  /// Weapons whose affinity is [index] (an element or life steal).
+  int sharing(int index) => affinity.entries
+      .where((e) => e.value == index && weapons.containsKey(e.key))
+      .length;
   final Map<String, String> evoAxis;
   final int banishes;
 
