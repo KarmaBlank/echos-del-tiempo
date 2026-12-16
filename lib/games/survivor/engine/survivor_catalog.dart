@@ -389,7 +389,7 @@ abstract final class SurvivorCatalog {
   /// freezes for [rankFreeze] s, and the cold per second (share of the
   /// blow, doubled while frozen).
   static double slowPct(int r) => r <= 0 ? 0.45 : 0.45 + 0.05 * (r - 1);
-  static double freezePct(int r) => r < 2 ? 0 : 0.12 * (r - 1);
+  static double freezePct(int r) => r <= 0 ? 0 : 0.10 * r;
   static double bitePct(int r) => 0.06 * r;
   static const rankFreeze = 1.0;
 
