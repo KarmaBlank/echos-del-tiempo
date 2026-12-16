@@ -153,6 +153,7 @@ class SurvivorAudio {
         MarkKind.bossPhase => (Sfx.immune, 0.5, 0.8),
         MarkKind.altarBreak => (Sfx.clang, 0.5, 1),
         MarkKind.overclock => (Sfx.phaseShift, 0.3, 0.9),
+        MarkKind.potion => (Sfx.potion, 0.2, 1),
         _ => null,
       };
 

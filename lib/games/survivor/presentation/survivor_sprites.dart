@@ -33,7 +33,7 @@ class SurvivorSprites {
     'items': [
       'espada', 'hacha', 'lanza', 'baculo', 'tomo', 'dagas', 'martillo', //
       'varita', 'escudo', 'ancla', 'ballesta', 'prisma', 'cristal',
-      'esquirla', 'pocion', 'cofre', 'eco', 'esencia', 'rifle', 'fragmento',
+      'esquirla', 'pocion', 'pocion_acento', 'cofre', 'eco', 'esencia', 'rifle', 'fragmento',
       'espada_escudo', 'vida_mine_bomb', 'vida_decor_lightning_rod',
       'vida_camp_orb', 'chest_wood', 'chest_wood_open', 'chest_gold',
       'chest_gold_open', 'vida_gear_forja_martillo',
@@ -90,7 +90,8 @@ class SurvivorSprites {
 
   /// Icon of a level-up option (`w:axe`, `p:might`, `heal`).
   ui.Image? optionIcon(String option) {
-    if (option == 'heal') return misc['pocion'];
+    if (option == 'heal' || option == 'potion') return misc['pocion'];
+    if (option == 'surge') return misc['icon_attack'];
     final name = option.split(':').length > 1 ? option.split(':')[1] : '';
     if (option.startsWith('w:') ||
         option.startsWith('e:') ||

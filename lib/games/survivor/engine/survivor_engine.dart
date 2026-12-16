@@ -28,6 +28,9 @@ abstract final class MarkKind {
 
   /// The necromancer calls its horde; the engineer overclocks (§ 13.23).
   static const horde = 34, overclock = 35;
+
+  /// A hero drinks a kept potion (§ 13.24).
+  static const potion = 36;
 }
 
 /// Who joins a run: the hero and the permanent perks of its player
@@ -78,6 +81,10 @@ class SHero {
 
   /// Kills toward the next spark (Spark).
   int sparkKills = 0;
+
+  /// Potions kept for later (§ 13.24), drunk on Q, and the stacks of
+  /// overflow damage taken once everything was maxed.
+  int potions = 0, surge = 0;
 
   /// Last Stand is on: the passive and under half life.
   bool get lastStand => passive(PassiveKind.lastStand) > 0 && hp < maxHp / 2;
@@ -137,6 +144,7 @@ class SHero {
       (lastStand ? 1 + 0.08 * passive(PassiveKind.lastStand) : 1);
   double get might =>
       (1 + 0.12 * passive(PassiveKind.might) + 0.10 * metaLevel(MetaPerk.might)) *
+      (1 + SurvivorCatalog.surgeStep * surge) *
       stepMul *
       (blessing > 0 ? 1.3 : 1);
   double get haste =>
@@ -2909,7 +2917,7 @@ class SurvivorEngine {
     }
     for (final e in p.weapons.entries) {
       if (e.value == SurvivorCatalog.maxWeaponLevel &&
-          p.passive(e.key.partner) > 0) {
+          p.passive(e.key.partner) >= SurvivorCatalog.maxLevel) {
         return [
           for (final axis in const ['dmg', 'spd', 'area']) 'e:${e.key.name}:$axis'
         ];
@@ -2957,7 +2965,27 @@ class SurvivorEngine {
       }
       offer.add(cands.removeAt(i).$1);
     }
-    return offer.isEmpty ? const ['heal'] : offer;
+    return offer.isEmpty ? _overflow(p) : offer;
+  }
+
+  /// What a hero with everything maxed gets (§ 13.24): keep a potion
+  /// for later (while it holds fewer than [SurvivorCatalog.maxPotions]),
+  /// a few more percent of damage for the rest of the run, or heal now.
+  static List<String> _overflow(SHero p) => [
+        if (p.potions < SurvivorCatalog.maxPotions) 'potion',
+        'surge',
+        'heal',
+      ];
+
+  /// Drinks a kept potion (§ 13.24): heals [SurvivorCatalog.potionHeal]
+  /// of the hero's life. Not when downed or already full.
+  void drinkPotion(String id) {
+    final p = players[id];
+    if (p == null || p.downed || p.potions <= 0 || p.hp >= p.maxHp) return;
+    if (status != RunStatus.running) return;
+    p.potions--;
+    p.hp = math.min(p.maxHp, p.hp + p.maxHp * SurvivorCatalog.potionHeal);
+    _mark(MarkKind.potion, p.x, p.y, 0);
   }
 
   /// Throws option [index] out for the rest of the run and puts a fresh
@@ -2976,12 +3004,20 @@ class SurvivorEngine {
         !fresh.first.startsWith('e:')) {
       next.insert(index, fresh.first);
     }
-    p.offer = next.isEmpty ? const ['heal'] : next;
+    p.offer = next.isEmpty ? _overflow(p) : next;
   }
 
   void _apply(SHero p, String id) {
     if (id == 'heal') {
       p.hp = math.min(p.maxHp, p.hp + p.maxHp * 0.3);
+      return;
+    }
+    if (id == 'potion') {
+      p.potions = math.min(SurvivorCatalog.maxPotions, p.potions + 1);
+      return;
+    }
+    if (id == 'surge') {
+      p.surge++;
       return;
     }
     final parts = id.split(':');
@@ -3104,6 +3140,9 @@ class SurvivorEngine {
               p.banishes,
               [for (final a in p.evoAxis.entries) '${a.key.name}:${a.value}']
                   .join(','),
+              // § 13.24: kept potions and overflow damage stacks.
+              p.potions,
+              p.surge,
             ]
         ],
         // Flat rows of 6 (uid, kind, x, y, life %, flags): a third

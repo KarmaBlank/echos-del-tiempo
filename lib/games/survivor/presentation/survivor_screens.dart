@@ -590,6 +590,10 @@ class _GameState extends State<SurvivorGameScreen>
       s.reroll();
       return KeyEventResult.handled;
     }
+    if (e.logicalKey == LogicalKeyboardKey.keyQ) {
+      s.drinkPotion();
+      return KeyEventResult.handled;
+    }
     final i = switch (e.logicalKey) {
       LogicalKeyboardKey.digit1 || LogicalKeyboardKey.numpad1 => 0,
       LogicalKeyboardKey.digit2 || LogicalKeyboardKey.numpad2 => 1,
@@ -1058,12 +1062,16 @@ class _GameState extends State<SurvivorGameScreen>
                       size: 32,
                       element: _weaponElement(me, w.key),
                       ready: w.value == SurvivorCatalog.maxWeaponLevel &&
-                          me.passives.containsKey(
-                              WeaponKind.byName(w.key)?.partner.name),
+                          _partnerMaxed(me, w.key),
                       tip: w.value >= SurvivorCatalog.evoLevel
                           ? d.t('weapon.${w.key}.evo')
                           : d.t('weapon.${w.key}.name'),
-                      tipBody: d.t('weapon.${w.key}.desc')),
+                      tipBody: d.t('weapon.${w.key}.desc'),
+                      extra: w.value >= SurvivorCatalog.evoLevel
+                          ? _evoEffects(me, w.key)
+                          : [
+                              if (_evolvesWith(w.key) case final line?) line,
+                            ]),
               ]),
               const SizedBox(height: 6),
               Row(mainAxisSize: MainAxisSize.min, children: [
@@ -1072,7 +1080,10 @@ class _GameState extends State<SurvivorGameScreen>
                       p.value, SurvivorCatalog.maxLevel,
                       size: 24,
                       tip: d.t('passive.${p.key}.name'),
-                      tipBody: d.t('passive.${p.key}.desc')),
+                      tipBody: d.t('passive.${p.key}.desc'),
+                      extra: [
+                        if (_leadsTo(me, p.key) case final line?) line,
+                      ]),
               ]),
             ]),
       );
@@ -1082,7 +1093,8 @@ class _GameState extends State<SurvivorGameScreen>
       Element? element,
       bool ready = false,
       required String tip,
-      String? tipBody}) {
+      String? tipBody,
+      List<Widget> extra = const []}) {
     final evo = lv >= SurvivorCatalog.evoLevel;
     final frame = evo
         ? ProtoColors.holy
@@ -1099,7 +1111,10 @@ class _GameState extends State<SurvivorGameScreen>
             : ready
                 ? d.t('hud.evo_ready')
                 : d.t('hud.level_of', {'n': lv, 'max': max}),
-        children: [if (tipBody != null) Text(tipBody, style: _muted())],
+        children: [
+          if (tipBody != null) Text(tipBody, style: _muted()),
+          for (final x in extra) ...[const SizedBox(height: 4), x],
+        ],
       ),
       child: Padding(
         padding: const EdgeInsets.only(right: 4),
@@ -1237,9 +1252,30 @@ class _GameState extends State<SurvivorGameScreen>
                   title: d.t('perk.revival.name'),
                   children: [Text(d.t('perk.revival.desc'), style: _muted())]),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                _Pix(d.sprites.misc['pocion'], size: 22),
+                _Pix(d.sprites.misc['eco'], size: 22),
                 Text('${me.revives}', style: _body(ProtoColors.gold)),
               ]),
+            ),
+          ],
+          // Kept potions (§ 13.24): Q or a click drinks one.
+          if (me.potions > 0) ...[
+            const SizedBox(width: 14),
+            DsTooltip(
+              card: DsTooltipCard(
+                  title: d.t('option.potion.name'),
+                  subtitle: d.t('hud.potion_key'),
+                  children: [
+                    Text(d.t('hud.potion_tip', {
+                      'pct': (SurvivorCatalog.potionHeal * 100).round(),
+                    }), style: _muted())
+                  ]),
+              child: InkWell(
+                onTap: s.drinkPotion,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  _potion(26),
+                  Text('${me.potions} · Q', style: _body(ProtoColors.gold)),
+                ]),
+              ),
             ),
           ],
         ]),
@@ -1401,11 +1437,28 @@ class _GameState extends State<SurvivorGameScreen>
     var evo = false;
     var have = 0, max = 0;
     String? hint;
+    Widget? hintLine;
     Element? accentEl;
     if (o == 'heal') {
       name = d.t('option.heal.name');
       desc = d.t('option.heal.desc');
       tag = '';
+    } else if (o == 'potion') {
+      // § 13.24: kept for later, drunk on Q.
+      name = d.t('option.potion.name');
+      desc = d.t('option.potion.desc', {
+        'pct': (SurvivorCatalog.potionHeal * 100).round(),
+        'max': SurvivorCatalog.maxPotions,
+      });
+      tag = d.t('option.potion.tag', {'n': me.potions});
+    } else if (o == 'surge') {
+      name = d.t('option.surge.name');
+      desc = d.t('option.surge.desc', {
+        'pct': (SurvivorCatalog.surgeStep * 100).round(),
+      });
+      tag = me.surge == 0
+          ? d.t('option.new')
+          : d.t('option.level', {'n': me.surge + 1});
     } else if (o.startsWith('a:')) {
       // Affinity (§ 13.23): the weapon picks its element.
       final parts = o.split(':');
@@ -1420,6 +1473,7 @@ class _GameState extends State<SurvivorGameScreen>
           ? d.t('option.affinity_same')
           : d.t('option.affinity_desc', {'element': d.t('element.${el.name}')});
       if (w != null) {
+        hintLine = _evolvesWith(w.name);
         hint = d.t('option.fusion_at', {
           'fusion': d.t('fusion.${fusionId(el, w.evoElement)}.name'),
         });
@@ -1457,19 +1511,7 @@ class _GameState extends State<SurvivorGameScreen>
       have = (weapon ? me.weapons : me.passives)[id] ?? 0;
       max = weapon ? SurvivorCatalog.maxWeaponLevel : SurvivorCatalog.maxLevel;
       tag = have == 0 ? d.t('option.new') : d.t('option.level', {'n': have + 1});
-      if (weapon) {
-        final partner = WeaponKind.byName(id)?.partner.name;
-        if (partner != null) {
-          hint = d.t('option.evolves_with', {'name': d.t('passive.$partner.name')});
-        }
-      } else {
-        final w = WeaponKind.values
-            .where((w) => w.partner.name == id && me.weapons.containsKey(w.name))
-            .firstOrNull;
-        if (w != null) {
-          hint = d.t('option.evolves', {'name': d.t('weapon.${w.name}.evo')});
-        }
-      }
+      hintLine = weapon ? _evolvesWith(id) : _leadsTo(me, id);
     }
     final accent = accentEl != null
         ? elementColor(accentEl)
@@ -1494,7 +1536,9 @@ class _GameState extends State<SurvivorGameScreen>
                       decoration: BoxDecoration(
                           color: const Color(0xAA000000),
                           border: Border.all(color: accent, width: 1.5)),
-                      child: _Pix(d.sprites.optionIcon(o), size: 40),
+                      child: o == 'heal' || o == 'potion'
+                          ? _potion(40)
+                          : _Pix(d.sprites.optionIcon(o), size: 40),
                     ),
                     const SizedBox(width: 10),
                     Flexible(
@@ -1537,6 +1581,10 @@ class _GameState extends State<SurvivorGameScreen>
                   ],
                   const SizedBox(height: 8),
                   Text(desc, style: _body()),
+                  if (hintLine != null) ...[
+                    const SizedBox(height: 6),
+                    hintLine,
+                  ],
                   if (hint != null) ...[
                     const SizedBox(height: 6),
                     Text(hint, style: _muted()),
@@ -1554,6 +1602,71 @@ class _GameState extends State<SurvivorGameScreen>
       DsButton(d.t('hud.banish', {'n': me.banishes}),
           size: DsButtonSize.compact, onPressed: () => s.banish(i)),
     ]);
+  }
+
+  /// The potion: its flask and the liquid tinted red, like the item.
+  Widget _potion(double size) => Stack(children: [
+        _Pix(d.sprites.misc['pocion'], size: size),
+        _Pix(d.sprites.misc['pocion_acento'],
+            size: size, tint: const Color(0xFFE0485A)),
+      ]);
+
+  /// A small pixel icon next to a muted line, so a hint names what to
+  /// look for at the next level-up by its picture too (§ 13.24).
+  Widget _iconLine(ui.Image? img, String text, {Color? color}) =>
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        _Pix(img, size: 16),
+        const SizedBox(width: 6),
+        Flexible(
+            child: Text(text,
+                style: color == null ? _muted() : _body(color))),
+      ]);
+
+  /// Whether [weapon]'s partner passive is at its top level: only then
+  /// is its evolution offered (§ 13.24).
+  bool _partnerMaxed(ViewHero me, String weapon) {
+    final partner = WeaponKind.byName(weapon)?.partner.name;
+    return partner != null && (me.passives[partner] ?? 0) >= SurvivorCatalog.maxLevel;
+  }
+
+  /// "Evolves with [icon] Vitality maxed."
+  Widget? _evolvesWith(String weapon) {
+    final partner = WeaponKind.byName(weapon)?.partner;
+    if (partner == null) return null;
+    return _iconLine(d.sprites.misc[partner.sprite],
+        d.t('option.evolves_with', {'name': d.t('passive.${partner.name}.name')}));
+  }
+
+  /// "Takes [icon] Sun Edge further." for a passive that is the partner
+  /// of a weapon the hero carries and has not evolved yet.
+  Widget? _leadsTo(ViewHero me, String passive) {
+    final w = WeaponKind.values
+        .where((w) =>
+            w.partner.name == passive &&
+            (me.weapons[w.name] ?? 0) > 0 &&
+            (me.weapons[w.name] ?? 0) < SurvivorCatalog.evoLevel)
+        .firstOrNull;
+    if (w == null) return null;
+    return _iconLine(d.sprites.misc[w.sprite],
+        d.t('option.evolves', {'name': d.t('weapon.${w.name}.evo')}));
+  }
+
+  /// What an evolved weapon carries (§ 13.24): the base boost, the axis
+  /// it picked and the fusion of its two elements.
+  List<Widget> _evoEffects(ViewHero me, String weapon) {
+    final w = WeaponKind.byName(weapon);
+    if (w == null) return const [];
+    final axis = me.evoAxis[weapon];
+    final base = _weaponElement(me, weapon) ?? w.element;
+    final fusion = base == Element.none ? null : fusionId(base, w.evoElement);
+    return [
+      Text(d.t('hud.evo_effects', {'element': d.t('element.${w.evoElement.name}')}),
+          style: _body(ProtoColors.holy)),
+      if (axis != null) Text(d.t('option.axis.$axis'), style: _body(ProtoColors.cream)),
+      if (fusion != null)
+        Text('${d.t('fusion.$fusion.name')}: ${d.t('fusion.$fusion.desc')}',
+            style: _muted()),
+    ];
   }
 
   Widget _end(SurvivorView v, ViewHero? me) {

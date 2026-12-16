@@ -112,7 +112,7 @@ void main() {
           // Evolution: pick an axis; the fusion is named.
           p.weapons[WeaponKind.turret] = SurvivorCatalog.maxWeaponLevel;
           p.affinity[WeaponKind.turret] = Element.frost;
-          p.passives[WeaponKind.turret.partner] = 1;
+          p.passives[WeaponKind.turret.partner] = SurvivorCatalog.maxLevel;
           p.pendingPicks = 1;
           p.offer = const [];
           p.rerolls = 1;

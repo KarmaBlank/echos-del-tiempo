@@ -159,7 +159,7 @@
   "ui.survivor.option.new": "NEW",
   "ui.survivor.option.level": "LV {n}",
   "ui.survivor.option.evo": "EVOLUTION",
-  "ui.survivor.option.evo_desc": "+50% damage, more area and adds {element}. Opens with the weapon at level 8 and its partner passive.",
+  "ui.survivor.option.evo_desc": "+50% damage, more area and adds {element}. Opens with the weapon at level 8 and its partner passive at max level.",
   "ui.survivor.lobby.room": "ROOM {code}",
   "ui.survivor.lobby.copy": "COPY",
   "ui.survivor.lobby.copied": "Copied!",
@@ -339,7 +339,7 @@
   "ui.survivor.end.close_room": "CLOSE ROOM",
   "ui.survivor.option.evolves_with": "Evolves with {name} at max level.",
   "ui.survivor.option.evolves": "Leads to {name}.",
-  "ui.survivor.hud.evo_ready": "Ready to evolve: look for it on level-up.",
+  "ui.survivor.hud.evo_ready": "Ready to evolve: it shows up on level-up.",
   "ui.survivor.lobby.ready_btn": "READY",
   "ui.survivor.lobby.unready": "NOT READY",
   "ui.survivor.lobby.ready": "READY",
@@ -419,5 +419,13 @@
   "ui.survivor.tier.rule2": "Bosses use their third attack from the start.",
   "ui.survivor.tier.rule3": "Elites bring two traits.",
   "ui.survivor.tier.rule4": "Boss puddles last twice as long.",
-  "ui.survivor.tier.rule5": "Any foe may leave a puddle when it dies."
+  "ui.survivor.tier.rule5": "Any foe may leave a puddle when it dies.",
+  "ui.survivor.option.potion.name": "Stored potion",
+  "ui.survivor.option.potion.desc": "Keep it for later: Q heals {pct}% of your life. Up to {max}.",
+  "ui.survivor.option.potion.tag": "YOU HAVE {n}",
+  "ui.survivor.option.surge.name": "Overflow",
+  "ui.survivor.option.surge.desc": "Everything is maxed: +{pct}% damage for the rest of the run. Stacks.",
+  "ui.survivor.hud.potion_key": "Q key or click",
+  "ui.survivor.hud.potion_tip": "Heals {pct}% of your life. Not used at full life.",
+  "ui.survivor.hud.evo_effects": "+50% damage, more area and adds {element}."
 }

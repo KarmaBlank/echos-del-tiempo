@@ -199,11 +199,11 @@ void main() {
     expect(frozenTime, lessThan(3));
   });
 
-  test('a maxed weapon with its partner passive offers an evolution', () {
+  test('a maxed weapon with its partner passive maxed offers an evolution', () {
     final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
     final p = e.players['h']!;
     p.weapons[WeaponKind.blade] = SurvivorCatalog.maxWeaponLevel;
-    p.passives[WeaponKind.blade.partner] = 1;
+    p.passives[WeaponKind.blade.partner] = SurvivorCatalog.maxLevel;
     p.pendingPicks = 1;
     e.reroll('h'); // no rerolls: nothing changes
     p.offer = const [];
@@ -225,6 +225,71 @@ void main() {
     e.pick('h', p.offer.indexOf('e:blade:spd'));
     expect(p.weapons[WeaponKind.blade], SurvivorCatalog.evoLevel);
     expect(p.evoAxis[WeaponKind.blade], 'spd');
+  });
+
+  group('everything maxed (§ 13.24)', () {
+    SurvivorEngine maxed() {
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+      final p = e.players['h']!;
+      p.weapons.clear();
+      for (final w in WeaponKind.values.where((w) => !w.signature).take(5)) {
+        p.weapons[w] = SurvivorCatalog.evoLevel;
+      }
+      for (final k in PassiveKind.values.take(4)) {
+        p.passives[k] = SurvivorCatalog.maxLevel;
+      }
+      return e;
+    }
+
+    test('no evolution while the partner passive is not maxed', () {
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+      final p = e.players['h']!;
+      p.weapons[WeaponKind.blade] = SurvivorCatalog.maxWeaponLevel;
+      p.affinity[WeaponKind.blade] = Element.fire;
+      p.passives[WeaponKind.blade.partner] = SurvivorCatalog.maxLevel - 1;
+      p.pendingPicks = 1;
+      e.gems.add((p.x, p.y, 999));
+      e.step(0.016);
+      expect(p.offer.where((o) => o.startsWith('e:')), isEmpty);
+    });
+
+    test('offers a potion to keep, overflow damage or a heal', () {
+      final e = maxed();
+      final p = e.players['h']!;
+      e.gems.add((p.x, p.y, 999));
+      e.step(0.016);
+      expect(p.offer, ['potion', 'surge', 'heal']);
+      final before = p.might;
+      e.pick('h', 1);
+      expect(p.surge, 1);
+      expect(p.might, closeTo(before * (1 + SurvivorCatalog.surgeStep), 1e-9));
+    });
+
+    test('a kept potion waits for Q and heals then', () {
+      final e = maxed();
+      final p = e.players['h']!;
+      for (var i = 0; i < SurvivorCatalog.maxPotions; i++) {
+        p.pendingPicks = 1;
+        p.offer = const ['potion', 'surge', 'heal'];
+        e.pick('h', 0);
+      }
+      expect(p.potions, SurvivorCatalog.maxPotions);
+      // Full of potions: it is not offered any more.
+      p.pendingPicks = 0;
+      p.offer = const [];
+      e.gems.add((p.x, p.y, 999));
+      e.step(0.016);
+      expect(p.offer, ['surge', 'heal']);
+      p.hp = p.maxHp;
+      e.drinkPotion('h'); // full life: kept
+      expect(p.potions, SurvivorCatalog.maxPotions);
+      p.hp = p.maxHp * 0.2;
+      e.drinkPotion('h');
+      expect(p.potions, SurvivorCatalog.maxPotions - 1);
+      expect(p.hp, closeTo(p.maxHp * (0.2 + SurvivorCatalog.potionHeal), 1e-6));
+      expect(SurvivorView.fromJson(e.toSnapshot()).hero('h')!.potions,
+          SurvivorCatalog.maxPotions - 1);
+    });
   });
 
   group('phase 2: challenge (§ 13.21)', () {
