@@ -57,6 +57,9 @@ class LobbySeat {
   String heroId;
   Map<String, int> meta;
   Set<String> locked;
+
+  /// Marked READY in the room (§ 13.22). Cleared when a run starts.
+  bool ready = false;
 }
 
 /// Altar upgrades sent by a player, clamped to what exists.
@@ -79,7 +82,7 @@ enum SessionPhase { lobby, playing, closed }
 /// Protocol constants (§ 8.2): a different game or version is rejected.
 abstract final class SurvivorWire {
   static const game = 'vigil';
-  static const version = 2;
+  static const version = 4;
   static const snapshotHz = 15.0;
 
   /// A link with this many bytes still queued skips snapshots until it
@@ -104,6 +107,9 @@ abstract class SurvivorSession {
   String? get error;
 
   void chooseHero(String heroId);
+
+  /// Marks this player ready (or not) in the room.
+  void setReady(bool on);
   void setInput(double x, double y);
   void pick(int index);
   void useActive();
@@ -263,6 +269,11 @@ class SurvivorHost implements SurvivorSession {
           _seat(id)?.heroId = SurvivorCatalog.hero('${m['h']}').id;
           _sendLobby();
         }
+      case 'rd':
+        if (phase == SessionPhase.lobby) {
+          _seat(id)?.ready = m['on'] == true;
+          _sendLobby();
+        }
       case 'me':
         if (engine?.status != RunStatus.running) {
           _seat(id)
@@ -309,7 +320,7 @@ class SurvivorHost implements SurvivorSession {
         'mp': mapIndex,
         'tr': tier,
         's': [
-          for (final s in seats) [s.id, s.name, s.heroId]
+          for (final s in seats) [s.id, s.name, s.heroId, s.ready ? 1 : 0]
         ],
       });
 
@@ -325,6 +336,13 @@ class SurvivorHost implements SurvivorSession {
   void chooseHero(String heroId) {
     if (phase != SessionPhase.lobby) return;
     seats.first.heroId = SurvivorCatalog.hero(heroId).id;
+    _sendLobby();
+  }
+
+  @override
+  void setReady(bool on) {
+    if (phase != SessionPhase.lobby) return;
+    seats.first.ready = on;
     _sendLobby();
   }
 
@@ -377,6 +395,9 @@ class SurvivorHost implements SurvivorSession {
     _localMark = 0;
     _markWindow.clear();
     phase = SessionPhase.playing;
+    for (final s in seats) {
+      s.ready = false;
+    }
     _sendLobby();
   }
 
@@ -561,7 +582,9 @@ class SurvivorClient implements SurvivorSession {
           ..clear()
           ..addAll([
             for (final r in (m['s'] as List? ?? const []).whereType<List>())
-              if (r.length >= 3) LobbySeat('${r[0]}', '${r[1]}', '${r[2]}', const {})
+              if (r.length >= 3)
+                LobbySeat('${r[0]}', '${r[1]}', '${r[2]}', const {})
+                  ..ready = r.length > 3 && r[3] == 1
           ]);
         final mp = m['mp'];
         if (mp is int) mapIndex = mp.clamp(0, SurvivorCatalog.maps.length - 1);
@@ -596,6 +619,9 @@ class SurvivorClient implements SurvivorSession {
   @override
   void chooseHero(String heroId) =>
       _send({'t': 'hero', 'h': SurvivorCatalog.hero(heroId).id});
+
+  @override
+  void setReady(bool on) => _send({'t': 'rd', 'on': on});
 
   @override
   void setInput(double x, double y) {

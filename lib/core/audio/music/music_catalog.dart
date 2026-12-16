@@ -10,6 +10,7 @@ import 'tracks/fishing_theme.dart';
 import 'tracks/jingles.dart';
 import 'tracks/overworld_theme.dart';
 import 'tracks/title_theme.dart';
+import 'tracks/vigil_theme.dart';
 import 'tracks/town_night_theme.dart';
 import 'tracks/town_theme.dart';
 import 'tracks/zone10_corazon.dart';
@@ -79,6 +80,13 @@ abstract final class Music {
 
   /// The three battle themes; one is picked per battle (§ 5.4).
   static const battles = [battle, 'battle2', 'battle3'];
+
+  /// Vigil's own theme in three layers and its dawn (survivor.md
+  /// § 13.22).
+  static const vigilCalm = 'vigil.calm';
+  static const vigilHorde = 'vigil.horde';
+  static const vigilBoss = 'vigil.boss';
+  static const vigilDawn = 'jingle.vigilDawn';
 }
 
 /// Todas las piezas por id. Se arman una vez (al primer uso).
@@ -118,6 +126,10 @@ final Map<String, Song> kMusicCatalog = {
     levelUpJingle(),
     zoneUnlockedJingle(),
     ascensionJingle(),
+    vigilCalm(),
+    vigilHorde(),
+    vigilBoss(),
+    vigilDawn(),
   ])
     s.id: s,
 };
