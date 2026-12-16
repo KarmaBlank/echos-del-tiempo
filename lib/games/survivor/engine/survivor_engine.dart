@@ -174,6 +174,26 @@ class SHero {
       (trait == HeroTrait.affinity ? 1.5 : 1) *
       (trait == HeroTrait.elemental ? 1.25 : 1);
   double get statusMul => trait == HeroTrait.affinity ? 2 : 1;
+
+  /// Rank of [w]'s affinity (§ 13.26): 0 without one; grows with the
+  /// weapon's level and with other weapons sharing it.
+  int rank(WeaponKind w) {
+    final lv = weapons[w] ?? 0;
+    if (leech.contains(w)) {
+      return SurvivorCatalog.affinityRank(
+          lv, leech.where(weapons.containsKey).length);
+    }
+    final a = affinity[w];
+    if (a == null) return 0;
+    final same = affinity.entries
+        .where((e) => e.value == a && weapons.containsKey(e.key))
+        .length;
+    return SurvivorCatalog.affinityRank(lv, same);
+  }
+
+  /// Best life-steal rank, which sets the heal cap per second.
+  int get leechRank =>
+      leech.fold(0, (best, w) => math.max(best, rank(w)));
   WeaponKind get primary => weapons.keys.first;
 
   /// Extra projectiles from the Amount passive (levels 2 and 5).
@@ -215,6 +235,10 @@ class SFoe {
 
   /// Element → seconds left (§ 4.4).
   final status = <Element, double>{};
+
+  /// Ranked affinities on it (§ 13.26): burn and cold per second, slow
+  /// and extra damage taken. Zero means the plain status.
+  double burn = 0, bite = 0, slow = 0, amp = 0;
 
   /// Element → the two-element weapon that put it there (see `_hit`).
   final statusSrc = <Element, String>{};
@@ -312,8 +336,10 @@ class SShot {
   final hit = <int>{};
   double spin = 0;
 
-  /// Fired by a weapon with life steal (§ 13.25).
+  /// Fired by a weapon with life steal (§ 13.25), and the rank of that
+  /// weapon's affinity (§ 13.26).
   bool leech = false;
+  int rank = 0;
   double age = 0;
   bool turned = false;
 
@@ -657,10 +683,7 @@ class SurvivorEngine {
       p.hp = math.min(p.maxHp, p.hp + p.regen * dt);
       if (p.leech.isNotEmpty) {
         // Life steal refills its per-second allowance (§ 13.25).
-        final cap = p.maxHp *
-            (p.leech.any((w) => (p.weapons[w] ?? 0) >= SurvivorCatalog.evoLevel)
-                ? SurvivorCatalog.leechCapEvo
-                : SurvivorCatalog.leechCap);
+        final cap = p.maxHp * SurvivorCatalog.leechCapPct(p.leechRank);
         p.leechBudget = math.min(cap, p.leechBudget + cap * dt);
       }
       if (p.inX != 0 || p.inY != 0) {
@@ -1158,7 +1181,7 @@ class SurvivorEngine {
       if (f.brain != null && _bossStep(f, t, dt)) continue;
       var vx = 0.0, vy = 0.0;
       var speed = (f.runner ? 78 : f.def.speed) *
-          (f.has(Element.frost) ? 0.55 : 1) *
+          (f.has(Element.frost) ? 1 - SurvivorCatalog.slowPct(0) - f.slow : 1) *
           (f.def.role == FoeRole.pack ? 1.15 : 1) *
           (f.hasTrait(EliteTrait.swift) ? 1.6 : 1);
       // Shooters keep their distance, summoners run away (§ 13.21).
@@ -1544,10 +1567,17 @@ class SurvivorEngine {
       }
       if (f.status.isEmpty) continue;
       if (f.has(Element.fire)) {
-        f.hp -= (4 + time / 40) *
+        f.hp -= ((4 + time / 40) * (f.def.boss ? 2 : 1) + f.burn) *
             dt *
-            (f.def.boss ? 2 : 1) *
             _guard(f, Element.fire, Element.none);
+        if (f.hp <= 0) _credit(f);
+      }
+      if (f.bite > 0 && f.has(Element.frost) && f.hp > 0) {
+        // Ranked frost bites, twice as hard while frozen (§ 13.26).
+        f.hp -= f.bite *
+            (f.frozen > 0 ? 2 : 1) *
+            dt *
+            _guard(f, Element.frost, Element.none);
         if (f.hp <= 0) _credit(f);
       }
       for (final e in f.status.keys.toList()) {
@@ -1555,6 +1585,7 @@ class SurvivorEngine {
         if (left <= 0) {
           f.status.remove(e);
           f.statusSrc.remove(e);
+          _clearRank(f, e);
         } else {
           f.status[e] = left;
         }
@@ -1732,7 +1763,8 @@ class SurvivorEngine {
           knock: 300,
           el: WeaponKind.riposte.element,
           el2: evo ? WeaponKind.riposte.evoElement : Element.none,
-          leech: p.leech.contains(WeaponKind.riposte));
+          leech: p.leech.contains(WeaponKind.riposte),
+          rank: p.rank(WeaponKind.riposte));
     });
   }
 
@@ -1788,23 +1820,31 @@ class SurvivorEngine {
   void _fireWeapons(SHero p, double dt) {
     for (final e in p.weapons.entries.toList()) {
       final w = e.key;
-      if (!p.leech.contains(w)) {
+      final rank = p.rank(w);
+      if (rank == 0) {
         _fireWeapon(p, w, e.value, dt);
         continue;
       }
-      // Life steal (§ 13.25): blows struck now and shots fired now steal.
-      final before = shots.length;
-      _leeching = true;
+      // Life steal (§ 13.25) and ranked affinities (§ 13.26): blows
+      // struck now and shots fired now carry the weapon's rank.
+      final before = shots.length, leech = p.leech.contains(w);
+      _leeching = leech;
+      _rankNow = rank;
       _fireWeapon(p, w, e.value, dt);
       _leeching = false;
+      _rankNow = 0;
       for (var i = before; i < shots.length; i++) {
-        if (shots[i].owner == p.id) shots[i].leech = true;
+        if (shots[i].owner != p.id) continue;
+        shots[i].leech = leech;
+        shots[i].rank = rank;
       }
     }
   }
 
-  /// Blows dealt right now come from a weapon with life steal.
+  /// Blows dealt right now come from a weapon with life steal, and the
+  /// rank of its affinity (§ 13.26).
   bool _leeching = false;
+  int _rankNow = 0;
 
   void _fireWeapon(SHero p, WeaponKind w, int lv, double dt) {
     if (w == WeaponKind.tome) {
@@ -2378,14 +2418,27 @@ class SurvivorEngine {
           {Element el = Element.none}) =>
       _hit(f, damage, owner, dx, dy, el: el, knock: 0, quiet: true);
 
+  /// A blow from a weapon whose affinity is rank [rank] (tests).
+  void debugRankedHit(SFoe f, double damage, String owner, int rank,
+          {Element el = Element.none}) =>
+      _hit(f, damage, owner, 0, 0, el: el, knock: 0, quiet: true, rank: rank);
+
+  /// Ticks the foes' statuses for [dt] seconds (tests).
+  void debugStatus(double dt) => _statuses(dt);
+
   void _hit(SFoe f, double damage, String owner, double dx, double dy,
       {double knock = 140,
       Element el = Element.none,
       Element el2 = Element.none,
       bool quiet = false,
-      bool leech = false}) {
+      bool leech = false,
+      int rank = 0}) {
     if (f.hp <= 0) return;
-    var dmg = damage * (f.has(Element.shock) ? 1.25 : 1) * _guard(f, el, el2);
+    final r = rank > 0 ? rank : _rankNow;
+    final steals = leech || _leeching;
+    var dmg = damage *
+        (f.has(Element.shock) ? 1 + SurvivorCatalog.ampPct(0) + f.amp : 1) *
+        _guard(f, el, el2);
     if (f.def.role == FoeRole.armored) {
       // Hard in front, soft behind (§ 13.21). [dx, dy] points from the
       // blow into the foe; facing the blow means looking against it.
@@ -2418,8 +2471,9 @@ class SurvivorEngine {
       }
     }
     final hero = _heroOf(owner);
-    if ((leech || _leeching) && hero != null && !hero.downed && hero.leechBudget > 0) {
-      final heal = math.min(hero.leechBudget, dmg * SurvivorCatalog.leechRate);
+    if (steals && hero != null && !hero.downed && hero.leechBudget > 0) {
+      final heal =
+          math.min(hero.leechBudget, dmg * SurvivorCatalog.leechPct(r));
       hero.leechBudget -= heal;
       hero.hp = math.min(hero.maxHp, hero.hp + heal);
     }
@@ -2430,6 +2484,7 @@ class SurvivorEngine {
           ? null
           : '$owner/${el.index}/${el2.index}';
       _applyElement(f, el, hero, src: src);
+      if (r > 0 && !steals) _ranked(f, el, r, dmg, owner);
       _applyElement(f, el2, hero, src: src);
       if (hero?.trait == HeroTrait.elemental && _rng.nextDouble() < 0.35) {
         _applyElement(f, Element.values[1 + _rng.nextInt(3)], hero);
@@ -2550,6 +2605,48 @@ class SurvivorEngine {
     }
   }
 
+  /// A ranked affinity (§ 13.26) on top of its plain status: stronger
+  /// burn, slow and shock, frost that freezes and bites, echo that
+  /// resounds. Each foe keeps the strongest one it suffered.
+  void _ranked(SFoe f, Element e, int r, double dmg, String owner) {
+    switch (e) {
+      case Element.fire when f.has(Element.fire):
+        f.burn = math.max(f.burn, dmg * SurvivorCatalog.burnPct(r));
+      case Element.frost when f.has(Element.frost):
+        f.slow = math.max(
+            f.slow, SurvivorCatalog.slowPct(r) - SurvivorCatalog.slowPct(0));
+        f.bite = math.max(f.bite, dmg * SurvivorCatalog.bitePct(r));
+        if (f.frozen <= 0 && _rng.nextDouble() < SurvivorCatalog.freezePct(r)) {
+          _freeze(f, SurvivorCatalog.rankFreeze);
+        }
+      case Element.shock when f.has(Element.shock):
+        f.amp = math.max(
+            f.amp, SurvivorCatalog.ampPct(r) - SurvivorCatalog.ampPct(0));
+      case Element.echo:
+        final more = dmg * SurvivorCatalog.resonPct(r);
+        if (more <= 0 || f.hp <= 0) return;
+        f.hp -= more;
+        f.lastDamage = more;
+        if (owner.isNotEmpty) f.lastHit = owner;
+        if (more >= 20) _mark(MarkKind.damage, f.x, f.y - f.radius, more);
+      default:
+    }
+  }
+
+  /// Forgets what a ranked status added once that status wears off.
+  static void _clearRank(SFoe f, Element e) {
+    switch (e) {
+      case Element.fire:
+        f.burn = 0;
+      case Element.frost:
+        f.slow = 0;
+        f.bite = 0;
+      case Element.shock:
+        f.amp = 0;
+      default:
+    }
+  }
+
   void _applyElement(SFoe f, Element e, SHero? hero, {String? src}) {
     if (e == Element.none || f.hp <= 0) return;
     if (f.comboCd <= 0) {
@@ -2558,6 +2655,7 @@ class SurvivorEngine {
         if (src != null && f.statusSrc[other] == src) continue;
         f.status.remove(other);
         f.statusSrc.remove(other);
+        _clearRank(f, other);
         f.comboCd = SurvivorCatalog.comboCooldown;
         _combo(f, e, other, hero);
         return;
@@ -2651,7 +2749,7 @@ class SurvivorEngine {
               final dx = f.x - s.x, dy = f.y - s.y;
               if (dx * dx + dy * dy < (s.blast + f.radius) * (s.blast + f.radius)) {
                 _hit(f, s.damage, s.owner, dx, dy,
-                    knock: 220, el: s.el, el2: s.el2, leech: s.leech);
+                    knock: 220, el: s.el, el2: s.el2, leech: s.leech, rank: s.rank);
               }
             }
           }
@@ -2669,7 +2767,7 @@ class SurvivorEngine {
               if (dx * dx + dy * dy <
                   (s.blast + f.radius) * (s.blast + f.radius)) {
                 _hit(f, s.damage, s.owner, dx, dy,
-                    knock: 240, el: s.el, el2: s.el2, leech: s.leech);
+                    knock: 240, el: s.el, el2: s.el2, leech: s.leech, rank: s.rank);
               }
             }
           }
@@ -2689,7 +2787,7 @@ class SurvivorEngine {
               _mark(MarkKind.zap, s.x, s.y - 12, id);
               _mark(MarkKind.zap, f.x, f.y, id);
               _hit(f, s.damage, s.owner, f.x - s.x, f.y - s.y,
-                  knock: 30, el: s.el, el2: s.el2, leech: s.leech);
+                  knock: 30, el: s.el, el2: s.el2, leech: s.leech, rank: s.rank);
             }
           }
           continue;
@@ -2710,7 +2808,7 @@ class SurvivorEngine {
             }
             if (hitNow) {
               _hit(f, s.damage, s.owner, 0, 0,
-                  knock: 0, el: s.el, el2: s.el2, quiet: true, leech: s.leech);
+                  knock: 0, el: s.el, el2: s.el2, quiet: true, leech: s.leech, rank: s.rank);
             }
           }
           continue;
@@ -2767,7 +2865,10 @@ class SurvivorEngine {
                 leech: s.leech ||
                     (s.kind == ShotKind.orb &&
                         !s.fromEcho &&
-                        (players[s.owner]?.leech.contains(WeaponKind.tome) ?? false)));
+                        (players[s.owner]?.leech.contains(WeaponKind.tome) ?? false)),
+                rank: s.rank > 0 || s.kind != ShotKind.orb || s.fromEcho
+                    ? s.rank
+                    : players[s.owner]?.rank(WeaponKind.tome) ?? 0);
             if (s.kind == ShotKind.shard) {
               // The echo of the hit bursts 1.2 s later.
               final owner = s.owner, dmg = s.damage * 1.5;
