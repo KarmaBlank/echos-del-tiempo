@@ -804,7 +804,7 @@ compradas y apagadas). A la partida solo viajan los nodos activos.
 | 2 | Práctica: empieza en nivel 2 | Habilidad B equipable | Rasgo II |
 | 3 | Golpe pesado (−30 % de ritmo, +60 % de daño) **o** Mano ligera (+33 % de ritmo, −15 % de daño) | Rapidez (−25 % de recarga) **o** Estela (+25 % de daño 5 s tras usarla) | Al frente (+25 % a enemigos a menos de 140 px) **o** Distancia (+25 % a más de 220 px) |
 | 4 | Firma: +15 % y +1 rango | Maestría: al usarla, las armas recargan y cura 8 % | Nodo final propio del héroe |
-| 5 | Solista (+15 % por lugar de arma vacío) **o** Evolución libre (evoluciona sin la pasiva compañera) | Carga de sangre (cada baja −0,25 s de recarga) **o** Doble carga (guarda dos usos) | Filo de vidrio (+35 % de daño, −25 % de vida) **o** Roca (+40 % de vida, −12 % de velocidad) |
+| 5 | Solista (solo el arma inicial: nunca ofrece armas nuevas ni el arma extra de Arsenal; a cambio, +60 %) **o** Evolución libre (evoluciona sin la pasiva compañera) | Carga de sangre (cada baja −0,25 s de recarga) **o** Doble carga (guarda dos usos) | Filo de vidrio (+35 % de daño, −25 % de vida) **o** Roca (+40 % de vida, −12 % de velocidad) |
 
 Golpe pesado y Mano ligera también cambian el ritmo de esbirros y
 torretas si son el arma inicial. Con Doble carga, el uso listo queda
@@ -828,3 +828,93 @@ la forma de jugar:
 
 
 **Protocolo 11.** Los nodos nuevos llegan al anfitrión en `meta`; para jugar juntos todos necesitan esta versión.
+
+### 13.29 Cuatro armas que trabajan con las otras
+
+Se desbloquean con logros nuevos:
+
+| Arma | Logro | Qué hace | Sinergia |
+|---|---|---|---|
+| Reloj de arena | Relojero: 10 evoluciones | Onda alrededor que frena (escarcha) | Lo que frena recibe +20 % de todo 3 s (`SFoe.sand`) |
+| Látigo de cadena | Azote: 5000 bajas | Latigazo largo a los dos costados | Tira a los enemigos hacia el héroe |
+| Guadaña | Segador: 2500 bajas en una partida | Giro alrededor; +hasta 50 % con las bajas de la partida | +30 % a enemigos con un estado |
+| Péndulo | Incansable: 25 partidas | Pesa que sale y vuelve (golpea a la ida y a la vuelta) | Si golpea a un enemigo con estado, estalla alrededor |
+
+**Solista** (árbol, fila 5) quedó en: solo el arma inicial, nunca se
+ofrecen armas nuevas ni el arma extra de Arsenal; a cambio, +60 %.
+
+### 13.30 Cincuenta armas
+
+Veinticinco armas más, armadas desde una tabla (`WeaponSpec` en el
+catálogo) sobre cinco estilos: **disparo** (a los más cercanos, puede
+perseguir), **arco** (cae y estalla), **zona** (daña cada 0,5 s a quien
+la pisa), **onda** (alrededor del héroe) y **corte** (adelante, y atrás
+con dos o más). Cada una tiene una sinergia (`WeaponSynergy`). Su número
+de disparos, daño y recarga suben con el nivel. Al evolucionar suman uno
+más, su segundo elemento, y la onda se repite. Los ejes de evolución
+valen igual que en las demás.
+
+Todas se desbloquean con un **Sello** (logro) más avanzado. La pantalla
+de logros tiene subtabs (Armas, Héroes, Otros) y se desplaza.
+
+Para que tantas armas no tapen las mejoras de lo que ya llevás, todas
+las armas nuevas posibles comparten un peso fijo en la oferta (6 en
+total).
+
+| Arma | Estilo | Elemento → evolución | Sinergia | Sello |
+|---|---|---|---|---|
+| Sable hundido | corte | escarcha → rayo | +35 % a enemigos con rayo | kills 2500 |
+| Arco vivo | disparo | fuego → eco | +50 % bajo 30 % de vida | kills 10000 |
+| Dagas de forja | disparo | rayo → escarcha | +35 % a enemigos con escarcha | kills 20000 |
+| Hacha de forja | arco | fuego → escarcha | +35 % a enemigos con escarcha | kills 40000 |
+| Mosquete (evoluciona con Adrenalina) | disparo | rayo → fuego | +50 % bajo 30 % de vida | bosses 20 |
+| Ballesta hundida | disparo | escarcha → eco | +25 % con cualquier estado | bosses 40 |
+| Tomo hundido | zona | eco → rayo | contagia su elemento | bosses 80 |
+| Tomo vivo | onda | eco → escarcha | cura al golpear | combos 400 |
+| Bastón vivo | zona | escarcha → eco | deja arena (+20 %) | combos 1000 |
+| Lanza viva | corte | eco → fuego | +35 % a enemigos con fuego | revives 10 |
+| Martillo de guerra (evoluciona con Última trinchera) | onda | rayo → escarcha | +35 % a enemigos con escarcha | revives 25 |
+| Maza viva (evoluciona con Broquel) | corte | fuego → rayo | +50 % bajo 30 % de vida | events 15 |
+| Farol | zona | fuego → eco | contagia su elemento | events 30 |
+| Lámpara reliquia (evoluciona con Espejo) | disparo | eco → fuego | +25 % con cualquier estado | wins 6 |
+| Farol de balsa | onda | escarcha → rayo | deja arena (+20 %) | wins 10 |
+| Pico de brasa | arco | fuego → rayo | contagia su elemento | runs 40 |
+| Pico de escarcha | arco | escarcha → fuego | contagia su elemento | runs 60 |
+| Engranaje | disparo | rayo → eco | +35 % a enemigos con eco | evolutions 20 |
+| Escarcha viva | disparo | escarcha → fuego | +35 % a enemigos con fuego | evolutions 35 |
+| Arena del alba | zona | eco → escarcha | deja arena (+20 %) | bestLevel 40 |
+| Chile volcánico | arco | fuego → rayo | +35 % a enemigos con rayo | bestLevel 50 |
+| Flor de eco | onda | eco → rayo | contagia su elemento | bestKills 3500 |
+| Taladro de eco | disparo | eco → fuego | +50 % bajo 30 % de vida | bestTier 3 |
+| Veta de aceite | zona | fuego → escarcha | +35 % a enemigos con fuego | bestTier 4 |
+| Plano arcano (evoluciona con Chispa) | onda | rayo → eco | contagia su elemento | lastMapWins 3 |
+
+Los disparos de estas armas llevan el índice de su arma (`wpn`) en la
+fila de la red, y se dibujan con el sprite del arma.
+
+**Protocolo 12.**
+
+**Pasivas raras como compañeras.** Cinco armas de la tabla evolucionan
+con una pasiva especial: Mosquete con Adrenalina, Plano arcano con
+Chispa, Martillo de guerra con Última trinchera, Lámpara reliquia con
+Espejo y Maza viva con Broquel.
+
+**La compañera siempre llega.** Las pasivas compañeras que les faltan a
+las armas que llevás (sin evolucionar) pesan el doble en la oferta. Si
+pasan dos ofertas seguidas sin ninguna, la tercera trae la del arma más
+avanzada (`SurvivorCatalog.partnerPity = 3`). Si los espacios de pasivas
+están llenos, viene como intercambio. Las descartadas o bloqueadas no
+cuentan.
+
+**Esbirros cerca.** Solo persiguen enemigos que estén a menos de
+`minionLeash` (140 px × alcance) de su héroe. Si quedan lejos, vuelven
+más rápido. Sin enemigos, giran pegados al héroe.
+
+**Legión (evolución de Esbirros).** El doble de esqueletos. Los impares
+disparan desde un anillo detrás de los que muerden, a los enemigos
+cercanos. Los que muerden estallan al morder (36 px, 50 % del golpe).
+
+**Qué suma la evolución.** Las cartas de afinidad dicen la fusión con lo
+que hace ("Al evolucionar suma Plasma: salta a dos enemigos y los
+incendia"). La carta de evolución de Esbirros explica la Legión.
+

@@ -490,6 +490,24 @@ void main() {
       expect(p.offer.length, 4);
     });
 
+    test('soloist is never offered a new weapon, even with Arsenal', () {
+      final e = SurvivorEngine(heroes: {
+        'h': const PlayerSetup('guerrero', meta: {'t:lone': 1, 'arsenal': 1}),
+      });
+      final p = e.players['h']!;
+      expect(p.weapons.length, 1);
+      for (final k in PassiveKind.values.take(p.maxPassives)) {
+        p.passives[k] = SurvivorCatalog.maxLevel;
+      }
+      p.weapons[p.def.weapon] = SurvivorCatalog.maxWeaponLevel;
+      p.pendingPicks = 1;
+      e.gems.add((p.x, p.y, 999));
+      e.step(0.016);
+      expect(p.offer, isNotEmpty);
+      expect(p.offer.where((o) => o.startsWith('w:') || o.startsWith('x:w:')),
+          isEmpty);
+    });
+
     test('ten Altar perks in each subtab', () {
       for (var t = 0; t < 3; t++) {
         expect(MetaPerk.values.where((p) => p.tab == t).length, 10);
@@ -978,9 +996,13 @@ void main() {
     expect(s.maxTierOpen(0), 0);
     s.recordRun(kills: 1600, seconds: 600, bosses: 8, victory: true, map: 0,
         level: 31, combos: 160, revives: 3, events: 5, evolutions: 3);
-    // One win opens every weapon and Adrenaline; more wins open the
-    // rest (§ 13.23).
-    expect(s.lockedWeapons, {'spark', 'lastStand'});
+    // One win opens the first six weapons and Adrenaline; more wins
+    // open the rest (§ 13.23). The § 13.29 weapons ask for more.
+    expect(s.lockedWeapons, {
+      'spark', 'lastStand', 'hourglass', 'whip', 'scythe', 'pendulum',
+      for (final w in WeaponKind.values)
+        if (w.spec != null) w.name,
+    });
     expect(s.lastAchieved.map((a) => a.id), containsAll(['dawn', 'slayer', 'massacre', 'ascendant', 'forger']));
     expect(s.canUnlock('maga_cronomante'), isTrue);
     expect(s.canUnlock('tirador_trampero'), isFalse);
@@ -1075,6 +1097,186 @@ void main() {
     r.foes.add(foe);
     r.step(1 / 60);
     expect(foe.hp, lessThan(1e6));
+  });
+
+  group('weapons that work with the others (§ 13.29)', () {
+    final kind = SurvivorCatalog.foeIndex('golemMagma');
+    (SurvivorEngine, SHero) solo(WeaponKind w) {
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+      final p = e.players['h']!;
+      p.weapons
+        ..clear()
+        ..[w] = 3;
+      return (e, p);
+    }
+
+    test('the hourglass leaves sand: foes in it take +20%', () {
+      final (e, p) = solo(WeaponKind.hourglass);
+      final f = SFoe(900, kind, p.x + 60, p.y, 1e6);
+      final g = SFoe(901, kind, p.x + 900, p.y, 1e6);
+      e.foes.addAll([f, g]);
+      e.step(1 / 60);
+      expect(f.sand, greaterThan(0));
+      expect(g.sand, 0);
+      f.status.clear();
+      g.status.clear();
+      final hf = f.hp, hg = g.hp;
+      e.debugHit(f, 100, 'h', 1, 0);
+      e.debugHit(g, 100, 'h', 1, 0);
+      expect(hf - f.hp, closeTo((hg - g.hp) * 1.2, 1));
+    });
+
+    test('the whip lashes both sides and pulls foes in', () {
+      final (e, p) = solo(WeaponKind.whip);
+      final r = SFoe(900, kind, p.x + 90, p.y, 1e6);
+      final l = SFoe(901, kind, p.x - 90, p.y, 1e6);
+      final up = SFoe(902, kind, p.x, p.y - 90, 1e6);
+      e.foes.addAll([r, l, up]);
+      e.step(1 / 60);
+      expect(r.hp, lessThan(1e6));
+      expect(l.hp, lessThan(1e6));
+      expect(up.hp, 1e6);
+      expect(r.kx, lessThan(0));
+      expect(l.kx, greaterThan(0));
+    });
+
+    test('the scythe hits foes with a status harder', () {
+      final (e, p) = solo(WeaponKind.scythe);
+      final a = SFoe(900, kind, p.x + 40, p.y, 1e6);
+      final b = SFoe(901, kind, p.x - 40, p.y, 1e6)
+        ..status[Element.fire] = 5;
+      e.foes.addAll([a, b]);
+      e.step(1 / 60);
+      final da = 1e6 - a.hp, db = 1e6 - b.hp;
+      expect(da, greaterThan(0));
+      expect(db, greaterThan(da * 1.2));
+    });
+
+    test('the pendulum swings out and comes back', () {
+      final (e, p) = solo(WeaponKind.pendulum);
+      e.step(1 / 60);
+      final s = e.shots.firstWhere((s) => s.kind == ShotKind.pendulum);
+      run(e, 0.55, each: () => p.hp = 1e9);
+      final far = math.sqrt(math.pow(s.x - p.x, 2) + math.pow(s.y - p.y, 2));
+      expect(far, greaterThan(80));
+      run(e, 0.5, each: () => p.hp = 1e9);
+      final back = math.sqrt(math.pow(s.x - p.x, 2) + math.pow(s.y - p.y, 2));
+      expect(back, lessThan(far / 2));
+    });
+
+    test('fifty weapons; every table-built one hurts, evolved too', () {
+      expect(WeaponKind.values, hasLength(50));
+      for (final w in WeaponKind.values.where((w) => w.spec != null)) {
+        for (final lv in [1, SurvivorCatalog.evoLevel]) {
+          final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+          final p = e.players['h']!;
+          p.weapons
+            ..clear()
+            ..[w] = lv;
+          final f = SFoe(900, kind, p.x + 50, p.y, 1e6);
+          e.foes.add(f);
+          run(e, 4, each: () {
+            p.hp = 1e9;
+            f
+              ..x = p.x + 50
+              ..y = p.y
+              ..frozen = 1;
+          });
+          expect(f.hp, lessThan(1e6), reason: '${w.name} lv $lv');
+          expect(Achievements.forWeapon(w.name), isNotNull, reason: w.name);
+        }
+      }
+    });
+
+    test('table synergies: sand, healing and the element they want', () {
+      // Dawn sand leaves sand on what it hurts.
+      var (e, p) = solo(WeaponKind.dawnsand);
+      final f = SFoe(900, kind, p.x + 40, p.y, 1e6)..frozen = 9;
+      e.foes.add(f);
+      run(e, 1, each: () => p.hp = 1e9);
+      expect(f.sand, greaterThan(0));
+      // The living tome heals its hero on every hit.
+      (e, p) = solo(WeaponKind.lifetome);
+      e.foes.add(SFoe(900, kind, p.x + 30, p.y, 1e6)..frozen = 9);
+      p.hp = 10;
+      e.step(1 / 60);
+      expect(p.hp, greaterThan(10));
+      // The war hammer hits frozen foes 35% harder.
+      (e, p) = solo(WeaponKind.warhammer);
+      final a = SFoe(901, kind, p.x + 30, p.y, 1e6);
+      final b = SFoe(902, kind, p.x - 30, p.y, 1e6)
+        ..status[Element.frost] = 9;
+      e.foes.addAll([a, b]);
+      e.step(1 / 60);
+      expect(1e6 - b.hp, greaterThan((1e6 - a.hp) * 1.3));
+    });
+
+    test('minions keep close; Legion doubles them and half shoot', () {
+      var (e, p) = solo(WeaponKind.minions);
+      // A foe far away: they don't leave their hero for it.
+      e.foes.add(SFoe(900, kind, p.x + 400, p.y, 1e6)..frozen = 99);
+      run(e, 3, each: () => p.hp = 1e9);
+      for (final m in e.pets) {
+        expect((m.x - p.x).abs() + (m.y - p.y).abs(), lessThan(120));
+      }
+      final normal = e.pets.length;
+      (e, p) = solo(WeaponKind.minions);
+      p.weapons[WeaponKind.minions] = SurvivorCatalog.evoLevel;
+      e.foes.add(SFoe(901, kind, p.x + 130, p.y, 1e6)..frozen = 99);
+      run(e, 3, each: () => p.hp = 1e9);
+      expect(e.pets.length, greaterThan(normal));
+      expect(e.foes.first.hp, lessThan(1e6));
+    });
+
+    test('a carried weapon\'s partner always shows up in time', () {
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+      final p = e.players['h']!;
+      final partner = p.def.weapon.partner;
+      var dry = 0, worst = 0;
+      for (var i = 0; i < 120; i++) {
+        p.offer = const [];
+        p.pendingPicks = 1;
+        e.gems.add((p.x, p.y, 999));
+        e.step(1 / 60);
+        // Never take it, to see how long it can stay away.
+        if (p.offer.isEmpty) {
+          p.pendingPicks = 0;
+          continue;
+        }
+        if (p.offer.any((o) => o.endsWith(':${partner.name}'))) {
+          dry = 0;
+        } else {
+          worst = math.max(worst, ++dry);
+        }
+        p.pendingPicks = 0;
+      }
+      expect(worst, lessThan(SurvivorCatalog.partnerPity));
+    });
+
+    test('fifty weapons do not drown the upgrades', () {
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+      final p = e.players['h']!;
+      var fresh = 0, all = 0;
+      for (var i = 0; i < 200; i++) {
+        p.offer = const [];
+        p.pendingPicks = 1;
+        e.gems.add((p.x, p.y, 999));
+        e.step(1 / 60);
+        all += p.offer.length;
+        fresh += p.offer
+            .where((o) => o.startsWith('w:') && o != 'w:${p.def.weapon.name}')
+            .length;
+        p.pendingPicks = 0;
+      }
+      // Without the shared weight they would be most of the cards.
+      expect(fresh, lessThan(all * 0.4));
+    });
+
+    test('each new weapon is an achievement reward', () {
+      for (final w in ['hourglass', 'whip', 'scythe', 'pendulum']) {
+        expect(Achievements.forWeapon(w), isNotNull);
+      }
+    });
   });
 
   test('echoes appear every minute and fire on their own', () {

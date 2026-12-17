@@ -329,6 +329,7 @@ class SurvivorPainter extends CustomPainter {
     _eventObjects(canvas);
     for (final s in view.shots.where((s) =>
         s.kind == ShotKind.mine ||
+        s.kind == ShotKind.zone ||
         s.kind == ShotKind.vortex ||
         s.kind == ShotKind.rod ||
         s.kind == ShotKind.turret ||
@@ -357,6 +358,7 @@ class SurvivorPainter extends CustomPainter {
     }
     for (final s in view.shots.where((s) =>
         s.kind != ShotKind.mine &&
+        s.kind != ShotKind.zone &&
         s.kind != ShotKind.vortex &&
         s.kind != ShotKind.rod &&
         s.kind != ShotKind.turret &&
@@ -970,6 +972,28 @@ class SurvivorPainter extends CustomPainter {
         canvas.drawCircle(Offset(s.x, s.y), 10,
             Paint()..color = FxPalette.frostDeep.withValues(alpha: 0.4));
         _icon(canvas, sprites.misc['vida_camp_orb'], s.x, s.y, 14, opacity: op);
+      case ShotKind.missile || ShotKind.lob || ShotKind.zone:
+        // Table-built weapons (§ 13.30) wear their weapon's sprite.
+        final w = s.weapon >= 0 && s.weapon < WeaponKind.values.length
+            ? WeaponKind.values[s.weapon]
+            : null;
+        final img = w == null ? null : sprites.misc[w.sprite];
+        if (s.kind == ShotKind.zone) {
+          final r = (w?.spec?.size ?? 60) * 1.1;
+          canvas.drawCircle(Offset(s.x, s.y), r,
+              Paint()..color = elementColor(s.el).withValues(alpha: 0.12 * op));
+          canvas.drawCircle(Offset(s.x, s.y), r,
+              _ring(elementColor(s.el), 0.35 + 0.15 * math.sin(clock * 6), 1.5));
+          _icon(canvas, img, s.x, s.y, 16, opacity: op);
+        } else {
+          _icon(canvas, img, s.x, s.y, s.kind == ShotKind.lob ? 16 : 13,
+              angle: s.kind == ShotKind.lob ? s.angle : s.angle + math.pi / 4,
+              opacity: op);
+        }
+      case ShotKind.pendulum:
+        // An amber weight that swings out from its hero and back.
+        _icon(canvas, sprites.misc['vida_rare_amber'], s.x, s.y, 16,
+            angle: s.angle, opacity: op);
       case ShotKind.spit:
         // A foe's shot (§ 13.21): a dark core with a red rim, so it reads
         // apart from every hero weapon.
