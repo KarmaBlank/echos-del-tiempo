@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Informe de pruebas · 17/12</title>
+<style>
+  :root { --bg:#0e1118; --fg:#e6e9f2; --muted:#8a92a8; --line:#2a3042; --ok:#7bd88f; --warn:#ffd166; --bad:#ff6b6b; }
+  body { background:var(--bg); color:var(--fg); font:15px/1.55 system-ui, sans-serif; margin:0; padding-block:32px; padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px)); }
+  main { max-width:860px; margin:0 auto; }
+  h1,h2 { text-wrap:balance; } h2 { margin-top:2em; border-bottom:1px solid var(--line); padding-bottom:4px; }
+  .muted { color:var(--muted); } .ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)}
+  .tbl { overflow-x:auto; } table { border-collapse:collapse; width:100%; font-size:14px; }
+  th,td { border:1px solid var(--line); padding:6px 8px; text-align:left; } th { color:var(--muted); font-weight:600; }
+  li { margin:4px 0; }
+</style>
+</head>
+<body><main>
+<h1>Informe de pruebas · 17/12 · v0.49.107</h1>
+<p class="muted">Comparación con el informe del 09/12 (v0.49.93). Una partida manual (Lucía) más la medición de balance automática (<code>balance_measure_test</code>, 16 corridas por caso) para los perfiles de Tomás y Martín.</p>
+
+<h2>Lucía · casual, lee todo (Maga, partida manual)</h2>
+<p>Recorrido: crear mundo → crear personaje → fuente rúnica → MAPA DE VIAJE → Bosque → Pradera Esmeralda → primer combate. No llegó al Rey Limo (la partida se cortó por el costo de jugar captura por captura).</p>
+<ul>
+  <li class="ok">Crear mundo y personaje: claro. El MAPA DE VIAJE explica cada lugar.</li>
+  <li class="ok">La guía de la primera mazmorra (P0 del 09/12) existe y lleva bien hasta la entrada.</li>
+  <li class="ok">Combate por turnos claro; 2 Limos en 2 turnos con Chispa. 60 FPS estables en pueblo, bosque y mazmorra.</li>
+  <li class="bad">El resumen de la guía en la banda lateral no avanzaba al cambiar de lugar. <b>Arreglado en v0.49.108.</b></li>
+  <li class="bad">El título y los pasos de la guía salían cortados («Pradera E…»). <b>Arreglado en v0.49.108.</b></li>
+  <li class="warn">En el mapa de la mazmorra, la piedra de paso (gris claro) parecía una segunda marca «Tú». <b>Arreglado en v0.49.108</b> (ahora cian).</li>
+  <li class="warn">El portal de Pradera Esmeralda no tiene cartel hasta estar al lado, y la piedra de paso tapa el paso al norte. Pendiente.</li>
+  <li class="warn">Un murciélago ELITE a la vista desde la entrada del piso 1. Para un perfil casual intimida; la medición dice que se gana igual (85% de vida con Maga). Pendiente de decidir.</li>
+</ul>
+
+<h2>Tomás · acción (Guerrero) y Martín · optimizador (medición)</h2>
+<div class="tbl"><table>
+<tr><th>Caso</th><th>Resultado</th><th>Lectura</th></tr>
+<tr><td>Pradera, solo, Guerrero vs jefe</td><td>16/16, termina con 56% de vida</td><td class="ok">Tomás la pasa sin leer nada.</td></tr>
+<tr><td>Pradera, solo, Maga vs jefe</td><td>16/16, 74% de vida, 4 acciones</td><td class="warn">La Maga pega ~2,5× lo que el Guerrero al inicio (49 vs 19 de daño por acción).</td></tr>
+<tr><td>Fortaleza Caída, solo, Guerrero Raro +2 vs jefe</td><td class="bad">0/16</td><td>Muro duro en T3 sin equipo legendario. Con Leg. +6: 16/16.</td></tr>
+<tr><td>Laberinto Temporal, 4 jugadores, Leg. +8 vs jefe</td><td class="bad">1/16 (Guerrero y Maga)</td><td>Con <i>peor</i> equipo (Raro +2) ganan 11/16 y 8/16. Mejor equipo = peor resultado: sospecha de error de escalado.</td></tr>
+<tr><td>Laberinto Temporal, solo, Maga Raro +2 vs comunes</td><td>16/16 pero 26 acciones, 8 de daño/acción</td><td class="bad">El Guerrero hace 182 por acción en el mismo caso. Algo anula el daño mágico ahí.</td></tr>
+<tr><td>Todos los jefes</td><td>«Jefe quebrado antes de su ULT»: 0% en todos los casos</td><td class="warn">El quiebre nunca llega antes de la ULT del jefe: la mecánica no pesa en jefes.</td></tr>
+<tr><td>Grupo mixto de 4</td><td>Gana casi todo (21–32/32)</td><td class="ok">El cooperativo está más parejo que el solitario.</td></tr>
+</table></div>
+
+<h2>Prioridades sugeridas</h2>
+<ol>
+  <li>Laberinto Temporal: por qué el equipo Leg. +8 en grupo pierde más que el Raro +2, y por qué la Maga hace 8 de daño ahí.</li>
+  <li>Fortaleza Caída en solitario sin legendario: muro de 0/16 para Tomás.</li>
+  <li>Quiebre de jefes: hoy no llega nunca antes de la ULT.</li>
+  <li>Cartel visible del portal de la primera mazmorra desde más lejos.</li>
+</ol>
+<p class="muted">Pendiente: co-op real con más de 2 personas y una partida manual completa hasta el final.</p>
+</main></body>
+</html>
