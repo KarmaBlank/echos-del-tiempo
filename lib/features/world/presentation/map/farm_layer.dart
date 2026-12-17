@@ -24,6 +24,7 @@ import 'fishing_layer.dart';
 import 'map_themes.dart';
 import 'season_roofs.dart';
 import 'tile_target.dart';
+import 'view_cull.dart';
 
 class _Pop {
   _Pop(this.playerId, this.tx, this.ty, this.label, this.color, this.fruit,
@@ -387,11 +388,12 @@ class MapFarmLayer {
   /// El poste de cada cartel (town_editor.md § 4.3, sprite lógico
   /// `cartel_lago`): sin él, la etiqueta podía quedar tapada y el tile
   /// del cartel parecía vacío aunque respondía al mouse.
-  void drawSigns(Canvas c, TownState town) {
+  void drawSigns(Canvas c, TownState town, {Rect? view}) {
     final (ox, oy) = town.origin;
     final p = Paint();
     for (final b in town.builds) {
       final (sx, sy) = TownPlan.signOf(town, b);
+      if (!ViewCull.tiles(view, sx + ox, sy + oy, 1, 1, margin: 1)) continue;
       final x = (sx + ox) * ts, y = (sy + oy) * ts;
       c.drawRect(Rect.fromLTWH(x + 7, y + 7, 2, 8),
           p..color = FarmPalette.seedBagTie);
@@ -443,7 +445,8 @@ class MapFarmLayer {
       String? selectedChest,
       NpcMark Function(BiomeNpcDef n)? markOf,
       OverheadText? overhead,
-      double? period}) {
+      double? period,
+      Rect? view}) {
     final (ox, oy) = town.origin;
     final roundSec = period ?? TownRules.t.d('helperEverySec');
     final paint = SpriteCatalog.pixelPaint();
@@ -465,6 +468,9 @@ class MapFarmLayer {
       if (b.kind == BuildKind.home) {
         // Player house (player_house.md § 1): its own sprite.
         final bb = b.bounds;
+        if (!ViewCull.tiles(view, bb.x + ox, bb.y + oy, bb.w, bb.h, margin: 4)) {
+          continue;
+        }
         final cx = (bb.x + ox + bb.w / 2) * ts, bottom = (bb.bottom + oy) * ts;
         house('home_exterior', cx, bottom);
         continue;
@@ -472,6 +478,9 @@ class MapFarmLayer {
       if (b.kind == BuildKind.casa) {
         // Casa de habitante (town_editor.md § 3.4): sprite por nivel.
         final bb = b.bounds;
+        if (!ViewCull.tiles(view, bb.x + ox, bb.y + oy, bb.w, bb.h, margin: 4)) {
+          continue;
+        }
         final cx = (bb.x + ox + bb.w / 2) * ts, bottom = (bb.bottom + oy) * ts;
         house(houseSprite(b, (id) => sprite(id) != null), cx, bottom);
         continue;
@@ -479,6 +488,9 @@ class MapFarmLayer {
       if (b.kind == BuildKind.cocina) {
         // The town kitchen (farming.md § 17): its own brick house sprite.
         final bb = b.bounds;
+        if (!ViewCull.tiles(view, bb.x + ox, bb.y + oy, bb.w, bb.h, margin: 4)) {
+          continue;
+        }
         house('cocina', (bb.x + ox + bb.w / 2) * ts, (bb.bottom + oy) * ts);
         continue;
       }
@@ -488,7 +500,8 @@ class MapFarmLayer {
       // Estado (farming.md § 8.3): vacío apagado, con cosas con brillo,
       // lleno con marco.
       final empty = b.chestTotal <= 0, full = TownRules.chestFull(b);
-      if (!empty) {
+      final chestSeen = ViewCull.point(view, px, py);
+      if (chestSeen && !empty) {
         c.drawRect(
             Rect.fromCenter(
                 center: Offset(px, py - ts / 2), width: ts + 2, height: ts),
@@ -497,14 +510,16 @@ class MapFarmLayer {
       // Vacío: opaco y oscurecido (modulate). Con transparencia se
       // fundía con el pasto y parecía que no había cofre (v0.36.4).
       // Selected for E / click: 1 px white outline (controls.md).
-      if (b.id == selectedChest) {
+      if (chestSeen && b.id == selectedChest) {
         if (sprite('cofre_oficio') case final im?) {
           final w = im.width.toDouble(), hh = im.height.toDouble();
           drawSpriteOutline(c, im,
               Rect.fromLTWH((px - w / 2).roundToDouble(), py - hh, w, hh));
         }
       }
-      final r = img(
+      final r = !chestSeen
+          ? null
+          : img(
           'cofre_oficio',
           px,
           py,
@@ -523,6 +538,7 @@ class MapFarmLayer {
       }
       for (var i = 0; i < b.helper; i++) {
         final pos = TownRules.helperPos(town, b, i, time);
+        if (!ViewCull.point(view, pos.x, pos.y, margin: 64)) continue;
         final farm = b.kind == BuildKind.huerta || b.kind.ranch;
         final stuck = HelperRules.blocked(b, i,
             season: WeatherRules.season(town.sky.day));
@@ -573,6 +589,9 @@ class MapFarmLayer {
       final camp = kNpcCamps[who];
       if (camp == null) continue;
       final r = b.bounds;
+      if (!ViewCull.tiles(view, r.x + ox, r.y + oy, r.w + 1, r.h, margin: 3)) {
+        continue;
+      }
       img(camp.propSprite, (r.x + r.w + ox) * ts + 4, (r.bottom + oy) * ts);
     }
     for (final n in kBiomeNpcs) {
@@ -581,6 +600,7 @@ class MapFarmLayer {
       final live = ResidentRules.position(town, n.id, time, night: night);
       final pos = npcAt == null ? live : npcAt(n.id, live);
       if (pos == null) continue;
+      if (!ViewCull.point(view, pos.$1, pos.$2, margin: 64)) continue;
       final bob = (math.sin(t / 140) * 1).roundToDouble();
       // The one E / a click talks to: 1 px white outline (controls.md).
       if (n.id == selectedNpc) {
@@ -609,6 +629,7 @@ class MapFarmLayer {
     for (final a in ApprenticeRules.living(town, town.sky.day)) {
       final pos = ApprenticeRules.position(town, a.npc, time);
       if (pos == null) continue;
+      if (!ViewCull.point(view, pos.$1, pos.$2, margin: 64)) continue;
       final bob = (math.sin(t / 150) * 1).roundToDouble();
       final id = ApprenticeRules.sprite(a.npc);
       if (ApprenticeRules.walkId(a.npc) == selectedNpc) {
