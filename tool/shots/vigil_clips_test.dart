@@ -382,6 +382,11 @@ Future<void> _font(String family, List<String> files) async {
   await l.load();
 }
 
+/// Language of the HUD: `CLIP_LANG=en` for the English posts.
+final _lang = LocaleId.values.firstWhere(
+    (l) => l.tag == (Platform.environment['CLIP_LANG'] ?? 'es-AR'),
+    orElse: () => LocaleId.source);
+
 void main() {
   testWidgets('vigil clips', (tester) async {
     late SurvivorDeps base;
@@ -415,7 +420,7 @@ void main() {
       final sfx = _RecSfx();
       final music = _RecMusic();
       base = SurvivorDeps(
-          strings: CatalogStrings(tables, LocaleId.source),
+          strings: CatalogStrings(tables, _lang),
           sprites: sprites,
           store: SurvivorSaveStore(saveDir),
           transport: null,
