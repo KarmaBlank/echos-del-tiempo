@@ -19,7 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 // Vigil § 13.27: swap cards say what the new piece evolves with.
 // Run: flutter test tool/shots/vigil_swap_evo_shots_test.dart
-const out = 'docs/release_shots/vigil-v0.8.1';
+const out = 'docs/release_shots/vigil-v0.8.2';
 const sizes = <String, Size>{
   '1280x720': Size(1280, 720),
   '1920x1080': Size(1920, 1080),
@@ -120,13 +120,16 @@ void main() {
         p.passives[PassiveKind.values
             .firstWhere((k) => !p.passives.containsKey(k) && k != carried[0].partner)] = 1;
       }
+      // One weapon at its top level, one with an affinity: the cards
+      // must say what is lost.
+      p.weapons[carried[0]] = SurvivorCatalog.maxWeaponLevel;
       p.pendingPicks = 1;
       p.offer = ['x:w:${fresh.name}', 'x:p:${carried[0].partner.name}', 'p:armor'];
       host.update(1 / 60);
       await tester.pumpWidget(app(host));
       await settle();
       await snap('swap_offer_${e.key}');
-      eng.pick(p.id, 1);
+      eng.pick(p.id, 0);
       host.update(1 / 60);
       await settle();
       await snap('swap_out_${e.key}');

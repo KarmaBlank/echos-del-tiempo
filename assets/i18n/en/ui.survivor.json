@@ -502,9 +502,9 @@
   "ui.survivor.capstone.hand.name": "Lost clock hand",
   "ui.survivor.capstone.hand.desc": "One more passive slot (5).",
   "ui.survivor.option.swap.tag": "SWAP",
-  "ui.survivor.option.swap.desc": "Your slots are full: pick what goes out so this comes in. It arrives with half the levels of what leaves.",
+  "ui.survivor.option.swap.desc": "Slots full: picking it lets you choose what goes out.",
   "ui.survivor.option.swap.out": "OUT",
-  "ui.survivor.option.swap.result": "{name} comes in at level {n}.",
+  "ui.survivor.option.swap.result": "Swap this out: it comes in at level {n}.",
   "ui.survivor.option.back.name": "Back",
   "ui.survivor.option.back.desc": "Back to the previous options.",
   "ui.survivor.trait_node.fury.1.name": "Hot blood",
@@ -600,5 +600,11 @@
   "ui.survivor.perk.insight.desc": "Every level up shows one more card to pick from.",
   "ui.survivor.perk.bounty.name": "Bounty",
   "ui.survivor.perk.bounty.desc": "Elites and bosses you kill have a 25% chance per level to leave you a kept potion.",
-  "ui.survivor.option.swap.breaks_evo": "Careful: {name} won't be able to evolve."
+  "ui.survivor.option.swap.breaks_evo": "Careful: {name} won't be able to evolve.",
+  "ui.survivor.option.swap.in": "Coming in: {name}",
+  "ui.survivor.option.swap.pick_out": "Pick below what goes out. It comes in at half the levels of what you take out.",
+  "ui.survivor.option.swap.out_level": "OUT · LV {n}",
+  "ui.survivor.option.swap.loses_evo": "You lose its evolution.",
+  "ui.survivor.option.swap.loses_progress": "It was at its top level: you lose the way to its evolution.",
+  "ui.survivor.option.swap.loses_affinity": "You lose its affinity."
 }

@@ -734,8 +734,14 @@ puede traer algo nuevo (35 % reemplaza la tercera carta; siempre si
 hay menos de tres o todo está al máximo): carta `x:w:hacha`. Al
 elegirla se muestra qué sale (`d:w:espada:w:hacha`) más **Volver**. Lo
 que entra llega con la mitad de los niveles de lo que sale (mínimo 1);
-lo que sale pierde su afinidad, robo, eje y mascotas. Las cartas de
-intercambio dicen con qué evoluciona lo que entra (la pasiva compañera
+lo que sale pierde su afinidad, robo, eje y mascotas. La carta `x:`
+muestra la descripción propia de lo que entra. Al elegirla, arriba de
+las cartas aparece un encabezado con lo que entra (ícono, nombre,
+descripción y con qué evoluciona). Cada carta `d:` es lo que sale, con
+su nivel ("SALE · NV 8"), el nivel con que entra lo nuevo y lo que se
+pierde: su evolución, el camino a ella si ya estaba al máximo, o su
+afinidad. Las cartas
+de intercambio dicen con qué evoluciona lo que entra (la pasiva compañera
 de un arma, o el arma que lleva más lejos una pasiva). Si lo que sale es
 la pasiva compañera de un arma que cargás sin evolucionar, la carta
 avisa que esa arma ya no va a poder evolucionar.

@@ -502,9 +502,9 @@
   "ui.survivor.capstone.hand.name": "Manecilla perdida",
   "ui.survivor.capstone.hand.desc": "Un lugar más de pasiva (5).",
   "ui.survivor.option.swap.tag": "INTERCAMBIO",
-  "ui.survivor.option.swap.desc": "Tenés todo lleno: elegí qué sale para que entre. Llega con la mitad de los niveles del que sale.",
+  "ui.survivor.option.swap.desc": "Con todo lleno: al elegirla, decidís qué sale.",
   "ui.survivor.option.swap.out": "SALE",
-  "ui.survivor.option.swap.result": "Entra {name} en nivel {n}.",
+  "ui.survivor.option.swap.result": "Cambiás por esto: entra en nivel {n}.",
   "ui.survivor.option.back.name": "Volver",
   "ui.survivor.option.back.desc": "Volvés a las opciones de antes.",
   "ui.survivor.trait_node.fury.1.name": "Sangre caliente",
@@ -600,5 +600,11 @@
   "ui.survivor.perk.insight.desc": "Cada vez que subís de nivel ves una carta más para elegir.",
   "ui.survivor.perk.bounty.name": "Botín",
   "ui.survivor.perk.bounty.desc": "Las élites y los jefes que matás tienen un 25% por nivel de dejarte una poción guardada.",
-  "ui.survivor.option.swap.breaks_evo": "Ojo: {name} ya no va a poder evolucionar."
+  "ui.survivor.option.swap.breaks_evo": "Ojo: {name} ya no va a poder evolucionar.",
+  "ui.survivor.option.swap.in": "Entra: {name}",
+  "ui.survivor.option.swap.pick_out": "Elegí abajo qué sale. Entra con la mitad de los niveles de lo que saques.",
+  "ui.survivor.option.swap.out_level": "SALE · NV {n}",
+  "ui.survivor.option.swap.loses_evo": "Perdés su evolución.",
+  "ui.survivor.option.swap.loses_progress": "Ya estaba en nivel máximo: perdés el camino a su evolución.",
+  "ui.survivor.option.swap.loses_affinity": "Perdés su afinidad."
 }
