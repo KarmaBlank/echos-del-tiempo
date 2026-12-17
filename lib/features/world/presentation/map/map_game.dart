@@ -1477,7 +1477,7 @@ class MapGame extends Game {
         _mark('pre_granja');
         farm.drawPlots(c, s.town, worldView, t);
         _mark('parcelas');
-        farm.drawSigns(c, s.town);
+        farm.drawSigns(c, s.town, view: worldView);
         _mark('carteles');
         farm.drawHelpers(
             c,
@@ -1492,7 +1492,8 @@ class MapGame extends Game {
             selectedChest: controller.selectedOf('chest:'),
             markOf: _npcMark,
             overhead: (name, mark, x, y) => _overhead(c, name, mark, x, y),
-            period: controller.helperPeriod);
+            period: controller.helperPeriod,
+            view: worldView);
         _mark('ayudantes');
         animals.draw(c, s.town, s.time, reduceMotion ? 0.0 : t,
             (id) => sprites.lifeIcon(id, 'herramienta'),
@@ -1506,7 +1507,8 @@ class MapGame extends Game {
               [final b, final u, ...] when int.tryParse(u) != null =>
                 (build: b, uid: int.parse(u)),
               _ => null,
-            });
+            },
+            view: worldView);
         _mark('animales');
         _drawLandmarkSprite(c, map, TownSpot.workshop, 'taller_oficios');
         _drawLandmarkSprite(c, map, TownSpot.armory, 'armeria');
