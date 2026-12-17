@@ -734,7 +734,11 @@ puede traer algo nuevo (35 % reemplaza la tercera carta; siempre si
 hay menos de tres o todo está al máximo): carta `x:w:hacha`. Al
 elegirla se muestra qué sale (`d:w:espada:w:hacha`) más **Volver**. Lo
 que entra llega con la mitad de los niveles de lo que sale (mínimo 1);
-lo que sale pierde su afinidad, robo, eje y mascotas.
+lo que sale pierde su afinidad, robo, eje y mascotas. Las cartas de
+intercambio dicen con qué evoluciona lo que entra (la pasiva compañera
+de un arma, o el arma que lleva más lejos una pasiva). Si lo que sale es
+la pasiva compañera de un arma que cargás sin evolucionar, la carta
+avisa que esa arma ya no va a poder evolucionar.
 
 **Altar: 6 mejoras más** en tres subtabs (Poder, Supervivencia,
 Partida): Coraza (−4 % de daño recibido por nivel, 5), Horizonte (+5 %

@@ -599,5 +599,6 @@
   "ui.survivor.perk.insight.name": "Visión",
   "ui.survivor.perk.insight.desc": "Cada vez que subís de nivel ves una carta más para elegir.",
   "ui.survivor.perk.bounty.name": "Botín",
-  "ui.survivor.perk.bounty.desc": "Las élites y los jefes que matás tienen un 25% por nivel de dejarte una poción guardada."
+  "ui.survivor.perk.bounty.desc": "Las élites y los jefes que matás tienen un 25% por nivel de dejarte una poción guardada.",
+  "ui.survivor.option.swap.breaks_evo": "Ojo: {name} ya no va a poder evolucionar."
 }

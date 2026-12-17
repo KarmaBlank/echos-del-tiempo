@@ -599,5 +599,6 @@
   "ui.survivor.perk.insight.name": "Insight",
   "ui.survivor.perk.insight.desc": "Every level up shows one more card to pick from.",
   "ui.survivor.perk.bounty.name": "Bounty",
-  "ui.survivor.perk.bounty.desc": "Elites and bosses you kill have a 25% chance per level to leave you a kept potion."
+  "ui.survivor.perk.bounty.desc": "Elites and bosses you kill have a 25% chance per level to leave you a kept potion.",
+  "ui.survivor.option.swap.breaks_evo": "Careful: {name} won't be able to evolve."
 }

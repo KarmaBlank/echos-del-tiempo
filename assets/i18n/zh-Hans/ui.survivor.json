@@ -599,5 +599,6 @@
   "ui.survivor.perk.insight.name": "洞见",
   "ui.survivor.perk.insight.desc": "每次升级时多显示一张可选卡牌。",
   "ui.survivor.perk.bounty.name": "赏金",
-  "ui.survivor.perk.bounty.desc": "你击杀的精英和首领每级有25%几率给你一瓶储存药水。"
+  "ui.survivor.perk.bounty.desc": "你击杀的精英和首领每级有25%几率给你一瓶储存药水。",
+  "ui.survivor.option.swap.breaks_evo": "注意：{name}将无法进化。"
 }

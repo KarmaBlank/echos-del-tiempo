@@ -1470,6 +1470,8 @@ class _GameState extends State<SurvivorGameScreen>
       name = kindName(parts[1], parts[2]);
       tag = d.t('option.swap.tag');
       desc = d.t('option.swap.desc');
+      // What it evolves with, as on any other card (§ 13.27).
+      hintLine = _swapEvo(me, parts[1], parts[2]);
     } else if (o.startsWith('d:') && o.split(':').length > 4) {
       final parts = o.split(':');
       swap = true;
@@ -1480,6 +1482,16 @@ class _GameState extends State<SurvivorGameScreen>
         'name': kindName(parts[3], parts[4]),
         'n': math.max(1, (math.min(had, SurvivorCatalog.maxWeaponLevel) + 1) ~/ 2),
       });
+      hintLine = _swapEvo(me, parts[3], parts[4]);
+      // Taking out the partner of a carried weapon costs its evolution.
+      final lost = parts[1] == 'p' ? _leadsTo(me, parts[2]) : null;
+      if (lost != null) {
+        final w = WeaponKind.values.firstWhere((w) =>
+            w.partner.name == parts[2] &&
+            (me.weapons[w.name] ?? 0) > 0 &&
+            (me.weapons[w.name] ?? 0) < SurvivorCatalog.evoLevel);
+        hint = d.t('option.swap.breaks_evo', {'name': d.t('weapon.${w.name}.name')});
+      }
     } else if (o == 'back') {
       name = d.t('option.back.name');
       desc = d.t('option.back.desc');
@@ -1840,6 +1852,11 @@ class _GameState extends State<SurvivorGameScreen>
     final partner = WeaponKind.byName(weapon)?.partner.name;
     return partner != null && (me.passives[partner] ?? 0) >= SurvivorCatalog.maxLevel;
   }
+
+  /// The evolution line of what a swap brings in: a weapon's partner
+  /// passive, or the carried weapon a passive takes further.
+  Widget? _swapEvo(ViewHero me, String kind, String id) =>
+      kind == 'w' ? _evolvesWith(id) : _leadsTo(me, id);
 
   /// "Evolves with [icon] Vitality maxed."
   Widget? _evolvesWith(String weapon) {
