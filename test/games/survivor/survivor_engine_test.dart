@@ -490,6 +490,24 @@ void main() {
       expect(p.offer.length, 4);
     });
 
+    test('soloist is never offered a new weapon, even with Arsenal', () {
+      final e = SurvivorEngine(heroes: {
+        'h': const PlayerSetup('guerrero', meta: {'t:lone': 1, 'arsenal': 1}),
+      });
+      final p = e.players['h']!;
+      expect(p.weapons.length, 1);
+      for (final k in PassiveKind.values.take(p.maxPassives)) {
+        p.passives[k] = SurvivorCatalog.maxLevel;
+      }
+      p.weapons[p.def.weapon] = SurvivorCatalog.maxWeaponLevel;
+      p.pendingPicks = 1;
+      e.gems.add((p.x, p.y, 999));
+      e.step(0.016);
+      expect(p.offer, isNotEmpty);
+      expect(p.offer.where((o) => o.startsWith('w:') || o.startsWith('x:w:')),
+          isEmpty);
+    });
+
     test('ten Altar perks in each subtab', () {
       for (var t = 0; t < 3; t++) {
         expect(MetaPerk.values.where((p) => p.tab == t).length, 10);

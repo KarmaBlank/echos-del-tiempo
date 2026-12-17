@@ -804,7 +804,7 @@ compradas y apagadas). A la partida solo viajan los nodos activos.
 | 2 | Práctica: empieza en nivel 2 | Habilidad B equipable | Rasgo II |
 | 3 | Golpe pesado (−30 % de ritmo, +60 % de daño) **o** Mano ligera (+33 % de ritmo, −15 % de daño) | Rapidez (−25 % de recarga) **o** Estela (+25 % de daño 5 s tras usarla) | Al frente (+25 % a enemigos a menos de 140 px) **o** Distancia (+25 % a más de 220 px) |
 | 4 | Firma: +15 % y +1 rango | Maestría: al usarla, las armas recargan y cura 8 % | Nodo final propio del héroe |
-| 5 | Solista (+15 % por lugar de arma vacío) **o** Evolución libre (evoluciona sin la pasiva compañera) | Carga de sangre (cada baja −0,25 s de recarga) **o** Doble carga (guarda dos usos) | Filo de vidrio (+35 % de daño, −25 % de vida) **o** Roca (+40 % de vida, −12 % de velocidad) |
+| 5 | Solista (solo el arma inicial: nunca ofrece armas nuevas ni el arma extra de Arsenal; a cambio, +60 %) **o** Evolución libre (evoluciona sin la pasiva compañera) | Carga de sangre (cada baja −0,25 s de recarga) **o** Doble carga (guarda dos usos) | Filo de vidrio (+35 % de daño, −25 % de vida) **o** Roca (+40 % de vida, −12 % de velocidad) |
 
 Golpe pesado y Mano ligera también cambian el ritmo de esbirros y
 torretas si son el arma inicial. Con Doble carga, el uso listo queda

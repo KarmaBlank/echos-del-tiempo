@@ -551,7 +551,8 @@ class SurvivorEngine {
       final p = players[e.key] =
           SHero(e.key, e.value.heroId, sx, sy,
               meta: e.value.meta, locked: e.value.locked);
-      if (p.metaLevel(MetaPerk.arsenal) > 0) {
+      // Soloist (§ 13.28) never carries a second weapon.
+      if (p.metaLevel(MetaPerk.arsenal) > 0 && !p.tree(TreeNode.lone)) {
         final spare = WeaponKind.values
             .where((w) =>
                 !p.weapons.containsKey(w) &&
@@ -2190,10 +2191,8 @@ class SurvivorEngine {
       if (h.tree(TreeNode.signature)) m *= 1.15;
       if (h.tree(TreeNode.heavy)) m *= 1.6;
       if (h.tree(TreeNode.swift)) m *= 0.85;
-      if (h.tree(TreeNode.lone)) {
-        // Alone (§ 13.28): +15% for every weapon slot left empty.
-        m *= 1 + 0.15 * math.max(0, h.maxWeapons - h.weapons.length);
-      }
+      // Soloist (§ 13.28): the only weapon, +60%.
+      if (h.tree(TreeNode.lone)) m *= 1.6;
     }
     if (w.projectile && h.trait == HeroTrait.volley && h.traitI) m *= 1.15;
     if (w.signature &&
@@ -3463,7 +3462,8 @@ class SurvivorEngine {
       if (lv == null) {
         if (!w.signature &&
             p.weapons.length < p.maxWeapons &&
-            !p.locked.contains(w.name)) {
+            !p.locked.contains(w.name) &&
+            !p.tree(TreeNode.lone)) {
           cands.add((key, 1));
         }
       } else if (lv < SurvivorCatalog.maxWeaponLevel) {
@@ -3500,7 +3500,7 @@ class SurvivorEngine {
     // Swapping (§ 13.27): with full slots, something new still shows up
     // now and then, to replace what the hero has.
     final fresh = [
-      if (p.weapons.length >= p.maxWeapons)
+      if (p.weapons.length >= p.maxWeapons && !p.tree(TreeNode.lone))
         for (final w in WeaponKind.values)
           if (!p.weapons.containsKey(w) &&
               !w.signature &&
