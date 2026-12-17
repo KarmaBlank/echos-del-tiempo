@@ -387,6 +387,8 @@ final _lang = LocaleId.values.firstWhere(
     (l) => l.tag == (Platform.environment['CLIP_LANG'] ?? 'es-AR'),
     orElse: () => LocaleId.source);
 
+final _zoom = int.parse(Platform.environment['CLIP_ZOOM'] ?? '1');
+
 void main() {
   testWidgets('vigil clips', (tester) async {
     late SurvivorDeps base;
@@ -524,6 +526,12 @@ void main() {
             '-y', '-loglevel', 'error',
             '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', '1920x1080', '-r', '60',
             '-i', '-',
+            // CLIP_ZOOM=2: the middle of the frame, twice as big, pixel-crisp
+            // (the hero large for vertical cuts). The game has no camera zoom.
+            if (_zoom > 1) ...[
+              '-vf',
+              'crop=iw/$_zoom:ih/$_zoom,scale=1920:1080:flags=neighbor',
+            ],
             '-c:v', 'libx264', '-preset', 'medium', '-crf', '16',
             '-pix_fmt', 'yuv420p', '${dir.path}/video.mp4',
           ]));
