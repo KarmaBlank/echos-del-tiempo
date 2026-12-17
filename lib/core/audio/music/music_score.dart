@@ -24,7 +24,15 @@ enum Voice {
   /// Seno puro (campanitas).
   sine,
 
-  /// Kit de batería (tokens `k s h o t T c r q b a`).
+  /// Sierra (synthwave): brillante, con polyBLEP para que no raspe.
+  saw,
+
+  /// Tres sierras desafinadas ([Instrument.detune]): el colchón y la
+  /// melodía anchos del synthwave.
+  supersaw,
+
+  /// Kit de batería (tokens `k s h o t T c r q b a`, y los del synthwave
+  /// `K S p` en kDrumTokens).
   drums,
 }
 
@@ -48,6 +56,8 @@ class Instrument {
     this.echoGain = 0,
     this.transpose = 0,
     this.strum = 0,
+    this.detune = 0,
+    this.pump = 0,
   });
 
   final Voice voice;
@@ -89,6 +99,14 @@ class Instrument {
   /// 0: todas juntas.
   final double strum;
 
+  /// Supersierra: desafinación de las sierras de los costados (fracción
+  /// de la frecuencia, 0.01 ≈ 17 cents).
+  final double detune;
+
+  /// Bombeo (0..1): el volumen se hunde en cada pulso y vuelve a subir,
+  /// como si el bombo lo empujara. Lo que hace "latir" al synthwave.
+  final double pump;
+
   /// El mismo instrumento con algunos parámetros cambiados.
   Instrument copyWith({
     double? volume,
@@ -107,6 +125,8 @@ class Instrument {
     int? echoSteps,
     int? transpose,
     double? strum,
+    double? detune,
+    double? pump,
   }) =>
       Instrument(
         voice: voice,
@@ -126,6 +146,8 @@ class Instrument {
         echoSteps: echoSteps ?? this.echoSteps,
         transpose: transpose ?? this.transpose,
         strum: strum ?? this.strum,
+        detune: detune ?? this.detune,
+        pump: pump ?? this.pump,
       );
 
   /// Lo que puede sonar después del final de una nota (s).
@@ -136,7 +158,9 @@ class Instrument {
       '$gate/$vibratoRate/$vibratoDepth/$vibratoDelay/$breath/$scoop/'
       '$lowpass/$echoSteps/$echoGain/$transpose'
       // Solo si hay rasgueo: las firmas anteriores no cambian.
-      '${strum > 0 ? '/strum$strum' : ''}';
+      '${strum > 0 ? '/strum$strum' : ''}'
+      '${detune > 0 ? '/detune$detune' : ''}'
+      '${pump > 0 ? '/pump$pump' : ''}';
 }
 
 /// Un evento de la partitura: [midi] (nota) o [drum] (golpe), desde el
@@ -165,7 +189,7 @@ class NoteEvent {
 }
 
 /// Golpes del kit de batería (`b` bombo legüero, `a` su aro).
-const kDrumTokens = {'k', 's', 'h', 'o', 't', 'T', 'c', 'r', 'q', 'b', 'a'};
+const kDrumTokens = {'k', 's', 'h', 'o', 't', 'T', 'c', 'r', 'q', 'b', 'a', 'K', 'S', 'p'};
 
 const _pitchClass = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11};
 final _noteRe = RegExp(r'^([A-G])([#b]?)(-?\d)$');
@@ -306,6 +330,7 @@ class Song {
     required this.tracks,
     this.loop = true,
     this.peak = 0.5,
+    this.drive = 0,
   }) : steps = tracks.isEmpty ? 0 : tracks.first.steps {
     for (final t in tracks) {
       if (t.steps != steps) {
@@ -319,6 +344,9 @@ class Song {
   final String id;
   final String title;
   final double bpm;
+
+  /// Saturación del master (0: apagada; 2–3: synthwave con pegada).
+  final double drive;
 
   /// Pasos por pulso (4 = semicorcheas en 4/4; 3 en 6/8; 2 en 3/4).
   final int stepsPerBeat;

@@ -8,7 +8,8 @@ String _sig(Song s) => [for (final t in s.tracks) t.signature].join('\n');
 
 void main() {
   group('ocarina lead is playable on a 12-hole alto C ocarina', () {
-    for (final song in kMusicCatalog.values) {
+    for (final song in kMusicCatalog.values.where(
+        (s) => s.tracks.first.instrument.voice == Voice.ocarina)) {
       test(song.id, () {
         final lead = song.tracks.first;
         int? last;

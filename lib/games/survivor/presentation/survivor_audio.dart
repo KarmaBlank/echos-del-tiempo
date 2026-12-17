@@ -1,3 +1,5 @@
+import 'dart:async';
+import '../../../core/audio/music/tracks/vigil_zones.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -77,15 +79,23 @@ class SurvivorAudio {
   bool _ended = false;
 
   /// The layer for this moment of the run.
+  /// The map's synthwave (music.md § 9): its theme, tighter while a
+  /// boss is out, and tightest for the last one.
+  int? _preloaded;
+
   static String layerFor(SurvivorView v) {
-    if (v.foes.any((f) => f.def.boss)) return Music.vigilBoss;
-    if (v.time >= 180 || v.event >= 0) return Music.vigilHorde;
-    return Music.vigilCalm;
+    final map = v.mapDef;
+    final layer = v.foes.any((f) => f.def.id == map.finalBoss)
+        ? VigilLayer.last
+        : v.foes.any((f) => f.def.boss)
+            ? VigilLayer.boss
+            : VigilLayer.run;
+    return vigilSongId(map.id, layer);
   }
 
   void title() {
     _ended = false;
-    music.playTrack(Music.title);
+    music.playTrack(Music.vigilMenu);
   }
 
   void stop() => music.playTrack(null);
@@ -104,6 +114,13 @@ class SurvivorAudio {
       return;
     }
     _ended = false;
+    if (_preloaded != v.map) {
+      // The boss layers are ready before the first boss (music.md § 9).
+      _preloaded = v.map;
+      unawaited(music.preload([
+        for (final l in VigilLayer.values) vigilSongId(v.mapDef.id, l)
+      ]));
+    }
     final want = layerFor(v);
     if (want != _bed) {
       _bed = want;

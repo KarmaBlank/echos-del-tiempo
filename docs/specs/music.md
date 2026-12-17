@@ -624,3 +624,39 @@ repertorio (bucle 30–75 s, ocarina al frente, RMS −22…−14 dBFS):
   bpm, 32 compases en tres texturas (Origen, Reflejo, Primordial).
 `MusicSelector.trackFor` elige por el jefe de la batalla
 (`MusicSelector.abyssTrack`); las dos cuentan como pieza de batalla.
+## 9. Vigilia: synthwave por mapa
+
+Vigilia no usa la banda de ocarina: tiene su propio sonido retro
+synthwave con "bombeo" (el volumen del colchón, el bajo y el arpegio se
+hunde en cada pulso y vuelve, `Instrument.pump`). Voces nuevas: `saw`
+(sierra con polyBLEP) y `supersaw` (tres sierras desafinadas,
+`Instrument.detune`); golpes `K` (bombo con sub), `S` (caja gorda) y `p`
+(palmas). `Song.drive` satura suave el master para darle pegada.
+
+- **Menú** (`vigil.menu`): el himno en La menor a 118 bpm, en bucle.
+- **Un tema por mapa**, cada uno en tres capas con la misma tonalidad,
+  tempo y largo (16 compases), que se cruzan como la misma canción
+  apretándose:
+  - partida (`vigil.<mapa>`): melodía, colchón y bajo en corcheas que
+    bombean, arpegio, bombo en negras;
+  - jefe (`vigil.<mapa>.boss`): melodía doblada, bajo en semicorcheas,
+    golpes de acorde, batería más cargada y más saturación;
+  - jefe final (`vigil.<mapa>.final`): todo eso, una contramelodía
+    aguda, platillo cada dos compases y la saturación más alta.
+
+| Mapa | Tonalidad | Tempo | Acordes |
+|---|---|---|---|
+| Bosque (`forest`) | La menor | 116 | Am F C G |
+| Ruinas (`ruins`) | Re menor | 112 | Dm Bb C Am Dm Bb Gm A |
+| Cavernas (`frost`) | Mi menor | 108 | Em C D Bm Em C D B |
+| Grieta (`ash`) | Do menor | 124 | Cm Ab Eb Bb |
+| Abismo (`void`) | Fa# menor | 120 | F#m D E C# |
+
+Qué suena: la capa de jefe mientras haya un jefe vivo; la final mientras
+esté el jefe final del mapa (`MapDef.finalBoss`). Al entrar a la partida
+se precargan las tres capas del mapa. El amanecer y la derrota siguen
+con sus jingles.
+
+**Anuncio.** `vigilAnthem()` (≈ 67 s, no bucle) y `vigilTitleHit()`
+para los videos; se renderizan a 44,1 kHz con
+`tool/music/render_vigil_promo_test.dart`.

@@ -4,10 +4,13 @@ import 'dart:math' as math;
 import 'package:echos_del_tiempo/core/audio/music/music_catalog.dart';
 import 'package:echos_del_tiempo/core/audio/music/music_renderer.dart';
 import 'package:echos_del_tiempo/core/audio/music/music_score.dart';
+import 'package:echos_del_tiempo/core/audio/music/tracks/vigil_zones.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Con `MUSIC_SAMPLES_DIR=<carpeta>` escribe un WAV por pieza e imprime
 /// tiempo de render, tamaño, pico y RMS (docs/specs/music.md § 8).
+bool isVigilSynth(Song s) => vigilSynthSongs().any((v) => v.id == s.id);
+
 void main() {
   const r = MusicRenderer();
 
@@ -36,6 +39,8 @@ void main() {
       Music.vigilHorde,
       Music.vigilBoss,
       Music.vigilDawn,
+      // Vigil's synthwave (music.md § 9).
+      for (final s in vigilSynthSongs()) s.id,
     });
     for (final e in kMusicCatalog.entries) {
       expect(e.value.id, e.key);
@@ -52,7 +57,10 @@ void main() {
         expect(s.seconds, inInclusiveRange(30, 75), reason: s.id);
         expect(s.steps % s.stepsPerBar, 0, reason: '${s.id}: compases enteros');
       }
-      expect(s.tracks.first.instrument.voice, Voice.ocarina, reason: s.id);
+      // Vigil's synthwave sings with a synth lead (music.md § 9).
+      expect(s.tracks.first.instrument.voice,
+          isVigilSynth(s) ? Voice.supersaw : Voice.ocarina,
+          reason: s.id);
     }
   });
 

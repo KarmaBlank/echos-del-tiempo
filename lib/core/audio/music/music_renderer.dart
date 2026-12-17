@@ -48,6 +48,7 @@ class MusicRenderer {
       buf.fillRange(0, n, 0);
       _renderTrack(song, track, buf, cycles, sps, cyclic: folded);
       _echo(track.instrument, buf, sps);
+      _pump(track.instrument, buf, sps * song.stepsPerBeat);
       final len = master.length;
       for (var i = 0; i < n; i++) {
         master[i % len] += buf[i] * track.gain;
@@ -60,6 +61,17 @@ class MusicRenderer {
   /// jingles sin silencio final y con fundido.
   Float64List samples(Song song) {
     var out = mix(song);
+    if (song.drive > 0) {
+      // Saturación suave del master: más pegada, sin picos sueltos.
+      final p = peakOf(out);
+      if (p > 0) {
+        final g = song.drive / p;
+        final norm = _tanh(song.drive);
+        for (var i = 0; i < out.length; i++) {
+          out[i] = _tanh(out[i] * g) / norm;
+        }
+      }
+    }
     final max = peakOf(out);
     if (max <= 0) return out;
     if (!song.loop) {
@@ -84,6 +96,11 @@ class MusicRenderer {
   /// Archivo WAV (PCM 16 bits mono) de la pieza.
   Uint8List renderWav(Song song) =>
       WavSynth(sampleRate: sampleRate).encode(samples(song));
+
+  static double _tanh(double x) {
+    final e = math.exp(2 * x);
+    return (e - 1) / (e + 1);
+  }
 
   /// Pico absoluto de [s].
   static double peakOf(Float64List s) {
@@ -206,6 +223,9 @@ class MusicRenderer {
     var noiseLp = 0.0;
     var lp = 0.0;
     var phase = 0.0;
+    // Supersierra: las dos de los costados arrancan en otra fase.
+    var phaseL = 0.31 + 0.17 * (seed % 5), phaseR = 0.67 + 0.11 * (seed % 3);
+    final det = ins.detune;
     final n = math.min(total, out.length - start);
     for (var i = 0; i < n; i++) {
       final t = i / sr;
@@ -224,6 +244,16 @@ class MusicRenderer {
       final frac = p - p.floorToDouble();
       double w;
       switch (voice) {
+        case Voice.saw:
+          w = _saw(frac, f / sr);
+        case Voice.supersaw:
+          final fl = phaseL - phaseL.floorToDouble();
+          final fr = phaseR - phaseR.floorToDouble();
+          phaseL += f * (1 - det) / sr;
+          phaseR += f * (1 + det) / sr;
+          w = 0.45 * _saw(frac, f / sr) +
+              0.32 * _saw(fl, f * (1 - det) / sr) +
+              0.32 * _saw(fr, f * (1 + det) / sr);
         case Voice.square:
           w = frac < 0.5 ? 1 : -1;
         case Voice.pulse25:
@@ -271,8 +301,51 @@ class MusicRenderer {
     }
   }
 
+  /// Sierra con polyBLEP ([dt]: fase que avanza por muestra).
+  static double _saw(double t, double dt) {
+    var w = 2 * t - 1;
+    if (t < dt) {
+      final x = t / dt;
+      w -= x + x - x * x - 1;
+    } else if (t > 1 - dt) {
+      final x = (t - 1) / dt;
+      w -= x * x + x + x + 1;
+    }
+    return w;
+  }
+
+  /// Bombeo (Instrument.pump): en cada pulso el volumen cae y se
+  /// recupera en un 60 % del pulso.
+  void _pump(Instrument ins, Float64List buf, int beatN) {
+    final depth = ins.pump;
+    if (depth <= 0 || beatN <= 0) return;
+    final back = 0.6 * beatN;
+    for (var i = 0; i < buf.length; i++) {
+      final x = math.min(1.0, (i % beatN) / back);
+      buf[i] *= 1 - depth * (1 - x) * (1 - x);
+    }
+  }
+
   void _drum(String d, Float64List out, int start) {
     switch (d) {
+      case 'K':
+        // Bombo synthwave: seno que cae de 150 a 45 Hz, largo y con clic.
+        _tone(out, start, 150, 45, 0.34, 0.85);
+        _tone(out, start, 62, 44, 0.5, 0.45);
+        _tone(out, start, 1800, 900, 0.008, 0.25);
+      case 'S':
+        // Caja gorda con cola de sala cerrada.
+        _tone(out, start, 210, 150, 0.09, 0.3, triangle: true);
+        _noise(out, start, 16000, 0.12, 0.28, lowpass: 7000);
+        _noise(out, start, 12000, 0.38, 0.09, lowpass: 4500);
+      case 'p':
+        // Palmas: tres ráfagas cortas y una cola.
+        for (final (dt, v) in [(0.0, 0.14), (0.011, 0.12), (0.022, 0.16)]) {
+          _noise(out, start + (dt * sampleRate).round(), 14000, 0.02, v,
+              lowpass: 5500);
+        }
+        _noise(out, start + (0.03 * sampleRate).round(), 12000, 0.16, 0.07,
+            lowpass: 4000);
       case 'k':
         _tone(out, start, 120, 40, 0.12, 0.55, triangle: true);
         _noise(out, start, 4000, 0.02, 0.12);
