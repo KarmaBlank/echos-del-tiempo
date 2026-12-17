@@ -1034,3 +1034,29 @@ HUD (fila del héroe, índice 34).
 dónde apunta el mouse, solo si se movió); la elección del Tirador viaja
 como `sw:<arma>` en los datos del jugador; la fila del héroe suma el
 arma inicial (índice 35).
+
+### 13.34 Héroes con regla propia (parte 2)
+
+El Cronomante ya es el único con ecos (§ 13.33). El resto:
+
+- **Berserker, Sangre:** cada baja lo cura y con poca vida pega más,
+  como antes; ahora, si pasa 2 s sin matar pierde 2% de su vida máxima
+  por segundo (nunca baja de 1). El HUD muestra el daño extra.
+- **Elementalista, Reacción:** sin elemento al azar. Cada combo que
+  provoca le acerca la habilidad 1 s (nodo I 1,5 s) y deja un campo de
+  60 px que pega tres veces (0, 0,5 y 1 s) un 30% del combo; un campo
+  cada 0,5 s como mucho. Combos +25% (nodo II +50%). El HUD cuenta sus
+  combos.
+- **Trampero, Trampas:** sus minas no se ponen solas: cada vez que
+  tocaría tirar una, guarda una carga (hasta 3). Con clic izquierdo
+  la tira donde apunta, a 320 px como mucho. Las minas de otros héroes
+  siguen saliendo solas.
+- **Ingeniera, Ingeniería:** igual con sus torretas: se cargan (hasta 3)
+  y se ponen con clic. Si hay demasiadas, se va la más vieja.
+- **Nigromante, Almas:** cada baja le da un alma (30, nodo I 40); cada
+  alma suma 2% de daño a sus esbirros. Horda gasta todas: un esbirro
+  más cada 5 mientras dura.
+
+**Red.** Protocolo 15: nuevo mensaje `{'t':'pl','x','y'}` (dónde poner
+la mina o torreta, en unidades del mundo desde el héroe). La fila del
+héroe usa el índice 34 para cada regla (cargas, almas, daño, combos).

@@ -787,6 +787,15 @@ abstract final class SurvivorCatalog {
   static const oathReach = 160.0;
   static const oathTaunt = 220.0;
 
+  /// Part 2 (§ 13.34): Blood's grace and drain (of max life per
+  /// second), Reaction's field, hand-placed mines and turrets, Souls.
+  static const bloodGrace = 2.0;
+  static const bloodDrain = 0.02;
+  static const fieldRadius = 60.0;
+  static const chargeCap = 3;
+  static const placeReach = 320.0;
+  static int soulsMax(bool more) => more ? 40 : 30;
+
   /// Soloist (§ 13.31): start weapon damage per empty weapon slot.
   static const loneEach = 0.15;
 

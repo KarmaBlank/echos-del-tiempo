@@ -508,6 +508,84 @@ void main() {
     });
   });
 
+  group('heroes of their own, part 2 (§ 13.34)', () {
+    const kind = 0;
+    test('Blood: life drains without kills, never below 1; a kill stops it', () {
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero_berserker')});
+      final p = e.players['h']!..weapons.clear();
+      final full = p.maxHp;
+      p.hp = full;
+      for (var i = 0; i < 60 * 4; i++) {
+        e.foes.clear();
+        e.step(1 / 60);
+      }
+      expect(p.hp, lessThan(full));
+      p.hp = 1;
+      for (var i = 0; i < 60; i++) {
+        e.foes.clear();
+        e.step(1 / 60);
+      }
+      expect(p.hp, greaterThanOrEqualTo(1));
+      e.foes.add(SFoe(901, kind, p.x + 400, p.y, 0)..lastHit = 'h');
+      e.step(1 / 60);
+      e.step(1 / 60);
+      expect(p.bloodIdle, lessThan(0.1));
+    });
+
+    test('Reaction: combos bring the ability closer and leave a field', () {
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('maga_elementalista')});
+      final p = e.players['h']!..activeCd = 10;
+      final f = SFoe(901, kind, p.x + 300, p.y, 1e6)..frozen = 99;
+      final near = SFoe(902, kind, p.x + 330, p.y, 1e6)..frozen = 99;
+      e.foes.addAll([f, near]);
+      e.debugCombo(f, Element.fire, Element.frost, p);
+      expect(p.activeCd, lessThanOrEqualTo(9));
+      final before = near.hp;
+      for (var i = 0; i < 90; i++) {
+        p.hp = 1e9;
+        e.step(1 / 60);
+      }
+      expect(near.hp, lessThan(before));
+    });
+
+    test('Trapper and Engineer keep their mines and turrets for a click', () {
+      final e = SurvivorEngine(heroes: {
+        't': const PlayerSetup('tirador_trampero'),
+        'g': const PlayerSetup('tirador_francotirador'),
+      });
+      final t = e.players['t']!, g = e.players['g']!;
+      run(e, 12, each: () {
+        t.hp = g.hp = 1e9;
+      });
+      expect(e.shots.where((s) => s.kind == ShotKind.mine && s.owner == 't'), isEmpty);
+      expect(e.pets.where((m) => m.owner == 'g' && m.turret), isEmpty);
+      expect(t.charges, SurvivorCatalog.chargeCap);
+      expect(g.charges, SurvivorCatalog.chargeCap);
+      e.place('t', 2000, 0);
+      final m = e.shots.lastWhere((s) => s.kind == ShotKind.mine && s.owner == 't');
+      expect(m.x - t.x, closeTo(SurvivorCatalog.placeReach, 40));
+      e.place('g', 0, -100);
+      final tur = e.pets.lastWhere((m) => m.owner == 'g' && m.turret);
+      expect(tur.y - g.y, closeTo(-100, 20));
+      expect(t.charges, SurvivorCatalog.chargeCap - 1);
+    });
+
+    test('Souls: kills feed the minions; the horde spends them', () {
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('maga_nigromante')});
+      final p = e.players['h']!..weapons.clear();
+      for (var i = 0; i < 12; i++) {
+        e.foes.add(SFoe(900 + i, kind, p.x + 400, p.y, 0)..lastHit = 'h');
+      }
+      e.step(1 / 60);
+      e.step(1 / 60);
+      expect(p.souls, 12);
+      p.activeCd = 0;
+      e.useActive('h');
+      expect(p.souls, 0);
+      expect(p.hordeSouls, 12);
+    });
+  });
+
   group('online feel, potions and a bigger tree (§ 13.31)', () {
     test('second chance: up on SPACE, or on its own when all are down', () {
       final e = SurvivorEngine(heroes: {
@@ -978,7 +1056,11 @@ void main() {
         ('tirador_francotirador', true)
       ]) {
         final e = SurvivorEngine(heroes: {'h': PlayerSetup(hero)});
-        run(e, 30, each: () => e.setInput('h', 0.3, 0.1));
+        run(e, 30, each: () {
+          e.setInput('h', 0.3, 0.1);
+          // The engineer places them by hand (§ 13.34).
+          e.place('h', 40, 0);
+        });
         final pets = e.pets.where((m) => m.owner == 'h').toList();
         expect(pets, isNotEmpty, reason: hero);
         expect(pets.every((m) => m.turret == turret), isTrue, reason: hero);

@@ -97,7 +97,7 @@ enum SessionPhase { lobby, playing, closed }
 /// Protocol constants (§ 8.2): a different game or version is rejected.
 abstract final class SurvivorWire {
   static const game = 'vigil';
-  static const version = 14;
+  static const version = 15;
   static const snapshotHz = 15.0;
 
   /// A link with this many bytes still queued skips snapshots until it
@@ -136,6 +136,10 @@ abstract class SurvivorSession {
 
   /// Drinks one of the hero's kept potions (§ 13.24).
   void drinkPotion();
+
+  /// Trapper and Engineer (§ 13.34): place a ready mine or turret
+  /// ([dx], [dy] in world units from the hero).
+  void place(double dx, double dy);
 
   /// Throws out option [index] of the offer for the rest of the run.
   void banish(int index);
@@ -331,6 +335,9 @@ class SurvivorHost implements SurvivorSession {
         if (i is int) engine?.banish(id, i);
       case 'po':
         engine?.drinkPotion(id);
+      case 'pl':
+        final x = m['x'], y = m['y'];
+        if (x is num && y is num) engine?.place(id, x.toDouble(), y.toDouble());
     }
   }
 
@@ -394,6 +401,9 @@ class SurvivorHost implements SurvivorSession {
 
   @override
   void drinkPotion() => engine?.drinkPotion(hostId);
+
+  @override
+  void place(double dx, double dy) => engine?.place(hostId, dx, dy);
 
   @override
   void setPaused(bool on) => engine?.setPaused(hostId, on);
@@ -668,6 +678,13 @@ class SurvivorClient implements SurvivorSession {
 
   @override
   void drinkPotion() => _send({'t': 'po'});
+
+  @override
+  void place(double dx, double dy) => _send({
+        't': 'pl',
+        'x': double.parse(dx.toStringAsFixed(1)),
+        'y': double.parse(dy.toStringAsFixed(1)),
+      });
 
   @override
   void setReady(bool on) => _send({'t': 'rd', 'on': on});
