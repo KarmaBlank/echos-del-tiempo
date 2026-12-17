@@ -71,19 +71,27 @@ class SHero {
 
   /// Skill tree nodes bought for this hero (§ 13.27), sent in [meta] as
   /// `t:<node>`.
-  bool tree(TreeNode n) => meta['t:${n.name}'] == 1;
+  bool tree(TreeNode n) => (meta['t:${n.name}'] ?? 0) >= 1;
+
+  /// Ranks of a minor tree node (§ 13.31), 0 when not bought.
+  int nodeRank(TreeNode n) => (meta['t:${n.name}'] ?? 0).clamp(0, n.maxRank);
   bool cap(Capstone c) => tree(TreeNode.capstone) && def.capstone == c;
 
   /// The ability on SPACE: the hero's own or one its tree unlocked.
   late ActiveKind active;
   double get activeCooldown =>
-      active.cooldown * (tree(TreeNode.quick) ? 0.75 : 1);
+      active.cooldown *
+      (tree(TreeNode.quick) ? 0.75 : 1) *
+      (1 - 0.04 * nodeRank(TreeNode.focus));
 
   /// Twice (§ 13.28): a second use stored while the first recharges.
   bool spare = false;
 
   /// Afterglow (§ 13.28): seconds of +25% damage after the ability.
   double glow = 0;
+
+  /// Zeal (§ 13.31): seconds of extra might after the ability.
+  double zealT = 0;
 
   /// Seconds standing still (Stance) and without being hurt (Second
   /// wind), and until the Barrier is up again (§ 13.28).
@@ -190,6 +198,7 @@ class SHero {
       (def.maxHp +
           20 * passive(PassiveKind.vitality) +
           20 * metaLevel(MetaPerk.vitality)) *
+      (1 + 0.05 * nodeRank(TreeNode.vigor)) *
       (trait == HeroTrait.bulwark && tree(TreeNode.traitII) ? 1.2 : 1) *
       (tree(TreeNode.glass) ? 0.75 : 1) *
       (tree(TreeNode.stone) ? 1.4 : 1);
@@ -204,7 +213,8 @@ class SHero {
           0.05 * metaLevel(MetaPerk.agility)) *
       (blessing > 0 ? 1.15 : 1) *
       (lastStand ? 1 + 0.08 * passive(PassiveKind.lastStand) : 1) *
-      (tree(TreeNode.stone) ? 0.88 : 1);
+      (tree(TreeNode.stone) ? 0.88 : 1) *
+      (1 + 0.02 * nodeRank(TreeNode.stride));
   double get might =>
       (1 + 0.12 * passive(PassiveKind.might) + 0.10 * metaLevel(MetaPerk.might)) *
       (1 + SurvivorCatalog.surgeStep * surge) *
@@ -212,20 +222,25 @@ class SHero {
       (blessing > 0 ? 1.3 : 1) *
       (tree(TreeNode.glass) ? 1.35 : 1) *
       (glow > 0 ? 1.25 : 1) *
+      (1 + 0.02 * nodeRank(TreeNode.fury)) *
+      (zealT > 0 ? 1 + 0.04 * nodeRank(TreeNode.zeal) : 1) *
       (still >= 1 ? 1 + 0.10 * metaLevel(MetaPerk.stance) : 1);
   double get haste =>
       (1 -
           0.07 * passive(PassiveKind.spirit) -
           0.04 * metaLevel(MetaPerk.spirit)) *
+      (1 - 0.02 * nodeRank(TreeNode.precision)) *
       (frenzy > 0 ? 0.5 : 1);
   double get reach =>
       1 +
       0.12 * passive(PassiveKind.reach) +
       0.05 * metaLevel(MetaPerk.reach);
   double get pickup =>
-      60.0 + 28 * passive(PassiveKind.magnet) + 20 * metaLevel(MetaPerk.magnet);
+      (60.0 + 28 * passive(PassiveKind.magnet) + 20 * metaLevel(MetaPerk.magnet)) *
+      (1 + 0.08 * nodeRank(TreeNode.gather));
   double get regen =>
       0.5 * metaLevel(MetaPerk.vitality) +
+      0.25 * nodeRank(TreeNode.mend) +
       (calm >= 4 ? 1.0 * metaLevel(MetaPerk.secondWind) : 0);
   double get echoPeriod => trait == HeroTrait.chrono
       ? (traitI ? 20 : 25)
@@ -570,7 +585,7 @@ class SurvivorEngine {
       final p = players[e.key] =
           SHero(e.key, e.value.heroId, sx, sy,
               meta: e.value.meta, locked: e.value.locked);
-      // Soloist (§ 13.28) never carries a second weapon.
+      // Soloist (§ 13.31) starts with its slots empty.
       if (p.metaLevel(MetaPerk.arsenal) > 0 && !p.tree(TreeNode.lone)) {
         final spare = WeaponKind.values
             .where((w) =>
@@ -600,9 +615,17 @@ class SurvivorEngine {
   final foes = <SFoe>[];
   final shots = <SShot>[];
   final gems = <(double, double, int)>[];
+
+  /// Some gem is flying to a hero: snapshots then carry the gems every
+  /// time, so clients see them glide (§ 13.31).
+  bool gemsFlying = false;
   final echoes = <SEcho>[];
   final rifts = <SRift>[];
   final chests = <(double, double)>[];
+
+  /// Life potions lying around (§ 13.31): whoever picks one heals.
+  final potions = <(double, double)>[];
+  double _potionClock = SurvivorCatalog.potionEvery;
 
   /// Minions and turrets of the signature weapons (§ 13.23).
   final pets = <SPet>[];
@@ -694,9 +717,30 @@ class SurvivorEngine {
   }
 
   /// The hero takes option [index] of its current offer.
+  /// Soloist (§ 13.31): what the start weapon gains from the empty
+  /// weapon slots, 0 without the node.
+  static double loneBonus(SHero h) => h.tree(TreeNode.lone)
+      ? SurvivorCatalog.loneEach * math.max(0, h.maxWeapons - h.weapons.length)
+      : 0;
+
+  /// [pick] with this index passes: takes nothing (§ 13.31).
+  static const passIndex = -2;
+
+  /// Whether [offer] can be passed: not affinities, evolutions or the
+  /// second step of a swap, which are choices of their own.
+  static bool canPass(List<String> offer) =>
+      offer.isNotEmpty &&
+      !offer.any((o) =>
+          o.startsWith('a:') || o.startsWith('e:') || o.startsWith('d:'));
+
   void pick(String id, int index) {
     final p = players[id];
     if (p == null || p.pendingPicks <= 0) return;
+    if (index == passIndex && canPass(p.offer)) {
+      p.pendingPicks--;
+      p.offer = p.pendingPicks > 0 ? _rollOffer(p) : const [];
+      return;
+    }
     if (index < 0 || index >= p.offer.length) return;
     final o = p.offer[index];
     if (o.startsWith('x:')) {
@@ -824,6 +868,7 @@ class SurvivorEngine {
     _runDelayed();
     _reap();
     _stepGems(dt);
+    _stepPotions(dt);
     _checkDefeat();
   }
 
@@ -841,6 +886,7 @@ class SurvivorEngine {
         p.activeCd = p.activeCooldown;
       }
       p.glow = math.max(0, p.glow - dt);
+      p.zealT = math.max(0, p.zealT - dt);
       p.barrierCd = math.max(0, p.barrierCd - dt);
       p.calm += dt;
       p.still = p.inX == 0 && p.inY == 0 ? p.still + dt : 0;
@@ -1225,8 +1271,10 @@ class SurvivorEngine {
     if (time >= 60) {
       _riftClock -= dt;
       if (_riftClock <= 0) {
-        _riftClock = math.max(6, 14 - time / 60);
-        final count = 1 + players.length + time ~/ 200;
+        // Fewer than before (§ 13.31): foes' shots already keep the
+        // party moving.
+        _riftClock = math.max(10, 20 - time / 60);
+        final count = 1 + (players.length + 1) ~/ 2 + time ~/ 300;
         final alive = _standing.toList();
         for (var i = 0; i < count && alive.isNotEmpty; i++) {
           final p = alive[_rng.nextInt(alive.length)];
@@ -1837,6 +1885,7 @@ class SurvivorEngine {
     if (p.trait == HeroTrait.bulwark) dmg *= p.traitI ? 0.65 : 0.75;
     dmg *= 1 - 0.06 * p.passive(PassiveKind.armor);
     dmg *= 1 - 0.04 * p.metaLevel(MetaPerk.armor);
+    dmg *= 1 - 0.03 * p.nodeRank(TreeNode.hide);
     final rip = p.weapons[WeaponKind.riposte];
     if (rip != null && p.riposteCd <= 0) _riposte(p, rip);
     p.hp -= dmg;
@@ -1963,6 +2012,11 @@ class SurvivorEngine {
       p.hp = math.min(p.maxHp, p.hp + p.maxHp * 0.08);
     }
     if (p.tree(TreeNode.afterglow)) p.glow = 5;
+    // Minor nodes (§ 13.31): Recover heals, Zeal hits harder for 4 s.
+    if (p.nodeRank(TreeNode.recover) case final r when r > 0) {
+      p.hp = math.min(p.maxHp, p.hp + p.maxHp * 0.02 * r);
+    }
+    if (p.nodeRank(TreeNode.zeal) > 0) p.zealT = 4;
     final dx = p.inX != 0 || p.inY != 0 ? p.inX : p.fx;
     final dy = p.inX != 0 || p.inY != 0 ? p.inY : p.fy;
     final l = math.sqrt(dx * dx + dy * dy);
@@ -2214,11 +2268,12 @@ class SurvivorEngine {
     var m = 1.0;
     if (w == h.def.weapon) {
       if (h.tree(TreeNode.edge)) m *= 1.15;
+      m *= 1 + 0.04 * h.nodeRank(TreeNode.sharpen);
       if (h.tree(TreeNode.signature)) m *= 1.15;
       if (h.tree(TreeNode.heavy)) m *= 1.6;
       if (h.tree(TreeNode.swift)) m *= 0.85;
-      // Soloist (§ 13.28): the only weapon, +60%.
-      if (h.tree(TreeNode.lone)) m *= 1.6;
+      // Soloist (§ 13.31): more for every empty weapon slot.
+      m *= 1 + loneBonus(h);
     }
     if (w.projectile && h.trait == HeroTrait.volley && h.traitI) m *= 1.15;
     if (w.signature &&
@@ -3023,7 +3078,9 @@ class SurvivorEngine {
   /// The tree on how fast the first weapon strikes (§ 13.28).
   static double _treeHaste(SHero h, WeaponKind w) => w != h.def.weapon
       ? 1
-      : (h.tree(TreeNode.heavy) ? 1.3 : 1) * (h.tree(TreeNode.swift) ? 0.75 : 1);
+      : (h.tree(TreeNode.heavy) ? 1.3 : 1) *
+          (h.tree(TreeNode.swift) ? 0.75 : 1) *
+          (1 - 0.03 * h.nodeRank(TreeNode.tempo));
 
   void _hit(SFoe f, double damage, String owner, double dx, double dy,
       {double knock = 140,
@@ -3632,7 +3689,7 @@ class SurvivorEngine {
               damage: _foeBlow(f.def, 1.4), hurtsFoes: false));
         }
         if (f.hasTrait(EliteTrait.splitter)) splits.add((f.kind, f.x, f.y));
-        if (tier >= SurvivorCatalog.tierDeathPools && _rng.nextDouble() < 0.12) {
+        if (tier >= SurvivorCatalog.tierDeathPools && _rng.nextDouble() < 0.08) {
           pools.add(SPool(f.x, f.y, 24, 4, _foeBlow(f.def, 0.5)));
         }
       }
@@ -3651,6 +3708,7 @@ class SurvivorEngine {
 
   void _stepGems(double dt) {
     var gained = 0;
+    gemsFlying = false;
     for (var i = gems.length - 1; i >= 0; i--) {
       final (gx, gy, v) = gems[i];
       final p = _nearestHero(gx, gy);
@@ -3666,6 +3724,7 @@ class SurvivorEngine {
         }
       } else if (d < p.pickup) {
         gems[i] = (gx + dx / d * 300 * dt, gy + dy / d * 300 * dt, v);
+        gemsFlying = true;
       }
     }
     if (gained == 0) return;
@@ -3678,6 +3737,42 @@ class SurvivorEngine {
       for (final p in players.values) {
         p.pendingPicks++;
         if (p.offer.isEmpty) p.offer = _rollOffer(p);
+      }
+    }
+  }
+
+  /// Potions (§ 13.31): more often with more heroes, a few at most; a
+  /// hero with full life walks over them, so they stay for whoever
+  /// needs one.
+  void _stepPotions(double dt) {
+    final alive = _standing.toList();
+    if (alive.isEmpty) return;
+    _potionClock -= dt * players.length;
+    if (_potionClock <= 0) {
+      _potionClock = SurvivorCatalog.potionEvery;
+      if (potions.length < 1 + players.length) {
+        final p = alive[_rng.nextInt(alive.length)];
+        for (var k = 0; k < 8; k++) {
+          final a = _rng.nextDouble() * math.pi * 2;
+          final d = 220 + _rng.nextDouble() * 220;
+          final (x, y) = (p.x + math.cos(a) * d, p.y + math.sin(a) * d);
+          if (layout.blocked(x, y, 8)) continue;
+          potions.add((x, y));
+          break;
+        }
+      }
+    }
+    for (var i = potions.length - 1; i >= 0; i--) {
+      final (x, y) = potions[i];
+      for (final p in alive) {
+        if (p.hp >= p.maxHp) continue;
+        final dx = p.x - x, dy = p.y - y;
+        if (dx * dx + dy * dy < 18 * 18) {
+          p.hp = math.min(p.maxHp, p.hp + p.maxHp * SurvivorCatalog.potionHeal);
+          _mark(MarkKind.potion, p.x, p.y, 0);
+          potions.removeAt(i);
+          break;
+        }
       }
     }
   }
@@ -3789,8 +3884,7 @@ class SurvivorEngine {
       if (lv == null) {
         if (!w.signature &&
             p.weapons.length < p.maxWeapons &&
-            !p.locked.contains(w.name) &&
-            !p.tree(TreeNode.lone)) {
+            !p.locked.contains(w.name)) {
           unseen.add(key);
         }
       } else if (lv < SurvivorCatalog.maxWeaponLevel) {
@@ -3833,7 +3927,7 @@ class SurvivorEngine {
     // Swapping (§ 13.27): with full slots, something new still shows up
     // now and then, to replace what the hero has.
     final fresh = [
-      if (p.weapons.length >= p.maxWeapons && !p.tree(TreeNode.lone))
+      if (p.weapons.length >= p.maxWeapons)
         for (final w in WeaponKind.values)
           if (!p.weapons.containsKey(w) &&
               !w.signature &&
@@ -4080,13 +4174,21 @@ class SurvivorEngine {
                   if (p.rankBonus(w) > 0) '${w.name}:${p.rankBonus(w)}',
               ].join(','),
               p.cap(Capstone.aegis) ? 1 : 0,
+              // § 13.31: tree nodes on its start weapon, Soloist's bonus.
+              [
+                for (final n in SurvivorCatalog.weaponNodes)
+                  if (p.tree(n)) n.name,
+              ].join(','),
+              (loneBonus(p) * 100).round(),
             ]
         ],
         // Flat rows of 6 (uid, kind, x, y, life %, flags): a third
         // fewer bytes than one list per foe (§ 13.19).
         'e2': [
           for (final f in foes)
-            if (near(f.x, f.y)) ...[
+            // Bosses go always, wherever they are: the HUD points at
+            // them and shows their life (§ 13.31).
+            if (near(f.x, f.y) || f.def.boss) ...[
               f.uid,
               f.kind,
               f.x.round(),
@@ -4190,7 +4292,7 @@ class SurvivorEngine {
         ],
         // Gems lie still: flat (x, y, big) triples, and only when asked
         // ([withGems]); a snapshot without them keeps the last ones.
-        if (withGems)
+        if (withGems || gemsFlying)
           'g2': [
             for (final g in gems)
               if (near(g.$1, g.$2)) ...[
@@ -4207,6 +4309,9 @@ class SurvivorEngine {
           for (final r in rifts)
             if (near(r.x, r.y))
             [r.x.round(), r.y.round(), r.r.round(), ((1 - r.fuse / r.total) * 100).round()]
+        ],
+        'po': [
+          for (final q in potions) [q.$1.round(), q.$2.round()]
         ],
         'ch': [
           for (final c in chests) [c.$1.round(), c.$2.round()]

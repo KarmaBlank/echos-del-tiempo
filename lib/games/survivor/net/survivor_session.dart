@@ -70,7 +70,8 @@ Map<String, int> parseMeta(Object? raw) => {
             if (e.value is int) perk.name: (e.value as int).clamp(0, perk.maxLevel),
       if (raw is Map)
         for (final e in raw.entries)
-          if (_treeKey('${e.key}') && e.value == 1) '${e.key}': 1,
+          if (_treeKey('${e.key}') && e.value is int && (e.value as int) >= 1)
+            '${e.key}': (e.value as int).clamp(1, 5),
     };
 
 /// Tree nodes (`t:<node>`) and the equipped ability (`act:<ability>`),
@@ -93,7 +94,7 @@ enum SessionPhase { lobby, playing, closed }
 /// Protocol constants (§ 8.2): a different game or version is rejected.
 abstract final class SurvivorWire {
   static const game = 'vigil';
-  static const version = 12;
+  static const version = 13;
   static const snapshotHz = 15.0;
 
   /// A link with this many bytes still queued skips snapshots until it

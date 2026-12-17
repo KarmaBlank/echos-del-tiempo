@@ -124,9 +124,16 @@ class SnapshotBuffer {
       da = (da + math.pi) % (math.pi * 2) - math.pi;
       s.angle = from.$3 + da * t;
     }
-    d.gems
-      ..clear()
-      ..addAll(dst.gems);
+    // Gems carry no id: each one glides from the nearest gem of the
+    // earlier snapshot (§ 13.31), so the ones flying to a hero don't
+    // jump.
+    final from = dst.gemsFrom(src);
+    d.gems.clear();
+    for (var k = 0; k < dst.gems.length; k++) {
+      final (x, y, big) = dst.gems[k];
+      final (fx, fy) = from[k];
+      d.gems.add((fx + (x - fx) * t, fy + (y - fy) * t, big));
+    }
     d.echoes
       ..clear()
       ..addAll(dst.echoes);
@@ -173,5 +180,53 @@ class _Snap {
   final foePos = <int, (double, double)>{};
   final shotPos = <int, (double, double, double)>{};
   final heroes = <String, (double, double)>{};
+
+  _Snap? _gemSrc;
+  List<(double, double)> _gemFrom = const [];
+
+  /// Where each of this snapshot's gems was in [src]: the nearest gem of
+  /// the same size within reach of a pull, or itself (§ 13.31).
+  List<(double, double)> gemsFrom(_Snap src) {
+    if (identical(_gemSrc, src)) return _gemFrom;
+    _gemSrc = src;
+    if (identical(src, this)) {
+      return _gemFrom = [for (final g in gems) (g.$1, g.$2)];
+    }
+    const cell = 48.0, reach = 60.0;
+    final grid = <int, List<int>>{};
+    int key(int cx, int cy) => (cx + 4096) * 8192 + cy + 4096;
+    for (var i = 0; i < src.gems.length; i++) {
+      final g = src.gems[i];
+      grid
+          .putIfAbsent(key((g.$1 / cell).floor(), (g.$2 / cell).floor()), () => [])
+          .add(i);
+    }
+    final used = List.filled(src.gems.length, false);
+    return _gemFrom = [
+      for (final g in gems)
+        () {
+          final cx = (g.$1 / cell).floor(), cy = (g.$2 / cell).floor();
+          var best = -1;
+          var bd = reach * reach;
+          for (var ox = -1; ox <= 1; ox++) {
+            for (var oy = -1; oy <= 1; oy++) {
+              for (final i in grid[key(cx + ox, cy + oy)] ?? const <int>[]) {
+                final o = src.gems[i];
+                if (used[i] || o.$3 != g.$3) continue;
+                final dx = o.$1 - g.$1, dy = o.$2 - g.$2;
+                final dd = dx * dx + dy * dy;
+                if (dd < bd) {
+                  bd = dd;
+                  best = i;
+                }
+              }
+            }
+          }
+          if (best < 0) return (g.$1, g.$2);
+          used[best] = true;
+          return (src.gems[best].$1, src.gems[best].$2);
+        }(),
+    ];
+  }
   bool released = false;
 }

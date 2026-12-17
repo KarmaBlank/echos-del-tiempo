@@ -918,3 +918,65 @@ cercanos. Los que muerden estallan al morder (36 px, 50 % del golpe).
 que hace ("Al evolucionar suma Plasma: salta a dos enemigos y los
 incendia"). La carta de evolución de Esbirros explica la Legión.
 
+### 13.31 Online más fino, pociones, Solista por huecos y un árbol de verdad
+
+**Cristales online.** Los cristales no tienen id. El cliente empareja
+cada cristal con el más cercano del snapshot anterior (mismo tamaño,
+hasta 60 px, grilla de 48 px) y lo desliza. Mientras alguno vuela hacia
+un héroe (`gemsFlying`), el host manda los cristales en todos los
+snapshots, no uno sí y uno no.
+
+**Jefes siempre a la vista.** Los jefes viajan en todos los snapshots
+aunque estén fuera del área de interés, así el HUD muestra su barra y la
+flecha al borde de la pantalla desde cualquier distancia.
+
+**Pociones de vida.** Aparecen a 220–440 px de un héroe al azar, cada
+`potionEvery` (50 s) dividido por la cantidad de jugadores, con un tope
+de 1 + jugadores en el piso. Las agarra el primero que pasa con vida
+incompleta y lo cura como una poción guardada (40 %). Con la vida llena
+se pasa por encima sin tomarla. Un ping (botón del medio) sobre una
+poción muestra su ícono en la flecha de todos. Viajan en `po`.
+
+**Menos zonas.** Las grietas salen cada `max(10, 20 − t/60)` s (antes
+`max(6, 14 − t/60)`), de a `1 + (jugadores+1)/2 + t/300` (antes
+`1 + jugadores + t/200`). Los charcos al morir en Vigilia alta bajan de
+12 % a 8 %.
+
+**PASAR.** Debajo de las ofertas normales hay un botón PASAR: no se
+elige nada y se gasta la elección (`pick` con `passIndex = -2`). No
+aparece en afinidades, evoluciones ni en el segundo paso de un
+intercambio.
+
+**Solista** (árbol, fila 5): el arma inicial gana +15 % (`loneEach`)
+por cada hueco de arma vacío. Las armas se siguen ofreciendo; cada una
+que entra le saca un 15 %. No hay forma de sacar un arma. En el HUD el
+arma inicial muestra un punto menta cuando algún nodo del árbol la
+potencia, y su tooltip dice qué nodos y cuánto da Solista.
+
+**Árbol con nodos menores.** Entre cada fila del árbol hay un nodo menor
+por rama (12 en total), con 5 niveles. Cada nivel cuesta
+`minorCosts[fila] × (nivel)` (120/260/520/1000). La fila de arriba lo
+abre, y él abre la fila siguiente. Se guardan en `ranks` y viajan como
+`t:<nodo>: nivel`.
+
+| Rama | Nodo | Por nivel |
+|---|---|---|
+| Arma | Afilar | arma inicial +4 % de daño |
+| Arma | Compás | arma inicial recarga 3 % más rápido |
+| Arma | Furia | todas las armas +2 % de daño |
+| Arma | Precisión | todas las armas recargan 2 % más rápido |
+| Habilidad | Foco | habilidad recarga 4 % más rápido |
+| Habilidad | Respiro | la habilidad cura 2 % de la vida |
+| Habilidad | Recolector | +8 % de alcance de recolección |
+| Habilidad | Fervor | 4 s con +4 % de daño tras la habilidad |
+| Esencia | Vigor | +5 % de vida máxima |
+| Esencia | Zancada | +2 % de velocidad |
+| Esencia | Cuero duro | −3 % de daño recibido |
+| Esencia | Remiendo | +0,25 de vida por segundo |
+
+La pantalla dibuja el árbol de verdad: el héroe en la raíz, tres ramas
+que suben y se abren, ramas curvas que se iluminan (menta) hasta donde
+está comprado y quedan tenues donde ya se puede comprar.
+
+**Protocolo 13.**
+

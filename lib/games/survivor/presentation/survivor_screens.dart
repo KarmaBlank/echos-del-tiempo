@@ -1070,7 +1070,12 @@ class _GameState extends State<SurvivorGameScreen>
                           ? d.t('weapon.${w.key}.evo')
                           : d.t('weapon.${w.key}.name'),
                       tipBody: d.t('weapon.${w.key}.desc'),
+                      marked: w.key == me.def.weapon.name &&
+                          me.weaponNodes.isNotEmpty,
                       extra: [
+                        if (w.key == me.def.weapon.name &&
+                            me.weaponNodes.isNotEmpty)
+                          _treeLine(me),
                         if (_rankLine(me, w.key) case final line?) line,
                         if (w.value >= SurvivorCatalog.evoLevel)
                           ..._evoEffects(me, w.key)
@@ -1097,6 +1102,7 @@ class _GameState extends State<SurvivorGameScreen>
       {required double size,
       Element? element,
       bool ready = false,
+      bool marked = false,
       required String tip,
       String? tipBody,
       List<Widget> extra = const []}) {
@@ -1130,7 +1136,23 @@ class _GameState extends State<SurvivorGameScreen>
               color: const Color(0xAA000000),
               border: Border.all(color: frame, width: ready || evo ? 2 : 1),
             ),
-            child: _Pix(img, size: size),
+            child: Stack(clipBehavior: Clip.none, children: [
+              _Pix(img, size: size),
+              // A tree node works on it (§ 13.31).
+              if (marked)
+                Positioned(
+                  right: -3,
+                  top: -3,
+                  child: Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: ProtoColors.mint,
+                      border: Border.all(color: const Color(0xFF1A1420)),
+                    ),
+                  ),
+                ),
+            ]),
           ),
           const SizedBox(height: 2),
           // Level pips: lit up to the current level.
@@ -1158,6 +1180,26 @@ class _GameState extends State<SurvivorGameScreen>
         ]),
       ),
     );
+  }
+
+  /// The tree nodes on the start weapon, and Soloist's bonus (§ 13.31).
+  Widget _treeLine(ViewHero me) {
+    final names = [
+      for (final n in me.weaponNodes)
+        if (n != 'lone') d.t('tree.$n.name'),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (names.isNotEmpty)
+        Text(d.t('hud.tree_on', {'names': names.join(', ')}),
+            style: _read(RetroType.small, color: ProtoColors.mint)),
+      if (me.weaponNodes.contains('lone'))
+        Text(
+            d.t('hud.lone_on', {
+              'pct': me.lonePct,
+              'n': (me.lonePct / (SurvivorCatalog.loneEach * 100)).round(),
+            }),
+            style: _read(RetroType.small, color: ProtoColors.gold)),
+    ]);
   }
 
   /// Life, big, above the ability (§ 13.22).
@@ -1444,11 +1486,19 @@ class _GameState extends State<SurvivorGameScreen>
                 child: _optionCard(me, i),
               ),
           ]),
-          if (me.rerolls > 0) ...[
-            const SizedBox(height: 6),
-            DsButton(d.t('hud.reroll', {'n': me.rerolls}),
-                size: DsButtonSize.compact, onPressed: s.reroll),
-          ],
+          const SizedBox(height: 6),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            if (me.rerolls > 0) ...[
+              DsButton(d.t('hud.reroll', {'n': me.rerolls}),
+                  size: DsButtonSize.compact, onPressed: s.reroll),
+              const SizedBox(width: 8),
+            ],
+            // Taking nothing (§ 13.31): keeps slots empty for Soloist.
+            if (SurvivorEngine.canPass(me.offer))
+              DsButton(d.t('hud.pass'),
+                  size: DsButtonSize.compact,
+                  onPressed: () => s.pick(SurvivorEngine.passIndex)),
+          ]),
         ],
       );
 
@@ -2488,35 +2538,83 @@ class _ShopState extends State<_Shop> {
               }),
         ],
       ]),
-      const SizedBox(height: 8),
-      Row(children: [
-        for (final b in const ['weapon', 'ability', 'essence'])
-          Expanded(
-              child: Text(d.t('tree.branch.$b'),
-                  textAlign: TextAlign.center, style: _muted())),
-      ]),
-      const SizedBox(height: 4),
-      // Five rows; rows 3 and 5 hold a choice of two (§ 13.28).
-      for (var tier = 0; tier < TreeNode.rows; tier++)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: SizedBox(
-            height: TreeNode.at(0, tier).length > 1 ? 66 : 50,
-            child: Row(children: [
-              for (var branch = 0; branch < 3; branch++) ...[
-                if (branch > 0) const SizedBox(width: 6),
-                Expanded(
-                    child: Row(children: [
-                  for (final (i, n) in TreeNode.at(branch, tier).indexed) ...[
-                    if (i > 0) const SizedBox(width: 4),
-                    Expanded(child: _nodeTile(h, n)),
-                  ],
-                ])),
-              ],
-            ]),
-          ),
-        ),
+      const SizedBox(height: 6),
+      // A real tree (§ 13.31): the hero at the root, three branches
+      // growing up and apart, rows and their minor nodes in between.
+      SizedBox(
+        height: 500,
+        child: LayoutBuilder(builder: (context, c) {
+          final pos = _treeLayout(c.maxWidth, 500);
+          final root = Offset(c.maxWidth / 2, 500 - 22);
+          final lines = <(Offset, Offset, int)>[];
+          for (final n in TreeNode.values) {
+            final at = pos[n]!;
+            final froms = n.needs.isEmpty ? [null] : n.needs;
+            for (final m in froms) {
+              final from = m == null ? root : pos[m]!;
+              final lit = save.hasNode(h.id, n);
+              final open = save.nodeOpen(h.id, n);
+              lines.add((from, at, lit ? 2 : open ? 1 : 0));
+            }
+          }
+          return Stack(clipBehavior: Clip.none, children: [
+            Positioned.fill(child: CustomPaint(painter: _TreeLines(lines))),
+            for (var b = 0; b < 3; b++)
+              Positioned(
+                left: pos[TreeNode.at(b, 4).first]!.dx - 60 + (b - 1) * 20,
+                top: 0,
+                width: 120,
+                child: Text(
+                    d.t('tree.branch.${const ['weapon', 'ability', 'essence'][b]}'),
+                    textAlign: TextAlign.center,
+                    style: _muted()),
+              ),
+            Positioned(
+              left: root.dx - 18,
+              top: root.dy - 18,
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: const Color(0xCC000000),
+                  border: Border.all(color: ProtoColors.gold, width: 2),
+                ),
+                child: Center(child: _Pix(d.sprites.heroes[h.id], size: 26)),
+              ),
+            ),
+            for (final n in TreeNode.values)
+              Positioned(
+                left: pos[n]!.dx - (n.minor ? 15 : 21),
+                top: pos[n]!.dy - (n.minor ? 15 : 21),
+                child: _nodeTile(h, n),
+              ),
+          ]);
+        }),
+      ),
     ]);
+  }
+
+  /// Where each node of the tree sits in a [w] × [hgt] box: rows go up,
+  /// each branch leaning outwards as it climbs (§ 13.31).
+  static Map<TreeNode, Offset> _treeLayout(double w, double hgt) {
+    const steps = 8;
+    final bottom = hgt - 78, top = 40.0;
+    Offset at(int branch, int step) => Offset(
+        w / 2 + (branch - 1) * (w * 0.13 + step * w * 0.026),
+        bottom - step * (bottom - top) / steps);
+    return {
+      for (final n in TreeNode.values)
+        n: () {
+          final step = n.minor ? n.tier * 2 + 1 : n.tier * 2;
+          var o = at(n.branch, step);
+          if (n.isChoice) {
+            final first = TreeNode.at(n.branch, n.tier).first == n;
+            o = o.translate(first ? -26 : 26, 0);
+          }
+          return o;
+        }(),
+    };
   }
 
   ui.Image? _nodeIcon(HeroDef h, TreeNode n) => switch (n) {
@@ -2542,6 +2640,18 @@ class _ShopState extends State<_Shop> {
     TreeNode.distance: 'vida_gear_vivo_arco',
     TreeNode.glass: 'vida_cosecha_flor_cristal',
     TreeNode.stone: 'vida_geode',
+    TreeNode.sharpen: 'icon_attack',
+    TreeNode.tempo: 'icon_delay',
+    TreeNode.fury: 'vida_rare_magma',
+    TreeNode.precision: 'icon_instant',
+    TreeNode.focus: 'icon_skill',
+    TreeNode.recover: 'vida_comida_caldo_invierno',
+    TreeNode.gather: 'vida_camp_orb',
+    TreeNode.zeal: 'vida_decor_glow_plant',
+    TreeNode.vigor: 'vida_corazon',
+    TreeNode.stride: 'vida_botas_viejas',
+    TreeNode.hide: 'maza_escudo',
+    TreeNode.mend: 'icon_heart',
   };
 
   String _nodeName(HeroDef h, TreeNode n) => switch (n) {
@@ -2567,36 +2677,51 @@ class _ShopState extends State<_Shop> {
     final owned = save.hasNode(h.id, n);
     final on = save.nodeOn(h.id, n);
     final open = save.nodeOpen(h.id, n);
-    return InkWell(
-      onTap: () => setState(() => _nodeShown = n),
-      child: _Panel(
-        padding: 6,
-        highlight: _nodeShown == n
-            ? ProtoColors.gold
-            : on
-                ? ProtoColors.mint
+    final rank = save.nodeRank(h.id, n);
+    final size = n.minor ? 30.0 : 42.0;
+    final border = _nodeShown == n
+        ? ProtoColors.gold
+        : on
+            ? (n.minor && rank < n.maxRank ? ProtoColors.cream : ProtoColors.mint)
+            : open
+                ? const Color(0xFF8A7F9E)
+                : const Color(0xFF3A3550);
+    return DsTooltip(
+      card: DsTooltipCard(
+        title: _nodeName(h, n),
+        subtitle: n.minor
+            ? d.t('tree.rank', {'n': rank, 'max': n.maxRank})
+            : owned
+                ? d.t(on ? 'tree.owned' : 'tree.off')
                 : null,
-        child: Row(children: [
-          _Pix(_nodeIcon(h, n),
-              size: n.isChoice ? 20 : 28,
-              opacity: on || (!owned && open) ? 1 : 0.35),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(_nodeName(h, n),
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: n.isChoice ? 2 : 1,
-                      style: _body(on ? ProtoColors.mint : RetroPalette.ink)),
-                  if (owned)
-                    Text(d.t(on ? 'tree.owned' : 'tree.off'),
-                        overflow: TextOverflow.ellipsis, style: _muted())
-                  else
-                    _cost(n.cost, label: false),
-                ]),
+        children: [Text(_nodeDesc(h, n), style: _muted())],
+      ),
+      child: InkWell(
+        onTap: () => setState(() => _nodeShown = n),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              shape: n.minor ? BoxShape.circle : BoxShape.rectangle,
+              color: const Color(0xDD0E0B16),
+              border: Border.all(
+                  color: border, width: _nodeShown == n || on ? 2 : 1),
+            ),
+            child: Center(
+              child: _Pix(_nodeIcon(h, n),
+                  size: size - 12,
+                  opacity: on || (!owned && open) ? 1 : 0.35),
+            ),
           ),
+          if (n.minor)
+            Text('$rank/${n.maxRank}',
+                style: RetroType.style(RetroType.label,
+                    color: rank >= n.maxRank
+                        ? ProtoColors.mint
+                        : rank > 0
+                            ? ProtoColors.cream
+                            : RetroPalette.muted)),
         ]),
       ),
     );
@@ -2624,6 +2749,12 @@ class _ShopState extends State<_Shop> {
         ]),
         const SizedBox(height: 8),
         Text(_nodeDesc(h, n), style: _body()),
+        if (n.minor) ...[
+          const SizedBox(height: 6),
+          Text(d.t('tree.rank', {'n': save.nodeRank(h.id, n), 'max': n.maxRank}),
+              style: _title(RetroType.label, ProtoColors.mint)),
+          Text(d.t('tree.minor_note'), style: _muted()),
+        ],
         if (ability != null) ...[
           const SizedBox(height: 6),
           Text(d.t('tree.ability_note'), style: _muted()),
@@ -2647,10 +2778,10 @@ class _ShopState extends State<_Shop> {
           Text(d.t('tree.locked_hero'), style: _body(ProtoColors.purple)),
         ],
         const SizedBox(height: 12),
-        if (!owned) ...[
-          _cost(n.cost),
+        if (!owned || (n.minor && save.nodeRank(h.id, n) < n.maxRank)) ...[
+          _cost(n.costAt(save.nodeRank(h.id, n))),
           const SizedBox(height: 6),
-          DsButton(d.t('title.buy_short'),
+          DsButton(owned ? d.t('tree.upgrade') : d.t('title.buy_short'),
               kind: DsButtonKind.primary,
               onPressed: save.canBuyNode(h.id, n)
                   ? () {
@@ -2754,4 +2885,33 @@ class _ShopState extends State<_Shop> {
         Text('$n',
             style: _body(save.essence >= n ? ProtoColors.gold : ProtoColors.red)),
       ]));
+}
+
+/// The tree's branches (§ 13.31): lit where bought, faint where open.
+class _TreeLines extends CustomPainter {
+  _TreeLines(this.lines);
+  final List<(Offset, Offset, int)> lines;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final (a, b, k) in lines) {
+      final p = Paint()
+        ..strokeWidth = k == 2 ? 3 : 2
+        ..style = PaintingStyle.stroke
+        ..color = switch (k) {
+          2 => ProtoColors.mint,
+          1 => const Color(0xFF8A7F9E),
+          _ => const Color(0xFF2E2A40),
+        };
+      // A gentle curve, like a branch.
+      final mid = Offset((a.dx + b.dx) / 2, (a.dy + b.dy) / 2);
+      final path = Path()
+        ..moveTo(a.dx, a.dy)
+        ..quadraticBezierTo(a.dx, mid.dy, b.dx, b.dy);
+      canvas.drawPath(path, p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TreeLines old) => true;
 }

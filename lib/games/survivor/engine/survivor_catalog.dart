@@ -126,31 +126,66 @@ enum TreeNode {
   distance(2, 2),
   capstone(2, 3),
   glass(2, 4),
-  stone(2, 4);
+  stone(2, 4),
 
-  const TreeNode(this.branch, this.tier);
+  // Minor nodes (§ 13.31): between the rows, bought up to five times.
+  // Weapon branch.
+  sharpen(0, 0, minor: true),
+  tempo(0, 1, minor: true),
+  fury(0, 2, minor: true),
+  precision(0, 3, minor: true),
+  // Ability branch.
+  focus(1, 0, minor: true),
+  recover(1, 1, minor: true),
+  gather(1, 2, minor: true),
+  zeal(1, 3, minor: true),
+  // Essence branch.
+  vigor(2, 0, minor: true),
+  stride(2, 1, minor: true),
+  hide(2, 2, minor: true),
+  mend(2, 3, minor: true);
+
+  const TreeNode(this.branch, this.tier, {this.minor = false});
   final int branch, tier;
+
+  /// A minor node sits after row [tier] and has [maxRank] ranks.
+  final bool minor;
+  int get maxRank => minor ? 5 : 1;
 
   static const rows = 5;
   static const costs = [300, 700, 1500, 3000, 5000];
-  int get cost => costs[tier];
+  static const minorCosts = [120, 260, 520, 1000];
+  int get cost => costAt(0);
+
+  /// What the next rank costs when [owned] are bought.
+  int costAt(int owned) => minor ? minorCosts[tier] * (owned + 1) : costs[tier];
 
   /// Rows 3 and 5 are a choice of two: both can be bought, one is on.
-  bool get isChoice => tier == 2 || tier == 4;
+  bool get isChoice => !minor && (tier == 2 || tier == 4);
 
   /// The other option of a choice row.
   TreeNode? get rival => isChoice
-      ? values.firstWhere((n) => n != this && n.branch == branch && n.tier == tier)
+      ? values.firstWhere((n) =>
+          n != this && !n.minor && n.branch == branch && n.tier == tier)
       : null;
 
-  /// The row above: owning any of these opens this node. Empty on top.
-  List<TreeNode> get needs => tier == 0
-      ? const []
-      : [for (final n in values) if (n.branch == branch && n.tier == tier - 1) n];
+  /// What opens this node: a row's minor node needs the row (any of
+  /// it); a row needs the minor node below it. Empty on the first row.
+  List<TreeNode> get needs => minor
+      ? at(branch, tier)
+      : tier == 0
+          ? const []
+          : [minorAfter(branch, tier - 1)];
 
   /// The nodes of [branch] in [tier] (one, or two on a choice row).
-  static List<TreeNode> at(int branch, int tier) =>
-      [for (final n in values) if (n.branch == branch && n.tier == tier) n];
+  static List<TreeNode> at(int branch, int tier) => [
+        for (final n in values)
+          if (!n.minor && n.branch == branch && n.tier == tier) n
+      ];
+
+  /// The minor node after row [tier] of [branch].
+  static TreeNode minorAfter(int branch, int tier) => values
+      .firstWhere((n) => n.minor && n.branch == branch && n.tier == tier);
 
   static TreeNode? byName(String n) {
     for (final v in values) {
@@ -708,6 +743,26 @@ abstract final class SurvivorCatalog {
   static const thirstPct = 0.02;
   /// Barrier (§ 13.28): seconds between blocked blows, by level.
   static double barrierEvery(int lv) => const [30.0, 30.0, 22.0, 15.0][lv.clamp(0, 3)];
+
+  /// Seconds between life potions on the ground for one hero (more
+  /// heroes, sooner); they heal like a kept one (§ 13.31).
+  static const potionEvery = 50.0;
+
+  /// Soloist (§ 13.31): start weapon damage per empty weapon slot.
+  static const loneEach = 0.15;
+
+  /// Tree nodes that change the start weapon (§ 13.31).
+  static const weaponNodes = [
+    TreeNode.edge,
+    TreeNode.sharpen,
+    TreeNode.drill,
+    TreeNode.tempo,
+    TreeNode.heavy,
+    TreeNode.swift,
+    TreeNode.signature,
+    TreeNode.lone,
+    TreeNode.freeEvo,
+  ];
 
   /// How far from their hero the minions go after a foe (§ 13.30).
   static const minionLeash = 140.0;
