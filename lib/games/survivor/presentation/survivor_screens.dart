@@ -2590,10 +2590,10 @@ class _ShopState extends State<_Shop> {
           boundaryMargin: const EdgeInsets.all(200),
           child: SizedBox(
           width: box.maxWidth,
-          height: 500,
+          height: 470,
           child: LayoutBuilder(builder: (context, c) {
-          final pos = _treeLayout(c.maxWidth, 500);
-          final root = Offset(c.maxWidth / 2, 500 - 22);
+          final pos = _treeLayout(c.maxWidth, 470);
+          final root = Offset(c.maxWidth / 2, 470 - 22);
           final lines = <(Offset, Offset, int)>[];
           for (final n in TreeNode.values) {
             final at = pos[n]!;
@@ -2765,7 +2765,7 @@ class _ShopState extends State<_Shop> {
       ),
       child: InkWell(
         onTap: () => setState(() => _nodeShown = n),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
           Container(
             width: size,
             height: size,
@@ -2781,14 +2781,23 @@ class _ShopState extends State<_Shop> {
                   opacity: on || (!owned && open) ? 1 : 0.35),
             ),
           ),
+          // The rank on a dark tag, so the branches behind don't hide it.
           if (n.minor)
-            Text('$rank/${n.maxRank}',
-                style: RetroType.style(RetroType.label,
-                    color: rank >= n.maxRank
-                        ? ProtoColors.mint
-                        : rank > 0
-                            ? ProtoColors.cream
-                            : RetroPalette.muted)),
+            Container(
+              margin: const EdgeInsets.only(left: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+              decoration: BoxDecoration(
+                color: const Color(0xF00E0B16),
+                border: Border.all(color: border, width: 1),
+              ),
+              child: Text('$rank/${n.maxRank}',
+                  style: RetroType.style(RetroType.label,
+                      color: rank >= n.maxRank
+                          ? ProtoColors.mint
+                          : rank > 0
+                              ? ProtoColors.cream
+                              : const Color(0xFFB8B0CC))),
+            ),
         ]),
       ),
     );
