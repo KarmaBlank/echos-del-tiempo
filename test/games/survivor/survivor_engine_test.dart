@@ -414,6 +414,34 @@ void main() {
   });
 
   group('online feel, potions and a bigger tree (§ 13.31)', () {
+    test('second chance: up on SPACE, or on its own when all are down', () {
+      final e = SurvivorEngine(heroes: {
+        'a': const PlayerSetup('guerrero', meta: {'revival': 2}),
+        'b': const PlayerSetup('guerrero'),
+      });
+      final a = e.players['a']!, b = e.players['b']!;
+      e.debugHurt('a', 1e6);
+      expect(a.downed, isTrue);
+      expect(a.revives, 2);
+      e.useActive('a');
+      expect(a.downed, isFalse);
+      expect(a.hp, closeTo(a.maxHp * 0.5, 1e-6));
+      expect(a.revives, 1);
+      // Everyone down: the one left uses it alone, the run goes on.
+      a.invuln = 0;
+      e.debugHurt('a', 1e6);
+      e.debugHurt('b', 1e6);
+      e.step(1 / 60);
+      expect(a.downed, isFalse);
+      expect(a.revives, 0);
+      expect(e.status, RunStatus.running);
+      a.invuln = 0;
+      e.debugHurt('a', 1e6);
+      e.step(1 / 60);
+      expect(e.status, RunStatus.defeat);
+      expect(b.downed, isTrue);
+    });
+
     test('bosses travel in every snapshot, however far', () {
       final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
       final p = e.players['h']!;

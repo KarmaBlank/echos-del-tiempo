@@ -87,7 +87,7 @@
   "ui.survivor.perk.reroll.name": "Second look",
   "ui.survivor.perk.reroll.desc": "One reroll per level each run (R key).",
   "ui.survivor.perk.revival.name": "Second life",
-  "ui.survivor.perk.revival.desc": "When you fall, you get up by yourself with half HP (once per level).",
+  "ui.survivor.perk.revival.desc": "If you go down, press SPACE to get up with half your life (once per rank). If everyone is down, it fires on its own.",
   "ui.survivor.perk.arsenal.name": "Arsenal",
   "ui.survivor.perk.arsenal.desc": "Start every run with an extra random weapon.",
   "ui.survivor.perk.echoes.name": "Swift echoes",
@@ -786,5 +786,9 @@
   "ui.survivor.tree.rank": "RANK {n}/{max}",
   "ui.survivor.tree.minor_note": "Minor node: improves up to 5 times, each rank costs more.",
   "ui.survivor.tree.upgrade": "UPGRADE",
-  "ui.survivor.tree.trunk": "Root"
+  "ui.survivor.tree.trunk": "Root",
+  "ui.survivor.hud.waiting_title": "WAITING FOR · {n} s",
+  "ui.survivor.hud.self_revive": "SPACE: get up ({n})",
+  "ui.survivor.tree.zoom_hint": "Wheel: zoom · drag to move",
+  "ui.survivor.tree.zoom_fit": "FIT"
 }

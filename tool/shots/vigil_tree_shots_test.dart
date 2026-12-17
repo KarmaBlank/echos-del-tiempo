@@ -19,7 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 // Vigil § 13.28: the five-row tree with its choices and the Altar's
 // ten perks per subtab.
 // Run: flutter test tool/shots/vigil_depth_shots_test.dart
-const out = 'docs/release_shots/vigil-v0.10.0';
+const out = 'docs/release_shots/vigil-v0.10.1';
 const sizes = <String, Size>{
   '1280x720': Size(1280, 720),
   '1920x1080': Size(1920, 1080),
@@ -120,6 +120,11 @@ void main() {
       await tester.tap(find.textContaining(RegExp('RBOL')).first);
       await settle();
       await snap('tree_${e.key}');
+      // Zoomed in.
+      await tester.tap(find.text('+').first);
+      await tester.tap(find.text('+').first);
+      await settle();
+      await snap('tree_zoom_${e.key}');
       await tester.pumpWidget(const SizedBox());
       await room.leave();
 

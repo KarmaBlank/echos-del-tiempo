@@ -987,7 +987,16 @@ class _GameState extends State<SurvivorGameScreen>
           bottom: 130,
           left: 0,
           right: 0,
-          child: Center(child: Text(d.t('hud.downed'), style: _body(ProtoColors.gold))),
+          child: Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(d.t('hud.downed'), style: _body(ProtoColors.gold)),
+            // Second chance (§ 13.32): up whenever the player wants.
+            if (me.revives > 0) ...[
+              const SizedBox(height: 8),
+              DsButton(d.t('hud.self_revive', {'n': me.revives}),
+                  kind: DsButtonKind.primary, onPressed: s.useActive),
+            ],
+          ])),
         ),
       if (v.pickWait > 0 && v.pausedBy == null && v.status == RunStatus.running)
         _picking(v, me),
@@ -1370,10 +1379,6 @@ class _GameState extends State<SurvivorGameScreen>
 
   /// Level-up: the run is stopped until everyone picked (§ 13.7).
   Widget _picking(SurvivorView v, ViewHero? me) {
-    final waiting = [
-      for (final h in v.heroes)
-        if (h.picks > 0 && h.offer.isNotEmpty) _names[h.id] ?? h.id
-    ];
     final mine = me != null && me.picks > 0 && me.offer.isNotEmpty;
     return Positioned.fill(
       child: Container(
@@ -1382,11 +1387,41 @@ class _GameState extends State<SurvivorGameScreen>
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           if (mine) _offer(me) else
             Text(d.t('hud.you_picked'), style: _title(RetroType.label, ProtoColors.mint)),
-          const SizedBox(height: 14),
-          Text(
-              d.t('hud.waiting_picks',
-                  {'names': waiting.join(', '), 'n': v.pickWait}),
-              style: _muted()),
+          const SizedBox(height: 18),
+          // Who the room waits for, as a list (§ 13.32).
+          _Panel(
+            padding: 10,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(d.t('hud.waiting_title', {'n': v.pickWait}),
+                  style: _title(RetroType.label, ProtoColors.gold)),
+              const SizedBox(height: 6),
+              Wrap(spacing: 14, runSpacing: 6, children: [
+                for (final h in v.heroes)
+                  if (h.picks > 0 && h.offer.isNotEmpty)
+                    Row(mainAxisSize: MainAxisSize.min, children: [
+                      _Pix(d.sprites.heroes[h.heroId], size: 22),
+                      const SizedBox(width: 6),
+                      Text(_names[h.id] ?? h.id,
+                          style: _body(ProtoColors.cream)),
+                    ]),
+              ]),
+            ]),
+          ),
+          // The room's own actions, apart from the cards (§ 13.32).
+          if (mine && (me.rerolls > 0 || SurvivorEngine.canPass(me.offer))) ...[
+            const SizedBox(height: 14),
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              if (me.rerolls > 0) ...[
+                DsButton(d.t('hud.reroll', {'n': me.rerolls}),
+                    onPressed: s.reroll),
+                const SizedBox(width: 12),
+              ],
+              // Taking nothing (§ 13.31): keeps slots empty for Soloist.
+              if (SurvivorEngine.canPass(me.offer))
+                DsButton(d.t('hud.pass'),
+                    onPressed: () => s.pick(SurvivorEngine.passIndex)),
+            ]),
+          ],
         ]),
       ),
     );
@@ -1486,19 +1521,7 @@ class _GameState extends State<SurvivorGameScreen>
                 child: _optionCard(me, i),
               ),
           ]),
-          const SizedBox(height: 6),
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            if (me.rerolls > 0) ...[
-              DsButton(d.t('hud.reroll', {'n': me.rerolls}),
-                  size: DsButtonSize.compact, onPressed: s.reroll),
-              const SizedBox(width: 8),
-            ],
-            // Taking nothing (§ 13.31): keeps slots empty for Soloist.
-            if (SurvivorEngine.canPass(me.offer))
-              DsButton(d.t('hud.pass'),
-                  size: DsButtonSize.compact,
-                  onPressed: () => s.pick(SurvivorEngine.passIndex)),
-          ]),
+
         ],
       );
 
@@ -2541,9 +2564,34 @@ class _ShopState extends State<_Shop> {
       const SizedBox(height: 6),
       // A real tree (§ 13.31): the hero at the root, three branches
       // growing up and apart, rows and their minor nodes in between.
+      Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+        Text(d.t('tree.zoom_hint'), style: _muted()),
+        const SizedBox(width: 8),
+        for (final (label, f) in [('-', 1 / 1.25), ('+', 1.25)]) ...[
+          DsButton(label,
+              size: DsButtonSize.compact, onPressed: () => _zoomTree(f)),
+          const SizedBox(width: 4),
+        ],
+        DsButton(d.t('tree.zoom_fit'),
+            size: DsButtonSize.compact,
+            onPressed: () => setState(() => _treeView.value = Matrix4.identity())),
+      ]),
+      const SizedBox(height: 4),
+      // Zoom and drag only the tree (§ 13.32): it can keep growing.
       SizedBox(
-        height: 500,
-        child: LayoutBuilder(builder: (context, c) {
+        height: 470,
+        child: ClipRect(
+          child: LayoutBuilder(builder: (context, box) {
+          _treeBox = box.biggest;
+          return InteractiveViewer(
+          transformationController: _treeView,
+          minScale: 0.6,
+          maxScale: 2.5,
+          boundaryMargin: const EdgeInsets.all(200),
+          child: SizedBox(
+          width: box.maxWidth,
+          height: 500,
+          child: LayoutBuilder(builder: (context, c) {
           final pos = _treeLayout(c.maxWidth, 500);
           final root = Offset(c.maxWidth / 2, 500 - 22);
           final lines = <(Offset, Offset, int)>[];
@@ -2591,8 +2639,27 @@ class _ShopState extends State<_Shop> {
               ),
           ]);
         }),
+          ),
+          );
+          }),
+        ),
       ),
     ]);
+  }
+
+  final _treeView = TransformationController();
+  Size _treeBox = Size.zero;
+
+  /// Zooms the tree by [f] around the middle of its box.
+  void _zoomTree(double f) {
+    final k = (_treeView.value.getMaxScaleOnAxis() * f).clamp(0.6, 2.5);
+    final now = _treeView.value.getMaxScaleOnAxis();
+    final c = Offset(_treeBox.width / 2, _treeBox.height / 2);
+    final m = _treeView.value.clone()
+      ..translateByDouble(c.dx, c.dy, 0, 1)
+      ..scaleByDouble(k / now, k / now, 1, 1)
+      ..translateByDouble(-c.dx, -c.dy, 0, 1);
+    setState(() => _treeView.value = m);
   }
 
   /// Where each node of the tree sits in a [w] × [hgt] box: rows go up,
