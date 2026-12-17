@@ -874,6 +874,19 @@ class _GameState extends State<SurvivorGameScreen>
                 e.localPosition.dy - box.height / 2);
           },
           onPointerDown: (e) {
+            // Trapper and Engineer (§ 13.34): a click places what's ready.
+            if (e.buttons & 0x01 != 0 &&
+                me != null &&
+                (me.def.trait == HeroTrait.trapper ||
+                    me.def.trait == HeroTrait.engineering)) {
+              final box = context.size;
+              if (box == null) return;
+              final z = SurvivorPainter.baseZoom /
+                  survivorUiScale(MediaQuery.sizeOf(context));
+              s.place((e.localPosition.dx - box.width / 2) / z,
+                  (e.localPosition.dy - box.height / 2) / z);
+              return;
+            }
             if (e.buttons & kMiddleMouseButton == 0 || me == null) return;
             final box = context.size;
             if (box == null) return;
@@ -1236,9 +1249,17 @@ class _GameState extends State<SurvivorGameScreen>
     final (double k, Color c) = switch (t) {
       HeroTrait.fury => (me.rule / SurvivorCatalog.streakMax, ProtoColors.red),
       HeroTrait.affinity => (me.rule / 100, kFrost),
-      HeroTrait.bulwark => (1.0, ProtoColors.holy),
+      HeroTrait.bulwark || HeroTrait.elemental => (1.0, ProtoColors.holy),
+      HeroTrait.bloodthirst => (me.rule / 110, ProtoColors.red),
+      HeroTrait.trapper || HeroTrait.engineering =>
+        (me.rule / SurvivorCatalog.chargeCap, ProtoColors.gold),
+      HeroTrait.necromancy => (
+          me.rule / SurvivorCatalog.soulsMax(false),
+          ProtoColors.purple
+        ),
       _ => (-1.0, ProtoColors.cream),
     };
+    final noBar = t == HeroTrait.bulwark || t == HeroTrait.elemental;
     if (k < 0) return null;
     return DsTooltip(
       card: DsTooltipCard(
@@ -1251,7 +1272,7 @@ class _GameState extends State<SurvivorGameScreen>
           Text(d.t('hud.rule.${t.name}', {'n': me.rule}),
               style: _title(RetroType.label, c)),
           const SizedBox(height: 2),
-          if (t != HeroTrait.bulwark) _bar(k, c, height: 4),
+          if (!noBar) _bar(k.clamp(0.0, 1.0), c, height: 4),
         ]),
       ),
     );

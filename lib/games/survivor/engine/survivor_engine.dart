@@ -119,10 +119,33 @@ class SHero {
   double streakIdle = 0;
   double channel = 0;
 
+  /// Berserker's Blood (§ 13.34): seconds since the last kill.
+  double bloodIdle = 0;
+
+  /// Trapper and Engineer (§ 13.34): mines or turrets ready to place
+  /// with a click.
+  int charges = 0;
+
+  /// Necromancer's Souls (§ 13.34).
+  int souls = 0, hordeSouls = 0;
+
+  /// Reaction's field (§ 13.34): one every half second at most.
+  double fieldCd = 0;
+
+  /// Whether this hero places [w] by hand instead of where it stands.
+  bool placesBy(WeaponKind w) =>
+      (trait == HeroTrait.trapper && w == WeaponKind.mine) ||
+      (trait == HeroTrait.engineering && w == WeaponKind.turret);
+
   /// What the hero's rule shows on the HUD, 0..100 (§ 13.33).
   int get ruleValue => switch (trait) {
         HeroTrait.fury => streak,
         HeroTrait.affinity => (channel * 100).round(),
+        HeroTrait.bloodthirst =>
+          ((traitII ? 110 : 80) * (1 - hp / maxHp)).round(),
+        HeroTrait.trapper || HeroTrait.engineering => charges,
+        HeroTrait.necromancy => souls,
+        HeroTrait.elemental => combos,
         _ => 0,
       };
 
@@ -934,6 +957,7 @@ class SurvivorEngine {
       p.stillCd = math.max(0, p.stillCd - dt);
       p.adrenaline = math.max(0, p.adrenaline - dt);
       p.horde = math.max(0, p.horde - dt);
+      p.fieldCd = math.max(0, p.fieldCd - dt);
       p.overclock = math.max(0, p.overclock - dt);
       if (p.downed) continue;
       p.hp = math.min(p.maxHp, p.hp + p.regen * dt);
@@ -976,6 +1000,12 @@ class SurvivorEngine {
         mul *= 1 + p.channel * (p.traitII ? 1.5 : 1.0);
       }
       if (p.trait == HeroTrait.bloodthirst) {
+        // Blood (§ 13.34): 2 s without a kill and the life runs out,
+        // never below 1.
+        p.bloodIdle += dt;
+        if (p.bloodIdle > SurvivorCatalog.bloodGrace && p.hp > 1) {
+          p.hp = math.max(1, p.hp - SurvivorCatalog.bloodDrain * p.maxHp * dt);
+        }
         mul *= 1 + (p.traitII ? 1.1 : 0.8) * (1 - p.hp / p.maxHp);
       }
       if (p.adrenaline > 0) mul *= 2;
@@ -2170,6 +2200,9 @@ class SurvivorEngine {
       case ActiveKind.horde:
         _mark(MarkKind.horde, p.x, p.y, 90);
         p.horde = 8;
+        // Souls (§ 13.34): the horde spends them, one more per five.
+        p.hordeSouls = p.souls;
+        p.souls = 0;
       case ActiveKind.overclock:
         _mark(MarkKind.overclock, p.x, p.y, 0);
         p.overclock = 5;
@@ -2301,7 +2334,44 @@ class SurvivorEngine {
             (evo ? _axis(p.evoAxis[w]).$3 : 1) *
             _treeHaste(p, w) +
         cd.clamp(-0.05, 0).toDouble();
+    if (p.placesBy(w)) {
+      // The Trapper keeps it for a click (§ 13.34).
+      p.charges = math.min(SurvivorCatalog.chargeCap, p.charges + 1);
+      return;
+    }
     _fire(w, lv, p.id, p.x, p.y, p.fx, p.fy, p.might, p.reach);
+  }
+
+  /// Trapper and Engineer (§ 13.34): a ready mine or turret goes where
+  /// the player clicked ([dx], [dy] from the hero; not too far).
+  void place(String id, double dx, double dy) {
+    final p = players[id];
+    if (p == null || p.downed || status != RunStatus.running) return;
+    if (p.charges <= 0 || !dx.isFinite || !dy.isFinite) return;
+    final w = p.trait == HeroTrait.trapper ? WeaponKind.mine : WeaponKind.turret;
+    final lv = p.weapons[w];
+    if (lv == null) return;
+    final d = math.sqrt(dx * dx + dy * dy);
+    const reach = SurvivorCatalog.placeReach;
+    if (d > reach) {
+      dx *= reach / d;
+      dy *= reach / d;
+    }
+    final (x, y) = layout.pushOut(p.x + dx, p.y + dy, 8);
+    p.charges--;
+    if (w == WeaponKind.mine) {
+      _fire(w, lv, p.id, x, y, p.fx, p.fy, p.might, p.reach);
+    } else {
+      final l = math.min(lv, SurvivorCatalog.maxWeaponLevel);
+      final cap = 2 +
+          l ~/ 3 +
+          (lv >= SurvivorCatalog.evoLevel ? 1 : 0) +
+          (p.traitI ? 1 : 0);
+      final mine = [for (final m in pets) if (m.owner == p.id && m.turret) m];
+      if (mine.length >= cap) pets.remove(mine.first);
+      pets.add(SPet(p.id, x, y, turret: true));
+    }
+    _mark(MarkKind.dash, x, y, 0);
   }
 
   static double _cooldown(WeaponKind w, int lv) {
@@ -2375,6 +2445,10 @@ class SurvivorEngine {
         (h.trait == HeroTrait.necromancy || h.trait == HeroTrait.engineering)) {
       m *= 1.2;
     }
+    // Souls (§ 13.34): each one, +2% for the minions.
+    if (w == WeaponKind.minions && h.trait == HeroTrait.necromancy) {
+      m *= 1 + 0.02 * h.souls;
+    }
     if (h.cap(Capstone.gauntlet)) {
       final el = _element(h, w);
       if (el != Element.none) {
@@ -2399,7 +2473,7 @@ class SurvivorEngine {
     final evo = lv >= SurvivorCatalog.evoLevel;
     final base = 3 +
         l ~/ 2 +
-        (p.horde > 0 ? 3 : 0) +
+        (p.horde > 0 ? 3 + p.hordeSouls ~/ 5 : 0) +
         (p.trait == HeroTrait.necromancy && p.traitI ? 1 : 0);
     // Legion (§ 13.30): twice as many; every other one shoots.
     final want = evo ? base * 2 : base;
@@ -2537,10 +2611,15 @@ class SurvivorEngine {
     p.cooldowns[w] = cd;
     if (cd <= 0) {
       p.cooldowns[w] = (3.5 - 0.15 * l) * p.haste * cdMul;
-      if (mine.length >= cap) pets.remove(mine.removeAt(0));
-      final t = SPet(p.id, p.x, p.y, turret: true);
-      pets.add(t);
-      mine.add(t);
+      if (p.placesBy(w)) {
+        // The Engineer keeps it for a click (§ 13.34).
+        p.charges = math.min(SurvivorCatalog.chargeCap, p.charges + 1);
+      } else {
+        if (mine.length >= cap) pets.remove(mine.removeAt(0));
+        final t = SPet(p.id, p.x, p.y, turret: true);
+        pets.add(t);
+        mine.add(t);
+      }
     }
     for (final t in mine) {
       t.cd -= dt * (p.overclock > 0 ? 2 : 1);
@@ -3167,6 +3246,10 @@ class SurvivorEngine {
   /// Hurts hero [id] as a blow would (tests).
   void debugHurt(String id, double dmg) => _damageHero(players[id]!, dmg);
 
+  /// Sets off a combo on [f] as [hero]'s hit would (tests).
+  void debugCombo(SFoe f, Element a, Element b, SHero hero) =>
+      _combo(f, a, b, hero);
+
   /// Vanguard and Distance (§ 13.28): damage by how far the foe is.
   static double _reachMul(SHero h, SFoe f) {
     final van = h.tree(TreeNode.vanguard), far = h.tree(TreeNode.distance);
@@ -3265,10 +3348,6 @@ class SurvivorEngine {
       _applyElement(f, el, hero, src: src);
       if (r > 0 && !steals) _ranked(f, el, r, dmg, owner);
       _applyElement(f, el2, hero, src: src);
-      if (hero?.trait == HeroTrait.elemental &&
-          _rng.nextDouble() < (hero!.traitI ? 0.5 : 0.35)) {
-        _applyElement(f, Element.values[1 + _rng.nextInt(3)], hero);
-      }
       // An evolved weapon fuses its two elements (§ 13.23).
       if (el2 != Element.none &&
           el != Element.none &&
@@ -3385,6 +3464,22 @@ class SurvivorEngine {
     }
   }
 
+  /// Reaction (§ 13.34): the Elementalist's combos leave a field that
+  /// bites three times and bring her ability closer.
+  void _reaction(SFoe f, SHero h, double base) {
+    h.activeCd = math.max(0, h.activeCd - (h.traitI ? 1.5 : 1.0));
+    if (h.fieldCd > 0) return;
+    h.fieldCd = 0.5;
+    final x = f.x, y = f.y, id = h.id;
+    final r = SurvivorCatalog.fieldRadius * h.reach;
+    for (var i = 0; i < 3; i++) {
+      _later(0.5 * i, () {
+        _mark(MarkKind.nova, x, y, r);
+        _burst(x, y, r, base * 0.3, id);
+      });
+    }
+  }
+
   /// A ranked affinity (§ 13.26) on top of its plain status: stronger
   /// burn, slow and shock, frost that freezes and bites, echo that
   /// resounds. Each foe keeps the strongest one it suffered.
@@ -3466,6 +3561,7 @@ class SurvivorEngine {
     if (hero != null) hero.combos++;
     final owner = hero?.id ?? '';
     final base = (24 + time / 5) * (hero?.comboMul ?? 1) * (hero?.might ?? 1);
+    if (hero != null && hero.trait == HeroTrait.elemental) _reaction(f, hero, base);
     final pair = {a, b};
     if (pair.contains(Element.echo)) {
       // Resonance: the hit comes back half a second later.
@@ -3737,6 +3833,10 @@ class SurvivorEngine {
     if (k.trait == HeroTrait.fury) {
       k.streak = math.min(SurvivorCatalog.streakMax, k.streak + 1);
       k.streakIdle = 0;
+    }
+    if (k.trait == HeroTrait.bloodthirst) k.bloodIdle = 0;
+    if (k.trait == HeroTrait.necromancy) {
+      k.souls = math.min(SurvivorCatalog.soulsMax(k.traitI), k.souls + 1);
     }
     // Repetition (Altar, § 13.33): every so many kills the main weapon
     // fires once more.
