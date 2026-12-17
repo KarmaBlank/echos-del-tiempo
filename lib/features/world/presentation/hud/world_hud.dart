@@ -804,7 +804,9 @@ class HudObjectives extends HudPiece {
     }
     if (s.mode == SessionMode.lobby) {
       if (v.me?.profile case final p?) {
+        // The guide step too: it moves with the place, not the quests.
         return _K([
+          controller.guideStep,
           for (final a in QuestTrackRules.active(p, s.town))
             if (a.tracked) (a.key, a.have, a.need, a.ready),
         ]);
