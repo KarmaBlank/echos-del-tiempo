@@ -323,6 +323,93 @@ void main() {
     });
   });
 
+  group('shields, swaps and the skill tree (§ 13.27)', () {
+    test('Mirror sends a foe shot back and Guard shoves without hurting', () {
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+      final p = e.players['h']!;
+      p.weapons.clear();
+      p.passives[PassiveKind.mirror] = 1;
+      p.passives[PassiveKind.guard] = 1;
+      e.foes.clear();
+      final (sx, sy) = SurvivorEngine.shieldSpots(
+          p.x, p.y, 1, SurvivorCatalog.mirrorOrbit, e.time, 0)[0];
+      e.foeShots.add(SShot(ShotKind.spit, '', sx, sy, 50, 0,
+          damage: 10, life: 3, radius: 6));
+      final hp = p.hp;
+      e.step(1 / 60);
+      expect(e.foeShots.where((s) => s.life > 0), isEmpty);
+      expect(e.shots.any((s) => s.owner == 'h' && s.kind == ShotKind.spit), isTrue);
+      expect(p.hp, hp);
+      final (gx, gy) = SurvivorEngine.shieldSpots(
+          p.x, p.y, 1, SurvivorCatalog.guardOrbit, e.time, math.pi / 2)[0];
+      final f = SFoe(950, 0, gx, gy, 500);
+      e.foes.add(f);
+      e.step(1 / 60);
+      expect(f.hp, 500);
+      expect(f.kx * f.kx + f.ky * f.ky, greaterThan(0));
+    });
+
+    test('full slots offer a swap; it goes out, the new one comes in at half', () {
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')}, seed: 9);
+      final p = e.players['h']!;
+      p.weapons.clear();
+      final kit = WeaponKind.values.where((w) => !w.signature).take(5).toList();
+      for (final w in kit) {
+        p.weapons[w] = 6;
+      }
+      final inn = WeaponKind.values
+          .firstWhere((w) => !w.signature && !p.weapons.containsKey(w));
+      p.pendingPicks = 1;
+      p.offer = ['x:w:${inn.name}'];
+      e.pick('h', 0);
+      expect(p.pendingPicks, 1);
+      expect(p.offer.last, 'back');
+      expect(p.offer, hasLength(6));
+      e.pick('h', 5);
+      expect(p.offer, ['x:w:${inn.name}']);
+      e.pick('h', 0);
+      e.pick('h', 0);
+      expect(p.weapons.containsKey(kit.first), isFalse);
+      expect(p.weapons[inn], 3);
+      expect(p.pendingPicks, 0);
+    });
+
+    test('the tree: own weapon starts higher, ability swaps, trait steps', () {
+      final e = SurvivorEngine(heroes: {
+        'h': const PlayerSetup('paladin', meta: {
+          't:drill': 1,
+          't:altA': 1,
+          'act:dash': 1,
+          't:traitI': 1,
+          't:traitII': 1,
+        }),
+        'o': const PlayerSetup('paladin'),
+      });
+      final p = e.players['h']!, o = e.players['o']!;
+      expect(p.weapons[p.def.weapon], 2);
+      expect(p.active, ActiveKind.dash);
+      expect(o.active, ActiveKind.aegis);
+      expect(p.maxHp, closeTo(o.maxHp * 1.2, 0.01));
+      final view = SurvivorView.fromJson(e.toSnapshot()).hero('h')!;
+      expect(view.active, ActiveKind.dash);
+    });
+
+    test('the save keeps the tree and the equipped ability', () {
+      final s = SurvivorSave(essence: 5000, heroes: {'maga'});
+      expect(s.buyNode('maga', TreeNode.altB), isFalse);
+      expect(s.buyNode('maga', TreeNode.altA), isTrue);
+      expect(s.buyNode('maga', TreeNode.altB), isTrue);
+      s.actives['maga'] = ActiveKind.storm.name;
+      s.heroId = 'maga';
+      final back = SurvivorSave.fromJson(
+          jsonDecode(jsonEncode(s.toJson())) as Map<String, Object?>);
+      expect(back.hasNode('maga', TreeNode.altA), isTrue);
+      expect(back.activeOf('maga'), ActiveKind.storm);
+      expect(back.runMeta()['act:storm'], 1);
+      expect(parseMeta(back.runMeta())['t:altA'], 1);
+    });
+  });
+
   group('everything maxed (§ 13.24)', () {
     SurvivorEngine maxed() {
       final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
@@ -354,7 +441,9 @@ void main() {
       final p = e.players['h']!;
       e.gems.add((p.x, p.y, 999));
       e.step(0.016);
-      expect(p.offer, ['potion', 'surge', 'heal']);
+      expect(p.offer.take(3), ['potion', 'surge', 'heal']);
+      // § 13.27: full slots still show something to swap in.
+      expect(p.offer.skip(3).every((o) => o.startsWith('x:')), isTrue);
       final before = p.might;
       e.pick('h', 1);
       expect(p.surge, 1);
@@ -375,7 +464,7 @@ void main() {
       p.offer = const [];
       e.gems.add((p.x, p.y, 999));
       e.step(0.016);
-      expect(p.offer, ['surge', 'heal']);
+      expect(p.offer.take(2), ['surge', 'heal']);
       p.hp = p.maxHp;
       e.drinkPotion('h'); // full life: kept
       expect(p.potions, SurvivorCatalog.maxPotions);

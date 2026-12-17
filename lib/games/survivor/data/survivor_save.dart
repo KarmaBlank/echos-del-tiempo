@@ -25,7 +25,11 @@ class SurvivorSave {
     Set<String>? done,
     Map<String, int>? tiers,
     this.tier = 0,
+    Map<String, Set<String>>? tree,
+    Map<String, String>? actives,
   })  : perks = perks ?? {},
+        tree = tree ?? {},
+        actives = actives ?? {},
         heroes = {'guerrero', ...?heroes},
         beaten = {...?beaten},
         stats = stats ?? {},
@@ -34,6 +38,11 @@ class SurvivorSave {
 
   int essence;
   final Map<String, int> perks;
+
+  /// Skill tree nodes bought per hero, and the ability each one has on
+  /// SPACE when it is not its own (§ 13.27).
+  final Map<String, Set<String>> tree;
+  final Map<String, String> actives;
   double bestSeconds;
   int bestKills;
   int runs;
@@ -107,6 +116,40 @@ class SurvivorSave {
       i == 0 || (i > 0 && beaten.contains(SurvivorCatalog.maps[i - 1].id));
 
   int perk(MetaPerk p) => (perks[p.name] ?? 0).clamp(0, p.maxLevel);
+
+  /// Whether [hero] owns tree node [n] (§ 13.27).
+  bool hasNode(String hero, TreeNode n) => tree[hero]?.contains(n.name) ?? false;
+
+  bool canBuyNode(String hero, TreeNode n) =>
+      owns(hero) &&
+      !hasNode(hero, n) &&
+      (n.needs == null || hasNode(hero, n.needs!)) &&
+      essence >= n.cost;
+
+  bool buyNode(String hero, TreeNode n) {
+    if (!canBuyNode(hero, n)) return false;
+    essence -= n.cost;
+    (tree[hero] ??= {}).add(n.name);
+    return true;
+  }
+
+  /// The ability [hero] goes out with: its own or one its tree opened.
+  ActiveKind activeOf(String hero) {
+    final h = SurvivorCatalog.hero(hero);
+    final (a, b) = h.alternates;
+    final want = actives[hero];
+    if (want == a.name && hasNode(hero, TreeNode.altA)) return a;
+    if (want == b.name && hasNode(hero, TreeNode.altB)) return b;
+    return h.active;
+  }
+
+  /// What a run takes from the save: perks, the chosen hero's tree and
+  /// its ability (§ 13.27).
+  Map<String, int> runMeta() => {
+        ...perks,
+        for (final n in tree[heroId] ?? const <String>{}) 't:$n': 1,
+        'act:${activeOf(heroId).name}': 1,
+      };
 
   bool canBuy(MetaPerk p) =>
       perk(p) < p.maxLevel && essence >= p.cost(perk(p));
@@ -203,6 +246,8 @@ class SurvivorSave {
         'done': done.toList(),
         'tiers': tiers,
         'tier': tier,
+        'tree': {for (final e in tree.entries) e.key: e.value.toList()},
+        'actives': actives,
       };
 
   factory SurvivorSave.fromJson(Map<String, Object?> j) {
@@ -251,6 +296,19 @@ class SurvivorSave {
             e.key: e.value.clamp(0, SurvivorCatalog.maxTier),
       },
       tier: i(j['tier']).clamp(0, SurvivorCatalog.maxTier),
+      tree: {
+        if (j['tree'] case final Map t)
+          for (final e in t.entries)
+            if (heroes.contains('${e.key}') || e.key == 'guerrero')
+              '${e.key}': ids(e.value, TreeNode.values.map((n) => n.name)),
+      },
+      actives: {
+        if (j['actives'] case final Map a)
+          for (final e in a.entries)
+            if (e.value is String &&
+                ActiveKind.values.any((k) => k.name == e.value))
+              '${e.key}': e.value as String,
+      },
     );
     save.heroId = save.owns(hero) ? hero : 'guerrero';
     // Goals reached before the achievements existed count at once.

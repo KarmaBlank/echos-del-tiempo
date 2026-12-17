@@ -189,7 +189,7 @@ class _TitleState extends State<SurvivorTitleScreen> {
   LocalPlayer get _local => LocalPlayer(
       name: _name.text.trim(),
       heroId: save.heroId,
-      meta: Map.of(save.perks),
+      meta: save.runMeta(),
       locked: save.lockedWeapons);
 
   void _persist() {
@@ -569,7 +569,7 @@ class _GameState extends State<SurvivorGameScreen>
     _goal = _nextGoal(save);
     // New unlocks count from the next run, in this same room.
     _save = save;
-    s.refreshMe(Map.of(save.perks), save.lockedWeapons);
+    s.refreshMe(save.runMeta(), save.lockedWeapons);
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
@@ -600,6 +600,8 @@ class _GameState extends State<SurvivorGameScreen>
       LogicalKeyboardKey.digit3 || LogicalKeyboardKey.numpad3 => 2,
       LogicalKeyboardKey.digit4 || LogicalKeyboardKey.numpad4 => 3,
       LogicalKeyboardKey.digit5 || LogicalKeyboardKey.numpad5 => 4,
+      LogicalKeyboardKey.digit6 || LogicalKeyboardKey.numpad6 => 5,
+      LogicalKeyboardKey.digit7 || LogicalKeyboardKey.numpad7 => 6,
       _ => -1,
     };
     if (i < 0) return KeyEventResult.ignored;
@@ -757,7 +759,7 @@ class _GameState extends State<SurvivorGameScreen>
                 },
                 onChanged: () {
                   d.store.save(_save);
-                  s.refreshMe(Map.of(_save.perks), _save.lockedWeapons);
+                  s.refreshMe(_save.runMeta(), _save.lockedWeapons);
                   setState(() {});
                 },
               ),
@@ -1191,6 +1193,20 @@ class _GameState extends State<SurvivorGameScreen>
 
   List<Widget> _banners() {
     final b = _fx.banners;
+    if (b.containsKey(MarkKind.evolve) &&
+        _fx.lastEvolved >= 0 &&
+        _fx.lastEvolved < WeaponKind.values.length) {
+      final w = WeaponKind.values[_fx.lastEvolved];
+      return [
+        _banner(
+            d.t('hud.evolved', {
+              'weapon': d.t('weapon.${w.name}.name'),
+              'evo': d.t('weapon.${w.name}.evo'),
+            }),
+            ProtoColors.gold,
+            d.sprites.misc[w.sprite])
+      ];
+    }
     final (key, color, icon) = b.containsKey(MarkKind.finalBoss)
         ? ('hud.final_boss', ProtoColors.red, null)
         : b.containsKey(MarkKind.bossSpawn)
@@ -1210,7 +1226,7 @@ class _GameState extends State<SurvivorGameScreen>
   /// cooldown sweep and a tooltip that says what it does.
   Widget _activeHud(ViewHero me) {
     final ready = me.activeCd <= 0;
-    final a = me.def.active;
+    final a = me.active;
     return DsTooltip(
       card: DsTooltipCard(
         title: d.t('active.${a.name}.name'),
@@ -1444,7 +1460,31 @@ class _GameState extends State<SurvivorGameScreen>
     Color? rankColor;
     Widget? rankWidget;
     Element? accentEl;
-    if (o == 'heal') {
+    var swap = false;
+    String kindName(String kind, String id) =>
+        d.t('${kind == 'w' ? 'weapon' : 'passive'}.$id.name');
+    if (o.startsWith('x:') && o.split(':').length > 2) {
+      // Swapping (§ 13.27): something new while the slots are full.
+      final parts = o.split(':');
+      swap = true;
+      name = kindName(parts[1], parts[2]);
+      tag = d.t('option.swap.tag');
+      desc = d.t('option.swap.desc');
+    } else if (o.startsWith('d:') && o.split(':').length > 4) {
+      final parts = o.split(':');
+      swap = true;
+      name = kindName(parts[1], parts[2]);
+      tag = d.t('option.swap.out');
+      final had = (parts[1] == 'w' ? me.weapons : me.passives)[parts[2]] ?? 1;
+      desc = d.t('option.swap.result', {
+        'name': kindName(parts[3], parts[4]),
+        'n': math.max(1, (math.min(had, SurvivorCatalog.maxWeaponLevel) + 1) ~/ 2),
+      });
+    } else if (o == 'back') {
+      name = d.t('option.back.name');
+      desc = d.t('option.back.desc');
+      tag = '';
+    } else if (o == 'heal') {
       name = d.t('option.heal.name');
       desc = d.t('option.heal.desc');
       tag = '';
@@ -1475,7 +1515,7 @@ class _GameState extends State<SurvivorGameScreen>
       desc = d.t('option.leech.desc', {
         'element': d.t('element.${w?.element.name ?? 'none'}'),
       });
-      rankText = _rankPreview(me, 'leech', SurvivorCatalog.leechAffinity);
+      rankText = _rankPreview(me, 'leech', SurvivorCatalog.leechAffinity, id);
       rankColor = _leechColor;
       if (w != null) {
         hintLine = _evolvesWith(w.name);
@@ -1496,7 +1536,7 @@ class _GameState extends State<SurvivorGameScreen>
       desc = w != null && w.element == el
           ? d.t('option.affinity_same')
           : d.t('option.affinity_desc', {'element': d.t('element.${el.name}')});
-      rankText = _rankPreview(me, el.name, el.index);
+      rankText = _rankPreview(me, el.name, el.index, parts[1]);
       rankColor = elementColor(el);
       if (w != null) {
         hintLine = _evolvesWith(w.name);
@@ -1547,7 +1587,9 @@ class _GameState extends State<SurvivorGameScreen>
             kind, r, next, kind == 'leech' ? _leechColor : elementColor(el));
       }
     }
-    final accent = accentEl != null
+    final accent = swap
+        ? ProtoColors.mint
+        : accentEl != null
         ? elementColor(accentEl)
         : o.endsWith(':leech')
             ? _leechColor
@@ -1558,7 +1600,9 @@ class _GameState extends State<SurvivorGameScreen>
       onTap: () => s.pick(i),
       child: ConstrainedBox(
         // Five cards (affinity with life steal) need narrower ones.
-        constraints: me.offer.length >= 5
+        constraints: me.offer.length >= 6
+            ? const BoxConstraints(minWidth: 150, maxWidth: 180, minHeight: 120)
+            : me.offer.length >= 5
             ? const BoxConstraints(minWidth: 190, maxWidth: 230, minHeight: 150)
             : const BoxConstraints(minWidth: 220, maxWidth: 290, minHeight: 150),
         child: IntrinsicWidth(
@@ -1756,9 +1800,11 @@ class _GameState extends State<SurvivorGameScreen>
 
   /// The line of an affinity card: what it does when picked, and that
   /// it grows with the weapon (§ 13.26).
-  String _rankPreview(ViewHero me, String kind, int index) {
-    final r = SurvivorCatalog.affinityRank(
-        SurvivorCatalog.affinityLevel, me.sharing(index) + 1);
+  String _rankPreview(ViewHero me, String kind, int index, String weapon) {
+    final r = (SurvivorCatalog.affinityRank(
+                SurvivorCatalog.affinityLevel, me.sharing(index) + 1) +
+            (me.rankBonus[weapon] ?? 0))
+        .clamp(1, SurvivorCatalog.maxRank);
     final e = _rankEffect(kind, r, r);
     return d.t('option.rank_new',
         {'effect': e.isEmpty ? e : e[0].toUpperCase() + e.substring(1)});
@@ -2098,9 +2144,10 @@ class _Shop extends StatefulWidget {
 }
 
 class _ShopState extends State<_Shop> {
-  int _tab = 0;
+  int _tab = 0, _perkTab = 0;
   String? _heroShown;
   MetaPerk _perkShown = MetaPerk.values.first;
+  TreeNode _nodeShown = TreeNode.edge;
 
   SurvivorDeps get d => widget.d;
   SurvivorSave get save => widget.save;
@@ -2114,7 +2161,11 @@ class _ShopState extends State<_Shop> {
             Row(children: [
               Expanded(
                 child: DsTabBar(
-                    tabs: [DsTab(d.t('title.heroes')), DsTab(d.t('title.shop'))],
+                    tabs: [
+                      DsTab(d.t('title.heroes')),
+                      DsTab(d.t('tree.tab')),
+                      DsTab(d.t('title.shop')),
+                    ],
                     index: _tab,
                     onChanged: (i) => setState(() => _tab = i)),
               ),
@@ -2129,9 +2180,20 @@ class _ShopState extends State<_Shop> {
             ]),
             const SizedBox(height: 12),
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(child: _tab == 0 ? _heroGrid() : _perkGrid()),
+              Expanded(
+                  child: switch (_tab) {
+                0 => _heroGrid(),
+                1 => _treeGrid(),
+                _ => _perkGrid(),
+              }),
               const SizedBox(width: 12),
-              SizedBox(width: 300, child: _tab == 0 ? _heroDetail() : _perkDetail()),
+              SizedBox(
+                  width: 300,
+                  child: switch (_tab) {
+                    0 => _heroDetail(),
+                    1 => _nodeDetail(),
+                    _ => _perkDetail(),
+                  }),
             ]),
           ],
         ),
@@ -2257,15 +2319,216 @@ class _ShopState extends State<_Shop> {
 
   // --------------------------------------------------------------- altar
 
-  Widget _perkGrid() => GridView.count(
-        crossAxisCount: 4,
+  /// The Altar's perks in three subtabs (§ 13.27): power, survival and
+  /// the run.
+  Widget _perkGrid() => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DsTabBar(
+              tabs: [
+                for (final k in const ['power', 'survival', 'run'])
+                  DsTab(d.t('title.perk_tab.$k')),
+              ],
+              index: _perkTab,
+              onChanged: (i) => setState(() {
+                    _perkTab = i;
+                    _perkShown = MetaPerk.values.firstWhere((p) => p.tab == i);
+                  })),
+          const SizedBox(height: 8),
+          GridView.count(
+            crossAxisCount: 4,
+            shrinkWrap: true,
+            mainAxisSpacing: 6,
+            crossAxisSpacing: 6,
+            childAspectRatio: 1.1,
+            physics: const NeverScrollableScrollPhysics(),
+            children: [
+              for (final p in MetaPerk.values)
+                if (p.tab == _perkTab) _perkTile(p),
+            ],
+          ),
+        ],
+      );
+
+  // ---------------------------------------------------------------- tree
+
+  String get _treeHero => _heroShown ?? widget.hero;
+
+  /// The hero's skill tree (§ 13.27): three branches side by side, each
+  /// node under the one it needs.
+  Widget _treeGrid() {
+    final h = SurvivorCatalog.hero(_treeHero);
+    final active = save.activeOf(h.id);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        _Pix(d.sprites.heroes[h.id], size: 32),
+        const SizedBox(width: 8),
+        Expanded(
+            child: Text(d.t('hero.${h.id}'),
+                style: _title(RetroType.label, ProtoColors.gold))),
+        Text(d.t('tree.ability', {'name': d.t('active.${active.name}.name')}),
+            style: _body(ProtoColors.holy)),
+        if (active != h.active) ...[
+          const SizedBox(width: 8),
+          DsButton(d.t('tree.use_own'),
+              size: DsButtonSize.compact,
+              onPressed: () {
+                save.actives.remove(h.id);
+                widget.onChanged();
+                setState(() {});
+              }),
+        ],
+      ]),
+      const SizedBox(height: 8),
+      Row(children: [
+        for (final b in const ['weapon', 'ability', 'essence'])
+          Expanded(
+              child: Text(d.t('tree.branch.$b'),
+                  textAlign: TextAlign.center, style: _muted())),
+      ]),
+      const SizedBox(height: 4),
+      GridView.count(
+        crossAxisCount: 3,
         shrinkWrap: true,
         mainAxisSpacing: 6,
         crossAxisSpacing: 6,
-        childAspectRatio: 1.1,
+        childAspectRatio: 1.6,
         physics: const NeverScrollableScrollPhysics(),
-        children: [for (final p in MetaPerk.values) _perkTile(p)],
-      );
+        children: [
+          for (var tier = 0; tier < 3; tier++)
+            for (var branch = 0; branch < 3; branch++)
+              _nodeTile(h, TreeNode.values
+                  .firstWhere((n) => n.branch == branch && n.tier == tier)),
+        ],
+      ),
+    ]);
+  }
+
+  ui.Image? _nodeIcon(HeroDef h, TreeNode n) => switch (n) {
+        TreeNode.edge || TreeNode.drill || TreeNode.signature =>
+          d.sprites.misc[h.weapon.sprite],
+        TreeNode.altA || TreeNode.altB => d.sprites.misc['icon_skill'],
+        TreeNode.mastery => d.sprites.misc['icon_instant'],
+        TreeNode.traitI || TreeNode.traitII => d.sprites.heroes[h.id],
+        TreeNode.capstone => d.sprites.misc[h.capstone.sprite],
+      };
+
+  String _nodeName(HeroDef h, TreeNode n) => switch (n) {
+        TreeNode.altA => d.t('active.${h.alternates.$1.name}.name'),
+        TreeNode.altB => d.t('active.${h.alternates.$2.name}.name'),
+        TreeNode.capstone => d.t('capstone.${h.capstone.name}.name'),
+        TreeNode.traitI || TreeNode.traitII =>
+          d.t('trait_node.${h.trait.name}.${n.tier + 1}.name'),
+        _ => d.t('tree.${n.name}.name'),
+      };
+
+  String _nodeDesc(HeroDef h, TreeNode n) => switch (n) {
+        TreeNode.altA => d.t('active.${h.alternates.$1.name}.desc'),
+        TreeNode.altB => d.t('active.${h.alternates.$2.name}.desc'),
+        TreeNode.capstone => d.t('capstone.${h.capstone.name}.desc'),
+        TreeNode.traitI || TreeNode.traitII =>
+          d.t('trait_node.${h.trait.name}.${n.tier + 1}.desc'),
+        _ => d.t('tree.${n.name}.desc',
+            {'weapon': d.t('weapon.${h.weapon.name}.name')}),
+      };
+
+  Widget _nodeTile(HeroDef h, TreeNode n) {
+    final owned = save.hasNode(h.id, n);
+    final open = n.needs == null || save.hasNode(h.id, n.needs!);
+    return InkWell(
+      onTap: () => setState(() => _nodeShown = n),
+      child: _Panel(
+        padding: 6,
+        highlight: _nodeShown == n
+            ? ProtoColors.gold
+            : owned
+                ? ProtoColors.mint
+                : null,
+        child: Row(children: [
+          _Pix(_nodeIcon(h, n), size: 28, opacity: owned || open ? 1 : 0.35),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(_nodeName(h, n),
+                      overflow: TextOverflow.ellipsis,
+                      style: _body(owned ? ProtoColors.mint : RetroPalette.ink)),
+                  if (owned)
+                    Text(d.t('tree.owned'), style: _muted())
+                  else
+                    _cost(n.cost, label: false),
+                ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _nodeDetail() {
+    final h = SurvivorCatalog.hero(_treeHero);
+    final n = _nodeShown;
+    final owned = save.hasNode(h.id, n);
+    final ability = switch (n) {
+      TreeNode.altA => h.alternates.$1,
+      TreeNode.altB => h.alternates.$2,
+      _ => null,
+    };
+    final equipped = ability != null && save.activeOf(h.id) == ability;
+    return _Panel(
+      padding: 12,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          _Pix(_nodeIcon(h, n), size: 36),
+          const SizedBox(width: 8),
+          Expanded(
+              child: Text(_nodeName(h, n),
+                  style: _title(RetroType.label, ProtoColors.gold))),
+        ]),
+        const SizedBox(height: 8),
+        Text(_nodeDesc(h, n), style: _body()),
+        if (ability != null) ...[
+          const SizedBox(height: 6),
+          Text(d.t('tree.ability_note'), style: _muted()),
+        ],
+        if (n.needs != null && !save.hasNode(h.id, n.needs!)) ...[
+          const SizedBox(height: 6),
+          Text(d.t('tree.needs', {'name': _nodeName(h, n.needs!)}),
+              style: _body(ProtoColors.purple)),
+        ],
+        if (!save.owns(h.id)) ...[
+          const SizedBox(height: 6),
+          Text(d.t('tree.locked_hero'), style: _body(ProtoColors.purple)),
+        ],
+        const SizedBox(height: 12),
+        if (!owned) ...[
+          _cost(n.cost),
+          const SizedBox(height: 6),
+          DsButton(d.t('title.buy_short'),
+              kind: DsButtonKind.primary,
+              onPressed: save.canBuyNode(h.id, n)
+                  ? () {
+                      save.buyNode(h.id, n);
+                      widget.onChanged();
+                      setState(() {});
+                    }
+                  : null),
+        ] else if (ability != null)
+          DsButton(equipped ? d.t('tree.equipped') : d.t('tree.equip'),
+              kind: DsButtonKind.primary,
+              onPressed: equipped
+                  ? null
+                  : () {
+                      save.actives[h.id] = ability.name;
+                      widget.onChanged();
+                      setState(() {});
+                    })
+        else
+          Text(d.t('tree.owned'), style: _body(ProtoColors.mint)),
+      ]),
+    );
+  }
 
   Widget _perkTile(MetaPerk p) {
     final lv = save.perk(p);

@@ -68,7 +68,17 @@ Map<String, int> parseMeta(Object? raw) => {
         for (final e in raw.entries)
           if (MetaPerk.byName('${e.key}') case final perk?)
             if (e.value is int) perk.name: (e.value as int).clamp(0, perk.maxLevel),
+      if (raw is Map)
+        for (final e in raw.entries)
+          if (_treeKey('${e.key}') && e.value == 1) '${e.key}': 1,
     };
+
+/// Tree nodes (`t:<node>`) and the equipped ability (`act:<ability>`),
+/// § 13.27: only real ones.
+bool _treeKey(String k) =>
+    (k.startsWith('t:') && TreeNode.byName(k.substring(2)) != null) ||
+    (k.startsWith('act:') &&
+        ActiveKind.values.any((a) => a.name == k.substring(4)));
 
 /// Locked weapons sent by a player, only real ones.
 Set<String> parseLocked(Object? raw) => {
@@ -83,7 +93,7 @@ enum SessionPhase { lobby, playing, closed }
 /// Protocol constants (§ 8.2): a different game or version is rejected.
 abstract final class SurvivorWire {
   static const game = 'vigil';
-  static const version = 9;
+  static const version = 10;
   static const snapshotHz = 15.0;
 
   /// A link with this many bytes still queued skips snapshots until it
