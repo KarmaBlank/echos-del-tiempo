@@ -984,6 +984,9 @@ ui:
   icon_diamond: { idle: ui/icon_diamond.png, size: [16, 16] }
   icon_instant: { idle: ui/icon_instant.png, size: [16, 16] }
   icon_ready_dot: { idle: ui/icon_ready_dot.png, size: [16, 16] }
+  # Vigilia: the mouse cursor of heroes that aim or place (survivor.md § 13.36).
+  icon_crosshair: { idle: ui/icon_crosshair.png, size: [16, 16] }
+  icon_place: { idle: ui/icon_place.png, size: [16, 16] }
   # Atributos (pestaña ATRIBUTOS, v0.49.88).
   icon_attr_vit: { idle: ui/icon_attr_vit.png, size: [16, 16] }
   icon_attr_esp: { idle: ui/icon_attr_esp.png, size: [16, 16] }

@@ -446,6 +446,9 @@ class SurvivorGameScreen extends StatefulWidget {
   State<SurvivorGameScreen> createState() => _GameState();
 }
 
+/// The aim/place cursor, 16 px art at four times its size (§ 13.36).
+const _cursorSize = 64.0;
+
 class _GameState extends State<SurvivorGameScreen>
     with SingleTickerProviderStateMixin {
   late final Ticker _ticker;
@@ -457,6 +460,9 @@ class _GameState extends State<SurvivorGameScreen>
       TileLayerCache(TilePainter()..vegetation = d.sprites.vegetation);
   Duration _last = Duration.zero;
   double _clock = 0;
+
+  /// Where the mouse is over the run, for the aim/place cursor (§ 13.36).
+  final _mouse = ValueNotifier<Offset?>(null);
   bool _recorded = false;
   int _earned = 0;
 
@@ -482,6 +488,7 @@ class _GameState extends State<SurvivorGameScreen>
     _ticker.dispose();
     _focus.dispose();
     _tiles.dispose();
+    _mouse.dispose();
     unawaited(s.leave());
     super.dispose();
   }
@@ -861,9 +868,22 @@ class _GameState extends State<SurvivorGameScreen>
   Widget _run(SurvivorView v) {
     final me = v.hero(s.localId);
     final boss = v.foes.where((f) => f.def.boss).firstOrNull;
+    // Heroes that aim or place with the mouse get their own cursor
+    // (§ 13.36): a crosshair to aim, brackets to place.
+    final trait = me?.def.trait;
+    final cursor = switch (trait) {
+      HeroTrait.volley => d.sprites.item('icon_crosshair'),
+      HeroTrait.trapper || HeroTrait.engineering => d.sprites.item('icon_place'),
+      _ => null,
+    };
     return Stack(children: [
       Positioned.fill(
-        child: Listener(
+        child: MouseRegion(
+          cursor: cursor == null ? MouseCursor.defer : SystemMouseCursors.none,
+          onHover: (e) => _mouse.value = e.localPosition,
+          onExit: (_) => _mouse.value = null,
+          child: Listener(
+          onPointerMove: (e) => _mouse.value = e.localPosition,
           // Mouse button 3 (wheel): point at a spot for the party.
           // Marksman (§ 13.33): its own weapon follows the mouse.
           onPointerHover: (e) {
@@ -907,6 +927,7 @@ class _GameState extends State<SurvivorGameScreen>
                   survivorUiScale(MediaQuery.sizeOf(context))),
         ),
         ),
+        ),
       ),
       // XP bar along the top edge, the whole width.
       Positioned(
@@ -927,6 +948,28 @@ class _GameState extends State<SurvivorGameScreen>
           ),
         ),
       ),
+      // Over everything: the aim/place cursor.
+      if (cursor != null)
+        // Positioned.fill: a loose child here would shrink the run's Stack.
+        Positioned.fill(
+          child: IgnorePointer(
+            child: ValueListenableBuilder<Offset?>(
+              valueListenable: _mouse,
+              builder: (_, at, __) => Stack(children: [
+                if (at != null)
+                  Positioned(
+                    left: at.dx - _cursorSize / 2,
+                    top: at.dy - _cursorSize / 2,
+                    child: RawImage(
+                        image: cursor,
+                        width: _cursorSize,
+                        height: _cursorSize,
+                        filterQuality: FilterQuality.none),
+                  ),
+              ]),
+            ),
+          ),
+        ),
     ]);
   }
 

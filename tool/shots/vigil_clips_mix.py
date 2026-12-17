@@ -3,7 +3,7 @@
 The game's own sounds at the moment it asked for them, and its music
 (rendered at 44.1 kHz from tool/music/render_vigil_zones_test.dart) with
 the deck volumes it set. Usage: python vigil_clips_mix.py <clip dir>
-<music dir> <ffmpeg> <out.mp4>
+<music dir> <ffmpeg> <out.mp4> [music gain, 0 = sound effects only]
 """
 import json
 import subprocess
@@ -27,7 +27,7 @@ def read(path):
     return x
 
 
-def main(clip, music_dir, ffmpeg, out):
+def main(clip, music_dir, ffmpeg, out, music_gain='0.55'):
     log = json.load(open(f'{clip}/audio.json'))
     start, end = log['start'], log['end']
     n = int((end - start) * SR) + SR
@@ -77,7 +77,7 @@ def main(clip, music_dir, ffmpeg, out):
             seg = np.zeros(i1 - i0)
             seg[ok] = x[pos[ok]]
             mus[i0:i1] += seg * vol[i0:i1]
-    mix = mus * 0.55 + sfx * 0.8
+    mix = mus * float(music_gain) + sfx * 0.8
     peak = np.abs(mix).max() or 1
     mix = np.tanh(mix / peak * 1.4) / np.tanh(1.4) * 0.89
     w = wave.open(f'{clip}/audio.wav', 'wb')
@@ -92,4 +92,4 @@ def main(clip, music_dir, ffmpeg, out):
 
 
 if __name__ == '__main__':
-    main(*sys.argv[1:5])
+    main(*sys.argv[1:6])

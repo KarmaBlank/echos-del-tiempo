@@ -81,6 +81,7 @@ class SurvivorSprites {
       'icon_attr_des', 'icon_star', 'icon_diamond', 'icon_heart',
       'icon_attack', 'icon_skill', 'icon_defend', 'icon_up', 'icon_dual',
       'icon_delay', 'icon_close', 'icon_check', 'icon_back', 'icon_instant',
+      'icon_crosshair', 'icon_place',
     ],
   };
 
