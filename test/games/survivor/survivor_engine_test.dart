@@ -398,6 +398,9 @@ void main() {
       final s = SurvivorSave(essence: 5000, heroes: {'maga'});
       expect(s.buyNode('maga', TreeNode.altB), isFalse);
       expect(s.buyNode('maga', TreeNode.altA), isTrue);
+      // § 13.31: the minor node between the rows opens the next one.
+      expect(s.buyNode('maga', TreeNode.altB), isFalse);
+      expect(s.buyNode('maga', TreeNode.focus), isTrue);
       expect(s.buyNode('maga', TreeNode.altB), isTrue);
       s.actives['maga'] = ActiveKind.storm.name;
       s.heroId = 'maga';
@@ -410,12 +413,85 @@ void main() {
     });
   });
 
+  group('online feel, potions and a bigger tree (§ 13.31)', () {
+    test('bosses travel in every snapshot, however far', () {
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+      final p = e.players['h']!;
+      final boss = SurvivorCatalog.foeIndex('reyLimo');
+      e.foes.add(SFoe(7777, boss, p.x + 3000, p.y + 3000, 1000));
+      e.foes.add(SFoe(7778, 0, p.x + 3000, p.y + 3000, 10));
+      final v = SurvivorView.fromJson(
+          jsonDecode(jsonEncode(e.toSnapshot(viewX: p.x, viewY: p.y)))
+              as Map<String, Object?>);
+      expect(v.foes.map((f) => f.uid), contains(7777));
+      expect(v.foes.map((f) => f.uid), isNot(contains(7778)));
+    });
+
+    test('potions show up, heal whoever needs one, wait for the full', () {
+      final e = SurvivorEngine(
+          heroes: {'a': const PlayerSetup('guerrero'), 'b': const PlayerSetup('guerrero')});
+      final a = e.players['a']!, b = e.players['b']!;
+      run(e, SurvivorCatalog.potionEvery / 2 + 1, each: () {
+        a.hp = a.maxHp;
+        b.hp = b.maxHp;
+        e.foes.clear();
+      });
+      expect(e.potions, isNotEmpty);
+      final (x, y) = e.potions.first;
+      // Full life walks over it.
+      a
+        ..x = x
+        ..y = y;
+      e.step(1 / 60);
+      expect(e.potions, contains((x, y)));
+      // Hurt, it drinks it; the other one doesn't heal.
+      a.hp = a.maxHp * 0.3;
+      b.hp = b.maxHp * 0.3;
+      e.step(1 / 60);
+      expect(e.potions, isNot(contains((x, y))));
+      expect(a.hp, greaterThan(a.maxHp * 0.6));
+      expect(b.hp, lessThan(b.maxHp * 0.35));
+      final v = SurvivorView.fromJson(
+          jsonDecode(jsonEncode(e.toSnapshot())) as Map<String, Object?>);
+      expect(v.potions.length, e.potions.length);
+    });
+
+    test('minor nodes rank up to five, cost more, travel and save', () {
+      final s = SurvivorSave(essence: 1 << 30);
+      expect(s.canBuyNode('guerrero', TreeNode.sharpen), isFalse);
+      s.buyNode('guerrero', TreeNode.edge);
+      var spent = s.essence;
+      for (var i = 0; i < 6; i++) {
+        s.buyNode('guerrero', TreeNode.sharpen);
+      }
+      spent -= s.essence;
+      expect(s.nodeRank('guerrero', TreeNode.sharpen), 5);
+      expect(spent, TreeNode.minorCosts[0] * (1 + 2 + 3 + 4 + 5));
+      // The next row opens with the minor node below it.
+      expect(s.nodeOpen('guerrero', TreeNode.drill), isTrue);
+      expect(s.runMeta()['t:sharpen'], 5);
+      final back = SurvivorSave.fromJson(
+          jsonDecode(jsonEncode(s.toJson())) as Map<String, Object?>);
+      expect(back.nodeRank('guerrero', TreeNode.sharpen), 5);
+      expect(parseMeta({'t:sharpen': 5})['t:sharpen'], 5);
+      // And it hits harder.
+      final e = SurvivorEngine(heroes: {
+        'h': const PlayerSetup('guerrero', meta: {'t:vigor': 4}),
+      });
+      final plain = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+      expect(e.players['h']!.maxHp,
+          closeTo(plain.players['h']!.maxHp * 1.2, 1e-6));
+    });
+  });
+
   group('a deeper tree and a bigger Altar (§ 13.28)', () {
     test('choice rows: both can be bought, one is on', () {
       final s = SurvivorSave(essence: 100000, heroes: {'maga'})..heroId = 'maga';
       expect(s.buyNode('maga', TreeNode.heavy), isFalse);
       expect(s.buyNode('maga', TreeNode.edge), isTrue);
+      expect(s.buyNode('maga', TreeNode.sharpen), isTrue);
       expect(s.buyNode('maga', TreeNode.drill), isTrue);
+      expect(s.buyNode('maga', TreeNode.tempo), isTrue);
       expect(s.buyNode('maga', TreeNode.heavy), isTrue);
       expect(s.buyNode('maga', TreeNode.swift), isTrue);
       expect(s.nodeOn('maga', TreeNode.swift), isTrue);
@@ -424,7 +500,10 @@ void main() {
       s.pickNode('maga', TreeNode.heavy);
       expect(s.runMeta()['t:heavy'], 1);
       expect(s.runMeta().containsKey('t:swift'), isFalse);
-      // The next row opens with either option.
+      // The minor node after it opens with either option, and then the
+      // next row (§ 13.31).
+      expect(s.canBuyNode('maga', TreeNode.signature), isFalse);
+      expect(s.buyNode('maga', TreeNode.fury), isTrue);
       expect(s.canBuyNode('maga', TreeNode.signature), isTrue);
       expect(TreeNode.signature.cost, greaterThan(TreeNode.heavy.cost));
       final back = SurvivorSave.fromJson(

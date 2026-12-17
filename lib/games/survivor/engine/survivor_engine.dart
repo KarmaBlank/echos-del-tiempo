@@ -71,19 +71,27 @@ class SHero {
 
   /// Skill tree nodes bought for this hero (§ 13.27), sent in [meta] as
   /// `t:<node>`.
-  bool tree(TreeNode n) => meta['t:${n.name}'] == 1;
+  bool tree(TreeNode n) => (meta['t:${n.name}'] ?? 0) >= 1;
+
+  /// Ranks of a minor tree node (§ 13.31), 0 when not bought.
+  int nodeRank(TreeNode n) => (meta['t:${n.name}'] ?? 0).clamp(0, n.maxRank);
   bool cap(Capstone c) => tree(TreeNode.capstone) && def.capstone == c;
 
   /// The ability on SPACE: the hero's own or one its tree unlocked.
   late ActiveKind active;
   double get activeCooldown =>
-      active.cooldown * (tree(TreeNode.quick) ? 0.75 : 1);
+      active.cooldown *
+      (tree(TreeNode.quick) ? 0.75 : 1) *
+      (1 - 0.04 * nodeRank(TreeNode.focus));
 
   /// Twice (§ 13.28): a second use stored while the first recharges.
   bool spare = false;
 
   /// Afterglow (§ 13.28): seconds of +25% damage after the ability.
   double glow = 0;
+
+  /// Zeal (§ 13.31): seconds of extra might after the ability.
+  double zealT = 0;
 
   /// Seconds standing still (Stance) and without being hurt (Second
   /// wind), and until the Barrier is up again (§ 13.28).
@@ -190,6 +198,7 @@ class SHero {
       (def.maxHp +
           20 * passive(PassiveKind.vitality) +
           20 * metaLevel(MetaPerk.vitality)) *
+      (1 + 0.05 * nodeRank(TreeNode.vigor)) *
       (trait == HeroTrait.bulwark && tree(TreeNode.traitII) ? 1.2 : 1) *
       (tree(TreeNode.glass) ? 0.75 : 1) *
       (tree(TreeNode.stone) ? 1.4 : 1);
@@ -204,7 +213,8 @@ class SHero {
           0.05 * metaLevel(MetaPerk.agility)) *
       (blessing > 0 ? 1.15 : 1) *
       (lastStand ? 1 + 0.08 * passive(PassiveKind.lastStand) : 1) *
-      (tree(TreeNode.stone) ? 0.88 : 1);
+      (tree(TreeNode.stone) ? 0.88 : 1) *
+      (1 + 0.02 * nodeRank(TreeNode.stride));
   double get might =>
       (1 + 0.12 * passive(PassiveKind.might) + 0.10 * metaLevel(MetaPerk.might)) *
       (1 + SurvivorCatalog.surgeStep * surge) *
@@ -212,20 +222,25 @@ class SHero {
       (blessing > 0 ? 1.3 : 1) *
       (tree(TreeNode.glass) ? 1.35 : 1) *
       (glow > 0 ? 1.25 : 1) *
+      (1 + 0.02 * nodeRank(TreeNode.fury)) *
+      (zealT > 0 ? 1 + 0.04 * nodeRank(TreeNode.zeal) : 1) *
       (still >= 1 ? 1 + 0.10 * metaLevel(MetaPerk.stance) : 1);
   double get haste =>
       (1 -
           0.07 * passive(PassiveKind.spirit) -
           0.04 * metaLevel(MetaPerk.spirit)) *
+      (1 - 0.02 * nodeRank(TreeNode.precision)) *
       (frenzy > 0 ? 0.5 : 1);
   double get reach =>
       1 +
       0.12 * passive(PassiveKind.reach) +
       0.05 * metaLevel(MetaPerk.reach);
   double get pickup =>
-      60.0 + 28 * passive(PassiveKind.magnet) + 20 * metaLevel(MetaPerk.magnet);
+      (60.0 + 28 * passive(PassiveKind.magnet) + 20 * metaLevel(MetaPerk.magnet)) *
+      (1 + 0.08 * nodeRank(TreeNode.gather));
   double get regen =>
       0.5 * metaLevel(MetaPerk.vitality) +
+      0.25 * nodeRank(TreeNode.mend) +
       (calm >= 4 ? 1.0 * metaLevel(MetaPerk.secondWind) : 0);
   double get echoPeriod => trait == HeroTrait.chrono
       ? (traitI ? 20 : 25)
@@ -871,6 +886,7 @@ class SurvivorEngine {
         p.activeCd = p.activeCooldown;
       }
       p.glow = math.max(0, p.glow - dt);
+      p.zealT = math.max(0, p.zealT - dt);
       p.barrierCd = math.max(0, p.barrierCd - dt);
       p.calm += dt;
       p.still = p.inX == 0 && p.inY == 0 ? p.still + dt : 0;
@@ -1869,6 +1885,7 @@ class SurvivorEngine {
     if (p.trait == HeroTrait.bulwark) dmg *= p.traitI ? 0.65 : 0.75;
     dmg *= 1 - 0.06 * p.passive(PassiveKind.armor);
     dmg *= 1 - 0.04 * p.metaLevel(MetaPerk.armor);
+    dmg *= 1 - 0.03 * p.nodeRank(TreeNode.hide);
     final rip = p.weapons[WeaponKind.riposte];
     if (rip != null && p.riposteCd <= 0) _riposte(p, rip);
     p.hp -= dmg;
@@ -1995,6 +2012,11 @@ class SurvivorEngine {
       p.hp = math.min(p.maxHp, p.hp + p.maxHp * 0.08);
     }
     if (p.tree(TreeNode.afterglow)) p.glow = 5;
+    // Minor nodes (§ 13.31): Recover heals, Zeal hits harder for 4 s.
+    if (p.nodeRank(TreeNode.recover) case final r when r > 0) {
+      p.hp = math.min(p.maxHp, p.hp + p.maxHp * 0.02 * r);
+    }
+    if (p.nodeRank(TreeNode.zeal) > 0) p.zealT = 4;
     final dx = p.inX != 0 || p.inY != 0 ? p.inX : p.fx;
     final dy = p.inX != 0 || p.inY != 0 ? p.inY : p.fy;
     final l = math.sqrt(dx * dx + dy * dy);
@@ -2246,6 +2268,7 @@ class SurvivorEngine {
     var m = 1.0;
     if (w == h.def.weapon) {
       if (h.tree(TreeNode.edge)) m *= 1.15;
+      m *= 1 + 0.04 * h.nodeRank(TreeNode.sharpen);
       if (h.tree(TreeNode.signature)) m *= 1.15;
       if (h.tree(TreeNode.heavy)) m *= 1.6;
       if (h.tree(TreeNode.swift)) m *= 0.85;
@@ -3055,7 +3078,9 @@ class SurvivorEngine {
   /// The tree on how fast the first weapon strikes (§ 13.28).
   static double _treeHaste(SHero h, WeaponKind w) => w != h.def.weapon
       ? 1
-      : (h.tree(TreeNode.heavy) ? 1.3 : 1) * (h.tree(TreeNode.swift) ? 0.75 : 1);
+      : (h.tree(TreeNode.heavy) ? 1.3 : 1) *
+          (h.tree(TreeNode.swift) ? 0.75 : 1) *
+          (1 - 0.03 * h.nodeRank(TreeNode.tempo));
 
   void _hit(SFoe f, double damage, String owner, double dx, double dy,
       {double knock = 140,

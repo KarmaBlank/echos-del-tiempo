@@ -28,7 +28,9 @@ class SurvivorSave {
     Map<String, Set<String>>? tree,
     Map<String, String>? actives,
     Map<String, Set<String>>? off,
+    Map<String, Map<String, int>>? ranks,
   })  : perks = perks ?? {},
+        ranks = ranks ?? {},
         tree = tree ?? {},
         actives = actives ?? {},
         off = off ?? {},
@@ -48,6 +50,16 @@ class SurvivorSave {
 
   /// Bought options of a choice row that are switched off (§ 13.28).
   final Map<String, Set<String>> off;
+
+  /// Ranks of minor tree nodes past the first, per hero (§ 13.31).
+  final Map<String, Map<String, int>> ranks;
+
+  /// Ranks [hero] has in [n]: 0 or 1 for a major node.
+  int nodeRank(String hero, TreeNode n) => !hasNode(hero, n)
+      ? 0
+      : n.minor
+          ? (ranks[hero]?[n.name] ?? 1).clamp(1, n.maxRank)
+          : 1;
   double bestSeconds;
   int bestKills;
   int runs;
@@ -135,15 +147,20 @@ class SurvivorSave {
 
   bool canBuyNode(String hero, TreeNode n) =>
       owns(hero) &&
-      !hasNode(hero, n) &&
+      nodeRank(hero, n) < n.maxRank &&
       nodeOpen(hero, n) &&
-      essence >= n.cost;
+      essence >= n.costAt(nodeRank(hero, n));
 
   bool buyNode(String hero, TreeNode n) {
     if (!canBuyNode(hero, n)) return false;
-    essence -= n.cost;
+    final r = nodeRank(hero, n);
+    essence -= n.costAt(r);
     (tree[hero] ??= {}).add(n.name);
-    pickNode(hero, n);
+    if (n.minor) {
+      (ranks[hero] ??= {})[n.name] = r + 1;
+    } else {
+      pickNode(hero, n);
+    }
     return true;
   }
 
@@ -170,7 +187,11 @@ class SurvivorSave {
   Map<String, int> runMeta() => {
         ...perks,
         for (final n in tree[heroId] ?? const <String>{})
-          if (!(off[heroId]?.contains(n) ?? false)) 't:$n': 1,
+          if (!(off[heroId]?.contains(n) ?? false))
+            't:$n': switch (TreeNode.byName(n)) {
+              final node? => nodeRank(heroId, node),
+              _ => 1,
+            },
         'act:${activeOf(heroId).name}': 1,
       };
 
@@ -272,6 +293,7 @@ class SurvivorSave {
         'tree': {for (final e in tree.entries) e.key: e.value.toList()},
         'actives': actives,
         'off': {for (final e in off.entries) e.key: e.value.toList()},
+        'ranks': ranks,
       };
 
   factory SurvivorSave.fromJson(Map<String, Object?> j) {
@@ -325,6 +347,16 @@ class SurvivorSave {
           for (final e in t.entries)
             if (heroes.contains('${e.key}') || e.key == 'guerrero')
               '${e.key}': ids(e.value, TreeNode.values.map((n) => n.name)),
+      },
+      ranks: {
+        if (j['ranks'] case final Map r)
+          for (final e in r.entries)
+            if (e.value is Map)
+              '${e.key}': {
+                for (final k in (e.value as Map).entries)
+                  if (k.value is num && TreeNode.byName('${k.key}') != null)
+                    '${k.key}': (k.value as num).toInt(),
+              },
       },
       actives: {
         if (j['actives'] case final Map a)
