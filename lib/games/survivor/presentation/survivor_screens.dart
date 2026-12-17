@@ -2336,11 +2336,11 @@ class _ShopState extends State<_Shop> {
                   })),
           const SizedBox(height: 8),
           GridView.count(
-            crossAxisCount: 4,
+            crossAxisCount: 5,
             shrinkWrap: true,
             mainAxisSpacing: 6,
             crossAxisSpacing: 6,
-            childAspectRatio: 1.1,
+            childAspectRatio: 0.95,
             physics: const NeverScrollableScrollPhysics(),
             children: [
               for (final p in MetaPerk.values)
@@ -2387,20 +2387,26 @@ class _ShopState extends State<_Shop> {
                   textAlign: TextAlign.center, style: _muted())),
       ]),
       const SizedBox(height: 4),
-      GridView.count(
-        crossAxisCount: 3,
-        shrinkWrap: true,
-        mainAxisSpacing: 6,
-        crossAxisSpacing: 6,
-        childAspectRatio: 1.6,
-        physics: const NeverScrollableScrollPhysics(),
-        children: [
-          for (var tier = 0; tier < 3; tier++)
-            for (var branch = 0; branch < 3; branch++)
-              _nodeTile(h, TreeNode.values
-                  .firstWhere((n) => n.branch == branch && n.tier == tier)),
-        ],
-      ),
+      // Five rows; rows 3 and 5 hold a choice of two (§ 13.28).
+      for (var tier = 0; tier < TreeNode.rows; tier++)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: SizedBox(
+            height: TreeNode.at(0, tier).length > 1 ? 66 : 50,
+            child: Row(children: [
+              for (var branch = 0; branch < 3; branch++) ...[
+                if (branch > 0) const SizedBox(width: 6),
+                Expanded(
+                    child: Row(children: [
+                  for (final (i, n) in TreeNode.at(branch, tier).indexed) ...[
+                    if (i > 0) const SizedBox(width: 4),
+                    Expanded(child: _nodeTile(h, n)),
+                  ],
+                ])),
+              ],
+            ]),
+          ),
+        ),
     ]);
   }
 
@@ -2411,7 +2417,23 @@ class _ShopState extends State<_Shop> {
         TreeNode.mastery => d.sprites.misc['icon_instant'],
         TreeNode.traitI || TreeNode.traitII => d.sprites.heroes[h.id],
         TreeNode.capstone => d.sprites.misc[h.capstone.sprite],
+        _ => d.sprites.misc[_nodeSprites[n]],
       };
+
+  static const _nodeSprites = {
+    TreeNode.heavy: 'vida_gear_forja_martillo',
+    TreeNode.swift: 'vida_gear_vivo_dagas',
+    TreeNode.lone: 'vida_home_weapon_rack',
+    TreeNode.freeEvo: 'vida_gem_chrono',
+    TreeNode.quick: 'icon_delay',
+    TreeNode.afterglow: 'vida_decor_glow_plant',
+    TreeNode.bloodCharge: 'vida_rare_magma',
+    TreeNode.twice: 'icon_dual',
+    TreeNode.vanguard: 'vida_gear_vivo_espada_escudo',
+    TreeNode.distance: 'vida_gear_vivo_arco',
+    TreeNode.glass: 'vida_cosecha_flor_cristal',
+    TreeNode.stone: 'vida_geode',
+  };
 
   String _nodeName(HeroDef h, TreeNode n) => switch (n) {
         TreeNode.altA => d.t('active.${h.alternates.$1.name}.name'),
@@ -2434,18 +2456,21 @@ class _ShopState extends State<_Shop> {
 
   Widget _nodeTile(HeroDef h, TreeNode n) {
     final owned = save.hasNode(h.id, n);
-    final open = n.needs == null || save.hasNode(h.id, n.needs!);
+    final on = save.nodeOn(h.id, n);
+    final open = save.nodeOpen(h.id, n);
     return InkWell(
       onTap: () => setState(() => _nodeShown = n),
       child: _Panel(
         padding: 6,
         highlight: _nodeShown == n
             ? ProtoColors.gold
-            : owned
+            : on
                 ? ProtoColors.mint
                 : null,
         child: Row(children: [
-          _Pix(_nodeIcon(h, n), size: 28, opacity: owned || open ? 1 : 0.35),
+          _Pix(_nodeIcon(h, n),
+              size: n.isChoice ? 20 : 28,
+              opacity: on || (!owned && open) ? 1 : 0.35),
           const SizedBox(width: 6),
           Expanded(
             child: Column(
@@ -2454,9 +2479,11 @@ class _ShopState extends State<_Shop> {
                 children: [
                   Text(_nodeName(h, n),
                       overflow: TextOverflow.ellipsis,
-                      style: _body(owned ? ProtoColors.mint : RetroPalette.ink)),
+                      maxLines: n.isChoice ? 2 : 1,
+                      style: _body(on ? ProtoColors.mint : RetroPalette.ink)),
                   if (owned)
-                    Text(d.t('tree.owned'), style: _muted())
+                    Text(d.t(on ? 'tree.owned' : 'tree.off'),
+                        overflow: TextOverflow.ellipsis, style: _muted())
                   else
                     _cost(n.cost, label: false),
                 ]),
@@ -2492,9 +2519,18 @@ class _ShopState extends State<_Shop> {
           const SizedBox(height: 6),
           Text(d.t('tree.ability_note'), style: _muted()),
         ],
-        if (n.needs != null && !save.hasNode(h.id, n.needs!)) ...[
+        if (n.isChoice) ...[
           const SizedBox(height: 6),
-          Text(d.t('tree.needs', {'name': _nodeName(h, n.needs!)}),
+          Text(d.t('tree.choice_note', {'name': _nodeName(h, n.rival!)}),
+              style: _body(ProtoColors.holy)),
+        ],
+        if (!save.nodeOpen(h.id, n)) ...[
+          const SizedBox(height: 6),
+          Text(
+              d.t('tree.needs', {
+                'name': [for (final m in n.needs) _nodeName(h, m)]
+                    .join(d.t('tree.or')),
+              }),
               style: _body(ProtoColors.purple)),
         ],
         if (!save.owns(h.id)) ...[
@@ -2514,7 +2550,15 @@ class _ShopState extends State<_Shop> {
                       setState(() {});
                     }
                   : null),
-        ] else if (ability != null)
+        ] else if (n.isChoice && !save.nodeOn(h.id, n))
+          DsButton(d.t('tree.switch_on'),
+              kind: DsButtonKind.primary,
+              onPressed: () {
+                save.pickNode(h.id, n);
+                widget.onChanged();
+                setState(() {});
+              })
+        else if (ability != null)
           DsButton(equipped ? d.t('tree.equipped') : d.t('tree.equip'),
               kind: DsButtonKind.primary,
               onPressed: equipped

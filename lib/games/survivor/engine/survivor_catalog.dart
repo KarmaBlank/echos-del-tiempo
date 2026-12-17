@@ -101,24 +101,56 @@ class HeroDef {
 /// mastery) and its essence (two steps of its own trait and a capstone
 /// of its own): each hero's tree plays like that hero.
 enum TreeNode {
+  // Weapon branch: the hero's first weapon.
   edge(0, 0),
   drill(0, 1),
-  signature(0, 2),
+  heavy(0, 2),
+  swift(0, 2),
+  signature(0, 3),
+  lone(0, 4),
+  freeEvo(0, 4),
+
+  // Ability branch.
   altA(1, 0),
   altB(1, 1),
-  mastery(1, 2),
+  quick(1, 2),
+  afterglow(1, 2),
+  mastery(1, 3),
+  bloodCharge(1, 4),
+  twice(1, 4),
+
+  // Essence branch: the hero's own trait.
   traitI(2, 0),
   traitII(2, 1),
-  capstone(2, 2);
+  vanguard(2, 2),
+  distance(2, 2),
+  capstone(2, 3),
+  glass(2, 4),
+  stone(2, 4);
 
   const TreeNode(this.branch, this.tier);
   final int branch, tier;
 
-  int get cost => const [150, 400, 1000][tier];
+  static const rows = 5;
+  static const costs = [300, 700, 1500, 3000, 5000];
+  int get cost => costs[tier];
 
-  /// The node it needs, null on the first row.
-  TreeNode? get needs =>
-      tier == 0 ? null : values.firstWhere((n) => n.branch == branch && n.tier == tier - 1);
+  /// Rows 3 and 5 are a choice of two: both can be bought, one is on.
+  bool get isChoice => tier == 2 || tier == 4;
+
+  /// The other option of a choice row.
+  TreeNode? get rival => isChoice
+      ? values.firstWhere((n) => n != this && n.branch == branch && n.tier == tier)
+      : null;
+
+  /// The row above: owning any of these opens this node. Empty on top.
+  List<TreeNode> get needs => tier == 0
+      ? const []
+      : [for (final n in values) if (n.branch == branch && n.tier == tier - 1) n];
+
+  /// The nodes of [branch] in [tier] (one, or two on a choice row).
+  static List<TreeNode> at(int branch, int tier) =>
+      [for (final n in values) if (n.branch == branch && n.tier == tier) n];
 
   static TreeNode? byName(String n) {
     for (final v in values) {
@@ -288,7 +320,21 @@ enum MetaPerk {
   roots('cristal', 2, 300),
   linger('icon_delay', 3, 60),
   reserve('chest_gold', 2, 150),
-  exile('icon_close', 2, 80);
+  exile('icon_close', 2, 80),
+
+  // § 13.28: ten in each subtab, most of them change how a run plays.
+  burst('vida_mine_bomb', 3, 120),
+  firstStrike('icon_instant', 3, 90),
+  stance('vida_camp_dummy', 3, 90),
+  barrier('vida_guardian_core', 3, 150),
+  harvest('vida_cosecha_trigo_dorado', 3, 80),
+  thorns('vida_cuerno_risco', 3, 70),
+  secondWind('vida_comida_caldo_invierno', 3, 90),
+  grace('vida_botas_viejas', 2, 120),
+  kinship('vida_corazon', 2, 100),
+  headstart('vida_mine_torch', 2, 200),
+  insight('vida_camp_scrolls', 1, 900),
+  bounty('vida_huevo_dorado', 2, 150);
 
   const MetaPerk(this.sprite, this.maxLevel, this.baseCost);
   final String sprite;
@@ -297,8 +343,28 @@ enum MetaPerk {
 
   /// Altar subtab (§ 13.27): 0 power, 1 survival, 2 the run.
   int get tab => switch (this) {
-        might || agility || spirit || elements || reach || roots || linger => 0,
-        vitality || revival || armor || reserve => 1,
+        might ||
+        agility ||
+        spirit ||
+        elements ||
+        reach ||
+        roots ||
+        linger ||
+        burst ||
+        firstStrike ||
+        stance =>
+          0,
+        vitality ||
+        revival ||
+        armor ||
+        reserve ||
+        barrier ||
+        harvest ||
+        thorns ||
+        secondWind ||
+        grace ||
+        kinship =>
+          1,
         _ => 2,
       };
 
@@ -489,6 +555,9 @@ abstract final class SurvivorCatalog {
   /// Thirst capstone (§ 13.27): what every blow steals, and how often
   /// Stillness can stop time.
   static const thirstPct = 0.02;
+  /// Barrier (§ 13.28): seconds between blocked blows, by level.
+  static double barrierEvery(int lv) => const [30.0, 30.0, 22.0, 15.0][lv.clamp(0, 3)];
+
   static const stillEvery = 60.0;
 
   /// Affinity ranks (§ 13.26): an affinity is rank 1 when it is picked

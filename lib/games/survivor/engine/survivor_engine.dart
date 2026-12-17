@@ -58,6 +58,8 @@ class SHero {
     revives = metaLevel(MetaPerk.revival);
     potions = metaLevel(MetaPerk.reserve);
     banishes = SurvivorCatalog.banishes + metaLevel(MetaPerk.exile);
+    // Head start (§ 13.28): a few upgrades before the first gem.
+    pendingPicks = metaLevel(MetaPerk.headstart);
     // The ability equipped in the tree (§ 13.27), if it was unlocked.
     final (a, b) = def.alternates;
     active = meta['act:${a.name}'] == 1 && tree(TreeNode.altA)
@@ -75,7 +77,20 @@ class SHero {
   /// The ability on SPACE: the hero's own or one its tree unlocked.
   late ActiveKind active;
   double get activeCooldown =>
-      active.cooldown * (tree(TreeNode.mastery) ? 0.8 : 1);
+      active.cooldown * (tree(TreeNode.quick) ? 0.75 : 1);
+
+  /// Twice (§ 13.28): a second use stored while the first recharges.
+  bool spare = false;
+
+  /// Afterglow (§ 13.28): seconds of +25% damage after the ability.
+  double glow = 0;
+
+  /// Seconds standing still (Stance) and without being hurt (Second
+  /// wind), and until the Barrier is up again (§ 13.28).
+  double still = 0, calm = 0, barrierCd = 0;
+
+  /// Cards in each offer (Insight adds one, § 13.28).
+  int get offerSize => 3 + metaLevel(MetaPerk.insight);
 
   int get maxWeapons => SurvivorCatalog.maxWeapons + (cap(Capstone.gear) ? 1 : 0);
   int get maxPassives =>
@@ -172,7 +187,9 @@ class SHero {
       (def.maxHp +
           20 * passive(PassiveKind.vitality) +
           20 * metaLevel(MetaPerk.vitality)) *
-      (trait == HeroTrait.bulwark && tree(TreeNode.traitII) ? 1.2 : 1);
+      (trait == HeroTrait.bulwark && tree(TreeNode.traitII) ? 1.2 : 1) *
+      (tree(TreeNode.glass) ? 0.75 : 1) *
+      (tree(TreeNode.stone) ? 1.4 : 1);
 
   /// The essence branch: steps of the hero's own trait (§ 13.27).
   bool get traitI => tree(TreeNode.traitI);
@@ -183,12 +200,16 @@ class SHero {
           0.08 * passive(PassiveKind.agility) +
           0.05 * metaLevel(MetaPerk.agility)) *
       (blessing > 0 ? 1.15 : 1) *
-      (lastStand ? 1 + 0.08 * passive(PassiveKind.lastStand) : 1);
+      (lastStand ? 1 + 0.08 * passive(PassiveKind.lastStand) : 1) *
+      (tree(TreeNode.stone) ? 0.88 : 1);
   double get might =>
       (1 + 0.12 * passive(PassiveKind.might) + 0.10 * metaLevel(MetaPerk.might)) *
       (1 + SurvivorCatalog.surgeStep * surge) *
       stepMul *
-      (blessing > 0 ? 1.3 : 1);
+      (blessing > 0 ? 1.3 : 1) *
+      (tree(TreeNode.glass) ? 1.35 : 1) *
+      (glow > 0 ? 1.25 : 1) *
+      (still >= 1 ? 1 + 0.10 * metaLevel(MetaPerk.stance) : 1);
   double get haste =>
       (1 -
           0.07 * passive(PassiveKind.spirit) -
@@ -200,7 +221,9 @@ class SHero {
       0.05 * metaLevel(MetaPerk.reach);
   double get pickup =>
       60.0 + 28 * passive(PassiveKind.magnet) + 20 * metaLevel(MetaPerk.magnet);
-  double get regen => 0.5 * metaLevel(MetaPerk.vitality);
+  double get regen =>
+      0.5 * metaLevel(MetaPerk.vitality) +
+      (calm >= 4 ? 1.0 * metaLevel(MetaPerk.secondWind) : 0);
   double get echoPeriod => trait == HeroTrait.chrono
       ? (traitI ? 20 : 25)
       : SurvivorCatalog.echoEvery - 8 * metaLevel(MetaPerk.echoes);
@@ -272,6 +295,9 @@ class SFoe {
 
   /// Seconds until a Guard shield can shove it again (§ 13.27).
   double shoved = 0;
+
+  /// Already hit once (First strike, § 13.28).
+  bool struck = false;
   double lastDamage = 0;
 
   /// Seconds pressing against a wall; past a limit the foe slips
@@ -534,6 +560,7 @@ class SurvivorEngine {
             .toList();
         p.weapons[spare[_rng.nextInt(spare.length)]] = 1;
       }
+      if (p.pendingPicks > 0) p.offer = _rollOffer(p);
       i++;
     }
   }
@@ -788,6 +815,15 @@ class SurvivorEngine {
       p.frenzy = math.max(0, p.frenzy - dt);
       p.blessing = math.max(0, p.blessing - dt);
       p.activeCd = math.max(0, p.activeCd - dt);
+      if (p.activeCd <= 0 && !p.spare && p.tree(TreeNode.twice)) {
+        // Twice: the ready use is stored and the next starts charging.
+        p.spare = true;
+        p.activeCd = p.activeCooldown;
+      }
+      p.glow = math.max(0, p.glow - dt);
+      p.barrierCd = math.max(0, p.barrierCd - dt);
+      p.calm += dt;
+      p.still = p.inX == 0 && p.inY == 0 ? p.still + dt : 0;
       p.stillCd = math.max(0, p.stillCd - dt);
       p.adrenaline = math.max(0, p.adrenaline - dt);
       p.horde = math.max(0, p.horde - dt);
@@ -1768,6 +1804,15 @@ class SurvivorEngine {
 
   void _damageHero(SHero p, double dmg) {
     if (p.downed || p.invuln > 0) return;
+    final barrier = p.metaLevel(MetaPerk.barrier);
+    if (barrier > 0 && p.barrierCd <= 0) {
+      // Barrier (§ 13.28): one blow every so often does nothing.
+      p.barrierCd = SurvivorCatalog.barrierEvery(barrier);
+      p.invuln = 0.3;
+      _mark(MarkKind.aegis, p.x, p.y, 34);
+      return;
+    }
+    p.calm = 0;
     if (p.trait == HeroTrait.bulwark) dmg *= p.traitI ? 0.65 : 0.75;
     dmg *= 1 - 0.06 * p.passive(PassiveKind.armor);
     dmg *= 1 - 0.04 * p.metaLevel(MetaPerk.armor);
@@ -1775,6 +1820,19 @@ class SurvivorEngine {
     if (rip != null && p.riposteCd <= 0) _riposte(p, rip);
     p.hp -= dmg;
     p.hurt = 0.15;
+    final grace = p.metaLevel(MetaPerk.grace);
+    if (grace > 0) p.invuln = math.max(p.invuln, 0.2 * grace);
+    final thorns = p.metaLevel(MetaPerk.thorns);
+    if (thorns > 0) {
+      // Thorns (§ 13.28): whoever is close gets hurt back.
+      for (final f in foes) {
+        final dx = f.x - p.x, dy = f.y - p.y;
+        if (dx * dx + dy * dy < 70 * 70) {
+          _hit(f, 12.0 * thorns * (1 + level * 0.05), p.id, dx, dy,
+              knock: 120, quiet: true);
+        }
+      }
+    }
     if (p.hp > 0 &&
         p.hp < p.maxHp * 0.3 &&
         p.stillCd <= 0 &&
@@ -1835,7 +1893,10 @@ class SurvivorEngine {
       for (final o in _standing) {
         final d2 = (o.x - p.x) * (o.x - p.x) + (o.y - p.y) * (o.y - p.y);
         if (d2 < SurvivorCatalog.reviveRange * SurvivorCatalog.reviveRange) {
-          rate = math.max(rate, o.trait == HeroTrait.bulwark ? 2.0 : 1.0);
+          rate = math.max(
+              rate,
+              (o.trait == HeroTrait.bulwark ? 2.0 : 1.0) *
+                  (1 + 0.3 * o.metaLevel(MetaPerk.kinship)));
           helper = o;
         }
       }
@@ -1864,12 +1925,23 @@ class SurvivorEngine {
 
   void useActive(String id) {
     final p = players[id];
-    if (p == null || p.downed || p.activeCd > 0 || status != RunStatus.running) {
+    if (p == null ||
+        p.downed ||
+        (p.activeCd > 0 && !p.spare) ||
+        status != RunStatus.running) {
       return;
     }
-    p.activeCd = p.activeCooldown;
-    // Mastery (§ 13.27): the ability reloads every weapon.
-    if (p.tree(TreeNode.mastery)) p.cooldowns.updateAll((_, v) => 0);
+    if (p.activeCd <= 0) {
+      p.activeCd = p.activeCooldown;
+    } else {
+      p.spare = false;
+    }
+    // Mastery (§ 13.27): the ability reloads every weapon and heals.
+    if (p.tree(TreeNode.mastery)) {
+      p.cooldowns.updateAll((_, v) => 0);
+      p.hp = math.min(p.maxHp, p.hp + p.maxHp * 0.08);
+    }
+    if (p.tree(TreeNode.afterglow)) p.glow = 5;
     final dx = p.inX != 0 || p.inY != 0 ? p.inX : p.fx;
     final dy = p.inX != 0 || p.inY != 0 ? p.inY : p.fy;
     final l = math.sqrt(dx * dx + dy * dy);
@@ -2055,7 +2127,10 @@ class SurvivorEngine {
       return;
     }
     final evo = lv >= SurvivorCatalog.evoLevel;
-    p.cooldowns[w] = _cooldown(w, lv) * p.haste * (evo ? _axis(p.evoAxis[w]).$3 : 1) +
+    p.cooldowns[w] = _cooldown(w, lv) *
+            p.haste *
+            (evo ? _axis(p.evoAxis[w]).$3 : 1) *
+            _treeHaste(p, w) +
         cd.clamp(-0.05, 0).toDouble();
     _fire(w, lv, p.id, p.x, p.y, p.fx, p.fy, p.might, p.reach);
   }
@@ -2113,6 +2188,12 @@ class SurvivorEngine {
     if (w == h.def.weapon) {
       if (h.tree(TreeNode.edge)) m *= 1.15;
       if (h.tree(TreeNode.signature)) m *= 1.15;
+      if (h.tree(TreeNode.heavy)) m *= 1.6;
+      if (h.tree(TreeNode.swift)) m *= 0.85;
+      if (h.tree(TreeNode.lone)) {
+        // Alone (§ 13.28): +15% for every weapon slot left empty.
+        m *= 1 + 0.15 * math.max(0, h.maxWeapons - h.weapons.length);
+      }
     }
     if (w.projectile && h.trait == HeroTrait.volley && h.traitI) m *= 1.15;
     if (w.signature &&
@@ -2193,7 +2274,8 @@ class SurvivorEngine {
       if (t != null && d <= reach + 2 && m.cd <= 0) {
         m.cd = (0.6 - 0.03 * l) *
             p.haste *
-            (evo ? _axis(p.evoAxis[w]).$3 : 1);
+            (evo ? _axis(p.evoAxis[w]).$3 : 1) *
+            _treeHaste(p, w);
         final dmg = (19 + 5 * l) * dm;
         final target = t;
         _hit(target, dmg, p.id, target.x - m.x, target.y - m.y,
@@ -2221,7 +2303,7 @@ class SurvivorEngine {
     final ax = _axis(p.evoAxis[w]);
     final dm = p.might * _weaponMight(p, w, lv);
     final area = p.reach * (evo ? ax.$2 : 1);
-    final cdMul = evo ? ax.$3 : 1.0;
+    final cdMul = (evo ? ax.$3 : 1.0) * _treeHaste(p, w);
     final el = _element(p, w), el2 = evo ? w.evoElement : Element.none;
     final mine = [for (final m in pets) if (m.owner == p.id && m.turret) m];
     for (final t in [...mine]) {
@@ -2653,6 +2735,25 @@ class SurvivorEngine {
   /// Ticks the foes' statuses for [dt] seconds (tests).
   void debugStatus(double dt) => _statuses(dt);
 
+  /// Hurts hero [id] as a blow would (tests).
+  void debugHurt(String id, double dmg) => _damageHero(players[id]!, dmg);
+
+  /// Vanguard and Distance (§ 13.28): damage by how far the foe is.
+  static double _reachMul(SHero h, SFoe f) {
+    final van = h.tree(TreeNode.vanguard), far = h.tree(TreeNode.distance);
+    if (!van && !far) return 1;
+    final dx = f.x - h.x, dy = f.y - h.y;
+    final d2 = dx * dx + dy * dy;
+    if (van && d2 < 140 * 140) return 1.25;
+    if (far && d2 > 220 * 220) return 1.25;
+    return 1;
+  }
+
+  /// The tree on how fast the first weapon strikes (§ 13.28).
+  static double _treeHaste(SHero h, WeaponKind w) => w != h.def.weapon
+      ? 1
+      : (h.tree(TreeNode.heavy) ? 1.3 : 1) * (h.tree(TreeNode.swift) ? 0.75 : 1);
+
   void _hit(SFoe f, double damage, String owner, double dx, double dy,
       {double knock = 140,
       Element el = Element.none,
@@ -2671,7 +2772,13 @@ class SurvivorEngine {
             ? 1.3
             : 1) *
         (f.has(Element.shock) ? 1 + SurvivorCatalog.ampPct(0) + f.amp : 1) *
-        _guard(f, el, el2);
+        _guard(f, el, el2) *
+        (striker == null ? 1 : _reachMul(striker, f));
+    if (striker != null && !f.struck) {
+      // First strike (§ 13.28): the opening blow on each foe.
+      f.struck = true;
+      dmg *= 1 + 0.25 * striker.metaLevel(MetaPerk.firstStrike);
+    }
     if (f.def.role == FoeRole.armored) {
       // Hard in front, soft behind (§ 13.21). [dx, dy] points from the
       // blow into the foe; facing the blow means looking against it.
@@ -3142,11 +3249,38 @@ class SurvivorEngine {
     s.vy += (dy * sp - s.vy) * math.min(1, dt * 4);
   }
 
+  /// What a hero's kill sets off (§ 13.28).
+  void _onKill(SHero k, SFoe f) {
+    if (k.tree(TreeNode.bloodCharge)) k.activeCd = math.max(0, k.activeCd - 0.25);
+    final bounty = k.metaLevel(MetaPerk.bounty);
+    if ((f.elite || f.def.boss) &&
+        bounty > 0 &&
+        k.potions < SurvivorCatalog.maxPotions &&
+        _rng.nextDouble() < 0.25 * bounty) {
+      k.potions++;
+      _mark(MarkKind.potion, f.x, f.y, 0);
+    }
+    final burst = k.metaLevel(MetaPerk.burst);
+    if (burst > 0 && _rng.nextDouble() < 0.06 * burst) {
+      // Echo burst: the foe blows up and hurts those around it.
+      _mark(MarkKind.mineBlast, f.x, f.y, 60);
+      for (final o in foes) {
+        if (o == f || o.hp <= 0) continue;
+        final dx = o.x - f.x, dy = o.y - f.y;
+        if (dx * dx + dy * dy < 60 * 60) {
+          _hit(o, (20 + 4.0 * level) * k.might, k.id, dx, dy,
+              el: Element.echo, quiet: true);
+        }
+      }
+    }
+  }
+
   void _reap() {
     final splits = <(int, double, double)>[];
     for (final f in foes) {
       if (f.hp > 0 || f.vanished) continue;
       _mark(MarkKind.death, f.x, f.y, f.def.boss ? 1 : (f.elite ? 0.5 : 0));
+      if (_heroOf(f.lastHit) case final k?) _onKill(k, f);
       if (f.def.boss) {
         if (f.brain?.lane case final l?) lanes.remove(l);
         bossesKilled++;
@@ -3203,6 +3337,10 @@ class SurvivorEngine {
       if (d < 12) {
         gems.removeAt(i);
         gained += v;
+        final harvest = p.metaLevel(MetaPerk.harvest);
+        if (harvest > 0 && !p.downed) {
+          p.hp = math.min(p.maxHp, p.hp + 0.25 * harvest);
+        }
       } else if (d < p.pickup) {
         gems[i] = (gx + dx / d * 300 * dt, gy + dy / d * 300 * dt, v);
       }
@@ -3310,7 +3448,8 @@ class SurvivorEngine {
     }
     for (final e in p.weapons.entries) {
       if (e.value == SurvivorCatalog.maxWeaponLevel &&
-          p.passive(e.key.partner) >= SurvivorCatalog.maxLevel) {
+          (p.passive(e.key.partner) >= SurvivorCatalog.maxLevel ||
+              (e.key == p.def.weapon && p.tree(TreeNode.freeEvo)))) {
         return [
           for (final axis in const ['dmg', 'spd', 'area']) 'e:${e.key.name}:$axis'
         ];
@@ -3348,7 +3487,7 @@ class SurvivorEngine {
       }
     }
     final offer = <String>[];
-    while (offer.length < 3 && cands.isNotEmpty) {
+    while (offer.length < p.offerSize && cands.isNotEmpty) {
       final total = cands.fold(0.0, (a, c) => a + c.$2);
       var r = _rng.nextDouble() * total;
       var i = 0;
@@ -3378,7 +3517,7 @@ class SurvivorEngine {
     if (fresh.isNotEmpty) {
       final card = fresh[_rng.nextInt(fresh.length)];
       if (offer.isEmpty) return [..._overflow(p), card];
-      if (offer.length < 3) {
+      if (offer.length < p.offerSize) {
         offer.add(card);
       } else if (_rng.nextDouble() < SurvivorCatalog.swapChance) {
         offer[offer.length - 1] = card;
@@ -3547,7 +3686,7 @@ class SurvivorEngine {
               p.kills,
               p.fx < 0 ? -1 : 1,
               p.hurt > 0 ? 1 : 0,
-              (p.activeCd / p.activeCooldown * 100).ceil(),
+              p.spare ? 0 : (p.activeCd / p.activeCooldown * 100).ceil(),
               p.rerolls,
               p.revives,
               p.invuln > 0 ? 1 : 0,

@@ -27,9 +27,11 @@ class SurvivorSave {
     this.tier = 0,
     Map<String, Set<String>>? tree,
     Map<String, String>? actives,
+    Map<String, Set<String>>? off,
   })  : perks = perks ?? {},
         tree = tree ?? {},
         actives = actives ?? {},
+        off = off ?? {},
         heroes = {'guerrero', ...?heroes},
         beaten = {...?beaten},
         stats = stats ?? {},
@@ -43,6 +45,9 @@ class SurvivorSave {
   /// SPACE when it is not its own (§ 13.27).
   final Map<String, Set<String>> tree;
   final Map<String, String> actives;
+
+  /// Bought options of a choice row that are switched off (§ 13.28).
+  final Map<String, Set<String>> off;
   double bestSeconds;
   int bestKills;
   int runs;
@@ -120,17 +125,34 @@ class SurvivorSave {
   /// Whether [hero] owns tree node [n] (§ 13.27).
   bool hasNode(String hero, TreeNode n) => tree[hero]?.contains(n.name) ?? false;
 
+  /// Owned and, on a choice row, the option switched on (§ 13.28).
+  bool nodeOn(String hero, TreeNode n) =>
+      hasNode(hero, n) && !(off[hero]?.contains(n.name) ?? false);
+
+  /// Whether the row above [n] has something bought.
+  bool nodeOpen(String hero, TreeNode n) =>
+      n.needs.isEmpty || n.needs.any((m) => hasNode(hero, m));
+
   bool canBuyNode(String hero, TreeNode n) =>
       owns(hero) &&
       !hasNode(hero, n) &&
-      (n.needs == null || hasNode(hero, n.needs!)) &&
+      nodeOpen(hero, n) &&
       essence >= n.cost;
 
   bool buyNode(String hero, TreeNode n) {
     if (!canBuyNode(hero, n)) return false;
     essence -= n.cost;
     (tree[hero] ??= {}).add(n.name);
+    pickNode(hero, n);
     return true;
+  }
+
+  /// Switches a choice row to [n] (bought), the other option off.
+  void pickNode(String hero, TreeNode n) {
+    if (!hasNode(hero, n)) return;
+    final o = off[hero] ??= {};
+    o.remove(n.name);
+    if (n.rival case final r?) o.add(r.name);
   }
 
   /// The ability [hero] goes out with: its own or one its tree opened.
@@ -147,7 +169,8 @@ class SurvivorSave {
   /// its ability (§ 13.27).
   Map<String, int> runMeta() => {
         ...perks,
-        for (final n in tree[heroId] ?? const <String>{}) 't:$n': 1,
+        for (final n in tree[heroId] ?? const <String>{})
+          if (!(off[heroId]?.contains(n) ?? false)) 't:$n': 1,
         'act:${activeOf(heroId).name}': 1,
       };
 
@@ -248,6 +271,7 @@ class SurvivorSave {
         'tier': tier,
         'tree': {for (final e in tree.entries) e.key: e.value.toList()},
         'actives': actives,
+        'off': {for (final e in off.entries) e.key: e.value.toList()},
       };
 
   factory SurvivorSave.fromJson(Map<String, Object?> j) {
@@ -308,6 +332,11 @@ class SurvivorSave {
             if (e.value is String &&
                 ActiveKind.values.any((k) => k.name == e.value))
               '${e.key}': e.value as String,
+      },
+      off: {
+        if (j['off'] case final Map t)
+          for (final e in t.entries)
+            '${e.key}': ids(e.value, TreeNode.values.map((n) => n.name)),
       },
     );
     save.heroId = save.owns(hero) ? hero : 'guerrero';
