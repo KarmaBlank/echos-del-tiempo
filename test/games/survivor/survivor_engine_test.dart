@@ -410,6 +410,93 @@ void main() {
     });
   });
 
+  group('a deeper tree and a bigger Altar (§ 13.28)', () {
+    test('choice rows: both can be bought, one is on', () {
+      final s = SurvivorSave(essence: 100000, heroes: {'maga'})..heroId = 'maga';
+      expect(s.buyNode('maga', TreeNode.heavy), isFalse);
+      expect(s.buyNode('maga', TreeNode.edge), isTrue);
+      expect(s.buyNode('maga', TreeNode.drill), isTrue);
+      expect(s.buyNode('maga', TreeNode.heavy), isTrue);
+      expect(s.buyNode('maga', TreeNode.swift), isTrue);
+      expect(s.nodeOn('maga', TreeNode.swift), isTrue);
+      expect(s.nodeOn('maga', TreeNode.heavy), isFalse);
+      expect(s.runMeta().containsKey('t:heavy'), isFalse);
+      s.pickNode('maga', TreeNode.heavy);
+      expect(s.runMeta()['t:heavy'], 1);
+      expect(s.runMeta().containsKey('t:swift'), isFalse);
+      // The next row opens with either option.
+      expect(s.canBuyNode('maga', TreeNode.signature), isTrue);
+      expect(TreeNode.signature.cost, greaterThan(TreeNode.heavy.cost));
+      final back = SurvivorSave.fromJson(
+          jsonDecode(jsonEncode(s.toJson())) as Map<String, Object?>);
+      expect(back.nodeOn('maga', TreeNode.heavy), isTrue);
+      expect(back.nodeOn('maga', TreeNode.swift), isFalse);
+    });
+
+    test('heavy blow strikes slower, glass and stone trade life', () {
+      final e = SurvivorEngine(heroes: {
+        'h': const PlayerSetup('guerrero', meta: {'t:heavy': 1, 't:glass': 1}),
+        'o': const PlayerSetup('guerrero', meta: {'t:stone': 1}),
+        'n': const PlayerSetup('guerrero'),
+      });
+      e.step(0.016);
+      final h = e.players['h']!, o = e.players['o']!, n = e.players['n']!;
+      final w = n.def.weapon;
+      expect(h.cooldowns[w]!, closeTo(n.cooldowns[w]! * 1.3, 0.03));
+      expect(h.maxHp, closeTo(n.maxHp * 0.75, 0.01));
+      expect(h.might, closeTo(n.might * 1.35, 0.01));
+      expect(o.maxHp, closeTo(n.maxHp * 1.4, 0.01));
+      expect(o.speed, lessThan(n.speed));
+    });
+
+    test('double charge stores a second use', () {
+      final e = SurvivorEngine(heroes: {
+        'h': const PlayerSetup('guerrero', meta: {'t:twice': 1}),
+      });
+      final p = e.players['h']!;
+      e.step(0.016);
+      expect(p.spare, isTrue);
+      p.activeCd = 0;
+      e.useActive('h');
+      expect(p.activeCd, greaterThan(0));
+      expect(p.spare, isTrue);
+      e.useActive('h');
+      expect(p.spare, isFalse);
+      final cd = p.activeCd;
+      e.useActive('h');
+      expect(p.activeCd, cd);
+    });
+
+    test('barrier blocks a blow, then waits', () {
+      final e = SurvivorEngine(heroes: {
+        'h': const PlayerSetup('guerrero', meta: {'barrier': 3}),
+      });
+      final p = e.players['h']!;
+      final hp = p.hp;
+      e.debugHurt('h', 30);
+      expect(p.hp, hp);
+      p.invuln = 0;
+      e.debugHurt('h', 30);
+      expect(p.hp, lessThan(hp));
+      expect(p.barrierCd, closeTo(15, 0.01));
+    });
+
+    test('insight shows a fourth card; head start opens with picks', () {
+      final e = SurvivorEngine(heroes: {
+        'h': const PlayerSetup('guerrero', meta: {'insight': 1, 'headstart': 2}),
+      });
+      final p = e.players['h']!;
+      expect(p.pendingPicks, 2);
+      expect(p.offer.length, 4);
+    });
+
+    test('ten Altar perks in each subtab', () {
+      for (var t = 0; t < 3; t++) {
+        expect(MetaPerk.values.where((p) => p.tab == t).length, 10);
+      }
+    });
+  });
+
   group('everything maxed (§ 13.24)', () {
     SurvivorEngine maxed() {
       final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});

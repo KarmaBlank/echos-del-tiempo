@@ -778,3 +778,43 @@ con un halo de su segundo elemento que late.
 **Protocolo 10.** La fila del héroe suma la habilidad equipada (29),
 los rangos extra por arma (30) y la Égida (31).
 
+### 13.28 Un árbol más hondo y un Altar más grande
+
+**Árbol de cinco filas.** Cada rama tiene ahora cinco filas que cuestan
+300 / 700 / 1500 / 3000 / 5000 de esencia. Las filas 3 y 5 son una
+**elección**: dos opciones que cambian cómo se juega. Se pueden comprar
+las dos, pero solo una está activa (la última comprada, o la que se
+active con ACTIVAR). Para abrir una fila alcanza con tener cualquier
+nodo de la fila de arriba. El guardado suma `off` (héroe → opciones
+compradas y apagadas). A la partida solo viajan los nodos activos.
+
+| Fila | Arma (su arma inicial) | Habilidad | Esencia (su rasgo) |
+|---|---|---|---|
+| 1 | Filo propio: +15 % | Habilidad A equipable | Rasgo I |
+| 2 | Práctica: empieza en nivel 2 | Habilidad B equipable | Rasgo II |
+| 3 | Golpe pesado (−30 % de ritmo, +60 % de daño) **o** Mano ligera (+33 % de ritmo, −15 % de daño) | Rapidez (−25 % de recarga) **o** Estela (+25 % de daño 5 s tras usarla) | Al frente (+25 % a enemigos a menos de 140 px) **o** Distancia (+25 % a más de 220 px) |
+| 4 | Firma: +15 % y +1 rango | Maestría: al usarla, las armas recargan y cura 8 % | Nodo final propio del héroe |
+| 5 | Solista (+15 % por lugar de arma vacío) **o** Evolución libre (evoluciona sin la pasiva compañera) | Carga de sangre (cada baja −0,25 s de recarga) **o** Doble carga (guarda dos usos) | Filo de vidrio (+35 % de daño, −25 % de vida) **o** Roca (+40 % de vida, −12 % de velocidad) |
+
+Golpe pesado y Mano ligera también cambian el ritmo de esbirros y
+torretas si son el arma inicial. Con Doble carga, el uso listo queda
+guardado mientras se carga el siguiente. El HUD muestra la habilidad
+lista mientras haya uno guardado.
+
+**Altar: diez mejoras por subtab.** Se suman doce, casi todas cambian
+la forma de jugar:
+- **Poder:** Eco final (6 % por nivel de que la baja explote y lastime
+  alrededor), Primer golpe (+25 % por nivel al primer golpe de cada
+  enemigo), Postura (quieto 1 s: +10 % de daño por nivel hasta moverse).
+- **Supervivencia:** Barrera (un golpe sin efecto cada 30 / 22 / 15 s),
+  Cosecha (cada gema cura 0,25 por nivel), Espinas (al recibir un
+  golpe, los enemigos pegados reciben daño), Segundo aliento (4 s sin
+  daño: +1 de vida por segundo por nivel), Paso ágil (+0,2 s de
+  invulnerabilidad tras un golpe por nivel), Lazo (levantar aliados
+  +30 % más rápido por nivel).
+- **Partida:** Ventaja (una mejora para elegir al empezar, por nivel),
+  Visión (una carta más en cada oferta) y Botín (élites y jefes: 25 %
+  por nivel de dar una poción guardada).
+
+
+**Protocolo 11.** Los nodos nuevos llegan al anfitrión en `meta`; para jugar juntos todos necesitan esta versión.

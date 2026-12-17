@@ -41,6 +41,13 @@ class SurvivorSprites {
       'maza_escudo', 'martillo_escudo', 'vida_arena_reloj', 'vida_guante_helado',
       'vida_engranaje_oxidado', 'vida_hueso_chamuscado', 'vida_estalactita_rota',
       'vida_manecilla_perdida',
+      // § 13.28: Altar perks and tree nodes.
+      'vida_camp_dummy', 'vida_guardian_core', 'vida_cosecha_trigo_dorado',
+      'vida_cuerno_risco', 'vida_comida_caldo_invierno', 'vida_botas_viejas',
+      'vida_corazon', 'vida_mine_torch', 'vida_camp_scrolls', 'vida_huevo_dorado',
+      'vida_gear_vivo_dagas', 'vida_home_weapon_rack', 'vida_gem_chrono',
+      'vida_decor_glow_plant', 'vida_rare_magma', 'vida_gear_vivo_espada_escudo',
+      'vida_gear_vivo_arco', 'vida_cosecha_flor_cristal', 'vida_geode',
     ],
     'ui': [
       'icon_attr_vit', 'icon_attr_agi', 'icon_attr_fue', 'icon_attr_esp', //
