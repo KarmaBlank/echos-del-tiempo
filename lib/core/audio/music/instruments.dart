@@ -203,4 +203,78 @@ abstract final class Inst {
     echoSteps: 6,
     echoGain: 0.35,
   );
+
+  // --- Synthwave (Vigilia, music.md § 9) ---
+
+  /// Melodía ancha: supersierra con vibrato leve y un poco de pasabajos.
+  static const synthLead = Instrument(
+    voice: Voice.supersaw,
+    volume: 0.2,
+    attack: 0.01,
+    decay: 0.2,
+    sustain: 0.75,
+    release: 0.18,
+    gate: 0.92,
+    vibratoRate: 5.5,
+    vibratoDepth: 0.004,
+    vibratoDelay: 0.25,
+    lowpass: 5200,
+    detune: 0.009,
+    echoSteps: 3,
+    echoGain: 0.28,
+  );
+
+  /// Colchón de acordes que late con el bombo.
+  static const synthPad = Instrument(
+    voice: Voice.supersaw,
+    volume: 0.085,
+    attack: 0.04,
+    decay: 0.3,
+    sustain: 0.85,
+    release: 0.3,
+    lowpass: 2400,
+    detune: 0.012,
+    pump: 0.75,
+  );
+
+  /// Bajo en corcheas que bombea (el "pulso" adictivo).
+  static const synthBass = Instrument(
+    voice: Voice.saw,
+    volume: 0.26,
+    attack: 0.004,
+    decay: 0.12,
+    sustain: 0.6,
+    release: 0.04,
+    gate: 0.8,
+    lowpass: 900,
+    pump: 0.55,
+  );
+
+  /// Arpegio brillante en semicorcheas.
+  static const synthArp = Instrument(
+    voice: Voice.pulse25,
+    volume: 0.09,
+    attack: 0.002,
+    decay: 0.08,
+    sustain: 0.3,
+    release: 0.04,
+    gate: 0.6,
+    lowpass: 4200,
+    echoSteps: 3,
+    echoGain: 0.3,
+    pump: 0.4,
+  );
+
+  /// Golpes de acorde (tensión de jefe).
+  static const synthStab = Instrument(
+    voice: Voice.supersaw,
+    volume: 0.13,
+    attack: 0.002,
+    decay: 0.16,
+    sustain: 0.2,
+    release: 0.1,
+    gate: 0.5,
+    lowpass: 3600,
+    detune: 0.014,
+  );
 }

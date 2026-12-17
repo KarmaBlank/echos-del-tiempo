@@ -11,6 +11,7 @@ import 'tracks/jingles.dart';
 import 'tracks/overworld_theme.dart';
 import 'tracks/title_theme.dart';
 import 'tracks/vigil_theme.dart';
+import 'tracks/vigil_zones.dart';
 import 'tracks/town_night_theme.dart';
 import 'tracks/town_theme.dart';
 import 'tracks/zone10_corazon.dart';
@@ -87,6 +88,9 @@ abstract final class Music {
   static const vigilHorde = 'vigil.horde';
   static const vigilBoss = 'vigil.boss';
   static const vigilDawn = 'jingle.vigilDawn';
+
+  /// Vigil's synthwave menu loop (music.md § 9).
+  static const vigilMenu = 'vigil.menu';
 }
 
 /// Todas las piezas por id. Se arman una vez (al primer uso).
@@ -130,6 +134,7 @@ final Map<String, Song> kMusicCatalog = {
     vigilHorde(),
     vigilBoss(),
     vigilDawn(),
+    ...vigilSynthSongs(),
   ])
     s.id: s,
 };

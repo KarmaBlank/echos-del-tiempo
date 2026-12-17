@@ -144,7 +144,9 @@ String buildSongbook() {
   for (final e in kFingering.entries) {
     out.writeln('| ${e.key} | ${e.value} |');
   }
-  for (final song in kMusicCatalog.values) {
+  // Only the ocarina-led pieces (Vigil's synthwave has none).
+  for (final song in kMusicCatalog.values
+      .where((s) => s.tracks.first.instrument.voice == Voice.ocarina)) {
     final (key, mood) = kSongMoods[song.id] ?? ('', '');
     final lead = song.tracks.first;
     final used = <int>{
