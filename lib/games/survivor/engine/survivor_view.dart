@@ -68,6 +68,8 @@ class SurvivorView {
             ? '${r[32]}'.split(',')
             : const [],
         lonePct: r.length > 33 ? _n(r[33]).toInt() : 0,
+        rule: r.length > 34 ? _n(r[34]).toInt() : 0,
+        mainWeaponName: r.length > 35 ? '${r[35]}' : '',
       ));
     }
     final e2 = j['e2'];
@@ -308,7 +310,17 @@ class ViewHero {
       this.rankBonus = const {},
       this.aegis = false,
       this.weaponNodes = const [],
-      this.lonePct = 0});
+      this.lonePct = 0,
+      this.rule = 0,
+      this.mainWeaponName = ''});
+
+  /// The weapon it started with (§ 13.33): its own or the one it chose.
+  final String mainWeaponName;
+  WeaponKind get mainWeapon =>
+      WeaponKind.byName(mainWeaponName) ?? def.weapon;
+
+  /// The hero's own rule on the HUD (§ 13.33): Streak stacks, Channel %.
+  final int rule;
 
   /// Tree nodes on its start weapon, and Soloist's bonus in % (§ 13.31).
   final List<String> weaponNodes;

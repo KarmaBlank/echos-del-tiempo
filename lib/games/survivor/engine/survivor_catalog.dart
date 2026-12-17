@@ -157,6 +157,12 @@ enum TreeNode {
   static const minorCosts = [120, 260, 520, 1000];
   int get cost => costAt(0);
 
+  /// Hero mastery a node asks for (§ 13.33): the higher rows open as
+  /// the hero is played.
+  int get needMastery => minor ? masteryMinor[tier] : masteryRow[tier];
+  static const masteryRow = [0, 3, 6, 10, 15];
+  static const masteryMinor = [1, 4, 8, 12];
+
   /// What the next rank costs when [owned] are bought.
   int costAt(int owned) => minor ? minorCosts[tier] * (owned + 1) : costs[tier];
 
@@ -747,6 +753,39 @@ abstract final class SurvivorCatalog {
   /// Seconds between life potions on the ground for one hero (more
   /// heroes, sooner); they heal like a kept one (§ 13.31).
   static const potionEvery = 50.0;
+
+  /// Hero mastery (§ 13.33): experience a run gives the hero played,
+  /// and the experience each level needs (level n: 100 × n more).
+  static const maxMastery = 20;
+  static int masteryXp(
+          {required int kills,
+          required double seconds,
+          required int bosses,
+          required bool victory}) =>
+      kills ~/ 10 + seconds ~/ 10 + bosses * 20 + (victory ? 150 : 0);
+  static int masteryLevel(int xp) {
+    var lv = 0;
+    while (lv < maxMastery && xp >= masteryTotal(lv + 1)) {
+      lv++;
+    }
+    return lv;
+  }
+
+  /// Experience from zero to reach [lv].
+  static int masteryTotal(int lv) => 50 * lv * (lv + 1);
+
+  /// What the Marksman can start with; it aims it by hand (§ 13.33).
+  static const marksmanWeapons = [
+    WeaponKind.daggers,
+    WeaponKind.longbow,
+    WeaponKind.rifle,
+  ];
+
+  /// Hero rules (§ 13.33): Streak's stacks, Oath's reach (allies) and
+  /// pull (foes).
+  static const streakMax = 25;
+  static const oathReach = 160.0;
+  static const oathTaunt = 220.0;
 
   /// Soloist (§ 13.31): start weapon damage per empty weapon slot.
   static const loneEach = 0.15;

@@ -29,7 +29,11 @@ class SurvivorSave {
     Map<String, String>? actives,
     Map<String, Set<String>>? off,
     Map<String, Map<String, int>>? ranks,
+    Map<String, int>? mastery,
+    Map<String, String>? startWeapon,
   })  : perks = perks ?? {},
+        startWeapon = startWeapon ?? {},
+        mastery = mastery ?? {},
         ranks = ranks ?? {},
         tree = tree ?? {},
         actives = actives ?? {},
@@ -50,6 +54,28 @@ class SurvivorSave {
 
   /// Bought options of a choice row that are switched off (§ 13.28).
   final Map<String, Set<String>> off;
+
+  /// The weapon a hero that may choose starts with (Marksman, § 13.33).
+  final Map<String, String> startWeapon;
+
+  /// The weapon [hero] goes out with.
+  WeaponKind weaponOf(String hero) {
+    final h = SurvivorCatalog.hero(hero);
+    if (h.trait != HeroTrait.volley) return h.weapon;
+    return SurvivorCatalog.marksmanWeapons
+            .where((w) => w.name == startWeapon[hero])
+            .firstOrNull ??
+        h.weapon;
+  }
+
+  /// Mastery experience per hero (§ 13.33).
+  final Map<String, int> mastery;
+  int masteryXp(String hero) => mastery[hero] ?? 0;
+  int masteryLevel(String hero) =>
+      SurvivorCatalog.masteryLevel(masteryXp(hero));
+
+  /// Mastery the last run gave: hero, experience, level before.
+  (String, int, int)? lastMastery;
 
   /// Ranks of minor tree nodes past the first, per hero (§ 13.31).
   final Map<String, Map<String, int>> ranks;
@@ -149,6 +175,7 @@ class SurvivorSave {
       owns(hero) &&
       nodeRank(hero, n) < n.maxRank &&
       nodeOpen(hero, n) &&
+      masteryLevel(hero) >= n.needMastery &&
       essence >= n.costAt(nodeRank(hero, n));
 
   bool buyNode(String hero, TreeNode n) {
@@ -193,6 +220,8 @@ class SurvivorSave {
               _ => 1,
             },
         'act:${activeOf(heroId).name}': 1,
+        if (weaponOf(heroId) != SurvivorCatalog.hero(heroId).weapon)
+          'sw:${weaponOf(heroId).name}': 1,
       };
 
   bool canBuy(MetaPerk p) =>
@@ -227,6 +256,11 @@ class SurvivorSave {
     var gain =
         (base * (1 + 0.15 * perk(MetaPerk.greed)) * (1 + 0.3 * tier)).round();
     runs++;
+    // Mastery of the hero played (§ 13.33).
+    final mx = SurvivorCatalog.masteryXp(
+        kills: kills, seconds: seconds, bosses: bosses, victory: victory);
+    lastMastery = (heroId, mx, masteryLevel(heroId));
+    mastery[heroId] = masteryXp(heroId) + mx;
     final mi = map.clamp(0, SurvivorCatalog.maps.length - 1);
     final id = SurvivorCatalog.maps[mi].id;
     if (victory) {
@@ -294,6 +328,8 @@ class SurvivorSave {
         'actives': actives,
         'off': {for (final e in off.entries) e.key: e.value.toList()},
         'ranks': ranks,
+        'mastery': mastery,
+        'startWeapon': startWeapon,
       };
 
   factory SurvivorSave.fromJson(Map<String, Object?> j) {
@@ -348,6 +384,17 @@ class SurvivorSave {
             if (heroes.contains('${e.key}') || e.key == 'guerrero')
               '${e.key}': ids(e.value, TreeNode.values.map((n) => n.name)),
       },
+      startWeapon: {
+        if (j['startWeapon'] case final Map m)
+          for (final e in m.entries)
+            if (SurvivorCatalog.marksmanWeapons.any((w) => w.name == '${e.value}'))
+              '${e.key}': '${e.value}',
+      },
+      mastery: {
+        if (j['mastery'] case final Map m)
+          for (final e in m.entries)
+            if (e.value is num) '${e.key}': (e.value as num).toInt(),
+      },
       ranks: {
         if (j['ranks'] case final Map r)
           for (final e in r.entries)
@@ -371,6 +418,16 @@ class SurvivorSave {
             '${e.key}': ids(e.value, TreeNode.values.map((n) => n.name)),
       },
     );
+    // Saves from before mastery (§ 13.33): each hero gets the mastery
+    // its bought nodes ask for, so nothing it owns stays out of reach.
+    for (final e in save.tree.entries) {
+      if (save.mastery.containsKey(e.key)) continue;
+      var need = 0;
+      for (final n in e.value) {
+        need = math.max(need, TreeNode.byName(n)?.needMastery ?? 0);
+      }
+      if (need > 0) save.mastery[e.key] = SurvivorCatalog.masteryTotal(need);
+    }
     save.heroId = save.owns(hero) ? hero : 'guerrero';
     // Goals reached before the achievements existed count at once.
     for (final a in save.checkAchievements()) {

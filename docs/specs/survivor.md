@@ -997,3 +997,40 @@ tenga una la usa solo y la partida sigue.
 o botones − / +, arrastrar para moverse, y CENTRAR para volver (escala
 0,6–2,5).
 
+
+### 13.33 Maestría de héroe y héroes con regla propia (parte 1)
+
+**Maestría.** Cada héroe junta experiencia propia por partida:
+bajas/10 + segundos/10 + 20 por jefe + 150 si gana. El nivel n pide
+50·n·(n+1) en total (máximo 20). La fila k del árbol pide maestría
+0, 3, 6, 10, 15 y los nodos menores de la fila k, 1, 4, 8, 12. Una
+partida guardada de antes recibe la maestría justa para lo que ya
+compró. Se ve en la cabecera del árbol y en la pantalla final.
+
+**Eco solo del Cronomante.** El resto de los héroes ya no deja ecos ni
+ve el aviso. La mejora del Altar que aceleraba los ecos pasa a ser
+**Repetición**: cada 40/30/20 bajas el arma principal dispara una vez
+más.
+
+**Reglas propias.** El rasgo de cada héroe es una regla que cambia cómo
+se juega; los nodos del rasgo la mejoran. Se ve sobre la vida en el
+HUD (fila del héroe, índice 34).
+
+- **Guerrero, Racha:** cada baja seguida +2% de daño (máx. 25). Un golpe
+  la corta; con 3 s sin bajas pierde una cada 0,4 s. Nodo I: +3%.
+  Nodo II: un golpe la deja a la mitad.
+- **Maga, Canalizar:** quieta carga 0,25/s (nodo I 0,4/s) hasta 1; al
+  moverse gasta 0,6/s. Daño ×(1 + carga), nodo II ×(1 + 1,5·carga).
+  Ya no alarga estados ni mejora combos.
+- **Paladín, Juramento:** recibe 25% menos (nodo I 35%), levanta al
+  doble de rápido. Los enemigos a menos de 220 px lo eligen a él; los
+  aliados a menos de 160 px reciben 12,5% menos (nodo I 17,5%).
+- **Tirador, Puntería:** elige antes de la partida su arma (dagas, arco
+  largo o rifle; las bloqueadas, en gris) y esa arma, solo esa, dispara
+  hacia el mouse. Lo demás que junte dispara solo. Sigue disparando un
+  proyectil más con todas.
+
+**Red.** Protocolo 14: el mensaje de movimiento lleva `ax`/`ay` (hacia
+dónde apunta el mouse, solo si se movió); la elección del Tirador viaja
+como `sw:<arma>` en los datos del jugador; la fila del héroe suma el
+arma inicial (índice 35).

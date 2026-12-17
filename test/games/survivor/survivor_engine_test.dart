@@ -395,7 +395,8 @@ void main() {
     });
 
     test('the save keeps the tree and the equipped ability', () {
-      final s = SurvivorSave(essence: 5000, heroes: {'maga'});
+      final s = SurvivorSave(
+          essence: 5000, heroes: {'maga'}, mastery: {'maga': 1 << 20});
       expect(s.buyNode('maga', TreeNode.altB), isFalse);
       expect(s.buyNode('maga', TreeNode.altA), isTrue);
       // § 13.31: the minor node between the rows opens the next one.
@@ -410,6 +411,100 @@ void main() {
       expect(back.activeOf('maga'), ActiveKind.storm);
       expect(back.runMeta()['act:storm'], 1);
       expect(parseMeta(back.runMeta())['t:altA'], 1);
+    });
+  });
+
+  group('heroes of their own (§ 13.33)', () {
+    const kind = 0;
+    test('mastery grows with runs and opens the higher rows', () {
+      final s = SurvivorSave(essence: 1 << 30);
+      expect(s.masteryLevel('guerrero'), 0);
+      s.buyNode('guerrero', TreeNode.edge);
+      expect(s.canBuyNode('guerrero', TreeNode.sharpen), isFalse);
+      s.recordRun(kills: 900, seconds: 900, bosses: 2, victory: true);
+      expect(s.masteryLevel('guerrero'), greaterThanOrEqualTo(1));
+      expect(s.canBuyNode('guerrero', TreeNode.sharpen), isTrue);
+      expect(s.canBuyNode('guerrero', TreeNode.capstone), isFalse);
+      // An old save keeps what it bought within reach.
+      final old = SurvivorSave.fromJson({
+        'tree': {'guerrero': ['edge', 'sharpen', 'drill', 'tempo', 'heavy']},
+      });
+      expect(old.masteryLevel('guerrero'), TreeNode.heavy.needMastery);
+      final back = SurvivorSave.fromJson(
+          jsonDecode(jsonEncode(s.toJson())) as Map<String, Object?>);
+      expect(back.masteryXp('guerrero'), s.masteryXp('guerrero'));
+    });
+
+    test('Streak: kills in a row hit harder; a blow breaks it', () {
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+      final p = e.players['h']!;
+      p.weapons.clear();
+      for (var i = 0; i < 10; i++) {
+        e.foes.add(SFoe(900 + i, kind, p.x + 400, p.y, 0)..lastHit = 'h');
+      }
+      e.step(1 / 60);
+      e.step(1 / 60);
+      expect(p.streak, 10);
+      expect(p.stepMul, closeTo(1.2, 1e-6));
+      e.debugHurt('h', 5);
+      expect(p.streak, 0);
+    });
+
+    test('Channel: still builds power, moving spends it', () {
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('maga')});
+      final p = e.players['h']!;
+      run(e, 5, each: () => p.hp = 1e9);
+      expect(p.channel, 1);
+      expect(p.stepMul, closeTo(2, 1e-6));
+      e.setInput('h', 1, 0);
+      run(e, 1, each: () => p.hp = 1e9);
+      expect(p.channel, lessThan(0.5));
+    });
+
+    test('Oath: foes near the Paladin go for it; allies near take less', () {
+      final e = SurvivorEngine(heroes: {
+        'pal': const PlayerSetup('paladin'),
+        'ally': const PlayerSetup('guerrero'),
+        'far': const PlayerSetup('guerrero'),
+      });
+      final pal = e.players['pal']!, ally = e.players['ally']!,
+          far = e.players['far']!;
+      ally
+        ..x = pal.x + 60
+        ..y = pal.y;
+      far
+        ..x = pal.x + 2000
+        ..y = pal.y;
+      final f = SFoe(901, kind, ally.x + 20, ally.y, 1e6)..frozen = 0;
+      e.foes.add(f);
+      e.step(1 / 60);
+      // It faced the Paladin, not the ally right next to it.
+      expect(f.fx, lessThan(0));
+      final a0 = ally.hp, f0 = far.hp;
+      e.debugHurt('ally', 40);
+      e.debugHurt('far', 40);
+      expect(a0 - ally.hp, lessThan((f0 - far.hp) * 0.9));
+    });
+
+    test('Marksman: picks its weapon and aims it with the mouse', () {
+      final s = SurvivorSave(heroes: {'tirador'})
+        ..heroId = 'tirador'
+        ..stats[Stat.combos] = 99999;
+      s.startWeapon['tirador'] = 'rifle';
+      final meta = parseMeta(s.runMeta());
+      expect(meta['sw:rifle'], 1);
+      final e = SurvivorEngine(heroes: {'h': PlayerSetup('tirador', meta: meta)});
+      final p = e.players['h']!;
+      expect(p.weapons.keys, [WeaponKind.rifle]);
+      expect(p.mainWeapon, WeaponKind.rifle);
+      // A foe to the right, the mouse pointing left: the left one is hit.
+      final right = SFoe(901, kind, p.x + 120, p.y, 1e6)..frozen = 99;
+      final left = SFoe(902, kind, p.x - 300, p.y, 1e6)..frozen = 99;
+      e.foes.addAll([right, left]);
+      e.setAim('h', -1, 0);
+      run(e, 3, each: () => p.hp = 1e9);
+      expect(left.hp, lessThan(1e6));
+      expect(right.hp, 1e6);
     });
   });
 
@@ -485,7 +580,7 @@ void main() {
     });
 
     test('minor nodes rank up to five, cost more, travel and save', () {
-      final s = SurvivorSave(essence: 1 << 30);
+      final s = SurvivorSave(essence: 1 << 30, mastery: {'guerrero': 1 << 20});
       expect(s.canBuyNode('guerrero', TreeNode.sharpen), isFalse);
       s.buyNode('guerrero', TreeNode.edge);
       var spent = s.essence;
@@ -514,7 +609,9 @@ void main() {
 
   group('a deeper tree and a bigger Altar (§ 13.28)', () {
     test('choice rows: both can be bought, one is on', () {
-      final s = SurvivorSave(essence: 100000, heroes: {'maga'})..heroId = 'maga';
+      final s = SurvivorSave(
+          essence: 100000, heroes: {'maga'}, mastery: {'maga': 1 << 20})
+        ..heroId = 'maga';
       expect(s.buyNode('maga', TreeNode.heavy), isFalse);
       expect(s.buyNode('maga', TreeNode.edge), isTrue);
       expect(s.buyNode('maga', TreeNode.sharpen), isTrue);
@@ -1403,17 +1500,23 @@ void main() {
     });
   });
 
-  test('echoes appear every minute and fire on their own', () {
-    final e = SurvivorEngine(heroes: {'h': const PlayerSetup('tirador')});
+  test('only the Chronomancer leaves echoes, and they fire (§ 13.33)', () {
+    final other = SurvivorEngine(heroes: {'h': const PlayerSetup('tirador')});
+    run(other, 30, each: () {
+      other.players['h']!.hp = 1e9;
+      other.setInput('h', other.time % 4 < 2 ? 1 : -1, 0);
+    });
+    expect(other.echoes, isEmpty);
+    final e = SurvivorEngine(heroes: {'h': const PlayerSetup('maga_cronomante')});
     void keepAlive() => e.players['h']!.hp = 1e9;
-    run(e, SurvivorCatalog.echoEvery + 1, each: () {
+    run(e, e.players['h']!.echoPeriod + 1, each: () {
       keepAlive();
       e.setInput('h', e.time % 4 < 2 ? 1 : -1, 0);
     });
     expect(e.echoes, hasLength(1));
-    final before = e.echoVolleys;
+    // Its tome's orbs circle the echo too.
     run(e, 2, each: keepAlive);
-    expect(e.echoVolleys, greaterThan(before));
+    expect(e.shots.any((x) => x.owner == e.echoes.first.tag), isTrue);
   });
 
   test('meta perks make the hero stronger', () {
