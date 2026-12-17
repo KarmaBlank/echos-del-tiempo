@@ -15,7 +15,9 @@ import 'package:echos_del_tiempo/games/survivor/engine/survivor_catalog.dart';
 import 'package:echos_del_tiempo/games/survivor/engine/survivor_engine.dart';
 import 'package:echos_del_tiempo/games/survivor/net/survivor_session.dart';
 import 'package:echos_del_tiempo/games/survivor/presentation/survivor_audio.dart';
+import 'package:echos_del_tiempo/games/survivor/presentation/survivor_painter.dart';
 import 'package:echos_del_tiempo/games/survivor/presentation/survivor_screens.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:echos_del_tiempo/games/survivor/presentation/survivor_sprites.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -282,6 +284,13 @@ class _Pilot {
   }
 }
 
+extension on HeroTrait {
+  bool get usesMouse =>
+      this == HeroTrait.volley ||
+      this == HeroTrait.trapper ||
+      this == HeroTrait.engineering;
+}
+
 class _Clip {
   const _Clip(this.name, this.map, this.heroes,
       {required this.from,
@@ -326,6 +335,13 @@ const _clips = [
       from: 597, seconds: 15, tier: 0, full: true),
   _Clip('victoria', 0, ['paladin', 'maga_cronomante', 'guerrero', 'tirador'],
       from: 600, seconds: 45, untilEnd: true, tier: 0, full: true),
+  // One hero each, its own rule at work (§ 13.33-13.34).
+  _Clip('berserker_sangre', 1, ['guerrero_berserker'], from: 260, seconds: 10),
+  _Clip('paladin_juramento', 0, ['paladin', 'maga', 'tirador'],
+      from: 280, seconds: 10),
+  _Clip('tirador_punteria', 1, ['tirador'], from: 230, seconds: 10, tier: 1),
+  _Clip('ingeniera_torretas', 2, ['tirador_francotirador'],
+      from: 260, seconds: 10),
 ];
 
 const _names = ['Karmona', 'Lune', 'Bram', 'Tiko'];
@@ -424,6 +440,12 @@ void main() {
         for (final (i, id) in eng.players.keys.indexed) id: _Pilot(id, clip.seed * 31 + i),
       };
 
+      // While filming, the local hero aims and places with a real mouse
+      // (its cursor shows on screen, § 13.36): the click goes through
+      // the game screen, not straight to the engine.
+      var filming = false;
+      (double, double)? pending;
+
       void drive(String id, double t, {required bool local}) {
         final pilot = pilots[id]!;
         final p = eng.players[id]!;
@@ -433,10 +455,17 @@ void main() {
         if (c != null) eng.pick(id, c);
         if (pilot.wantsActive(p, eng, t)) eng.useActive(id);
         if (p.placesBy(WeaponKind.mine) || p.placesBy(WeaponKind.turret)) {
-          final at = pilot.place(p, eng, t);
-          if (at != null) eng.place(id, at.$1, at.$2);
+          if (local && filming) {
+            if (pending == null) {
+              final at = pilot.place(p, eng, t);
+              if (at != null) pending = (p.x + at.$1, p.y + at.$2);
+            }
+          } else {
+            final at = pilot.place(p, eng, t);
+            if (at != null) eng.place(id, at.$1, at.$2);
+          }
         }
-        if (p.trait == HeroTrait.volley) {
+        if (p.trait == HeroTrait.volley && !(local && filming)) {
           eng.setAim(id, pilot.aimX, pilot.aimY);
         }
       }
@@ -494,6 +523,53 @@ void main() {
             '-pix_fmt', 'yuv420p', '${dir.path}/video.mp4',
           ]));
       final held = <LogicalKeyboardKey>{};
+      // World px -> screen px: the game's zoom times the window scale.
+      const screen = Size(1920, 1080);
+      final k = survivorUiScale(screen);
+      final w2s = SurvivorPainter.baseZoom /
+          survivorUiScale(Size(screen.width / k, screen.height / k)) *
+          k;
+      final dbgm = int.parse(Platform.environment['DBGM'] ?? '2');
+      final mouseOn = dbgm > 0 && eng.players[SurvivorHost.hostId]!.trait.usesMouse;
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      var mx = 1240.0, my = 420.0;
+      if (mouseOn) await mouse.addPointer(location: Offset(mx, my));
+      final idle = math.Random(clip.seed);
+      var drift = (0.0, 0.0);
+      Future<void> hand() async {
+        final me = eng.players[SurvivorHost.hostId]!;
+        double tx, ty;
+        final at = pending;
+        if (at != null) {
+          tx = 960 + (at.$1 - me.x) * w2s;
+          ty = 540 + (at.$2 - me.y) * w2s;
+        } else if (me.trait == HeroTrait.volley) {
+          final pilot = pilots[SurvivorHost.hostId]!;
+          tx = 960 + pilot.aimX * 220;
+          ty = 540 + pilot.aimY * 220;
+        } else {
+          if (idle.nextDouble() < 0.02) {
+            drift = (idle.nextDouble() * 500 - 250, idle.nextDouble() * 300 - 150);
+          }
+          tx = 960 + drift.$1;
+          ty = 540 + drift.$2;
+        }
+        // A hand eases toward the spot, never teleports.
+        final dx = tx - mx, dy = ty - my;
+        final d = math.sqrt(dx * dx + dy * dy);
+        final step = math.min(d, math.max(6, d * 0.22));
+        if (d > 0.01) {
+          mx += dx / d * step;
+          my += dy / d * step;
+        }
+        await mouse.moveTo(Offset(mx, my));
+        if (at != null && d < 10) {
+          await mouse.down(Offset(mx, my));
+          await mouse.up();
+          pending = null;
+        }
+      }
+
       Future<void> keys(double x, double y) async {
         final want = <LogicalKeyboardKey>{
           if (x > 0) LogicalKeyboardKey.keyD,
@@ -519,8 +595,10 @@ void main() {
       _clock = 0;
       var recStart = -1.0;
       final path = <List<double>>[];
+      filming = true;
       for (var i = 0; i < warm + frames; i++) {
         t += 1 / 60;
+        if (mouseOn && dbgm > 1) await hand();
         for (final id in eng.players.keys) {
           final local = id == SurvivorHost.hostId;
           drive(id, t, local: local);
@@ -549,6 +627,7 @@ void main() {
         }
       }
       await keys(0, 0);
+      if (mouseOn) await mouse.removePointer();
       await tester.runAsync(() async {
         await ff!.stdin.close();
         await ff.exitCode;

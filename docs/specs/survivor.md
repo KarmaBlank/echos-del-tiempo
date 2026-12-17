@@ -1068,3 +1068,17 @@ hacha, tomo, prisma, minas, esbirros y torretas) nunca se le ofrece a
 otro héroe, ni al subir de nivel, ni en el intercambio, ni como arma
 inicial al azar del Arsenal. El arco largo y el rifle que puede elegir
 el Tirador (§ 13.33) siguen abiertos para todos.
+
+### 13.36 Cursor propio de los héroes que usan el mouse
+
+Los héroes que apuntan o colocan con el mouse cambian el cursor del
+sistema por uno propio en pixel art mientras dura la partida:
+
+- **Tirador (Puntería):** una mira ámbar (`ui.icon_crosshair`).
+- **Trampero y Francotirador/Ingeniera (Trampas, Ingeniería):** cuatro
+  esquinas con un punto al centro (`ui.icon_place`), donde cae la mina o
+  la torreta.
+
+El cursor se dibuja dentro de la pantalla de juego (arte de 16 px a 4x,
+por encima del HUD, sin tomar clics), así que también sale en capturas y
+grabaciones. Los demás héroes usan el cursor normal.
