@@ -360,7 +360,7 @@
   "ui.survivor.active.overclock.name": "Overclock",
   "ui.survivor.active.overclock.desc": "SPACE: turrets fire twice as fast for 5 seconds.",
   "ui.survivor.weapon.minions.name": "Minions",
-  "ui.survivor.weapon.minions.desc": "Lifeless skeletons that bite nearby foes. They always come back.",
+  "ui.survivor.weapon.minions.desc": "Skeletons that stay around you and bite the foes that come close. If they fall, they come back.",
   "ui.survivor.weapon.minions.evo": "Legion",
   "ui.survivor.weapon.turret.name": "Turret",
   "ui.survivor.weapon.turret.desc": "Plants a turret at your feet every few seconds. Walk too far and it's taken apart.",
@@ -374,7 +374,7 @@
   "ui.survivor.option.affinity": "AFFINITY · {element}",
   "ui.survivor.option.affinity_desc": "The weapon hits with {element} from now on.",
   "ui.survivor.option.affinity_same": "Doubles down on its own element: +20% damage.",
-  "ui.survivor.option.fusion_at": "When it evolves: {fusion}",
+  "ui.survivor.option.fusion_at": "When it evolves it adds {fusion}: {desc}",
   "ui.survivor.option.axis.dmg": "DAMAGE axis: far more damage.",
   "ui.survivor.option.axis.spd": "SPEED axis: fires far more often.",
   "ui.survivor.option.axis.area": "AREA axis: far bigger area.",
@@ -754,5 +754,6 @@
   "ui.survivor.ach.seal_schematic.desc": "Win {n} times on the last map.",
   "ui.survivor.ach.tab.weapons": "WEAPONS",
   "ui.survivor.ach.tab.heroes": "HEROES",
-  "ui.survivor.ach.tab.other": "OTHER"
+  "ui.survivor.ach.tab.other": "OTHER",
+  "ui.survivor.weapon.minions.evo_desc": "Legion: twice the skeletons. Half of them shoot from behind, and the biters burst when they bite."
 }

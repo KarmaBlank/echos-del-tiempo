@@ -360,7 +360,7 @@
   "ui.survivor.active.overclock.name": "超频",
   "ui.survivor.active.overclock.desc": "空格：炮塔5秒内射速翻倍。",
   "ui.survivor.weapon.minions.name": "仆从",
-  "ui.survivor.weapon.minions.desc": "不死的骷髅撕咬附近敌人，倒下后会重新站起。",
+  "ui.survivor.weapon.minions.desc": "围绕在你身边的骷髅，会撕咬靠近你的敌人。倒下后会再回来。",
   "ui.survivor.weapon.minions.evo": "军团",
   "ui.survivor.weapon.turret.name": "炮塔",
   "ui.survivor.weapon.turret.desc": "每隔几秒在脚下架设炮塔。离得太远会被拆除。",
@@ -374,7 +374,7 @@
   "ui.survivor.option.affinity": "亲和 · {element}",
   "ui.survivor.option.affinity_desc": "此武器今后以{element}造成伤害。",
   "ui.survivor.option.affinity_same": "强化自身元素：伤害+20%。",
-  "ui.survivor.option.fusion_at": "进化后：{fusion}",
+  "ui.survivor.option.fusion_at": "进化后加入{fusion}：{desc}",
   "ui.survivor.option.axis.dmg": "伤害轴：大幅提升伤害。",
   "ui.survivor.option.axis.spd": "速度轴：大幅提升攻击频率。",
   "ui.survivor.option.axis.area": "范围轴：大幅扩大范围。",
@@ -754,5 +754,6 @@
   "ui.survivor.ach.seal_schematic.desc": "在最后一张地图上获胜{n}次。",
   "ui.survivor.ach.tab.weapons": "武器",
   "ui.survivor.ach.tab.heroes": "英雄",
-  "ui.survivor.ach.tab.other": "其他"
+  "ui.survivor.ach.tab.other": "其他",
+  "ui.survivor.weapon.minions.evo_desc": "军团：骷髅数量翻倍。一半在后方射击，撕咬的骷髅会在撕咬时爆裂。"
 }

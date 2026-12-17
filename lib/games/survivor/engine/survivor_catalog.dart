@@ -290,7 +290,7 @@ enum WeaponKind {
       spec: WeaponSpec(WeaponStyle.missile, WeaponSynergy.vs, synEl: Element.frost, cd0: 0.9, cdStep: 0.05, dmg0: 8.0, dmgStep: 3.5, n0: 2, nEvery: 2, size: 6.0, speed: 480.0, life: 0.9)),
   greataxe('vida_gear_forja_hacha', Element.fire, PassiveKind.might, Element.frost,
       spec: WeaponSpec(WeaponStyle.lob, WeaponSynergy.vs, synEl: Element.frost, cd0: 2.2, cdStep: 0.12, dmg0: 26.0, dmgStep: 10.0, nEvery: 3, size: 60.0, life: 1.0)),
-  musket('vida_gear_forja_rifle', Element.shock, PassiveKind.reach, Element.fire,
+  musket('vida_gear_forja_rifle', Element.shock, PassiveKind.adrenaline, Element.fire,
       spec: WeaponSpec(WeaponStyle.missile, WeaponSynergy.execute, cd0: 2.6, cdStep: 0.15, dmg0: 40.0, dmgStep: 14.0, nEvery: 5, size: 7.0, speed: 760.0, life: 1.2, pierce: 1)),
   repeater('vida_gear_hundido_ballesta', Element.frost, PassiveKind.amount, Element.echo,
       spec: WeaponSpec(WeaponStyle.missile, WeaponSynergy.marked, cd0: 1.4, cdStep: 0.08, dmg0: 9.0, dmgStep: 4.0, n0: 3, nEvery: 3, size: 6.0, speed: 560.0, life: 1.0)),
@@ -302,13 +302,13 @@ enum WeaponKind {
       spec: WeaponSpec(WeaponStyle.zone, WeaponSynergy.sand, cd0: 3.0, cdStep: 0.15, dmg0: 5.0, dmgStep: 2.5, nEvery: 4, size: 75.0, life: 3.5)),
   lance('vida_gear_vivo_lanza', Element.echo, PassiveKind.reach, Element.fire,
       spec: WeaponSpec(WeaponStyle.slash, WeaponSynergy.vs, synEl: Element.fire, cd0: 1.5, cdStep: 0.09, dmg0: 18.0, dmgStep: 7.0, size: 110.0)),
-  warhammer('vida_gear_vivo_martillo_escudo', Element.shock, PassiveKind.armor, Element.frost,
+  warhammer('vida_gear_vivo_martillo_escudo', Element.shock, PassiveKind.lastStand, Element.frost,
       spec: WeaponSpec(WeaponStyle.pulse, WeaponSynergy.vs, synEl: Element.frost, cd0: 2.6, cdStep: 0.14, dmg0: 28.0, dmgStep: 11.0, size: 70.0)),
-  mace('vida_gear_vivo_maza_escudo', Element.fire, PassiveKind.armor, Element.shock,
+  mace('vida_gear_vivo_maza_escudo', Element.fire, PassiveKind.guard, Element.shock,
       spec: WeaponSpec(WeaponStyle.slash, WeaponSynergy.execute, cd0: 1.6, cdStep: 0.1, dmg0: 20.0, dmgStep: 8.0, n0: 2, size: 70.0)),
   lamp('vida_decor_lamp', Element.fire, PassiveKind.spirit, Element.echo,
       spec: WeaponSpec(WeaponStyle.zone, WeaponSynergy.spread, cd0: 3.4, cdStep: 0.15, dmg0: 6.0, dmgStep: 3.0, nEvery: 4, size: 65.0, life: 3.0)),
-  relic('vida_decor_relic_lamp', Element.echo, PassiveKind.magnet, Element.fire,
+  relic('vida_decor_relic_lamp', Element.echo, PassiveKind.mirror, Element.fire,
       spec: WeaponSpec(WeaponStyle.missile, WeaponSynergy.marked, cd0: 1.3, cdStep: 0.07, dmg0: 11.0, dmgStep: 4.5, nEvery: 3, size: 7.0, speed: 300.0, life: 1.8, homing: true)),
   lantern('vida_raft_lantern', Element.frost, PassiveKind.growth, Element.shock,
       spec: WeaponSpec(WeaponStyle.pulse, WeaponSynergy.sand, cd0: 3.0, cdStep: 0.14, dmg0: 6.0, dmgStep: 3.0, size: 100.0)),
@@ -330,7 +330,7 @@ enum WeaponKind {
       spec: WeaponSpec(WeaponStyle.missile, WeaponSynergy.execute, cd0: 2.2, cdStep: 0.11, dmg0: 14.0, dmgStep: 6.0, nEvery: 4, size: 10.0, speed: 220.0, life: 2.4, pierce: 99)),
   oil('vida_vein_oil', Element.fire, PassiveKind.amount, Element.frost,
       spec: WeaponSpec(WeaponStyle.zone, WeaponSynergy.vs, synEl: Element.fire, cd0: 3.4, cdStep: 0.15, dmg0: 8.0, dmgStep: 3.5, nEvery: 4, size: 72.0, life: 3.0)),
-  schematic('vida_schematic', Element.shock, PassiveKind.magnet, Element.echo,
+  schematic('vida_schematic', Element.shock, PassiveKind.spark, Element.echo,
       spec: WeaponSpec(WeaponStyle.pulse, WeaponSynergy.spread, cd0: 2.6, cdStep: 0.12, dmg0: 10.0, dmgStep: 4.0, size: 85.0));
 
   /// Signature weapons (§ 13.23): only their hero has them, they are
@@ -708,6 +708,13 @@ abstract final class SurvivorCatalog {
   static const thirstPct = 0.02;
   /// Barrier (§ 13.28): seconds between blocked blows, by level.
   static double barrierEvery(int lv) => const [30.0, 30.0, 22.0, 15.0][lv.clamp(0, 3)];
+
+  /// How far from their hero the minions go after a foe (§ 13.30).
+  static const minionLeash = 140.0;
+
+  /// Offers in a row without a needed partner passive before the next
+  /// one brings it (§ 13.30).
+  static const partnerPity = 3;
 
   static const stillEvery = 60.0;
 

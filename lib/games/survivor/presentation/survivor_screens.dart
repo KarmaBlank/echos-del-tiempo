@@ -1552,9 +1552,7 @@ class _GameState extends State<SurvivorGameScreen>
       rankColor = _leechColor;
       if (w != null) {
         hintLine = _evolvesWith(w.name);
-        hint = d.t('option.fusion_at', {
-          'fusion': d.t('fusion.${fusionId(w.element, w.evoElement)}.name'),
-        });
+        hint = _fusionAt(w.element, w.evoElement);
       }
     } else if (o.startsWith('a:')) {
       // Affinity (§ 13.23): the weapon picks its element.
@@ -1573,9 +1571,7 @@ class _GameState extends State<SurvivorGameScreen>
       rankColor = elementColor(el);
       if (w != null) {
         hintLine = _evolvesWith(w.name);
-        hint = d.t('option.fusion_at', {
-          'fusion': d.t('fusion.${fusionId(el, w.evoElement)}.name'),
-        });
+        hint = _fusionAt(el, w.evoElement);
       }
     } else if (o.startsWith('e:')) {
       final parts = o.split(':');
@@ -1585,7 +1581,10 @@ class _GameState extends State<SurvivorGameScreen>
       name = d.t('weapon.$id.evo');
       tag = d.t('option.evo');
       if (parts.length > 2) {
-        desc = d.t('option.axis.${parts[2]}');
+        // Minions turn into a Legion (§ 13.30): say what that is.
+        desc = id == 'minions'
+            ? '${d.t('option.axis.${parts[2]}')} ${d.t('weapon.minions.evo_desc')}'
+            : d.t('option.axis.${parts[2]}');
         if (w != null) {
           final a = me.affinity[id];
           final base = a == null || a <= 0 || a >= Element.values.length
@@ -1910,6 +1909,15 @@ class _GameState extends State<SurvivorGameScreen>
 
   /// The evolution line of what a swap brings in: a weapon's partner
   /// passive, or the carried weapon a passive takes further.
+  /// What the weapon's evolution adds, with what that fusion does.
+  String _fusionAt(Element base, Element evo) {
+    final f = fusionId(base, evo);
+    return d.t('option.fusion_at', {
+      'fusion': d.t('fusion.$f.name'),
+      'desc': d.t('fusion.$f.desc'),
+    });
+  }
+
   Widget? _swapEvo(ViewHero me, String kind, String id) =>
       kind == 'w' ? _evolvesWith(id) : _leadsTo(me, id);
 

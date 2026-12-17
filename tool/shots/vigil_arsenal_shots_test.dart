@@ -123,7 +123,7 @@ void main() {
         ..[WeaponKind.chili] = 5
         ..[WeaponKind.relic] = 5
         ..[WeaponKind.lance] = 5
-        ..[WeaponKind.hourglass] = 5;
+        ..[WeaponKind.minions] = SurvivorCatalog.evoLevel;
       eng.setInput(p.id, 0, 0);
       await tester.pumpWidget(app(host));
       for (var i = 0; i < 70; i++) {
@@ -131,6 +131,17 @@ void main() {
         await tester.pump(const Duration(milliseconds: 16));
       }
       await snap('weapons_${e.key}');
+      // An affinity offer: what the evolution adds, and what that does.
+      p.weapons[WeaponKind.grimoire] = SurvivorCatalog.affinityLevel;
+      p.offer = [
+        for (final el in const ['fire', 'frost', 'shock', 'echo'])
+          'a:grimoire:$el',
+      ];
+      p.pendingPicks = 1;
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await snap('fusion_${e.key}');
       await tester.pumpWidget(const SizedBox());
       await host.leave();
     }

@@ -102,6 +102,9 @@ class SHero {
   /// Swapping (§ 13.27): the offer to go back to.
   List<String> swapFrom = const [];
 
+  /// Offers in a row without a partner passive it needs (§ 13.30).
+  int partnerDry = 0;
+
   final String id;
   final String heroId;
   final HeroDef def;
@@ -2245,11 +2248,12 @@ class SurvivorEngine {
     const w = WeaponKind.minions;
     final l = math.min(lv, SurvivorCatalog.maxWeaponLevel);
     final evo = lv >= SurvivorCatalog.evoLevel;
-    final want = 3 +
+    final base = 3 +
         l ~/ 2 +
-        (evo ? 1 : 0) +
         (p.horde > 0 ? 3 : 0) +
         (p.trait == HeroTrait.necromancy && p.traitI ? 1 : 0);
+    // Legion (§ 13.30): twice as many; every other one shoots.
+    final want = evo ? base * 2 : base;
     final mine = [for (final m in pets) if (m.owner == p.id && !m.turret) m];
     while (mine.length < want) {
       final a = mine.length * 2.1;
@@ -2263,10 +2267,16 @@ class SurvivorEngine {
     final dm = p.might * _weaponMight(p, w, lv);
     final area = p.reach * (evo ? _axis(p.evoAxis[w]).$2 : 1);
     final el = _element(p, w), el2 = evo ? w.evoElement : Element.none;
-    final leash = 300 * p.reach;
+    // They keep close (§ 13.30): only foes near their hero, and back to
+    // their ring when nothing is.
+    final leash = SurvivorCatalog.minionLeash * p.reach;
     for (var i = 0; i < mine.length; i++) {
       final m = mine[i];
       m.cd -= dt;
+      if (evo && i.isOdd) {
+        _minionShooter(p, m, i, mine.length, l, dm, el, el2, leash);
+        continue;
+      }
       SFoe? t;
       var bd = leash * leash;
       for (final f in foes) {
@@ -2280,13 +2290,15 @@ class SurvivorEngine {
         }
       }
       final a = i * math.pi * 2 / mine.length + time * 0.8;
-      final gx = t?.x ?? p.x + math.cos(a) * 28;
-      final gy = t?.y ?? p.y + math.sin(a) * 22;
+      final gx = t?.x ?? p.x + math.cos(a) * 34;
+      final gy = t?.y ?? p.y + math.sin(a) * 26;
       final dx = gx - m.x, dy = gy - m.y;
       final d = math.sqrt(dx * dx + dy * dy);
       final reach = (t?.radius ?? 0) + 10;
       if (d > reach) {
-        final step = math.min(d - reach, 200 * dt);
+        final far = (m.x - p.x) * (m.x - p.x) + (m.y - p.y) * (m.y - p.y) >
+            leash * leash;
+        final step = math.min(d - reach, (far ? 320 : 200) * dt);
         final (nx, ny) =
             layout.pushOut(m.x + dx / d * step, m.y + dy / d * step, 5);
         m.x = nx;
@@ -2311,8 +2323,40 @@ class SurvivorEngine {
             _hit(o, dmg * 0.6, p.id, ox, oy, knock: 40, quiet: true);
           }
         }
+        if (evo) {
+          // Legion's biters burst where they bite.
+          _mark(MarkKind.shardPop, target.x, target.y, 36 * area);
+          _burst(target.x, target.y, 36 * area, dmg * 0.5, p.id);
+        }
       }
     }
+  }
+
+  /// A Legion shooter (§ 13.30): stays on its ring behind the biters
+  /// and fires at the nearest foe within its hero's leash.
+  void _minionShooter(SHero p, SPet m, int i, int n, int l, double dm,
+      Element el, Element el2, double leash) {
+    const dt = 1 / 60;
+    final a = i * math.pi * 2 / n - time * 0.6;
+    final gx = p.x + math.cos(a) * 48, gy = p.y + math.sin(a) * 38;
+    final dx = gx - m.x, dy = gy - m.y;
+    final d = math.sqrt(dx * dx + dy * dy);
+    if (d > 2) {
+      final step = math.min(d, 260 * dt);
+      final (nx, ny) = layout.pushOut(m.x + dx / d * step, m.y + dy / d * step, 5);
+      m.x = nx;
+      m.y = ny;
+    }
+    final t = _nearestFoes(m.x, m.y, 1);
+    if (t.isEmpty || m.cd > 0) return;
+    final f = t.first;
+    final hx = f.x - p.x, hy = f.y - p.y;
+    if (hx * hx + hy * hy > (leash + 80) * (leash + 80)) return;
+    m.cd = (0.9 - 0.03 * l) * p.haste;
+    m.faceLeft = f.x < m.x;
+    final (ux, uy) = _dir(m.x, m.y, f.x, f.y);
+    shots.add(SShot(ShotKind.bolt, p.id, m.x, m.y, ux * 300, uy * 300,
+        damage: (12 + 3 * l) * dm, life: 1.2, radius: 6, el: el, el2: el2));
   }
 
   /// The engineer's turrets: one is planted where it stands every few
@@ -3756,20 +3800,23 @@ class SurvivorEngine {
     for (final k in unseen) {
       cands.add((k, math.min(1.0, 6 / unseen.length)));
     }
+    // The partners of carried weapons that still need levels (§ 13.30).
+    final need = _partnersNeeded(p);
     for (final k in PassiveKind.values) {
       final key = 'p:${k.name}';
       if (p.banished.contains(key) || p.locked.contains(k.name)) continue;
       final lv = p.passive(k);
+      final boost = need.contains(k) ? 2.0 : 1.0;
       if (lv == 0) {
         if (p.passives.length < p.maxPassives) {
-          cands.add((key, switch (k.rarity) {
+          cands.add((key, boost * switch (k.rarity) {
             Rarity.common => 1.0,
             Rarity.rare => 0.45,
             Rarity.epic => 0.2,
           }));
         }
       } else if (lv < SurvivorCatalog.maxLevel) {
-        cands.add((key, 3));
+        cands.add((key, 3 * boost));
       }
     }
     final offer = <String>[];
@@ -3809,7 +3856,38 @@ class SurvivorEngine {
         offer[offer.length - 1] = card;
       }
     }
+    if (offer.isNotEmpty && need.isNotEmpty) {
+      // A partner never goes missing for long: past two offers without
+      // it, the third brings it (as a swap if the passive slots are full).
+      final has = offer.any((o) => need.any((k) => o == 'p:${k.name}' || o == 'x:p:${k.name}'));
+      if (has) {
+        p.partnerDry = 0;
+      } else if (++p.partnerDry >= SurvivorCatalog.partnerPity) {
+        p.partnerDry = 0;
+        final k = need.first;
+        final card = p.passives.containsKey(k) || p.passives.length < p.maxPassives
+            ? 'p:${k.name}'
+            : 'x:p:${k.name}';
+        offer[offer.length - 1] = card;
+      }
+    }
     return offer.isEmpty ? _overflow(p) : offer;
+  }
+
+  /// Partner passives the hero's unevolved weapons still need, the most
+  /// advanced weapon first; not banished nor locked (§ 13.30).
+  static List<PassiveKind> _partnersNeeded(SHero p) {
+    final ws = p.weapons.entries
+        .where((e) => e.value < SurvivorCatalog.evoLevel)
+        .toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return <PassiveKind>{
+      for (final e in ws)
+        if (p.passive(e.key.partner) < SurvivorCatalog.maxLevel &&
+            !p.banished.contains('p:${e.key.partner.name}') &&
+            !p.locked.contains(e.key.partner.name))
+          e.key.partner,
+    }.toList();
   }
 
   /// What a hero with everything maxed gets (§ 13.24): keep a potion

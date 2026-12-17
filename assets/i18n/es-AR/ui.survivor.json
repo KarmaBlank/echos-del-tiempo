@@ -360,7 +360,7 @@
   "ui.survivor.active.overclock.name": "Sobrecarga",
   "ui.survivor.active.overclock.desc": "ESPACIO: las torretas disparan el doble de rápido 5 segundos.",
   "ui.survivor.weapon.minions.name": "Esbirros",
-  "ui.survivor.weapon.minions.desc": "Esqueletos sin vida que muerden a los enemigos cercanos. Si caen, vuelven.",
+  "ui.survivor.weapon.minions.desc": "Esqueletos que te rodean y muerden a los enemigos que se te acercan. Si caen, vuelven.",
   "ui.survivor.weapon.minions.evo": "Legión",
   "ui.survivor.weapon.turret.name": "Torreta",
   "ui.survivor.weapon.turret.desc": "Planta una torreta a tus pies cada pocos segundos. Si te alejás mucho, se desarma.",
@@ -374,7 +374,7 @@
   "ui.survivor.option.affinity": "AFINIDAD · {element}",
   "ui.survivor.option.affinity_desc": "El arma pega con {element} desde ahora.",
   "ui.survivor.option.affinity_same": "Duplica su propio elemento: +20% de daño.",
-  "ui.survivor.option.fusion_at": "Al evolucionar: {fusion}",
+  "ui.survivor.option.fusion_at": "Al evolucionar suma {fusion}: {desc}",
   "ui.survivor.option.axis.dmg": "Eje DAÑO: mucho más daño.",
   "ui.survivor.option.axis.spd": "Eje VELOCIDAD: dispara mucho más seguido.",
   "ui.survivor.option.axis.area": "Eje ÁREA: alcance mucho mayor.",
@@ -754,5 +754,6 @@
   "ui.survivor.ach.seal_schematic.desc": "Ganá {n} veces en el último mapa.",
   "ui.survivor.ach.tab.weapons": "ARMAS",
   "ui.survivor.ach.tab.heroes": "HÉROES",
-  "ui.survivor.ach.tab.other": "OTROS"
+  "ui.survivor.ach.tab.other": "OTROS",
+  "ui.survivor.weapon.minions.evo_desc": "Legión: el doble de esqueletos. La mitad dispara desde atrás y los que muerden estallan al morder."
 }

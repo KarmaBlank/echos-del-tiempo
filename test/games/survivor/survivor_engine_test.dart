@@ -1211,6 +1211,48 @@ void main() {
       expect(1e6 - b.hp, greaterThan((1e6 - a.hp) * 1.3));
     });
 
+    test('minions keep close; Legion doubles them and half shoot', () {
+      var (e, p) = solo(WeaponKind.minions);
+      // A foe far away: they don't leave their hero for it.
+      e.foes.add(SFoe(900, kind, p.x + 400, p.y, 1e6)..frozen = 99);
+      run(e, 3, each: () => p.hp = 1e9);
+      for (final m in e.pets) {
+        expect((m.x - p.x).abs() + (m.y - p.y).abs(), lessThan(120));
+      }
+      final normal = e.pets.length;
+      (e, p) = solo(WeaponKind.minions);
+      p.weapons[WeaponKind.minions] = SurvivorCatalog.evoLevel;
+      e.foes.add(SFoe(901, kind, p.x + 130, p.y, 1e6)..frozen = 99);
+      run(e, 3, each: () => p.hp = 1e9);
+      expect(e.pets.length, greaterThan(normal));
+      expect(e.foes.first.hp, lessThan(1e6));
+    });
+
+    test('a carried weapon\'s partner always shows up in time', () {
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+      final p = e.players['h']!;
+      final partner = p.def.weapon.partner;
+      var dry = 0, worst = 0;
+      for (var i = 0; i < 120; i++) {
+        p.offer = const [];
+        p.pendingPicks = 1;
+        e.gems.add((p.x, p.y, 999));
+        e.step(1 / 60);
+        // Never take it, to see how long it can stay away.
+        if (p.offer.isEmpty) {
+          p.pendingPicks = 0;
+          continue;
+        }
+        if (p.offer.any((o) => o.endsWith(':${partner.name}'))) {
+          dry = 0;
+        } else {
+          worst = math.max(worst, ++dry);
+        }
+        p.pendingPicks = 0;
+      }
+      expect(worst, lessThan(SurvivorCatalog.partnerPity));
+    });
+
     test('fifty weapons do not drown the upgrades', () {
       final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
       final p = e.players['h']!;

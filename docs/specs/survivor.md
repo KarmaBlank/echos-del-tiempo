@@ -867,16 +867,16 @@ total).
 | Arco vivo | disparo | fuego → eco | +50 % bajo 30 % de vida | kills 10000 |
 | Dagas de forja | disparo | rayo → escarcha | +35 % a enemigos con escarcha | kills 20000 |
 | Hacha de forja | arco | fuego → escarcha | +35 % a enemigos con escarcha | kills 40000 |
-| Mosquete | disparo | rayo → fuego | +50 % bajo 30 % de vida | bosses 20 |
+| Mosquete (evoluciona con Adrenalina) | disparo | rayo → fuego | +50 % bajo 30 % de vida | bosses 20 |
 | Ballesta hundida | disparo | escarcha → eco | +25 % con cualquier estado | bosses 40 |
 | Tomo hundido | zona | eco → rayo | contagia su elemento | bosses 80 |
 | Tomo vivo | onda | eco → escarcha | cura al golpear | combos 400 |
 | Bastón vivo | zona | escarcha → eco | deja arena (+20 %) | combos 1000 |
 | Lanza viva | corte | eco → fuego | +35 % a enemigos con fuego | revives 10 |
-| Martillo de guerra | onda | rayo → escarcha | +35 % a enemigos con escarcha | revives 25 |
-| Maza viva | corte | fuego → rayo | +50 % bajo 30 % de vida | events 15 |
+| Martillo de guerra (evoluciona con Última trinchera) | onda | rayo → escarcha | +35 % a enemigos con escarcha | revives 25 |
+| Maza viva (evoluciona con Broquel) | corte | fuego → rayo | +50 % bajo 30 % de vida | events 15 |
 | Farol | zona | fuego → eco | contagia su elemento | events 30 |
-| Lámpara reliquia | disparo | eco → fuego | +25 % con cualquier estado | wins 6 |
+| Lámpara reliquia (evoluciona con Espejo) | disparo | eco → fuego | +25 % con cualquier estado | wins 6 |
 | Farol de balsa | onda | escarcha → rayo | deja arena (+20 %) | wins 10 |
 | Pico de brasa | arco | fuego → rayo | contagia su elemento | runs 40 |
 | Pico de escarcha | arco | escarcha → fuego | contagia su elemento | runs 60 |
@@ -887,10 +887,34 @@ total).
 | Flor de eco | onda | eco → rayo | contagia su elemento | bestKills 3500 |
 | Taladro de eco | disparo | eco → fuego | +50 % bajo 30 % de vida | bestTier 3 |
 | Veta de aceite | zona | fuego → escarcha | +35 % a enemigos con fuego | bestTier 4 |
-| Plano arcano | onda | rayo → eco | contagia su elemento | lastMapWins 3 |
+| Plano arcano (evoluciona con Chispa) | onda | rayo → eco | contagia su elemento | lastMapWins 3 |
 
 Los disparos de estas armas llevan el índice de su arma (`wpn`) en la
 fila de la red, y se dibujan con el sprite del arma.
 
 **Protocolo 12.**
+
+**Pasivas raras como compañeras.** Cinco armas de la tabla evolucionan
+con una pasiva especial: Mosquete con Adrenalina, Plano arcano con
+Chispa, Martillo de guerra con Última trinchera, Lámpara reliquia con
+Espejo y Maza viva con Broquel.
+
+**La compañera siempre llega.** Las pasivas compañeras que les faltan a
+las armas que llevás (sin evolucionar) pesan el doble en la oferta. Si
+pasan dos ofertas seguidas sin ninguna, la tercera trae la del arma más
+avanzada (`SurvivorCatalog.partnerPity = 3`). Si los espacios de pasivas
+están llenos, viene como intercambio. Las descartadas o bloqueadas no
+cuentan.
+
+**Esbirros cerca.** Solo persiguen enemigos que estén a menos de
+`minionLeash` (140 px × alcance) de su héroe. Si quedan lejos, vuelven
+más rápido. Sin enemigos, giran pegados al héroe.
+
+**Legión (evolución de Esbirros).** El doble de esqueletos. Los impares
+disparan desde un anillo detrás de los que muerden, a los enemigos
+cercanos. Los que muerden estallan al morder (36 px, 50 % del golpe).
+
+**Qué suma la evolución.** Las cartas de afinidad dicen la fusión con lo
+que hace ("Al evolucionar suma Plasma: salta a dos enemigos y los
+incendia"). La carta de evolución de Esbirros explica la Legión.
 
