@@ -79,7 +79,10 @@ Map<String, int> parseMeta(Object? raw) => {
 bool _treeKey(String k) =>
     (k.startsWith('t:') && TreeNode.byName(k.substring(2)) != null) ||
     (k.startsWith('act:') &&
-        ActiveKind.values.any((a) => a.name == k.substring(4)));
+        ActiveKind.values.any((a) => a.name == k.substring(4))) ||
+    // § 13.33: the Marksman's chosen weapon.
+    (k.startsWith('sw:') &&
+        SurvivorCatalog.marksmanWeapons.any((w) => w.name == k.substring(3)));
 
 /// Locked weapons sent by a player, only real ones.
 Set<String> parseLocked(Object? raw) => {
@@ -94,7 +97,7 @@ enum SessionPhase { lobby, playing, closed }
 /// Protocol constants (§ 8.2): a different game or version is rejected.
 abstract final class SurvivorWire {
   static const game = 'vigil';
-  static const version = 13;
+  static const version = 14;
   static const snapshotHz = 15.0;
 
   /// A link with this many bytes still queued skips snapshots until it
@@ -123,6 +126,10 @@ abstract class SurvivorSession {
   /// Marks this player ready (or not) in the room.
   void setReady(bool on);
   void setInput(double x, double y);
+
+  /// Where the mouse points from the hero, for a weapon aimed by hand
+  /// (§ 13.33). (0, 0) = no aim.
+  void setAim(double x, double y);
   void pick(int index);
   void useActive();
   void reroll();
@@ -303,6 +310,10 @@ class SurvivorHost implements SurvivorSession {
         if (x is num && y is num) {
           engine?.setInput(id, x.toDouble(), y.toDouble());
         }
+        final ax = m['ax'], ay = m['ay'];
+        if (ax is num && ay is num) {
+          engine?.setAim(id, ax.toDouble(), ay.toDouble());
+        }
       case 'pick':
         final i = m['i'];
         if (i is int) engine?.pick(id, i);
@@ -371,6 +382,9 @@ class SurvivorHost implements SurvivorSession {
 
   @override
   void setInput(double x, double y) => engine?.setInput(hostId, x, y);
+
+  @override
+  void setAim(double x, double y) => engine?.setAim(hostId, x, y);
 
   @override
   void pick(int index) => engine?.pick(hostId, index);
@@ -537,7 +551,7 @@ class SurvivorClient implements SurvivorSession {
   String? error;
 
   final _buffer = SnapshotBuffer();
-  double _inX = 0, _inY = 0;
+  double _inX = 0, _inY = 0, _aimX = 0, _aimY = 0;
   double _faceX = 0, _faceY = 0;
 
   /// Local dash in course, and a while after it when the host's copy of
@@ -671,6 +685,15 @@ class SurvivorClient implements SurvivorSession {
   }
 
   @override
+  void setAim(double x, double y) {
+    // Small turns aren't worth a message.
+    if ((x - _aimX).abs() + (y - _aimY).abs() < 0.08) return;
+    _aimX = x;
+    _aimY = y;
+    _inputDirty = true;
+  }
+
+  @override
   void pick(int index) => _send({'t': 'pick', 'i': index});
 
   @override
@@ -725,6 +748,10 @@ class SurvivorClient implements SurvivorSession {
         't': 'in',
         'x': double.parse(_inX.toStringAsFixed(2)),
         'y': double.parse(_inY.toStringAsFixed(2)),
+        if (_aimX != 0 || _aimY != 0) ...{
+          'ax': double.parse(_aimX.toStringAsFixed(2)),
+          'ay': double.parse(_aimY.toStringAsFixed(2)),
+        },
       });
     }
     final v = _buffer.frame(dt);

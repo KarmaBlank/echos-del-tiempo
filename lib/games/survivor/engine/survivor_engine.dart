@@ -52,7 +52,7 @@ class SHero {
   SHero(this.id, this.heroId, this.x, this.y,
       {this.meta = const {}, this.locked = const {}})
       : def = SurvivorCatalog.hero(heroId) {
-    weapons[def.weapon] = tree(TreeNode.drill) ? 2 : 1;
+    weapons[mainWeapon] = tree(TreeNode.drill) ? 2 : 1;
     hp = maxHp;
     rerolls = metaLevel(MetaPerk.reroll);
     revives = metaLevel(MetaPerk.revival);
@@ -92,6 +92,39 @@ class SHero {
 
   /// Zeal (§ 13.31): seconds of extra might after the ability.
   double zealT = 0;
+
+  /// Kills toward the next Repetition volley (§ 13.33).
+  int repeatKills = 0;
+
+  /// Hero rules (§ 13.33). Warrior's Streak: kills in a row without
+  /// being hit, and seconds since the last kill. Mage's Channel: 0..1.
+  int streak = 0;
+
+  /// Marksman (§ 13.33): where its own weapon points, (0, 0) until the
+  /// mouse moved.
+  double aimX = 0, aimY = 0;
+
+  /// The weapon this hero starts with: its own, or the one it chose
+  /// (Marksman, § 13.33).
+  WeaponKind get mainWeapon {
+    for (final w in SurvivorCatalog.marksmanWeapons) {
+      if (meta['sw:${w.name}'] == 1 && trait == HeroTrait.volley) return w;
+    }
+    return def.weapon;
+  }
+
+  /// Whether [w] fires where the mouse points.
+  bool aims(WeaponKind w) =>
+      trait == HeroTrait.volley && w == mainWeapon && (aimX != 0 || aimY != 0);
+  double streakIdle = 0;
+  double channel = 0;
+
+  /// What the hero's rule shows on the HUD, 0..100 (§ 13.33).
+  int get ruleValue => switch (trait) {
+        HeroTrait.fury => streak,
+        HeroTrait.affinity => (channel * 100).round(),
+        _ => 0,
+      };
 
   /// Seconds standing still (Stance) and without being hurt (Second
   /// wind), and until the Barrier is up again (§ 13.28).
@@ -252,10 +285,8 @@ class SHero {
       : SurvivorCatalog.maxEchoesPerPlayer;
   double get comboMul =>
       (1 + 0.25 * metaLevel(MetaPerk.elements)) *
-      (trait == HeroTrait.affinity ? (traitII ? 2 : 1.5) : 1) *
       (trait == HeroTrait.elemental ? (traitII ? 1.5 : 1.25) : 1);
   double get statusMul =>
-      (trait == HeroTrait.affinity ? (traitI ? 2.5 : 2) : 1) *
       (1 + 0.15 * metaLevel(MetaPerk.linger));
 
   /// Rank of [w]'s affinity (§ 13.26): 0 without one; grows with the
@@ -281,7 +312,7 @@ class SHero {
   /// Ranks the Altar and the tree add to [w]'s affinity (§ 13.27).
   int rankBonus(WeaponKind w) =>
       metaLevel(MetaPerk.roots) +
-      (w == def.weapon && tree(TreeNode.signature) ? 1 : 0) +
+      (w == mainWeapon && tree(TreeNode.signature) ? 1 : 0) +
       (leech.contains(w) && cap(Capstone.thirst) ? 1 : 0);
 
   /// Best life-steal rank, which sets the heal cap per second.
@@ -704,6 +735,16 @@ class SurvivorEngine {
   // Input
   // ------------------------------------------------------------------
 
+  /// The mouse direction of a hero that aims its own weapon (§ 13.33).
+  void setAim(String id, double x, double y) {
+    final p = players[id];
+    if (p == null || !x.isFinite || !y.isFinite) return;
+    final len = math.sqrt(x * x + y * y);
+    if (len < 1e-3) return;
+    p.aimX = x / len;
+    p.aimY = y / len;
+  }
+
   void setInput(String id, double x, double y) {
     final p = players[id];
     if (p == null) return;
@@ -917,12 +958,22 @@ class SurvivorEngine {
       // Trait damage factor.
       var mul = 1.0;
       if (p.trait == HeroTrait.fury) {
-        var near = 0;
-        for (final f in foes) {
-          if ((f.x - p.x).abs() < 90 && (f.y - p.y).abs() < 90) near++;
+        // Streak (§ 13.33): +2% per kill in a row; after 3 s without a
+        // kill it fades, a stack every 0.4 s.
+        p.streakIdle += dt;
+        if (p.streakIdle > 3 && p.streak > 0) {
+          p.streakIdle -= 0.4;
+          p.streak--;
         }
-        mul *= 1 +
-            math.min(p.traitII ? 0.8 : 0.5, near * (p.traitI ? 0.035 : 0.025));
+        mul *= 1 + p.streak * (p.traitI ? 0.03 : 0.02);
+      }
+      if (p.trait == HeroTrait.affinity) {
+        // Channel (§ 13.33): standing still builds power, moving spends it.
+        final moving = p.inX != 0 || p.inY != 0 || p.dashLeft > 0;
+        p.channel = (p.channel +
+                (moving ? -0.6 : (p.traitI ? 0.4 : 0.25)) * dt)
+            .clamp(0.0, 1.0);
+        mul *= 1 + p.channel * (p.traitII ? 1.5 : 1.0);
       }
       if (p.trait == HeroTrait.bloodthirst) {
         mul *= 1 + (p.traitII ? 1.1 : 0.8) * (1 - p.hp / p.maxHp);
@@ -1366,6 +1417,19 @@ class SurvivorEngine {
     return best;
   }
 
+  /// Who a foe goes for: a Paladin close enough draws it (Oath,
+  /// § 13.33); else the nearest hero.
+  SHero? _foeTarget(SFoe f) {
+    for (final p in _standing) {
+      if (p.trait != HeroTrait.bulwark) continue;
+      final dx = p.x - f.x, dy = p.y - f.y;
+      if (dx * dx + dy * dy < SurvivorCatalog.oathTaunt * SurvivorCatalog.oathTaunt) {
+        return p;
+      }
+    }
+    return _nearestHero(f.x, f.y);
+  }
+
   /// Path to the heroes around ridges, ponds and groves (§ 13.3),
   /// rebuilt a few times a second.
   Int32List? _flow;
@@ -1387,7 +1451,7 @@ class SurvivorEngine {
         f.frozen -= dt;
         if (f.brain?.move == null) continue;
       }
-      final t = _nearestHero(f.x, f.y);
+      final t = _foeTarget(f);
       if (t != null) {
         final dx = t.x - f.x, dy = t.y - f.y;
         final d = math.sqrt(dx * dx + dy * dy);
@@ -1883,6 +1947,21 @@ class SurvivorEngine {
     }
     p.calm = 0;
     if (p.trait == HeroTrait.bulwark) dmg *= p.traitI ? 0.65 : 0.75;
+    // Oath (§ 13.33): allies near a Paladin share half its guard.
+    if (p.trait != HeroTrait.bulwark) {
+      for (final o in _standing) {
+        if (o.trait != HeroTrait.bulwark) continue;
+        final dx = o.x - p.x, dy = o.y - p.y;
+        if (dx * dx + dy * dy < SurvivorCatalog.oathReach * SurvivorCatalog.oathReach) {
+          dmg *= o.traitI ? 0.825 : 0.875;
+          break;
+        }
+      }
+    }
+    // Streak (§ 13.33): a blow breaks it (halves it with Whirlwind).
+    if (p.trait == HeroTrait.fury && dmg > 0.5) {
+      p.streak = p.traitII ? p.streak ~/ 2 : 0;
+    }
     dmg *= 1 - 0.06 * p.passive(PassiveKind.armor);
     dmg *= 1 - 0.04 * p.metaLevel(MetaPerk.armor);
     dmg *= 1 - 0.03 * p.nodeRank(TreeNode.hide);
@@ -2281,7 +2360,7 @@ class SurvivorEngine {
   /// and the gauntlet, +10% for each other weapon of the same element.
   static double _treeMight(SHero h, WeaponKind w) {
     var m = 1.0;
-    if (w == h.def.weapon) {
+    if (w == h.mainWeapon) {
       if (h.tree(TreeNode.edge)) m *= 1.15;
       m *= 1 + 0.04 * h.nodeRank(TreeNode.sharpen);
       if (h.tree(TreeNode.signature)) m *= 1.15;
@@ -2494,6 +2573,12 @@ class SurvivorEngine {
       {bool echo = false, double echoMul = 1}) {
     final hero = _heroOf(owner);
     final l = math.min(lv, SurvivorCatalog.maxWeaponLevel);
+    // Marksman (§ 13.33): its own weapon fires where the mouse points.
+    _aimed = !echo && hero != null && hero.aims(w);
+    if (_aimed) {
+      fx = hero!.aimX;
+      fy = hero.aimY;
+    }
     final evo = lv >= SurvivorCatalog.evoLevel;
     final dm = might * (echo ? echoMul : 1) * _weaponMight(hero, w, lv);
     final area = reach * (evo ? _axis(hero?.evoAxis[w]).$2 : 1);
@@ -2576,7 +2661,7 @@ class SurvivorEngine {
         if (evo) _later(1.2, thrust);
       case WeaponKind.daggers:
         final n = 1 + (l + 1) ~/ 2 + extra;
-        final t = _nearestFoes(x, y, 1);
+        final t = _aimed ? const <SFoe>[] : _nearestFoes(x, y, 1);
         final (bx, by) = t.isEmpty ? (fx, fy) : _dir(x, y, t[0].x, t[0].y);
         final base = math.atan2(by, bx);
         for (var i = 0; i < n; i++) {
@@ -2688,7 +2773,7 @@ class SurvivorEngine {
               (hero?.trait == HeroTrait.trapper ? (hero!.traitI ? 1.5 : 1.3) : 1));
       case WeaponKind.rifle:
         // A rail of lightning through everything in a long line.
-        final t = _nearestFoes(x, y, 1);
+        final t = _aimed ? const <SFoe>[] : _nearestFoes(x, y, 1);
         final (bx, by) = t.isEmpty ? (fx, fy) : _dir(x, y, t[0].x, t[0].y);
         void rail(double ux, double uy) {
           final len = 520 * area;
@@ -2826,6 +2911,9 @@ class SurvivorEngine {
     }
   }
 
+  /// The volley being fired is aimed by hand (§ 13.33).
+  bool _aimed = false;
+
   /// Fires a table-built weapon (§ 13.30).
   void _fireSpec(WeaponKind w, WeaponSpec sp, int l, bool evo, String owner,
       double x, double y, double fx, double fy, double dm, double area,
@@ -2848,7 +2936,7 @@ class SurvivorEngine {
     final n = sp.count(l) + extra;
     switch (sp.style) {
       case WeaponStyle.missile:
-        final t = _nearestFoes(x, y, n);
+        final t = _aimed ? const <SFoe>[] : _nearestFoes(x, y, n);
         final base = math.atan2(fy, fx);
         for (var i = 0; i < n; i++) {
           final (dx, dy) = t.isEmpty
@@ -3091,7 +3179,7 @@ class SurvivorEngine {
   }
 
   /// The tree on how fast the first weapon strikes (§ 13.28).
-  static double _treeHaste(SHero h, WeaponKind w) => w != h.def.weapon
+  static double _treeHaste(SHero h, WeaponKind w) => w != h.mainWeapon
       ? 1
       : (h.tree(TreeNode.heavy) ? 1.3 : 1) *
           (h.tree(TreeNode.swift) ? 0.75 : 1) *
@@ -3646,6 +3734,19 @@ class SurvivorEngine {
 
   /// What a hero's kill sets off (§ 13.28).
   void _onKill(SHero k, SFoe f) {
+    if (k.trait == HeroTrait.fury) {
+      k.streak = math.min(SurvivorCatalog.streakMax, k.streak + 1);
+      k.streakIdle = 0;
+    }
+    // Repetition (Altar, § 13.33): every so many kills the main weapon
+    // fires once more.
+    final rep = k.metaLevel(MetaPerk.echoes);
+    if (rep > 0 && !k.downed && ++k.repeatKills >= 50 - 10 * rep) {
+      k.repeatKills = 0;
+      final w = k.weapons.containsKey(k.primary) ? k.primary : k.weapons.keys.first;
+      _mark(MarkKind.shardPop, k.x, k.y, 30);
+      _fire(w, k.weapons[w] ?? 1, k.id, k.x, k.y, k.fx, k.fy, k.might, k.reach);
+    }
     if (k.tree(TreeNode.bloodCharge)) k.activeCd = math.max(0, k.activeCd - 0.25);
     final bounty = k.metaLevel(MetaPerk.bounty);
     if ((f.elite || f.def.boss) &&
@@ -3798,6 +3899,8 @@ class SurvivorEngine {
 
   void _stepEchoes(double dt) {
     for (final p in _standing) {
+      // Only the Chronomancer leaves echoes (§ 13.33).
+      if (p.trait != HeroTrait.chrono) continue;
       p.echoClock += dt;
       if (p.echoClock < p.echoPeriod) continue;
       p.echoClock = 0;
@@ -3882,7 +3985,7 @@ class SurvivorEngine {
     for (final e in p.weapons.entries) {
       if (e.value == SurvivorCatalog.maxWeaponLevel &&
           (p.passive(e.key.partner) >= SurvivorCatalog.maxLevel ||
-              (e.key == p.def.weapon && p.tree(TreeNode.freeEvo)))) {
+              (e.key == p.mainWeapon && p.tree(TreeNode.freeEvo)))) {
         return [
           for (final axis in const ['dmg', 'spd', 'area']) 'e:${e.key.name}:$axis'
         ];
@@ -4195,6 +4298,9 @@ class SurvivorEngine {
                   if (p.tree(n)) n.name,
               ].join(','),
               (loneBonus(p) * 100).round(),
+              // § 13.33: the hero's own rule.
+              p.ruleValue,
+              p.mainWeapon.name,
             ]
         ],
         // Flat rows of 6 (uid, kind, x, y, life %, flags): a third

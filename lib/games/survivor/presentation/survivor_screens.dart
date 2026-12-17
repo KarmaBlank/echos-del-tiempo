@@ -459,6 +459,10 @@ class _GameState extends State<SurvivorGameScreen>
   double _clock = 0;
   bool _recorded = false;
   int _earned = 0;
+
+  /// Mastery the run gave (§ 13.33): hero, experience, level before and
+  /// after.
+  (String, int, int, int)? _mastery;
   bool _copied = false;
   String? _unlockedMap;
   List<Achievement> _achieved = const [];
@@ -565,6 +569,9 @@ class _GameState extends State<SurvivorGameScreen>
     _unlockedMap = !wasOpen && save.mapOpen(next)
         ? d.t('map.${SurvivorCatalog.maps[next].id}.name')
         : null;
+    if (save.lastMastery case (final hero, final xp, final before)) {
+      _mastery = (hero, xp, before, save.masteryLevel(hero));
+    }
     d.store.save(save);
     _goal = _nextGoal(save);
     // New unlocks count from the next run, in this same room.
@@ -858,6 +865,14 @@ class _GameState extends State<SurvivorGameScreen>
       Positioned.fill(
         child: Listener(
           // Mouse button 3 (wheel): point at a spot for the party.
+          // Marksman (§ 13.33): its own weapon follows the mouse.
+          onPointerHover: (e) {
+            if (me == null || me.def.trait != HeroTrait.volley) return;
+            final box = context.size;
+            if (box == null) return;
+            s.setAim(e.localPosition.dx - box.width / 2,
+                e.localPosition.dy - box.height / 2);
+          },
           onPointerDown: (e) {
             if (e.buttons & kMiddleMouseButton == 0 || me == null) return;
             final box = context.size;
@@ -976,11 +991,15 @@ class _GameState extends State<SurvivorGameScreen>
             right: 0,
             child: Center(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (_ruleTag(me) case final tag?) ...[tag, const SizedBox(height: 4)],
               _life(me),
               const SizedBox(height: 6),
               _activeHud(me),
             ]))),
-      if (v.time < 8 && v.status == RunStatus.running)
+      // Only the Chronomancer has echoes (§ 13.33).
+      if (v.time < 8 &&
+          v.status == RunStatus.running &&
+          me?.def.trait == HeroTrait.chrono)
         _banner(d.t('hud.echo'), ProtoColors.mint, d.sprites.misc['eco'], top: 140),
       if (me != null && me.downed && v.status == RunStatus.running)
         Positioned(
@@ -1079,10 +1098,10 @@ class _GameState extends State<SurvivorGameScreen>
                           ? d.t('weapon.${w.key}.evo')
                           : d.t('weapon.${w.key}.name'),
                       tipBody: d.t('weapon.${w.key}.desc'),
-                      marked: w.key == me.def.weapon.name &&
+                      marked: w.key == me.mainWeapon.name &&
                           me.weaponNodes.isNotEmpty,
                       extra: [
-                        if (w.key == me.def.weapon.name &&
+                        if (w.key == me.mainWeapon.name &&
                             me.weaponNodes.isNotEmpty)
                           _treeLine(me),
                         if (_rankLine(me, w.key) case final line?) line,
@@ -1211,6 +1230,33 @@ class _GameState extends State<SurvivorGameScreen>
     ]);
   }
 
+  /// The hero's own rule (§ 13.33): a label and a bar above the life.
+  Widget? _ruleTag(ViewHero me) {
+    final t = me.def.trait;
+    final (double k, Color c) = switch (t) {
+      HeroTrait.fury => (me.rule / SurvivorCatalog.streakMax, ProtoColors.red),
+      HeroTrait.affinity => (me.rule / 100, kFrost),
+      HeroTrait.bulwark => (1.0, ProtoColors.holy),
+      _ => (-1.0, ProtoColors.cream),
+    };
+    if (k < 0) return null;
+    return DsTooltip(
+      card: DsTooltipCard(
+        title: d.t('trait.${t.name}.name'),
+        children: [Text(d.t('trait.${t.name}.desc'), style: _muted())],
+      ),
+      child: SizedBox(
+        width: 160,
+        child: Column(children: [
+          Text(d.t('hud.rule.${t.name}', {'n': me.rule}),
+              style: _title(RetroType.label, c)),
+          const SizedBox(height: 2),
+          if (t != HeroTrait.bulwark) _bar(k, c, height: 4),
+        ]),
+      ),
+    );
+  }
+
   /// Life, big, above the ability (§ 13.22).
   Widget _life(ViewHero me) => SizedBox(
         width: 300,
@@ -1292,7 +1338,7 @@ class _GameState extends State<SurvivorGameScreen>
             width: 44,
             height: 44,
             child: Stack(children: [
-              _Pix(d.sprites.misc[me.def.weapon.sprite],
+              _Pix(d.sprites.misc[me.mainWeapon.sprite],
                   size: 44, opacity: ready ? 1 : 0.4),
               if (!ready)
                 Align(
@@ -2062,6 +2108,15 @@ class _GameState extends State<SurvivorGameScreen>
               _Pix(d.sprites.misc['icon_diamond'], size: 24, tint: ProtoColors.gold),
               const SizedBox(width: 6),
               Text(d.t('end.essence', {'n': _earned}), style: _title(RetroType.label, ProtoColors.gold)),
+              // Mastery of the hero played (§ 13.33).
+              if (_mastery case (final hero, final xp, final before, final after)) ...[
+                const SizedBox(height: 4),
+                Text(d.t('mastery.gain', {'hero': d.t('hero.$hero'), 'xp': xp}),
+                    style: _body(ProtoColors.mint)),
+                if (after > before)
+                  Text(d.t('mastery.up', {'hero': d.t('hero.$hero'), 'n': after}),
+                      style: _title(RetroType.label, ProtoColors.holy)),
+              ],
             ]),
             if (_unlockedMap != null) ...[
               const SizedBox(height: 8),
@@ -2441,16 +2496,60 @@ class _ShopState extends State<_Shop> {
         ]),
         const SizedBox(height: 8),
         Row(children: [
-          _Pix(d.sprites.misc[h.weapon.sprite], size: 22),
+          _Pix(d.sprites.misc[save.weaponOf(h.id).sprite], size: 22),
           const SizedBox(width: 6),
           Expanded(
               child: Text(
                   d.t('title.hero_stats', {
                     'hp': h.maxHp.round(),
-                    'weapon': d.t('weapon.${h.weapon.name}.name'),
+                    'weapon': d.t('weapon.${save.weaponOf(h.id).name}.name'),
                   }),
                   style: _body())),
         ]),
+        // The Marksman picks the weapon it aims by hand (§ 13.33).
+        if (h.trait == HeroTrait.volley && owned) ...[
+          const SizedBox(height: 8),
+          Text(d.t('marksman.pick'), style: _body(ProtoColors.gold)),
+          const SizedBox(height: 4),
+          Row(children: [
+            for (final w in SurvivorCatalog.marksmanWeapons) ...[
+              DsTooltip(
+                card: DsTooltipCard(
+                  title: d.t('weapon.${w.name}.name'),
+                  children: [
+                    Text(d.t('weapon.${w.name}.desc'), style: _muted()),
+                    if (save.lockedWeapons.contains(w.name))
+                      Text(d.t('marksman.locked'), style: _body(ProtoColors.purple)),
+                  ],
+                ),
+                child: InkWell(
+                  onTap: save.lockedWeapons.contains(w.name)
+                      ? null
+                      : () {
+                    save.startWeapon[h.id] = w.name;
+                    widget.onChanged();
+                    setState(() {});
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xAA000000),
+                      border: Border.all(
+                          color: save.weaponOf(h.id) == w
+                              ? ProtoColors.gold
+                              : const Color(0xFF3A3550),
+                          width: save.weaponOf(h.id) == w ? 2 : 1),
+                    ),
+                    child: _Pix(d.sprites.misc[w.sprite],
+                        size: 28,
+                        opacity: save.lockedWeapons.contains(w.name) ? 0.35 : 1),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
+          ]),
+        ],
         const SizedBox(height: 8),
         Text(d.t('trait.${h.trait.name}.name'), style: _body(ProtoColors.mint)),
         Text(d.t('trait.${h.trait.name}.desc'), style: _muted()),
@@ -2548,6 +2647,8 @@ class _ShopState extends State<_Shop> {
         Expanded(
             child: Text(d.t('hero.${h.id}'),
                 style: _title(RetroType.label, ProtoColors.gold))),
+        _masteryTag(h.id),
+        const SizedBox(width: 12),
         Text(d.t('tree.ability', {'name': d.t('active.${active.name}.name')}),
             style: _body(ProtoColors.holy)),
         if (active != h.active) ...[
@@ -2662,6 +2763,39 @@ class _ShopState extends State<_Shop> {
     setState(() => _treeView.value = m);
   }
 
+  /// The hero's mastery level and how far the next one is (§ 13.33).
+  Widget _masteryTag(String hero) {
+    final lv = save.masteryLevel(hero);
+    final xp = save.masteryXp(hero);
+    final from = SurvivorCatalog.masteryTotal(lv),
+        to = SurvivorCatalog.masteryTotal(lv + 1);
+    final maxed = lv >= SurvivorCatalog.maxMastery;
+    return DsTooltip(
+      card: DsTooltipCard(
+        title: d.t('mastery.level', {'n': lv}),
+        subtitle: maxed
+            ? d.t('mastery.max')
+            : d.t('mastery.bar', {'xp': xp - from, 'next': to - from, 'n': lv + 1}),
+      ),
+      child: SizedBox(
+        width: 120,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(d.t('mastery.level', {'n': lv}),
+              style: _title(RetroType.label, ProtoColors.mint)),
+          const SizedBox(height: 2),
+          Container(
+            height: 5,
+            color: const Color(0xCC000000),
+            alignment: Alignment.centerLeft,
+            child: FractionallySizedBox(
+                widthFactor: maxed ? 1 : ((xp - from) / (to - from)).clamp(0.0, 1.0),
+                child: Container(color: ProtoColors.mint)),
+          ),
+        ]),
+      ),
+    );
+  }
+
   /// Where each node of the tree sits in a [w] × [hgt] box: rows go up,
   /// each branch leaning outwards as it climbs (§ 13.31).
   static Map<TreeNode, Offset> _treeLayout(double w, double hgt) {
@@ -2686,7 +2820,7 @@ class _ShopState extends State<_Shop> {
 
   ui.Image? _nodeIcon(HeroDef h, TreeNode n) => switch (n) {
         TreeNode.edge || TreeNode.drill || TreeNode.signature =>
-          d.sprites.misc[h.weapon.sprite],
+          d.sprites.misc[save.weaponOf(h.id).sprite],
         TreeNode.altA || TreeNode.altB => d.sprites.misc['icon_skill'],
         TreeNode.mastery => d.sprites.misc['icon_instant'],
         TreeNode.traitI || TreeNode.traitII => d.sprites.heroes[h.id],
@@ -2737,13 +2871,14 @@ class _ShopState extends State<_Shop> {
         TreeNode.traitI || TreeNode.traitII =>
           d.t('trait_node.${h.trait.name}.${n.tier + 1}.desc'),
         _ => d.t('tree.${n.name}.desc',
-            {'weapon': d.t('weapon.${h.weapon.name}.name')}),
+            {'weapon': d.t('weapon.${save.weaponOf(h.id).name}.name')}),
       };
 
   Widget _nodeTile(HeroDef h, TreeNode n) {
     final owned = save.hasNode(h.id, n);
     final on = save.nodeOn(h.id, n);
-    final open = save.nodeOpen(h.id, n);
+    final open = save.nodeOpen(h.id, n) &&
+        save.masteryLevel(h.id) >= n.needMastery;
     final rank = save.nodeRank(h.id, n);
     final size = n.minor ? 30.0 : 42.0;
     final border = _nodeShown == n
@@ -2852,6 +2987,11 @@ class _ShopState extends State<_Shop> {
         if (!save.owns(h.id)) ...[
           const SizedBox(height: 6),
           Text(d.t('tree.locked_hero'), style: _body(ProtoColors.purple)),
+        ],
+        if (save.masteryLevel(h.id) < n.needMastery) ...[
+          const SizedBox(height: 6),
+          Text(d.t('mastery.needs', {'n': n.needMastery}),
+              style: _body(ProtoColors.purple)),
         ],
         const SizedBox(height: 12),
         if (!owned || (n.minor && save.nodeRank(h.id, n) < n.maxRank)) ...[
