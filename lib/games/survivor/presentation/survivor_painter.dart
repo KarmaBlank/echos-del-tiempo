@@ -33,12 +33,24 @@ class SurvivorFx {
   final _zaps = <int, List<Offset>>{};
   double shake = 0;
 
+  /// Seconds before the screen may shake again: rare events only, never
+  /// one shake after another (§ 13.27).
+  double shakeRest = 0;
+  void _shakeOnce(double amount) {
+    if (shakeRest > 0) return;
+    shake = math.max(shake, amount);
+    shakeRest = 2;
+  }
+
   /// Banners the HUD shows: mark kind → seconds left.
   final banners = <int, double>{};
 
   /// Last combo seen (for the HUD feed): combo index, seconds left.
   int lastCombo = -1;
   double comboShow = 0;
+
+  /// The weapon that just evolved, for its banner (§ 13.27).
+  int lastEvolved = -1;
 
   /// Pings of the party: x, y, player slot, seconds left.
   final pings = <(double, double, int, double)>[];
@@ -74,6 +86,14 @@ class SurvivorFx {
         pt.shockBurst(x, y, 8);
       case MarkKind.potion:
         pt.element(Element.frost, x, y, n: 12);
+      case MarkKind.evolve:
+        // Evolution (§ 13.27): a golden burst and the new element.
+        final w = WeaponKind.values[val.round().clamp(0, WeaponKind.values.length - 1)];
+        pt.explosion(x, y, 70);
+        pt.element(w.evoElement, x, y, n: 24);
+        for (var i = 0; i < 18; i++) {
+          pt.spark(x, y, speed: 220);
+        }
       case MarkKind.mineBlast:
         pt.explosion(x, y, val);
       case MarkKind.riftBlast:
@@ -146,26 +166,28 @@ class SurvivorFx {
           final pts = _zaps.putIfAbsent(id, () => []);
           pts.add(Offset(x, y));
           if (pts.length == 1) _items.add(_Fx(k, x, y, val, 0.25));
+        case MarkKind.evolve:
+          _items.add(_Fx(k, x, y, val, 1.2));
+          banners[k] = 3;
+          lastEvolved = val.round();
         case MarkKind.death:
           _items.add(_Fx(k, x, y, val, val >= 1 ? 0.9 : 0.35));
-          if (val >= 1) shake = math.max(shake, 14);
+          if (val >= 1) _shakeOnce(7);
         case MarkKind.bossChest || MarkKind.chestOpen:
           _items.add(_Fx(MarkKind.chestOpen, x, y,
               k == MarkKind.bossChest ? 1 : 0, 0.8));
           banners[k] = 2.5;
-          shake = math.max(shake, 6);
+          if (k == MarkKind.bossChest) _shakeOnce(3);
         case MarkKind.siege || MarkKind.finalBoss || MarkKind.bossSpawn:
           banners[k] = 3;
           if (k == MarkKind.siege) _items.add(_Fx(k, x, y, val, 1.2));
-          shake = math.max(shake, 8);
+          _shakeOnce(4);
         case MarkKind.combo:
           _items.add(_Fx(k, x, y, val, 0.5));
           lastCombo = val.round().clamp(0, Combo.values.length - 1);
           comboShow = 1.2;
-          shake = math.max(shake, 2.5);
         case MarkKind.riftBlast || MarkKind.mineBlast || MarkKind.slam:
           _items.add(_Fx(k, x, y, val, 0.35));
-          if (k == MarkKind.riftBlast) shake = math.max(shake, 4);
         default:
           _items.add(_Fx(k, x, y, val, switch (k) {
             MarkKind.slash => 0.18,
@@ -178,8 +200,6 @@ class SurvivorFx {
           }));
       }
     }
-    final me = v.hero(localId);
-    if (me != null && me.hurt) shake = math.max(shake, 3);
     for (final h in v.heroes) {
       if (!h.dashing) {
         _lastGhost.remove(h.id);
@@ -192,7 +212,7 @@ class SurvivorFx {
       }
       _lastGhost[h.id] = (h.x, h.y);
       ghosts.add((h.heroId, h.x, h.y, h.flip,
-          h.def.active == ActiveKind.dash, 1));
+          h.active == ActiveKind.dash, 1));
     }
   }
 
@@ -223,7 +243,9 @@ class SurvivorFx {
       if (g.kind == MarkKind.zap) _zaps.remove(g.v.round());
     }
     _items.removeWhere((f) => f.t >= f.life);
-    shake = math.max(0, shake - dt * 30);
+    // Calm screen (§ 13.27): only big moments shake, and briefly.
+    shake = math.max(0, shake - dt * 40);
+    shakeRest = math.max(0, shakeRest - dt);
     comboShow = math.max(0, comboShow - dt);
     banners.updateAll((_, s) => s - dt);
     banners.removeWhere((_, s) => s <= 0);
@@ -318,6 +340,7 @@ class SurvivorPainter extends CustomPainter {
     }
     for (final h in view.heroes) {
       _auras(canvas, h);
+      _shields(canvas, h);
     }
     for (final g in fx.ghosts) {
       _hero(canvas, g.$1, g.$2, g.$3, g.$4,
@@ -790,6 +813,28 @@ class SurvivorPainter extends CustomPainter {
     }
   }
 
+  /// Mirror and Guard shields circling the hero (§ 13.27), same orbit
+  /// formula as the host so a sent-back shot meets one.
+  void _shields(Canvas canvas, ViewHero h) {
+    if (h.downed) return;
+    final extra = h.aegis ? 1 : 0;
+    final m = h.passives['mirror'] ?? 0, g = h.passives['guard'] ?? 0;
+    if (m > 0) {
+      for (final (x, y) in SurvivorEngine.shieldSpots(h.x, h.y,
+          SurvivorCatalog.shieldCount(m) + extra, SurvivorCatalog.mirrorOrbit, clock, 0)) {
+        canvas.drawCircle(Offset(x, y), 8,
+            Paint()..color = FxPalette.frostCore.withValues(alpha: 0.25));
+        _icon(canvas, sprites.misc['icon_diamond'], x, y, 12, tint: FxPalette.frostCore);
+      }
+    }
+    if (g > 0) {
+      for (final (x, y) in SurvivorEngine.shieldSpots(h.x, h.y,
+          SurvivorCatalog.shieldCount(g) + extra, SurvivorCatalog.guardOrbit, clock, math.pi / 2)) {
+        _icon(canvas, sprites.misc['escudo'], x, y, 14);
+      }
+    }
+  }
+
   void _heroState(Canvas canvas, ViewHero h) {
     final slot = view.heroes.indexOf(h);
     final color = pingColors[(slot < 0 ? 0 : slot) % pingColors.length];
@@ -833,7 +878,28 @@ class SurvivorPainter extends CustomPainter {
   void _shot(Canvas canvas, ViewShot s) {
     final op = s.echo ? 0.6 : 1.0;
     _glow(canvas, s.x, s.y, s.el, 7, op);
-    if (s.el2 != Element.none) _glow(canvas, s.x, s.y, s.el2, 10, op * 0.6);
+    // An evolved weapon (its second element) is bigger and wears a
+    // pulsing halo of that element, so the evolution shows (§ 13.27).
+    final evolved = s.el2 != Element.none &&
+        s.kind != ShotKind.minion &&
+        s.kind != ShotKind.turret;
+    if (evolved) {
+      final pulse = 0.5 + 0.5 * math.sin(clock * 8 + s.id);
+      _glow(canvas, s.x, s.y, s.el2, 13 + 3 * pulse, op);
+      canvas.drawCircle(Offset(s.x, s.y), 11 + 3 * pulse,
+          _ring(elementColor(s.el2), 0.7 * op, 1.5));
+      canvas.save();
+      canvas.translate(s.x, s.y);
+      canvas.scale(1.35);
+      canvas.translate(-s.x, -s.y);
+    } else if (s.el2 != Element.none) {
+      _glow(canvas, s.x, s.y, s.el2, 10, op * 0.6);
+    }
+    _shotBody(canvas, s, op);
+    if (evolved) canvas.restore();
+  }
+
+  void _shotBody(Canvas canvas, ViewShot s, double op) {
     switch (s.kind) {
       case ShotKind.bolt:
         // An ice spike: pale core, blue edge, pointing where it flies.
@@ -1056,6 +1122,12 @@ class SurvivorPainter extends CustomPainter {
           canvas.drawCircle(c, f.v * k,
               Paint()..color = kFrost.withValues(alpha: 0.15 * (1 - k)));
           _burst(canvas, f.x, f.y, 16, f.v, Colors.white, k);
+        case MarkKind.evolve:
+          // Two golden rings opening and a bright core (§ 13.27).
+          canvas.drawCircle(c, 20 + 90 * k, _ring(ProtoColors.gold, 1 - k, 4));
+          canvas.drawCircle(c, 10 + 55 * k, _ring(ProtoColors.holy, 1 - k, 2));
+          canvas.drawCircle(c, 26 * (1 - k),
+              Paint()..color = ProtoColors.holy.withValues(alpha: 0.5 * (1 - k)));
         case MarkKind.aegis:
           canvas.drawCircle(
               c, f.v * math.min(1, k * 3), _ring(ProtoColors.gold, 1 - k, 3));

@@ -61,6 +61,9 @@ class SurvivorView {
             : const {},
         potions: r.length > 27 ? _n(r[27]).toInt() : 0,
         surge: r.length > 28 ? _n(r[28]).toInt() : 0,
+        activeName: r.length > 29 ? '${r[29]}' : '',
+        rankBonus: r.length > 30 ? _levels(r[30]) : const {},
+        aegis: r.length > 31 && r[31] == 1,
       ));
     }
     final e2 = j['e2'];
@@ -288,7 +291,23 @@ class ViewHero {
       this.banishes = 0,
       this.evoAxis = const {},
       this.potions = 0,
-      this.surge = 0});
+      this.surge = 0,
+      this.activeName = '',
+      this.rankBonus = const {},
+      this.aegis = false});
+
+  /// The aegis capstone: one more Mirror and Guard shield (§ 13.27).
+  final bool aegis;
+
+  /// The ability on SPACE (§ 13.27): its own or one its tree opened.
+  final String activeName;
+  ActiveKind get active => ActiveKind.values
+          .where((a) => a.name == activeName)
+          .firstOrNull ??
+      def.active;
+
+  /// Ranks the Altar and the tree add to each weapon's affinity.
+  final Map<String, int> rankBonus;
 
   /// Potions kept for later and overflow damage stacks (§ 13.24).
   final int potions, surge;
@@ -308,7 +327,10 @@ class ViewHero {
     final same = affinity.entries
         .where((e) => e.value == a && weapons.containsKey(e.key))
         .length;
-    return SurvivorCatalog.affinityRank(level ?? weapons[weapon] ?? 0, same);
+    final base =
+        SurvivorCatalog.affinityRank(level ?? weapons[weapon] ?? 0, same);
+    if (base == 0) return 0;
+    return (base + (rankBonus[weapon] ?? 0)).clamp(1, SurvivorCatalog.maxRank);
   }
 
   /// Weapons whose affinity is [index] (an element or life steal).

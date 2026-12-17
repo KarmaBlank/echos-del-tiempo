@@ -69,6 +69,91 @@ class HeroDef {
 
   /// Essence to unlock it (§ 9); 0 = from the start.
   final int cost;
+
+  /// The two abilities its tree can unlock (§ 13.27) and its capstone.
+  (ActiveKind, ActiveKind) get alternates => switch (id) {
+        'guerrero' => (ActiveKind.frenzy, ActiveKind.aegis),
+        'maga' => (ActiveKind.storm, ActiveKind.rewind),
+        'paladin' => (ActiveKind.dash, ActiveKind.snare),
+        'tirador' => (ActiveKind.snare, ActiveKind.dash),
+        'guerrero_berserker' => (ActiveKind.dash, ActiveKind.storm),
+        'maga_cronomante' => (ActiveKind.frostNova, ActiveKind.snare),
+        'maga_elementalista' => (ActiveKind.frostNova, ActiveKind.frenzy),
+        'tirador_trampero' => (ActiveKind.roll, ActiveKind.frostNova),
+        'maga_nigromante' => (ActiveKind.rewind, ActiveKind.frostNova),
+        _ => (ActiveKind.roll, ActiveKind.storm),
+      };
+
+  Capstone get capstone => switch (id) {
+        'guerrero' || 'tirador_francotirador' => Capstone.hunter,
+        'maga' || 'maga_elementalista' => Capstone.gauntlet,
+        'paladin' => Capstone.aegis,
+        'tirador' => Capstone.gear,
+        'guerrero_berserker' || 'maga_nigromante' => Capstone.thirst,
+        'maga_cronomante' => Capstone.stillness,
+        _ => Capstone.hand,
+      };
+}
+
+/// A node of a hero's skill tree (§ 13.27), bought with essence. Three
+/// branches of three, each node needing the one above it: the weapon
+/// the hero starts with, its ability (two other abilities to equip and a
+/// mastery) and its essence (two steps of its own trait and a capstone
+/// of its own): each hero's tree plays like that hero.
+enum TreeNode {
+  edge(0, 0),
+  drill(0, 1),
+  signature(0, 2),
+  altA(1, 0),
+  altB(1, 1),
+  mastery(1, 2),
+  traitI(2, 0),
+  traitII(2, 1),
+  capstone(2, 2);
+
+  const TreeNode(this.branch, this.tier);
+  final int branch, tier;
+
+  int get cost => const [150, 400, 1000][tier];
+
+  /// The node it needs, null on the first row.
+  TreeNode? get needs =>
+      tier == 0 ? null : values.firstWhere((n) => n.branch == branch && n.tier == tier - 1);
+
+  static TreeNode? byName(String n) {
+    for (final v in values) {
+      if (v.name == n) return v;
+    }
+    return null;
+  }
+}
+
+/// The capstone of a hero's essence branch (§ 13.27).
+enum Capstone {
+  /// +30% damage against bosses and elites.
+  hunter('vida_arena_reloj'),
+
+  /// +10% damage per other weapon sharing its element.
+  gauntlet('vida_guante_helado'),
+
+  /// Mirror and Guard: one more shield; sent-back shots hit twice as
+  /// hard and the shove chills.
+  aegis('martillo_escudo'),
+
+  /// One more weapon slot.
+  gear('vida_engranaje_oxidado'),
+
+  /// Every weapon steals a little life; life steal is one rank higher.
+  thirst('vida_hueso_chamuscado'),
+
+  /// Under 30% life, the foes around stop for 3 s (once a minute).
+  stillness('vida_estalactita_rota'),
+
+  /// One more passive slot.
+  hand('vida_manecilla_perdida');
+
+  const Capstone(this.sprite);
+  final String sprite;
 }
 
 /// How often an upgrade shows up (§ 13.23): rare and epic ones change
@@ -94,7 +179,15 @@ enum PassiveKind {
   spark('icon_skill', Rarity.rare),
 
   /// Under half life: faster and harder hitting.
-  lastStand('icon_heart', Rarity.epic);
+  lastStand('icon_heart', Rarity.epic),
+
+  /// Shields that circle the hero and send foe shots back (§ 13.27).
+  /// They never hit foes themselves.
+  mirror('icon_diamond'),
+
+  /// Shields that circle the hero and shove away whoever comes close
+  /// (§ 13.27): melee foes can hardly reach it.
+  guard('maza_escudo');
 
   const PassiveKind(this.sprite, [this.rarity = Rarity.common]);
   final String sprite;
@@ -187,12 +280,27 @@ enum MetaPerk {
   revival('pocion', 2, 120),
   arsenal('cofre', 1, 220),
   echoes('eco', 3, 60),
-  elements('prisma', 4, 40);
+  elements('prisma', 4, 40),
+
+  // § 13.27
+  armor('icon_defend', 5, 25),
+  reach('icon_attr_des', 5, 25),
+  roots('cristal', 2, 300),
+  linger('icon_delay', 3, 60),
+  reserve('chest_gold', 2, 150),
+  exile('icon_close', 2, 80);
 
   const MetaPerk(this.sprite, this.maxLevel, this.baseCost);
   final String sprite;
   final int maxLevel;
   final int baseCost;
+
+  /// Altar subtab (§ 13.27): 0 power, 1 survival, 2 the run.
+  int get tab => switch (this) {
+        might || agility || spirit || elements || reach || roots || linger => 0,
+        vitality || revival || armor || reserve => 1,
+        _ => 2,
+      };
 
   /// Essence the next level costs, from [current].
   int cost(int current) => baseCost * (current + 1) * (current + 1);
@@ -351,6 +459,15 @@ abstract final class SurvivorCatalog {
   static const maxWeapons = 5;
   static const maxPassives = 4;
 
+  /// Mirror and Guard (§ 13.27): shields per level, their orbits, how
+  /// fast they turn (radians per second) and how hard the Guard shoves.
+  static int shieldCount(int lv) => lv <= 0 ? 0 : 1 + (lv - 1) ~/ 2;
+  static const mirrorOrbit = 46.0, guardOrbit = 32.0, shieldSpin = 2.6;
+  static const guardShove = 300.0;
+
+  /// How often a full hero's offer shows something new to swap in.
+  static const swapChance = 0.35;
+
   /// Level where a weapon picks its element (§ 13.23).
   static const affinityLevel = 5;
 
@@ -368,6 +485,11 @@ abstract final class SurvivorCatalog {
   /// most [leechCapPct] of the hero's life per second. On the wire it is
   /// affinity index [leechAffinity], past every element.
   static const leechAffinity = 9;
+
+  /// Thirst capstone (§ 13.27): what every blow steals, and how often
+  /// Stillness can stop time.
+  static const thirstPct = 0.02;
+  static const stillEvery = 60.0;
 
   /// Affinity ranks (§ 13.26): an affinity is rank 1 when it is picked
   /// (weapon level 5) and gains one per weapon level up to the evolution

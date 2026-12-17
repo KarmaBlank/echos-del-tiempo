@@ -37,11 +37,16 @@ class SurvivorSprites {
       'espada_escudo', 'vida_mine_bomb', 'vida_decor_lightning_rod',
       'vida_camp_orb', 'chest_wood', 'chest_wood_open', 'chest_gold',
       'chest_gold_open', 'vida_gear_forja_martillo',
+      // § 13.27: Guard, capstones.
+      'maza_escudo', 'martillo_escudo', 'vida_arena_reloj', 'vida_guante_helado',
+      'vida_engranaje_oxidado', 'vida_hueso_chamuscado', 'vida_estalactita_rota',
+      'vida_manecilla_perdida',
     ],
     'ui': [
       'icon_attr_vit', 'icon_attr_agi', 'icon_attr_fue', 'icon_attr_esp', //
       'icon_attr_des', 'icon_star', 'icon_diamond', 'icon_heart',
       'icon_attack', 'icon_skill', 'icon_defend', 'icon_up', 'icon_dual',
+      'icon_delay', 'icon_close', 'icon_check', 'icon_back', 'icon_instant',
     ],
   };
 
@@ -92,6 +97,12 @@ class SurvivorSprites {
   ui.Image? optionIcon(String option) {
     if (option == 'heal' || option == 'potion') return misc['pocion'];
     if (option == 'surge') return misc['icon_attack'];
+    if (option == 'back') return misc['icon_back'];
+    // Swapping (§ 13.27): `x:w:axe` shows what comes in, `d:w:blade:…`
+    // what goes out.
+    if (option.startsWith('x:') || option.startsWith('d:')) {
+      return optionIcon(option.substring(2));
+    }
     final name = option.split(':').length > 1 ? option.split(':')[1] : '';
     if (option.startsWith('w:') ||
         option.startsWith('e:') ||

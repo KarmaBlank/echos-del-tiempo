@@ -714,3 +714,67 @@ afinidad, con números cortos.
 **Protocolo 9.** No cambia la fila del héroe (el cliente calcula el
 rango con los niveles y afinidades que ya viajan), pero cambian las
 reglas: las versiones anteriores no entran a estas salas.
+
+### 13.27 Más formas de crecer: escudos, intercambio, Altar y árbol
+
+**Espejo y Broquel (pasivas).** Escudos que giran alrededor del héroe y
+nunca golpean. Uno en nivel 1, dos en nivel 3 y tres en nivel 5
+(`SurvivorCatalog.shieldCount`).
+- **Espejo** gira lejos (46 px) y devuelve los proyectiles enemigos
+  que toca: vuelven al doble de velocidad como disparo del héroe, de eco,
+  con daño `(14 + 8 × nivel) × poder`.
+- **Broquel** gira cerca (32 px) y empuja a los enemigos que toca, sin
+  daño (no a los jefes; a las élites menos). Un mismo enemigo no puede
+  ser empujado de nuevo antes de 0,6 s.
+- El host y el cliente calculan dónde está cada escudo con la misma
+  fórmula (`SurvivorEngine.shieldSpots`).
+
+**Intercambio.** Con los lugares de arma o de pasiva llenos, una oferta
+puede traer algo nuevo (35 % reemplaza la tercera carta; siempre si
+hay menos de tres o todo está al máximo): carta `x:w:hacha`. Al
+elegirla se muestra qué sale (`d:w:espada:w:hacha`) más **Volver**. Lo
+que entra llega con la mitad de los niveles de lo que sale (mínimo 1);
+lo que sale pierde su afinidad, robo, eje y mascotas.
+
+**Altar: 6 mejoras más** en tres subtabs (Poder, Supervivencia,
+Partida): Coraza (−4 % de daño recibido por nivel, 5), Horizonte (+5 %
+de área, 5), Raíz elemental (+1 rango a todas las afinidades, 2),
+Persistencia (estados +15 %, 3), Reserva (1 poción guardada por nivel
+al empezar, 2) y Destierro (+1 descarte, 2).
+
+**Árbol de cada héroe.** Pestaña ÁRBOL del menú, se paga con esencia
+(150 / 400 / 1000 por fila). Tres ramas de tres nodos; cada nodo
+necesita el de arriba. Va con el estilo del héroe:
+- **Arma** (su arma inicial): Filo propio (+15 % de daño), Práctica
+  (empieza en nivel 2) y Firma (+15 % más y +1 rango de afinidad).
+- **Habilidad:** dos habilidades de otros héroes para **equipar en
+  lugar de la propia** (`HeroDef.alternates`) y Maestría (−20 % de
+  recarga; al usarla, las armas recargan). Horda y Sobrecarga dependen
+  de su arma y no se intercambian.
+- **Esencia:** dos pasos de **su propio rasgo** (por ejemplo, el
+  Paladín recibe 35 % menos de daño y luego +20 % de vida; la
+  Cronomante saca ecos cada 20 s y luego puede tener 5) y un nodo final
+  propio (`HeroDef.capstone`): Arena del alba (+30 % a jefes y élites),
+  Guantelete elemental (+10 % por cada otra arma del mismo elemento),
+  Égida espejada (un escudo más; lo devuelto pega el doble y el empujón
+  congela), Engranaje oxidado (6 armas), Hueso sediento (todas las
+  armas roban 2 %, el robo +1 rango), Estalactita quieta (bajo 30 % de
+  vida, los enemigos cerca se detienen 3 s, una vez por minuto) y
+  Manecilla perdida (5 pasivas).
+
+El guardado tiene `tree` (héroe → nodos) y `actives` (héroe →
+habilidad equipada). La partida recibe todo en el mapa `meta` como
+`t:<nodo>` y `act:<habilidad>` junto a las mejoras del Altar.
+
+**Pantalla más calma.** Solo tiemblan los momentos grandes (muerte de
+jefe, cofre de jefe, aparición de jefe), con 2 s de descanso entre uno
+y otro. Golpes recibidos, combos y grietas ya no hacen temblar.
+
+**Evoluciones que se notan.** Al evolucionar: estallido dorado con
+partículas del elemento nuevo, sonido y cartel "¡Espada evolucionó en
+…!". Los disparos de un arma evolucionada se ven un 35 % más grandes,
+con un halo de su segundo elemento que late.
+
+**Protocolo 10.** La fila del héroe suma la habilidad equipada (29),
+los rangos extra por arma (30) y la Égida (31).
+

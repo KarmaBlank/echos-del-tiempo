@@ -31,6 +31,9 @@ abstract final class MarkKind {
 
   /// A hero drinks a kept potion (§ 13.24).
   static const potion = 36;
+
+  /// A weapon evolved (§ 13.27): value is its [WeaponKind] index.
+  static const evolve = 37;
 }
 
 /// Who joins a run: the hero and the permanent perks of its player
@@ -49,11 +52,40 @@ class SHero {
   SHero(this.id, this.heroId, this.x, this.y,
       {this.meta = const {}, this.locked = const {}})
       : def = SurvivorCatalog.hero(heroId) {
-    weapons[def.weapon] = 1;
+    weapons[def.weapon] = tree(TreeNode.drill) ? 2 : 1;
     hp = maxHp;
     rerolls = metaLevel(MetaPerk.reroll);
     revives = metaLevel(MetaPerk.revival);
+    potions = metaLevel(MetaPerk.reserve);
+    banishes = SurvivorCatalog.banishes + metaLevel(MetaPerk.exile);
+    // The ability equipped in the tree (§ 13.27), if it was unlocked.
+    final (a, b) = def.alternates;
+    active = meta['act:${a.name}'] == 1 && tree(TreeNode.altA)
+        ? a
+        : meta['act:${b.name}'] == 1 && tree(TreeNode.altB)
+            ? b
+            : def.active;
   }
+
+  /// Skill tree nodes bought for this hero (§ 13.27), sent in [meta] as
+  /// `t:<node>`.
+  bool tree(TreeNode n) => meta['t:${n.name}'] == 1;
+  bool cap(Capstone c) => tree(TreeNode.capstone) && def.capstone == c;
+
+  /// The ability on SPACE: the hero's own or one its tree unlocked.
+  late ActiveKind active;
+  double get activeCooldown =>
+      active.cooldown * (tree(TreeNode.mastery) ? 0.8 : 1);
+
+  int get maxWeapons => SurvivorCatalog.maxWeapons + (cap(Capstone.gear) ? 1 : 0);
+  int get maxPassives =>
+      SurvivorCatalog.maxPassives + (cap(Capstone.hand) ? 1 : 0);
+
+  /// Stillness (capstone): seconds until it can stop time again.
+  double stillCd = 0;
+
+  /// Swapping (§ 13.27): the offer to go back to.
+  List<String> swapFrom = const [];
 
   final String id;
   final String heroId;
@@ -137,9 +169,14 @@ class SHero {
   HeroTrait get trait => def.trait;
 
   double get maxHp =>
-      def.maxHp +
-      20 * passive(PassiveKind.vitality) +
-      20 * metaLevel(MetaPerk.vitality);
+      (def.maxHp +
+          20 * passive(PassiveKind.vitality) +
+          20 * metaLevel(MetaPerk.vitality)) *
+      (trait == HeroTrait.bulwark && tree(TreeNode.traitII) ? 1.2 : 1);
+
+  /// The essence branch: steps of the hero's own trait (§ 13.27).
+  bool get traitI => tree(TreeNode.traitI);
+  bool get traitII => tree(TreeNode.traitII);
   double get speed =>
       def.speed *
       (1 +
@@ -157,39 +194,54 @@ class SHero {
           0.07 * passive(PassiveKind.spirit) -
           0.04 * metaLevel(MetaPerk.spirit)) *
       (frenzy > 0 ? 0.5 : 1);
-  double get reach => 1 + 0.12 * passive(PassiveKind.reach);
+  double get reach =>
+      1 +
+      0.12 * passive(PassiveKind.reach) +
+      0.05 * metaLevel(MetaPerk.reach);
   double get pickup =>
       60.0 + 28 * passive(PassiveKind.magnet) + 20 * metaLevel(MetaPerk.magnet);
   double get regen => 0.5 * metaLevel(MetaPerk.vitality);
   double get echoPeriod => trait == HeroTrait.chrono
-      ? 25
+      ? (traitI ? 20 : 25)
       : SurvivorCatalog.echoEvery - 8 * metaLevel(MetaPerk.echoes);
   double get echoMul =>
       trait == HeroTrait.chrono ? 1 : SurvivorCatalog.echoDamage;
   int get maxEchoes => trait == HeroTrait.chrono
-      ? 4
+      ? (traitII ? 5 : 4)
       : SurvivorCatalog.maxEchoesPerPlayer;
   double get comboMul =>
       (1 + 0.25 * metaLevel(MetaPerk.elements)) *
-      (trait == HeroTrait.affinity ? 1.5 : 1) *
-      (trait == HeroTrait.elemental ? 1.25 : 1);
-  double get statusMul => trait == HeroTrait.affinity ? 2 : 1;
+      (trait == HeroTrait.affinity ? (traitII ? 2 : 1.5) : 1) *
+      (trait == HeroTrait.elemental ? (traitII ? 1.5 : 1.25) : 1);
+  double get statusMul =>
+      (trait == HeroTrait.affinity ? (traitI ? 2.5 : 2) : 1) *
+      (1 + 0.15 * metaLevel(MetaPerk.linger));
 
   /// Rank of [w]'s affinity (§ 13.26): 0 without one; grows with the
   /// weapon's level and with other weapons sharing it.
   int rank(WeaponKind w) {
     final lv = weapons[w] ?? 0;
+    final int base;
     if (leech.contains(w)) {
-      return SurvivorCatalog.affinityRank(
+      base = SurvivorCatalog.affinityRank(
           lv, leech.where(weapons.containsKey).length);
+    } else {
+      final a = affinity[w];
+      if (a == null) return 0;
+      final same = affinity.entries
+          .where((e) => e.value == a && weapons.containsKey(e.key))
+          .length;
+      base = SurvivorCatalog.affinityRank(lv, same);
     }
-    final a = affinity[w];
-    if (a == null) return 0;
-    final same = affinity.entries
-        .where((e) => e.value == a && weapons.containsKey(e.key))
-        .length;
-    return SurvivorCatalog.affinityRank(lv, same);
+    if (base == 0) return 0;
+    return (base + rankBonus(w)).clamp(1, SurvivorCatalog.maxRank);
   }
+
+  /// Ranks the Altar and the tree add to [w]'s affinity (§ 13.27).
+  int rankBonus(WeaponKind w) =>
+      metaLevel(MetaPerk.roots) +
+      (w == def.weapon && tree(TreeNode.signature) ? 1 : 0) +
+      (leech.contains(w) && cap(Capstone.thirst) ? 1 : 0);
 
   /// Best life-steal rank, which sets the heal cap per second.
   int get leechRank =>
@@ -217,6 +269,9 @@ class SFoe {
   double flash = 0;
   double kx = 0, ky = 0;
   double frozen = 0;
+
+  /// Seconds until a Guard shield can shove it again (§ 13.27).
+  double shoved = 0;
   double lastDamage = 0;
 
   /// Seconds pressing against a wall; past a limit the foe slips
@@ -596,9 +651,65 @@ class SurvivorEngine {
     final p = players[id];
     if (p == null || p.pendingPicks <= 0) return;
     if (index < 0 || index >= p.offer.length) return;
-    _apply(p, p.offer[index]);
+    final o = p.offer[index];
+    if (o.startsWith('x:')) {
+      // Swapping (§ 13.27): first what goes out, or back.
+      final inn = o.substring(2);
+      final weapon = inn.startsWith('w:');
+      p.swapFrom = p.offer;
+      p.offer = [
+        if (weapon)
+          for (final w in p.weapons.keys) 'd:w:${w.name}:$inn'
+        else
+          for (final k in p.passives.keys) 'd:p:${k.name}:$inn',
+        'back',
+      ];
+      return;
+    }
+    if (o == 'back') {
+      p.offer = p.swapFrom.isEmpty ? _rollOffer(p) : p.swapFrom;
+      p.swapFrom = const [];
+      return;
+    }
+    if (o.startsWith('d:')) {
+      _swap(p, o);
+      p.swapFrom = const [];
+    } else {
+      _apply(p, o);
+    }
     p.pendingPicks--;
     p.offer = p.pendingPicks > 0 ? _rollOffer(p) : const [];
+  }
+
+  /// `d:<kind>:<out>:<kind>:<in>`: [out] leaves and [in] comes in with
+  /// half its levels, at least one (§ 13.27).
+  void _swap(SHero p, String o) {
+    final parts = o.split(':');
+    if (parts.length < 5) return;
+    if (parts[1] == 'w') {
+      final out = WeaponKind.byName(parts[2]), inn = WeaponKind.byName(parts[4]);
+      if (out == null || inn == null || !p.weapons.containsKey(out)) return;
+      final lv = math.min(p.weapons.remove(out)!, SurvivorCatalog.maxWeaponLevel);
+      p.affinity.remove(out);
+      p.leech.remove(out);
+      p.evoAxis.remove(out);
+      p.cooldowns.remove(out);
+      if (out == WeaponKind.minions || out == WeaponKind.turret) {
+        pets.removeWhere(
+            (m) => m.owner == p.id && m.turret == (out == WeaponKind.turret));
+      }
+      if (out == WeaponKind.tome) {
+        shots.removeWhere((s) => s.kind == ShotKind.orb && s.owner == p.id);
+      }
+      p.weapons[inn] = math.max(1, (lv + 1) ~/ 2);
+    } else {
+      final out = PassiveKind.byName(parts[2]), inn = PassiveKind.byName(parts[4]);
+      if (out == null || inn == null || !p.passives.containsKey(out)) return;
+      final lv = p.passives.remove(out)!;
+      p.passives[inn] = math.max(1, (lv + 1) ~/ 2);
+      p.hp = math.min(p.hp, p.maxHp);
+    }
+    _mark(MarkKind.potion, p.x, p.y, 0);
   }
 
   /// Spends one re-roll (Altar perk) on a new offer.
@@ -655,6 +766,7 @@ class SurvivorEngine {
     _moveFoes(dt);
     _statuses(dt);
     _hurtPlayers(dt);
+    _shields();
     _stepHazards(dt);
     _revive(dt);
     for (final p in players.values) {
@@ -676,12 +788,13 @@ class SurvivorEngine {
       p.frenzy = math.max(0, p.frenzy - dt);
       p.blessing = math.max(0, p.blessing - dt);
       p.activeCd = math.max(0, p.activeCd - dt);
+      p.stillCd = math.max(0, p.stillCd - dt);
       p.adrenaline = math.max(0, p.adrenaline - dt);
       p.horde = math.max(0, p.horde - dt);
       p.overclock = math.max(0, p.overclock - dt);
       if (p.downed) continue;
       p.hp = math.min(p.maxHp, p.hp + p.regen * dt);
-      if (p.leech.isNotEmpty) {
+      if (p.leech.isNotEmpty || p.cap(Capstone.thirst)) {
         // Life steal refills its per-second allowance (§ 13.25).
         final cap = p.maxHp * SurvivorCatalog.leechCapPct(p.leechRank);
         p.leechBudget = math.min(cap, p.leechBudget + cap * dt);
@@ -706,10 +819,11 @@ class SurvivorEngine {
         for (final f in foes) {
           if ((f.x - p.x).abs() < 90 && (f.y - p.y).abs() < 90) near++;
         }
-        mul *= 1 + math.min(0.5, near * 0.025);
+        mul *= 1 +
+            math.min(p.traitII ? 0.8 : 0.5, near * (p.traitI ? 0.035 : 0.025));
       }
       if (p.trait == HeroTrait.bloodthirst) {
-        mul *= 1 + 0.8 * (1 - p.hp / p.maxHp);
+        mul *= 1 + (p.traitII ? 1.1 : 0.8) * (1 - p.hp / p.maxHp);
       }
       if (p.adrenaline > 0) mul *= 2;
       if (p.lastStand) mul *= 1 + 0.1 * p.passive(PassiveKind.lastStand);
@@ -1487,6 +1601,65 @@ class SurvivorEngine {
     }
   }
 
+  /// Where a hero's Mirror or Guard shields are now (§ 13.27). Clients
+  /// draw them with the same formula.
+  static List<(double, double)> shieldSpots(
+      double x, double y, int count, double orbit, double t, double phase) => [
+        for (var i = 0; i < count; i++)
+          (
+            x + math.cos(t * SurvivorCatalog.shieldSpin + phase + i * math.pi * 2 / count) * orbit,
+            y + math.sin(t * SurvivorCatalog.shieldSpin + phase + i * math.pi * 2 / count) * orbit,
+          ),
+      ];
+
+  /// Mirror sends foe shots back; Guard shoves foes away. Neither hurts
+  /// on its own (§ 13.27).
+  void _shields() {
+    for (final p in _standing) {
+      final aegis = p.cap(Capstone.aegis) ? 1 : 0;
+      final m = p.passive(PassiveKind.mirror);
+      if (m > 0 && foeShots.isNotEmpty) {
+        final spots = shieldSpots(p.x, p.y, SurvivorCatalog.shieldCount(m) + aegis,
+            SurvivorCatalog.mirrorOrbit, time, 0);
+        for (final s in [...foeShots]) {
+          if (s.life <= 0) continue;
+          final hit = spots.any((c) =>
+              (s.x - c.$1) * (s.x - c.$1) + (s.y - c.$2) * (s.y - c.$2) <
+              (s.radius + 9) * (s.radius + 9));
+          if (!hit) continue;
+          s.life = 0;
+          _mark(MarkKind.zap, s.x, s.y, math.atan2(-s.vy, -s.vx));
+          shots.add(SShot(ShotKind.spit, p.id, s.x, s.y, -s.vx * 1.8, -s.vy * 1.8,
+              damage: (14 + 8 * m) * p.might * (aegis > 0 ? 2 : 1),
+              life: 2,
+              radius: s.radius,
+              el: Element.echo));
+        }
+      }
+      final g = p.passive(PassiveKind.guard);
+      if (g > 0) {
+        final spots = shieldSpots(p.x, p.y, SurvivorCatalog.shieldCount(g) + aegis,
+            SurvivorCatalog.guardOrbit, time, math.pi / 2);
+        for (final f in foes) {
+          if (f.def.boss || f.runner || f.shoved > time) continue;
+          for (final c in spots) {
+            final dx = f.x - c.$1, dy = f.y - c.$2;
+            final r = f.radius + 10;
+            if (dx * dx + dy * dy > r * r) continue;
+            final ox = f.x - p.x, oy = f.y - p.y;
+            final d = math.max(1.0, math.sqrt(ox * ox + oy * oy));
+            final k = SurvivorCatalog.guardShove * (1 + 0.15 * g) * (f.elite ? 0.4 : 1);
+            f.kx += ox / d * k;
+            f.ky += oy / d * k;
+            f.shoved = time + 0.6;
+            if (aegis > 0) _applyElement(f, Element.frost, p);
+            break;
+          }
+        }
+      }
+    }
+  }
+
   /// Foe shots, puddles and boss altars.
   void _stepHazards(double dt) {
     for (final s in foeShots) {
@@ -1595,12 +1768,25 @@ class SurvivorEngine {
 
   void _damageHero(SHero p, double dmg) {
     if (p.downed || p.invuln > 0) return;
-    if (p.trait == HeroTrait.bulwark) dmg *= 0.75;
+    if (p.trait == HeroTrait.bulwark) dmg *= p.traitI ? 0.65 : 0.75;
     dmg *= 1 - 0.06 * p.passive(PassiveKind.armor);
+    dmg *= 1 - 0.04 * p.metaLevel(MetaPerk.armor);
     final rip = p.weapons[WeaponKind.riposte];
     if (rip != null && p.riposteCd <= 0) _riposte(p, rip);
     p.hp -= dmg;
     p.hurt = 0.15;
+    if (p.hp > 0 &&
+        p.hp < p.maxHp * 0.3 &&
+        p.stillCd <= 0 &&
+        p.cap(Capstone.stillness)) {
+      // Stillness (§ 13.27): time stops around the hero.
+      p.stillCd = SurvivorCatalog.stillEvery;
+      _mark(MarkKind.rewind, p.x, p.y, 0);
+      for (final f in foes) {
+        final dx = f.x - p.x, dy = f.y - p.y;
+        if (dx * dx + dy * dy < 260 * 260) _freeze(f, 3);
+      }
+    }
     if (p.hp > 0) return;
     if (p.revives > 0) {
       // Second chance (Altar): back up with half HP and a shockwave.
@@ -1681,13 +1867,15 @@ class SurvivorEngine {
     if (p == null || p.downed || p.activeCd > 0 || status != RunStatus.running) {
       return;
     }
-    p.activeCd = p.def.active.cooldown;
+    p.activeCd = p.activeCooldown;
+    // Mastery (§ 13.27): the ability reloads every weapon.
+    if (p.tree(TreeNode.mastery)) p.cooldowns.updateAll((_, v) => 0);
     final dx = p.inX != 0 || p.inY != 0 ? p.inX : p.fx;
     final dy = p.inX != 0 || p.inY != 0 ? p.inY : p.fy;
     final l = math.sqrt(dx * dx + dy * dy);
     final ux = l == 0 ? 1.0 : dx / l, uy = l == 0 ? 0.0 : dy / l;
     final power = (1 + level * 0.1) * p.might;
-    switch (p.def.active) {
+    switch (p.active) {
       case ActiveKind.dash:
         _mark(MarkKind.dash, p.x, p.y, math.atan2(uy, ux));
         _startDash(p, ux, uy, ActiveKind.dash, power);
@@ -1915,7 +2103,34 @@ class SurvivorEngine {
   /// when the affinity doubled down on the weapon's own element.
   static double _weaponMight(SHero? h, WeaponKind w, int lv) =>
       (lv >= SurvivorCatalog.evoLevel ? _axis(h?.evoAxis[w]).$1 : 1) *
-      (h?.affinity[w] != null && h?.affinity[w] == w.element ? 1.2 : 1);
+      (h?.affinity[w] != null && h?.affinity[w] == w.element ? 1.2 : 1) *
+      (h == null ? 1 : _treeMight(h, w));
+
+  /// The tree on a weapon's damage (§ 13.27): the first weapon's branch,
+  /// and the gauntlet, +10% for each other weapon of the same element.
+  static double _treeMight(SHero h, WeaponKind w) {
+    var m = 1.0;
+    if (w == h.def.weapon) {
+      if (h.tree(TreeNode.edge)) m *= 1.15;
+      if (h.tree(TreeNode.signature)) m *= 1.15;
+    }
+    if (w.projectile && h.trait == HeroTrait.volley && h.traitI) m *= 1.15;
+    if (w.signature &&
+        h.traitII &&
+        (h.trait == HeroTrait.necromancy || h.trait == HeroTrait.engineering)) {
+      m *= 1.2;
+    }
+    if (h.cap(Capstone.gauntlet)) {
+      final el = _element(h, w);
+      if (el != Element.none) {
+        final same = h.weapons.keys
+            .where((o) => o != w && _element(h, o) == el)
+            .length;
+        m *= 1 + 0.10 * same;
+      }
+    }
+    return m;
+  }
 
   // ------------------------------------------------------------------
   // Signature weapons (§ 13.23)
@@ -1927,7 +2142,11 @@ class SurvivorEngine {
     const w = WeaponKind.minions;
     final l = math.min(lv, SurvivorCatalog.maxWeaponLevel);
     final evo = lv >= SurvivorCatalog.evoLevel;
-    final want = 3 + l ~/ 2 + (evo ? 1 : 0) + (p.horde > 0 ? 3 : 0);
+    final want = 3 +
+        l ~/ 2 +
+        (evo ? 1 : 0) +
+        (p.horde > 0 ? 3 : 0) +
+        (p.trait == HeroTrait.necromancy && p.traitI ? 1 : 0);
     final mine = [for (final m in pets) if (m.owner == p.id && !m.turret) m];
     while (mine.length < want) {
       final a = mine.length * 2.1;
@@ -2013,7 +2232,10 @@ class SurvivorEngine {
         _mark(MarkKind.shardPop, t.x, t.y, 0);
       }
     }
-    final cap = 2 + l ~/ 3 + (evo ? 1 : 0);
+    final cap = 2 +
+        l ~/ 3 +
+        (evo ? 1 : 0) +
+        (p.trait == HeroTrait.engineering && p.traitI ? 1 : 0);
     final cd = (p.cooldowns[w] ?? 0) - dt;
     p.cooldowns[w] = cd;
     if (cd <= 0) {
@@ -2059,7 +2281,9 @@ class SurvivorEngine {
     final area = reach * (evo ? _axis(hero?.evoAxis[w]).$2 : 1);
     final extra = (evo ? 1 : 0) +
         (w.projectile
-            ? (hero?.trait == HeroTrait.volley ? 1 : 0) +
+            ? (hero?.trait == HeroTrait.volley
+                    ? (hero!.traitII ? 2 : 1)
+                    : 0) +
                 (hero?.amountBonus ?? 0)
             : 0);
     var el = _element(hero, w);
@@ -2230,12 +2454,15 @@ class SurvivorEngine {
           }
         }
       case WeaponKind.mine:
-        final cap = (3 + l) * (hero?.trait == HeroTrait.trapper ? 2 : 1);
+        final cap = (3 + l) *
+            (hero?.trait == HeroTrait.trapper ? (hero!.traitII ? 3 : 2) : 1);
         final mine = shots.where((s) => s.kind == ShotKind.mine && s.owner == owner).toList();
         if (mine.length >= cap) mine.first.life = 0;
         shots.add(shot(ShotKind.mine, x, y, 0, 0,
             damage: (30 + 10 * l) * dm, life: 10, pierce: 0, radius: 16)
-          ..blast = (50 + 6 * l) * area * (hero?.trait == HeroTrait.trapper ? 1.3 : 1));
+          ..blast = (50 + 6 * l) *
+              area *
+              (hero?.trait == HeroTrait.trapper ? (hero!.traitI ? 1.5 : 1.3) : 1));
       case WeaponKind.rifle:
         // A rail of lightning through everything in a long line.
         final t = _nearestFoes(x, y, 1);
@@ -2436,7 +2663,13 @@ class SurvivorEngine {
     if (f.hp <= 0) return;
     final r = rank > 0 ? rank : _rankNow;
     final steals = leech || _leeching;
+    final striker = _heroOf(owner);
     var dmg = damage *
+        (striker != null &&
+                (f.def.boss || f.elite) &&
+                striker.cap(Capstone.hunter)
+            ? 1.3
+            : 1) *
         (f.has(Element.shock) ? 1 + SurvivorCatalog.ampPct(0) + f.amp : 1) *
         _guard(f, el, el2);
     if (f.def.role == FoeRole.armored) {
@@ -2471,9 +2704,16 @@ class SurvivorEngine {
       }
     }
     final hero = _heroOf(owner);
-    if (steals && hero != null && !hero.downed && hero.leechBudget > 0) {
-      final heal =
-          math.min(hero.leechBudget, dmg * SurvivorCatalog.leechPct(r));
+    final thirst = hero != null && hero.cap(Capstone.thirst);
+    if ((steals || thirst) &&
+        hero != null &&
+        !hero.downed &&
+        hero.leechBudget > 0) {
+      // Thirst (§ 13.27): every blow steals a little.
+      final rate = steals
+          ? SurvivorCatalog.leechPct(r)
+          : SurvivorCatalog.thirstPct;
+      final heal = math.min(hero.leechBudget, dmg * rate);
       hero.leechBudget -= heal;
       hero.hp = math.min(hero.maxHp, hero.hp + heal);
     }
@@ -2486,7 +2726,8 @@ class SurvivorEngine {
       _applyElement(f, el, hero, src: src);
       if (r > 0 && !steals) _ranked(f, el, r, dmg, owner);
       _applyElement(f, el2, hero, src: src);
-      if (hero?.trait == HeroTrait.elemental && _rng.nextDouble() < 0.35) {
+      if (hero?.trait == HeroTrait.elemental &&
+          _rng.nextDouble() < (hero!.traitI ? 0.5 : 0.35)) {
         _applyElement(f, Element.values[1 + _rng.nextInt(3)], hero);
       }
       // An evolved weapon fuses its two elements (§ 13.23).
@@ -2601,7 +2842,7 @@ class SurvivorEngine {
       });
     }
     if (hero.trait == HeroTrait.bloodthirst && !hero.downed) {
-      hero.hp = math.min(hero.maxHp, hero.hp + 1.5);
+      hero.hp = math.min(hero.maxHp, hero.hp + (hero.traitI ? 2.5 : 1.5));
     }
   }
 
@@ -3082,7 +3323,7 @@ class SurvivorEngine {
       final lv = p.weapons[w];
       if (lv == null) {
         if (!w.signature &&
-            p.weapons.length < SurvivorCatalog.maxWeapons &&
+            p.weapons.length < p.maxWeapons &&
             !p.locked.contains(w.name)) {
           cands.add((key, 1));
         }
@@ -3095,7 +3336,7 @@ class SurvivorEngine {
       if (p.banished.contains(key) || p.locked.contains(k.name)) continue;
       final lv = p.passive(k);
       if (lv == 0) {
-        if (p.passives.length < SurvivorCatalog.maxPassives) {
+        if (p.passives.length < p.maxPassives) {
           cands.add((key, switch (k.rarity) {
             Rarity.common => 1.0,
             Rarity.rare => 0.45,
@@ -3116,6 +3357,32 @@ class SurvivorEngine {
         i++;
       }
       offer.add(cands.removeAt(i).$1);
+    }
+    // Swapping (§ 13.27): with full slots, something new still shows up
+    // now and then, to replace what the hero has.
+    final fresh = [
+      if (p.weapons.length >= p.maxWeapons)
+        for (final w in WeaponKind.values)
+          if (!p.weapons.containsKey(w) &&
+              !w.signature &&
+              !p.locked.contains(w.name) &&
+              !p.banished.contains('w:${w.name}'))
+            'x:w:${w.name}',
+      if (p.passives.length >= p.maxPassives)
+        for (final k in PassiveKind.values)
+          if (!p.passives.containsKey(k) &&
+              !p.locked.contains(k.name) &&
+              !p.banished.contains('p:${k.name}'))
+            'x:p:${k.name}',
+    ];
+    if (fresh.isNotEmpty) {
+      final card = fresh[_rng.nextInt(fresh.length)];
+      if (offer.isEmpty) return [..._overflow(p), card];
+      if (offer.length < 3) {
+        offer.add(card);
+      } else if (_rng.nextDouble() < SurvivorCatalog.swapChance) {
+        offer[offer.length - 1] = card;
+      }
     }
     return offer.isEmpty ? _overflow(p) : offer;
   }
@@ -3190,6 +3457,7 @@ class SurvivorEngine {
         if (w != null && p.weapons[w] == SurvivorCatalog.maxWeaponLevel) {
           p.weapons[w] = SurvivorCatalog.evoLevel;
           if (parts.length > 2) p.evoAxis[w] = parts[2];
+          _mark(MarkKind.evolve, p.x, p.y, w.index.toDouble());
         }
       case 'w':
         final w = WeaponKind.byName(name);
@@ -3279,7 +3547,7 @@ class SurvivorEngine {
               p.kills,
               p.fx < 0 ? -1 : 1,
               p.hurt > 0 ? 1 : 0,
-              (p.activeCd / p.def.active.cooldown * 100).ceil(),
+              (p.activeCd / p.activeCooldown * 100).ceil(),
               p.rerolls,
               p.revives,
               p.invuln > 0 ? 1 : 0,
@@ -3301,6 +3569,14 @@ class SurvivorEngine {
               // § 13.24: kept potions and overflow damage stacks.
               p.potions,
               p.surge,
+              // § 13.27: the ability on SPACE and the ranks the Altar and
+              // the tree add to each weapon's affinity.
+              p.active.name,
+              [
+                for (final w in p.weapons.keys)
+                  if (p.rankBonus(w) > 0) '${w.name}:${p.rankBonus(w)}',
+              ].join(','),
+              p.cap(Capstone.aegis) ? 1 : 0,
             ]
         ],
         // Flat rows of 6 (uid, kind, x, y, life %, flags): a third
