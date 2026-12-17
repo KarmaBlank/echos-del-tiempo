@@ -1916,21 +1916,27 @@ class SurvivorEngine {
       }
     }
     if (p.hp > 0) return;
-    if (p.revives > 0) {
-      // Second chance (Altar): back up with half HP and a shockwave.
-      p.revives--;
-      p.hp = p.maxHp * 0.5;
-      p.invuln = 2;
-      _mark(MarkKind.selfRevive, p.x, p.y, 120);
-      for (final f in foes) {
-        final dx = f.x - p.x, dy = f.y - p.y;
-        if (dx * dx + dy * dy < 120 * 120) _hit(f, 40, p.id, dx, dy, knock: 400);
-      }
-      return;
-    }
     p.hp = 0;
     p.downed = true;
     p.revive = 0;
+  }
+
+  /// Second chance (Altar, § 13.32): a downed hero gets up on its own,
+  /// with half its life and a shockwave, when its player says so
+  /// (SPACE) or when the whole party is down.
+  bool _selfRevive(SHero p) {
+    if (!p.downed || p.revives <= 0) return false;
+    p.revives--;
+    p.downed = false;
+    p.revive = 0;
+    p.hp = p.maxHp * 0.5;
+    p.invuln = 2;
+    _mark(MarkKind.selfRevive, p.x, p.y, 120);
+    for (final f in foes) {
+      final dx = f.x - p.x, dy = f.y - p.y;
+      if (dx * dx + dy * dy < 120 * 120) _hit(f, 40, p.id, dx, dy, knock: 400);
+    }
+    return true;
   }
 
   void _hurtPlayers(double dt) {
@@ -1985,7 +1991,12 @@ class SurvivorEngine {
     if (status == RunStatus.running &&
         players.isNotEmpty &&
         players.values.every((p) => p.downed)) {
-      status = RunStatus.defeat;
+      // Nobody left to help: whoever kept a second chance uses it.
+      var up = false;
+      for (final p in players.values) {
+        up = _selfRevive(p) || up;
+      }
+      if (!up) status = RunStatus.defeat;
     }
   }
 
@@ -1995,6 +2006,10 @@ class SurvivorEngine {
 
   void useActive(String id) {
     final p = players[id];
+    if (p != null && p.downed && status == RunStatus.running) {
+      _selfRevive(p);
+      return;
+    }
     if (p == null ||
         p.downed ||
         (p.activeCd > 0 && !p.spare) ||

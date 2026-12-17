@@ -980,3 +980,20 @@ está comprado y quedan tenues donde ya se puede comprar.
 
 **Protocolo 13.**
 
+### 13.32 PASAR aparte, segunda vida a elección y zoom en el árbol
+
+**Elección de nivel.** Debajo de las cartas hay un panel "ESPERANDO A
+· n s" con el ícono y el nombre de cada jugador que falta elegir. Debajo
+de ese panel, y aparte de las cartas, van los botones de la sala:
+RE-TIRAR y PASAR, en tamaño normal.
+
+**Segunda vida (Altar).** Ya no se usa sola al caer. Caído, el jugador
+aprieta ESPACIO (o el botón "ESPACIO: levantarte (n)") y se levanta con
+media vida, 2 s de invulnerabilidad y una onda que empuja. Los
+compañeros pueden revivirlo como siempre. Si caen todos, cada uno que
+tenga una la usa solo y la partida sigue.
+
+**Zoom del árbol.** Solo el árbol se acerca y se mueve: rueda del mouse
+o botones − / +, arrastrar para moverse, y CENTRAR para volver (escala
+0,6–2,5).
+

@@ -87,7 +87,7 @@
   "ui.survivor.perk.reroll.name": "Segunda mirada",
   "ui.survivor.perk.reroll.desc": "Un cambio de opciones por nivel en cada partida (tecla R).",
   "ui.survivor.perk.revival.name": "Segunda vida",
-  "ui.survivor.perk.revival.desc": "Al caer, te levantás solo con media vida (una vez por nivel).",
+  "ui.survivor.perk.revival.desc": "Si caés, apretá ESPACIO para levantarte con media vida (una vez por nivel). Si caen todos, se usa sola.",
   "ui.survivor.perk.arsenal.name": "Arsenal",
   "ui.survivor.perk.arsenal.desc": "Empezás cada partida con un arma extra al azar.",
   "ui.survivor.perk.echoes.name": "Ecos rápidos",
@@ -786,5 +786,9 @@
   "ui.survivor.tree.rank": "NIVEL {n}/{max}",
   "ui.survivor.tree.minor_note": "Nodo menor: se mejora hasta 5 veces, y cada nivel cuesta más.",
   "ui.survivor.tree.upgrade": "MEJORAR",
-  "ui.survivor.tree.trunk": "Raíz"
+  "ui.survivor.tree.trunk": "Raíz",
+  "ui.survivor.hud.waiting_title": "ESPERANDO A · {n} s",
+  "ui.survivor.hud.self_revive": "ESPACIO: levantarte ({n})",
+  "ui.survivor.tree.zoom_hint": "Rueda: zoom · arrastrá para moverte",
+  "ui.survivor.tree.zoom_fit": "CENTRAR"
 }

@@ -87,7 +87,7 @@
   "ui.survivor.perk.reroll.name": "",
   "ui.survivor.perk.reroll.desc": "",
   "ui.survivor.perk.revival.name": "",
-  "ui.survivor.perk.revival.desc": "",
+  "ui.survivor.perk.revival.desc": "倒下时按空格以一半生命站起（每级一次）。若全员倒下则自动使用。",
   "ui.survivor.perk.arsenal.name": "",
   "ui.survivor.perk.arsenal.desc": "",
   "ui.survivor.perk.echoes.name": "",
@@ -786,5 +786,9 @@
   "ui.survivor.tree.rank": "等级 {n}/{max}",
   "ui.survivor.tree.minor_note": "次要节点：最多提升5次，每级花费更高。",
   "ui.survivor.tree.upgrade": "提升",
-  "ui.survivor.tree.trunk": "根"
+  "ui.survivor.tree.trunk": "根",
+  "ui.survivor.hud.waiting_title": "等待中 · {n} 秒",
+  "ui.survivor.hud.self_revive": "空格：站起（{n}）",
+  "ui.survivor.tree.zoom_hint": "滚轮：缩放 · 拖动移动",
+  "ui.survivor.tree.zoom_fit": "居中"
 }
