@@ -1432,6 +1432,11 @@ class _GameState extends State<SurvivorGameScreen>
                   : d.t('hud.pick'),
               style: _title(RetroType.label, ProtoColors.gold)),
           const SizedBox(height: 8),
+          if (me.offer.firstWhere((o) => o.startsWith('d:'), orElse: () => '')
+              case final o when o.isNotEmpty) ...[
+            _swapHeader(me, o),
+            const SizedBox(height: 8),
+          ],
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             for (var i = 0; i < me.offer.length; i++)
               Padding(
@@ -1469,20 +1474,33 @@ class _GameState extends State<SurvivorGameScreen>
       swap = true;
       name = kindName(parts[1], parts[2]);
       tag = d.t('option.swap.tag');
-      desc = d.t('option.swap.desc');
+      // What it does, as on a normal card; the swap is the small print.
+      desc = d.t('${parts[1] == 'w' ? 'weapon' : 'passive'}.${parts[2]}.desc');
+      hint = d.t('option.swap.desc');
       // What it evolves with, as on any other card (§ 13.27).
       hintLine = _swapEvo(me, parts[1], parts[2]);
     } else if (o.startsWith('d:') && o.split(':').length > 4) {
       final parts = o.split(':');
       swap = true;
+      // The card is what goes out (§ 13.27); what comes in is the
+      // header above the row, the same for every card.
+      final weapon = parts[1] == 'w';
       name = kindName(parts[1], parts[2]);
-      tag = d.t('option.swap.out');
-      final had = (parts[1] == 'w' ? me.weapons : me.passives)[parts[2]] ?? 1;
+      final had = (weapon ? me.weapons : me.passives)[parts[2]] ?? 1;
+      tag = d.t('option.swap.out_level', {'n': math.min(had, weapon ? SurvivorCatalog.maxWeaponLevel : SurvivorCatalog.maxLevel)});
       desc = d.t('option.swap.result', {
         'name': kindName(parts[3], parts[4]),
         'n': math.max(1, (math.min(had, SurvivorCatalog.maxWeaponLevel) + 1) ~/ 2),
       });
-      hintLine = _swapEvo(me, parts[3], parts[4]);
+      final losses = [
+        if (weapon && had >= SurvivorCatalog.evoLevel)
+          d.t('option.swap.loses_evo')
+        else if (weapon && had >= SurvivorCatalog.maxWeaponLevel)
+          d.t('option.swap.loses_progress'),
+        if (weapon && (me.affinity[parts[2]] ?? 0) > 0 || me.leeches(parts[2]))
+          d.t('option.swap.loses_affinity'),
+      ];
+      if (losses.isNotEmpty) hint = losses.join(' ');
       // Taking out the partner of a carried weapon costs its evolution.
       final lost = parts[1] == 'p' ? _leadsTo(me, parts[2]) : null;
       if (lost != null) {
@@ -1490,7 +1508,10 @@ class _GameState extends State<SurvivorGameScreen>
             w.partner.name == parts[2] &&
             (me.weapons[w.name] ?? 0) > 0 &&
             (me.weapons[w.name] ?? 0) < SurvivorCatalog.evoLevel);
-        hint = d.t('option.swap.breaks_evo', {'name': d.t('weapon.${w.name}.name')});
+        hint = [
+          if (hint != null) hint,
+          d.t('option.swap.breaks_evo', {'name': d.t('weapon.${w.name}.name')}),
+        ].join(' ');
       }
     } else if (o == 'back') {
       name = d.t('option.back.name');
@@ -1851,6 +1872,40 @@ class _GameState extends State<SurvivorGameScreen>
   bool _partnerMaxed(ViewHero me, String weapon) {
     final partner = WeaponKind.byName(weapon)?.partner.name;
     return partner != null && (me.passives[partner] ?? 0) >= SurvivorCatalog.maxLevel;
+  }
+
+  /// What a swap brings in (§ 13.27), above the cards that choose what
+  /// goes out: icon, name, what it does and what it evolves with.
+  Widget _swapHeader(ViewHero me, String o) {
+    final parts = o.split(':');
+    final kind = parts[3], id = parts[4];
+    final noun = kind == 'w' ? 'weapon' : 'passive';
+    final evo = _swapEvo(me, kind, id);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 560),
+      child: _Panel(
+        padding: 10,
+        highlight: ProtoColors.mint,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          _Pix(d.sprites.optionIcon('$kind:$id'), size: 40),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(d.t('option.swap.in', {'name': d.t('$noun.$id.name')}),
+                      style: _title(RetroType.label, ProtoColors.mint)),
+                  const SizedBox(height: 4),
+                  Text(d.t('$noun.$id.desc'), style: _body()),
+                  if (evo != null) ...[const SizedBox(height: 4), evo],
+                  const SizedBox(height: 4),
+                  Text(d.t('option.swap.pick_out'), style: _body(ProtoColors.holy)),
+                ]),
+          ),
+        ]),
+      ),
+    );
   }
 
   /// The evolution line of what a swap brings in: a weapon's partner

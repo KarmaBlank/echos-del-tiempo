@@ -502,9 +502,9 @@
   "ui.survivor.capstone.hand.name": "遗失的指针",
   "ui.survivor.capstone.hand.desc": "多一个被动栏位（5个）。",
   "ui.survivor.option.swap.tag": "交换",
-  "ui.survivor.option.swap.desc": "栏位已满：选择移除一项以换入此项。换入时等级为移除项的一半。",
+  "ui.survivor.option.swap.desc": "栏位已满：选择后决定换出哪一项。",
   "ui.survivor.option.swap.out": "移除",
-  "ui.survivor.option.swap.result": "换入{name}，等级{n}。",
+  "ui.survivor.option.swap.result": "换出此项：换入的为{n}级。",
   "ui.survivor.option.back.name": "返回",
   "ui.survivor.option.back.desc": "回到之前的选项。",
   "ui.survivor.trait_node.fury.1.name": "热血",
@@ -600,5 +600,11 @@
   "ui.survivor.perk.insight.desc": "每次升级时多显示一张可选卡牌。",
   "ui.survivor.perk.bounty.name": "赏金",
   "ui.survivor.perk.bounty.desc": "你击杀的精英和首领每级有25%几率给你一瓶储存药水。",
-  "ui.survivor.option.swap.breaks_evo": "注意：{name}将无法进化。"
+  "ui.survivor.option.swap.breaks_evo": "注意：{name}将无法进化。",
+  "ui.survivor.option.swap.in": "换入：{name}",
+  "ui.survivor.option.swap.pick_out": "在下方选择要换出的项目。换入的等级为换出项目的一半。",
+  "ui.survivor.option.swap.out_level": "换出 · {n}级",
+  "ui.survivor.option.swap.loses_evo": "将失去其进化。",
+  "ui.survivor.option.swap.loses_progress": "已满级：将失去进化的机会。",
+  "ui.survivor.option.swap.loses_affinity": "将失去其亲和。"
 }
