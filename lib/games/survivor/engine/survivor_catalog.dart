@@ -264,7 +264,21 @@ enum WeaponKind {
 
   /// Signature of the engineer: turrets planted where it stands.
   turret('vida_gear_forja_martillo', Element.shock, PassiveKind.reach,
-      Element.fire);
+      Element.fire),
+
+  // § 13.29: weapons made to work with the others.
+  /// Slows every foe around; those it slows take +20% from everything.
+  hourglass('vida_arena_reloj', Element.frost, PassiveKind.growth,
+      Element.echo),
+
+  /// Lashes both sides and pulls the foes in.
+  whip('vida_mat_fibra', Element.shock, PassiveKind.agility, Element.fire),
+
+  /// Sweeps around; grows with the run's kills, +30% on foes with a status.
+  scythe('vida_azada_eco', Element.echo, PassiveKind.might, Element.fire),
+
+  /// Swings out and back; sets off the statuses of the foes it hits.
+  pendulum('vida_rare_amber', Element.fire, PassiveKind.amount, Element.frost);
 
   /// Signature weapons (§ 13.23): only their hero has them, they are
   /// never offered to anyone else.
@@ -288,6 +302,7 @@ enum WeaponKind {
         WeaponKind.crossbow,
         WeaponKind.bomb,
         WeaponKind.shard,
+        WeaponKind.pendulum,
       }.contains(this);
 
   static WeaponKind? byName(String n) {

@@ -970,6 +970,10 @@ class SurvivorPainter extends CustomPainter {
         canvas.drawCircle(Offset(s.x, s.y), 10,
             Paint()..color = FxPalette.frostDeep.withValues(alpha: 0.4));
         _icon(canvas, sprites.misc['vida_camp_orb'], s.x, s.y, 14, opacity: op);
+      case ShotKind.pendulum:
+        // An amber weight that swings out from its hero and back.
+        _icon(canvas, sprites.misc['vida_rare_amber'], s.x, s.y, 16,
+            angle: s.angle, opacity: op);
       case ShotKind.spit:
         // A foe's shot (§ 13.21): a dark core with a red rim, so it reads
         // apart from every hero weapon.

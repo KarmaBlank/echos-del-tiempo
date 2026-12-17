@@ -48,6 +48,8 @@ class SurvivorSprites {
       'vida_gear_vivo_dagas', 'vida_home_weapon_rack', 'vida_gem_chrono',
       'vida_decor_glow_plant', 'vida_rare_magma', 'vida_gear_vivo_espada_escudo',
       'vida_gear_vivo_arco', 'vida_cosecha_flor_cristal', 'vida_geode',
+      // § 13.29: the new weapons.
+      'vida_mat_fibra', 'vida_azada_eco', 'vida_rare_amber',
     ],
     'ui': [
       'icon_attr_vit', 'icon_attr_agi', 'icon_attr_fue', 'icon_attr_esp', //

@@ -996,9 +996,10 @@ void main() {
     expect(s.maxTierOpen(0), 0);
     s.recordRun(kills: 1600, seconds: 600, bosses: 8, victory: true, map: 0,
         level: 31, combos: 160, revives: 3, events: 5, evolutions: 3);
-    // One win opens every weapon and Adrenaline; more wins open the
-    // rest (§ 13.23).
-    expect(s.lockedWeapons, {'spark', 'lastStand'});
+    // One win opens the first six weapons and Adrenaline; more wins
+    // open the rest (§ 13.23). The § 13.29 weapons ask for more.
+    expect(s.lockedWeapons,
+        {'spark', 'lastStand', 'hourglass', 'whip', 'scythe', 'pendulum'});
     expect(s.lastAchieved.map((a) => a.id), containsAll(['dawn', 'slayer', 'massacre', 'ascendant', 'forger']));
     expect(s.canUnlock('maga_cronomante'), isTrue);
     expect(s.canUnlock('tirador_trampero'), isFalse);
@@ -1093,6 +1094,78 @@ void main() {
     r.foes.add(foe);
     r.step(1 / 60);
     expect(foe.hp, lessThan(1e6));
+  });
+
+  group('weapons that work with the others (§ 13.29)', () {
+    final kind = SurvivorCatalog.foeIndex('golemMagma');
+    (SurvivorEngine, SHero) solo(WeaponKind w) {
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+      final p = e.players['h']!;
+      p.weapons
+        ..clear()
+        ..[w] = 3;
+      return (e, p);
+    }
+
+    test('the hourglass leaves sand: foes in it take +20%', () {
+      final (e, p) = solo(WeaponKind.hourglass);
+      final f = SFoe(900, kind, p.x + 60, p.y, 1e6);
+      final g = SFoe(901, kind, p.x + 900, p.y, 1e6);
+      e.foes.addAll([f, g]);
+      e.step(1 / 60);
+      expect(f.sand, greaterThan(0));
+      expect(g.sand, 0);
+      f.status.clear();
+      g.status.clear();
+      final hf = f.hp, hg = g.hp;
+      e.debugHit(f, 100, 'h', 1, 0);
+      e.debugHit(g, 100, 'h', 1, 0);
+      expect(hf - f.hp, closeTo((hg - g.hp) * 1.2, 1));
+    });
+
+    test('the whip lashes both sides and pulls foes in', () {
+      final (e, p) = solo(WeaponKind.whip);
+      final r = SFoe(900, kind, p.x + 90, p.y, 1e6);
+      final l = SFoe(901, kind, p.x - 90, p.y, 1e6);
+      final up = SFoe(902, kind, p.x, p.y - 90, 1e6);
+      e.foes.addAll([r, l, up]);
+      e.step(1 / 60);
+      expect(r.hp, lessThan(1e6));
+      expect(l.hp, lessThan(1e6));
+      expect(up.hp, 1e6);
+      expect(r.kx, lessThan(0));
+      expect(l.kx, greaterThan(0));
+    });
+
+    test('the scythe hits foes with a status harder', () {
+      final (e, p) = solo(WeaponKind.scythe);
+      final a = SFoe(900, kind, p.x + 40, p.y, 1e6);
+      final b = SFoe(901, kind, p.x - 40, p.y, 1e6)
+        ..status[Element.fire] = 5;
+      e.foes.addAll([a, b]);
+      e.step(1 / 60);
+      final da = 1e6 - a.hp, db = 1e6 - b.hp;
+      expect(da, greaterThan(0));
+      expect(db, greaterThan(da * 1.2));
+    });
+
+    test('the pendulum swings out and comes back', () {
+      final (e, p) = solo(WeaponKind.pendulum);
+      e.step(1 / 60);
+      final s = e.shots.firstWhere((s) => s.kind == ShotKind.pendulum);
+      run(e, 0.55, each: () => p.hp = 1e9);
+      final far = math.sqrt(math.pow(s.x - p.x, 2) + math.pow(s.y - p.y, 2));
+      expect(far, greaterThan(80));
+      run(e, 0.5, each: () => p.hp = 1e9);
+      final back = math.sqrt(math.pow(s.x - p.x, 2) + math.pow(s.y - p.y, 2));
+      expect(back, lessThan(far / 2));
+    });
+
+    test('each new weapon is an achievement reward', () {
+      for (final w in ['hourglass', 'whip', 'scythe', 'pendulum']) {
+        expect(Achievements.forWeapon(w), isNotNull);
+      }
+    });
   });
 
   test('echoes appear every minute and fire on their own', () {

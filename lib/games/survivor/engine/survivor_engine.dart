@@ -298,6 +298,12 @@ class SFoe {
 
   /// Already hit once (First strike, § 13.28).
   bool struck = false;
+
+  /// Seconds left in the hourglass's sand (§ 13.29): +20% damage taken.
+  double sand = 0;
+
+  /// Burning, frozen, shocked or echoing (§ 13.29).
+  bool get marked => status.values.any((t) => t > 0);
   double lastDamage = 0;
 
   /// Seconds pressing against a wall; past a limit the foe slips
@@ -382,7 +388,10 @@ enum ShotKind {
   turret,
 
   /// A foe's or boss's shot (§ 13.21): it hurts heroes, not foes.
-  spit
+  spit,
+
+  /// The pendulum (§ 13.29): swings out from its hero and back.
+  pendulum,
 }
 
 /// A minion or a turret (§ 13.23).
@@ -1760,6 +1769,7 @@ class SurvivorEngine {
   /// Burn ticks and status timers (§ 4.4).
   void _statuses(double dt) {
     for (final f in foes) {
+      f.sand = math.max(0, f.sand - dt);
       f.comboCd = math.max(0, f.comboCd - dt);
       f.fuseCd = math.max(0, f.fuseCd - dt);
       if (f.shieldMax > 0) {
@@ -2160,6 +2170,10 @@ class SurvivorEngine {
       WeaponKind.tome => 0,
       WeaponKind.minions => 1.6 - 0.08 * l,
       WeaponKind.turret => 1.8 - 0.1 * l,
+      WeaponKind.hourglass => 3.4 - 0.15 * l,
+      WeaponKind.whip => 1.3 - 0.08 * l,
+      WeaponKind.scythe => 1.9 - 0.1 * l,
+      WeaponKind.pendulum => 1.7 - 0.08 * l,
     };
   }
 
@@ -2624,6 +2638,60 @@ class SurvivorEngine {
           shots.add(shot(ShotKind.quarrel, x, y, ux * 380, uy * 380,
               damage: (9 + 3.5 * l) * dm, life: 1.2, radius: 6));
         }
+      case WeaponKind.hourglass:
+        // Sand around the hero: slows, and the foes in it take more.
+        final r = (95 + 12 * l) * area;
+        _mark(MarkKind.nova, x, y, r);
+        for (final f in [...foes]) {
+          final dx = f.x - x, dy = f.y - y;
+          if (dx * dx + dy * dy < (r + f.radius) * (r + f.radius)) {
+            _hit(f, (5 + 2.5 * l) * dm, owner, dx, dy,
+                knock: 0, el: el, el2: el2, quiet: true);
+            f.sand = 3;
+            if (evo) f.frozen = math.max(f.frozen, 0.6);
+          }
+        }
+      case WeaponKind.whip:
+        // A long lash to both sides that drags the foes in.
+        final range = (105 + 14 * l) * area;
+        final dmg = (13 + 6 * l) * dm;
+        final sides = evo ? const [0.0, math.pi, math.pi / 2, -math.pi / 2] : const [0.0, math.pi];
+        for (final a in sides) {
+          _mark(MarkKind.slash, x, y, a);
+          final ux = math.cos(a), uy = math.sin(a);
+          for (final f in [...foes]) {
+            final dx = f.x - x, dy = f.y - y;
+            final along = dx * ux + dy * uy;
+            final across = (dx * uy - dy * ux).abs();
+            if (along < 0 || along > range + f.radius || across > 26 + f.radius) continue;
+            _hit(f, dmg, owner, -dx, -dy, knock: 150, el: el, el2: el2);
+          }
+        }
+      case WeaponKind.scythe:
+        // A sweep all around; the run's kills sharpen it, and foes
+        // already burning, frozen or shocked take more.
+        final r = (62 + 8 * l) * area;
+        final charge = 1 + math.min(0.5, (hero?.kills ?? 0) / 2000);
+        for (var i = 0; i < 4; i++) {
+          _mark(MarkKind.slash, x, y, i * math.pi / 2 + time);
+        }
+        for (final f in [...foes]) {
+          final dx = f.x - x, dy = f.y - y;
+          if (dx * dx + dy * dy < (r + f.radius) * (r + f.radius)) {
+            _hit(f, (14 + 6 * l) * dm * charge * (f.marked ? 1.3 : 1), owner,
+                dx, dy, knock: 120, el: el, el2: el2);
+          }
+        }
+      case WeaponKind.pendulum:
+        // Swings out and back; it sets off the statuses it meets.
+        final n = 1 + (l >= 4 ? 1 : 0) + extra;
+        for (var i = 0; i < n; i++) {
+          final a = math.atan2(fy, fx) + i * math.pi * 2 / n;
+          shots.add(shot(ShotKind.pendulum, x, y, math.cos(a), math.sin(a),
+              damage: (16 + 7 * l) * dm, life: 1.1, pierce: 99, radius: 11 * area)
+            ..blast = (115 + 10 * l) * area
+            ..tick = 1.1);
+        }
       case WeaponKind.riposte:
       case WeaponKind.tome:
         break;
@@ -2772,7 +2840,8 @@ class SurvivorEngine {
             : 1) *
         (f.has(Element.shock) ? 1 + SurvivorCatalog.ampPct(0) + f.amp : 1) *
         _guard(f, el, el2) *
-        (striker == null ? 1 : _reachMul(striker, f));
+        (striker == null ? 1 : _reachMul(striker, f)) *
+        (f.sand > 0 ? 1.2 : 1);
     if (striker != null && !f.struck) {
       // First strike (§ 13.28): the opening blow on each foe.
       f.struck = true;
@@ -3179,6 +3248,22 @@ class SurvivorEngine {
           }
           s.x += s.vx * dt;
           s.y += s.vy * dt;
+        case ShotKind.pendulum:
+          s.life -= dt;
+          final pos = _ownerPos(s.owner);
+          if (pos == null) {
+            s.life = 0;
+            continue;
+          }
+          if (!s.turned && s.age > s.tick / 2) {
+            // On the way back it can hit the same foes again.
+            s.turned = true;
+            s.hit.clear();
+          }
+          final k = math.sin(math.pi * math.min(1, s.age / s.tick));
+          s.x = pos.$1 + s.vx * s.blast * k;
+          s.y = pos.$2 + s.vy * s.blast * k;
+          s.spin += dt * 10;
         default:
           s.vy += s.gravity * dt;
           s.x += s.vx * dt;
@@ -3216,6 +3301,11 @@ class SurvivorEngine {
                 rank: s.rank > 0 || s.kind != ShotKind.orb || s.fromEcho
                     ? s.rank
                     : players[s.owner]?.rank(WeaponKind.tome) ?? 0);
+            if (s.kind == ShotKind.pendulum && f.marked) {
+              // Sets off the status: a burst around the foe.
+              _mark(MarkKind.shardPop, f.x, f.y, 40);
+              _burst(f.x, f.y, 40, s.damage * 0.5, s.owner);
+            }
             if (s.kind == ShotKind.shard) {
               // The echo of the hit bursts 1.2 s later.
               final owner = s.owner, dmg = s.damage * 1.5;
