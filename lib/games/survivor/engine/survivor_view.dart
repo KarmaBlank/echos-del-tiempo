@@ -64,6 +64,10 @@ class SurvivorView {
         activeName: r.length > 29 ? '${r[29]}' : '',
         rankBonus: r.length > 30 ? _levels(r[30]) : const {},
         aegis: r.length > 31 && r[31] == 1,
+        weaponNodes: r.length > 32 && '${r[32]}'.isNotEmpty
+            ? '${r[32]}'.split(',')
+            : const [],
+        lonePct: r.length > 33 ? _n(r[33]).toInt() : 0,
       ));
     }
     final e2 = j['e2'];
@@ -116,6 +120,10 @@ class SurvivorView {
     for (final r in _rows(j['hz'])) {
       if (r.length < 4) continue;
       v.rifts.add((_n(r[0]), _n(r[1]), _n(r[2]), _n(r[3]) / 100));
+    }
+    for (final r in _rows(j['po'])) {
+      if (r.length < 2) continue;
+      v.potions.add((_n(r[0]), _n(r[1])));
     }
     for (final r in _rows(j['ch'])) {
       if (r.length < 2) continue;
@@ -215,6 +223,9 @@ class SurvivorView {
   final rifts = <(double, double, double, double)>[];
   final chests = <(double, double)>[];
 
+  /// Life potions on the ground (§ 13.31).
+  final potions = <(double, double)>[];
+
   /// Puddles: x, y, radius, life left 0..1 (§ 13.21).
   final pools = <(double, double, double, double)>[];
 
@@ -295,7 +306,13 @@ class ViewHero {
       this.surge = 0,
       this.activeName = '',
       this.rankBonus = const {},
-      this.aegis = false});
+      this.aegis = false,
+      this.weaponNodes = const [],
+      this.lonePct = 0});
+
+  /// Tree nodes on its start weapon, and Soloist's bonus in % (§ 13.31).
+  final List<String> weaponNodes;
+  final int lonePct;
 
   /// The aegis capstone: one more Mirror and Guard shield (§ 13.27).
   final bool aegis;

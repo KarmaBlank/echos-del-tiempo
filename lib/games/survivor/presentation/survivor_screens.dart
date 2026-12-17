@@ -1070,7 +1070,12 @@ class _GameState extends State<SurvivorGameScreen>
                           ? d.t('weapon.${w.key}.evo')
                           : d.t('weapon.${w.key}.name'),
                       tipBody: d.t('weapon.${w.key}.desc'),
+                      marked: w.key == me.def.weapon.name &&
+                          me.weaponNodes.isNotEmpty,
                       extra: [
+                        if (w.key == me.def.weapon.name &&
+                            me.weaponNodes.isNotEmpty)
+                          _treeLine(me),
                         if (_rankLine(me, w.key) case final line?) line,
                         if (w.value >= SurvivorCatalog.evoLevel)
                           ..._evoEffects(me, w.key)
@@ -1097,6 +1102,7 @@ class _GameState extends State<SurvivorGameScreen>
       {required double size,
       Element? element,
       bool ready = false,
+      bool marked = false,
       required String tip,
       String? tipBody,
       List<Widget> extra = const []}) {
@@ -1130,7 +1136,23 @@ class _GameState extends State<SurvivorGameScreen>
               color: const Color(0xAA000000),
               border: Border.all(color: frame, width: ready || evo ? 2 : 1),
             ),
-            child: _Pix(img, size: size),
+            child: Stack(clipBehavior: Clip.none, children: [
+              _Pix(img, size: size),
+              // A tree node works on it (§ 13.31).
+              if (marked)
+                Positioned(
+                  right: -3,
+                  top: -3,
+                  child: Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: ProtoColors.mint,
+                      border: Border.all(color: const Color(0xFF1A1420)),
+                    ),
+                  ),
+                ),
+            ]),
           ),
           const SizedBox(height: 2),
           // Level pips: lit up to the current level.
@@ -1158,6 +1180,26 @@ class _GameState extends State<SurvivorGameScreen>
         ]),
       ),
     );
+  }
+
+  /// The tree nodes on the start weapon, and Soloist's bonus (§ 13.31).
+  Widget _treeLine(ViewHero me) {
+    final names = [
+      for (final n in me.weaponNodes)
+        if (n != 'lone') d.t('tree.$n.name'),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (names.isNotEmpty)
+        Text(d.t('hud.tree_on', {'names': names.join(', ')}),
+            style: _read(RetroType.small, color: ProtoColors.mint)),
+      if (me.weaponNodes.contains('lone'))
+        Text(
+            d.t('hud.lone_on', {
+              'pct': me.lonePct,
+              'n': (me.lonePct / (SurvivorCatalog.loneEach * 100)).round(),
+            }),
+            style: _read(RetroType.small, color: ProtoColors.gold)),
+    ]);
   }
 
   /// Life, big, above the ability (§ 13.22).
@@ -1444,11 +1486,19 @@ class _GameState extends State<SurvivorGameScreen>
                 child: _optionCard(me, i),
               ),
           ]),
-          if (me.rerolls > 0) ...[
-            const SizedBox(height: 6),
-            DsButton(d.t('hud.reroll', {'n': me.rerolls}),
-                size: DsButtonSize.compact, onPressed: s.reroll),
-          ],
+          const SizedBox(height: 6),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            if (me.rerolls > 0) ...[
+              DsButton(d.t('hud.reroll', {'n': me.rerolls}),
+                  size: DsButtonSize.compact, onPressed: s.reroll),
+              const SizedBox(width: 8),
+            ],
+            // Taking nothing (§ 13.31): keeps slots empty for Soloist.
+            if (SurvivorEngine.canPass(me.offer))
+              DsButton(d.t('hud.pass'),
+                  size: DsButtonSize.compact,
+                  onPressed: () => s.pick(SurvivorEngine.passIndex)),
+          ]),
         ],
       );
 

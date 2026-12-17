@@ -557,7 +557,7 @@
   "ui.survivor.tree.swift.name": "轻手",
   "ui.survivor.tree.swift.desc": "{weapon}：攻击频率提高33%，但伤害−15%。",
   "ui.survivor.tree.lone.name": "独奏",
-  "ui.survivor.tree.lone.desc": "只使用{weapon}：不会再出现其他武器，作为交换其伤害提高60%。",
+  "ui.survivor.tree.lone.desc": "{weapon}：每个空武器栏伤害+15%。仍可拿取武器，但每多一把就失去这15%。用“跳过”可以不选。",
   "ui.survivor.tree.freeEvo.name": "自由进化",
   "ui.survivor.tree.freeEvo.desc": "{weapon}：达到满级即可进化，无需搭档被动。",
   "ui.survivor.tree.quick.name": "迅捷",
@@ -755,5 +755,8 @@
   "ui.survivor.ach.tab.weapons": "武器",
   "ui.survivor.ach.tab.heroes": "英雄",
   "ui.survivor.ach.tab.other": "其他",
-  "ui.survivor.weapon.minions.evo_desc": "军团：骷髅数量翻倍。一半在后方射击，撕咬的骷髅会在撕咬时爆裂。"
+  "ui.survivor.weapon.minions.evo_desc": "军团：骷髅数量翻倍。一半在后方射击，撕咬的骷髅会在撕咬时爆裂。",
+  "ui.survivor.hud.pass": "跳过",
+  "ui.survivor.hud.tree_on": "天赋：{names}。",
+  "ui.survivor.hud.lone_on": "独奏：{n}个空武器栏，伤害+{pct}%。"
 }

@@ -557,7 +557,7 @@
   "ui.survivor.tree.swift.name": "Light hand",
   "ui.survivor.tree.swift.desc": "{weapon}: strikes 33% more often, but −15% damage.",
   "ui.survivor.tree.lone.name": "Soloist",
-  "ui.survivor.tree.lone.desc": "You only use {weapon}: you are never offered other weapons, and in exchange it hits 60% harder.",
+  "ui.survivor.tree.lone.desc": "{weapon}: +15% damage for every empty weapon slot. You can still take weapons, but each one that comes in takes that 15% away. Use PASS to take nothing.",
   "ui.survivor.tree.freeEvo.name": "Free evolution",
   "ui.survivor.tree.freeEvo.desc": "{weapon}: evolves at its top level, without needing its partner passive.",
   "ui.survivor.tree.quick.name": "Quickness",
@@ -755,5 +755,8 @@
   "ui.survivor.ach.tab.weapons": "WEAPONS",
   "ui.survivor.ach.tab.heroes": "HEROES",
   "ui.survivor.ach.tab.other": "OTHER",
-  "ui.survivor.weapon.minions.evo_desc": "Legion: twice the skeletons. Half of them shoot from behind, and the biters burst when they bite."
+  "ui.survivor.weapon.minions.evo_desc": "Legion: twice the skeletons. Half of them shoot from behind, and the biters burst when they bite.",
+  "ui.survivor.hud.pass": "PASS",
+  "ui.survivor.hud.tree_on": "Tree: {names}.",
+  "ui.survivor.hud.lone_on": "Soloist: +{pct}% damage from {n} empty weapon slots."
 }

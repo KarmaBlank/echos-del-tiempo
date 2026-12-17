@@ -326,6 +326,14 @@ class SurvivorPainter extends CustomPainter {
     for (final c in view.chests) {
       _chest(canvas, c.$1, c.$2);
     }
+    // Life potions (§ 13.31): a soft red glow so they read from afar.
+    for (final (x, y) in view.potions) {
+      if (!viewRect.contains(Offset(x, y))) continue;
+      final bob = math.sin(clock * 4 + x) * 2;
+      canvas.drawCircle(Offset(x, y), 11 + math.sin(clock * 5) * 1.5,
+          Paint()..color = ProtoColors.red.withValues(alpha: 0.2));
+      _icon(canvas, sprites.misc['pocion'], x, y - 3 + bob, 16);
+    }
     _eventObjects(canvas);
     for (final s in view.shots.where((s) =>
         s.kind == ShotKind.mine ||
@@ -1265,8 +1273,13 @@ class SurvivorPainter extends CustomPainter {
       for (final a in view.bossAltars)
         _Plate(a.$1, a.$2, ProtoColors.purple, sprites.misc['cristal'],
             urgent: true, tint: ProtoColors.purple),
+      // A ping on a potion points at the potion (§ 13.31).
       for (final p in fx.pings)
-        _Plate(p.$1, p.$2, pingColors[p.$3 % pingColors.length], null),
+        _Plate(p.$1, p.$2, pingColors[p.$3 % pingColors.length],
+            view.potions.any((q) =>
+                    (q.$1 - p.$1).abs() < 40 && (q.$2 - p.$2).abs() < 40)
+                ? sprites.misc['pocion']
+                : null),
     ];
     for (final p in plates) {
       _plate(canvas, size, cx, cy, halfW, halfH, p);

@@ -557,7 +557,7 @@
   "ui.survivor.tree.swift.name": "Mano ligera",
   "ui.survivor.tree.swift.desc": "{weapon}: ataque un 33% más seguido, pero −15% de daño.",
   "ui.survivor.tree.lone.name": "Solista",
-  "ui.survivor.tree.lone.desc": "Solo usás {weapon}: nunca te ofrecen otras armas, y a cambio pega un 60% más.",
+  "ui.survivor.tree.lone.desc": "{weapon}: +15% de daño por cada hueco de arma vacío. Podés tomar armas, pero cada una que entra le saca ese 15%. Usá PASAR para no elegir nada.",
   "ui.survivor.tree.freeEvo.name": "Evolución libre",
   "ui.survivor.tree.freeEvo.desc": "{weapon}: evoluciona al llegar al nivel máximo, sin necesitar su pasiva compañera.",
   "ui.survivor.tree.quick.name": "Rapidez",
@@ -755,5 +755,8 @@
   "ui.survivor.ach.tab.weapons": "ARMAS",
   "ui.survivor.ach.tab.heroes": "HÉROES",
   "ui.survivor.ach.tab.other": "OTROS",
-  "ui.survivor.weapon.minions.evo_desc": "Legión: el doble de esqueletos. La mitad dispara desde atrás y los que muerden estallan al morder."
+  "ui.survivor.weapon.minions.evo_desc": "Legión: el doble de esqueletos. La mitad dispara desde atrás y los que muerden estallan al morder.",
+  "ui.survivor.hud.pass": "PASAR",
+  "ui.survivor.hud.tree_on": "Árbol: {names}.",
+  "ui.survivor.hud.lone_on": "Solista: +{pct}% de daño por {n} huecos de arma vacíos."
 }

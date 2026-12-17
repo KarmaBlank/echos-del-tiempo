@@ -709,6 +709,24 @@ abstract final class SurvivorCatalog {
   /// Barrier (§ 13.28): seconds between blocked blows, by level.
   static double barrierEvery(int lv) => const [30.0, 30.0, 22.0, 15.0][lv.clamp(0, 3)];
 
+  /// Seconds between life potions on the ground for one hero (more
+  /// heroes, sooner); they heal like a kept one (§ 13.31).
+  static const potionEvery = 50.0;
+
+  /// Soloist (§ 13.31): start weapon damage per empty weapon slot.
+  static const loneEach = 0.15;
+
+  /// Tree nodes that change the start weapon (§ 13.31).
+  static const weaponNodes = [
+    TreeNode.edge,
+    TreeNode.drill,
+    TreeNode.heavy,
+    TreeNode.swift,
+    TreeNode.signature,
+    TreeNode.lone,
+    TreeNode.freeEvo,
+  ];
+
   /// How far from their hero the minions go after a foe (§ 13.30).
   static const minionLeash = 140.0;
 

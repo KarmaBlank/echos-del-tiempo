@@ -490,22 +490,39 @@ void main() {
       expect(p.offer.length, 4);
     });
 
-    test('soloist is never offered a new weapon, even with Arsenal', () {
+    test('soloist: +15% per empty slot, weapons still offered, pass', () {
       final e = SurvivorEngine(heroes: {
         'h': const PlayerSetup('guerrero', meta: {'t:lone': 1, 'arsenal': 1}),
       });
       final p = e.players['h']!;
       expect(p.weapons.length, 1);
-      for (final k in PassiveKind.values.take(p.maxPassives)) {
-        p.passives[k] = SurvivorCatalog.maxLevel;
+      final empty = p.maxWeapons - 1;
+      expect(SurvivorEngine.loneBonus(p),
+          closeTo(SurvivorCatalog.loneEach * empty, 1e-9));
+      // Weapons do show up; taking one costs 15%.
+      var saw = false;
+      for (var i = 0; i < 30 && !saw; i++) {
+        p.offer = const [];
+        p.pendingPicks = 1;
+        e.gems.add((p.x, p.y, 999));
+        e.step(1 / 60);
+        saw = p.offer.any((o) => o.startsWith('w:') && o != 'w:${p.def.weapon.name}');
+        p.pendingPicks = 0;
       }
-      p.weapons[p.def.weapon] = SurvivorCatalog.maxWeaponLevel;
+      expect(saw, isTrue);
+      p.weapons[WeaponKind.rifle] = 1;
+      expect(SurvivorEngine.loneBonus(p),
+          closeTo(SurvivorCatalog.loneEach * (empty - 1), 1e-9));
+      // Passing takes nothing and spends the pick.
+      p.weapons.remove(WeaponKind.rifle);
       p.pendingPicks = 1;
-      e.gems.add((p.x, p.y, 999));
-      e.step(0.016);
-      expect(p.offer, isNotEmpty);
-      expect(p.offer.where((o) => o.startsWith('w:') || o.startsWith('x:w:')),
-          isEmpty);
+      p.offer = ['w:${p.def.weapon.name}', 'p:might', 'p:armor'];
+      final before = Map.of(p.weapons);
+      e.pick('h', SurvivorEngine.passIndex);
+      expect(p.pendingPicks, 0);
+      expect(p.weapons, before);
+      // Affinity choices can't be passed.
+      expect(SurvivorEngine.canPass(['a:blade:fire', 'a:blade:frost']), isFalse);
     });
 
     test('ten Altar perks in each subtab', () {
