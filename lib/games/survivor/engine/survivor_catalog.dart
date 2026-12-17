@@ -859,6 +859,15 @@ abstract final class SurvivorCatalog {
   /// Bounded square arena, in world pixels.
   static const arenaHalf = 1400.0;
 
+  /// Every hero's own weapon (§ 13.35): it never shows up for another
+  /// hero. The Marksman's choices (§ 13.33) stay open to all.
+  static final signatureWeapons = {for (final h in heroes) h.weapon};
+
+  /// Whether [w] belongs to another hero: not the one it starts with
+  /// ([own]) nor its hero's ([base]).
+  static bool othersSignature(WeaponKind w, WeaponKind own, WeaponKind base) =>
+      w != own && w != base && (w.signature || signatureWeapons.contains(w));
+
   static const heroes = <HeroDef>[
     HeroDef('guerrero',
         maxHp: 130,
