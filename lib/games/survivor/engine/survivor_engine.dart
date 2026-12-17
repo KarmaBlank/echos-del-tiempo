@@ -644,7 +644,7 @@ class SurvivorEngine {
         final spare = WeaponKind.values
             .where((w) =>
                 !p.weapons.containsKey(w) &&
-                !w.signature &&
+                !SurvivorCatalog.othersSignature(w, p.mainWeapon, p.def.weapon) &&
                 !p.locked.contains(w.name))
             .toList();
         p.weapons[spare[_rng.nextInt(spare.length)]] = 1;
@@ -3246,6 +3246,9 @@ class SurvivorEngine {
   /// Hurts hero [id] as a blow would (tests).
   void debugHurt(String id, double dmg) => _damageHero(players[id]!, dmg);
 
+  /// A fresh offer for [p] (tests).
+  List<String> debugRollOffer(SHero p) => _rollOffer(p);
+
   /// Sets off a combo on [f] as [hero]'s hit would (tests).
   void debugCombo(SFoe f, Element a, Element b, SHero hero) =>
       _combo(f, a, b, hero);
@@ -4100,7 +4103,7 @@ class SurvivorEngine {
       if (p.banished.contains(key)) continue;
       final lv = p.weapons[w];
       if (lv == null) {
-        if (!w.signature &&
+        if (!SurvivorCatalog.othersSignature(w, p.mainWeapon, p.def.weapon) &&
             p.weapons.length < p.maxWeapons &&
             !p.locked.contains(w.name)) {
           unseen.add(key);
@@ -4148,7 +4151,7 @@ class SurvivorEngine {
       if (p.weapons.length >= p.maxWeapons)
         for (final w in WeaponKind.values)
           if (!p.weapons.containsKey(w) &&
-              !w.signature &&
+              !SurvivorCatalog.othersSignature(w, p.mainWeapon, p.def.weapon) &&
               !p.locked.contains(w.name) &&
               !p.banished.contains('w:${w.name}'))
             'x:w:${w.name}',

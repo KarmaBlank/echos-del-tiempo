@@ -1060,3 +1060,11 @@ El Cronomante ya es el único con ecos (§ 13.33). El resto:
 **Red.** Protocolo 15: nuevo mensaje `{'t':'pl','x','y'}` (dónde poner
 la mina o torreta, en unidades del mundo desde el héroe). La fila del
 héroe usa el índice 34 para cada regla (cargas, almas, daño, combos).
+
+### 13.35 Armas propias, solo de su héroe
+
+El arma con la que arranca cada héroe (espada, báculo, martillo, dagas,
+hacha, tomo, prisma, minas, esbirros y torretas) nunca se le ofrece a
+otro héroe, ni al subir de nivel, ni en el intercambio, ni como arma
+inicial al azar del Arsenal. El arco largo y el rifle que puede elegir
+el Tirador (§ 13.33) siguen abiertos para todos.

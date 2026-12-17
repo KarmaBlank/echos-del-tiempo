@@ -570,6 +570,20 @@ void main() {
       expect(t.charges, SurvivorCatalog.chargeCap - 1);
     });
 
+    test("no hero is ever offered another hero's own weapon (§ 13.35)", () {
+      final e = SurvivorEngine(heroes: {'h': const PlayerSetup('guerrero')});
+      final p = e.players['h']!;
+      for (var i = 0; i < 400; i++) {
+        for (final w in p.offer) {
+          final k = WeaponKind.byName(w.split(':').last);
+          if (k == null) continue;
+          expect(k == WeaponKind.blade || !SurvivorCatalog.signatureWeapons.contains(k),
+              isTrue, reason: w);
+        }
+        p.offer = e.debugRollOffer(p);
+      }
+    });
+
     test('Souls: kills feed the minions; the horde spends them', () {
       final e = SurvivorEngine(heroes: {'h': const PlayerSetup('maga_nigromante')});
       final p = e.players['h']!..weapons.clear();
