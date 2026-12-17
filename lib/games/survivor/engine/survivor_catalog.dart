@@ -278,14 +278,71 @@ enum WeaponKind {
   scythe('vida_azada_eco', Element.echo, PassiveKind.might, Element.fire),
 
   /// Swings out and back; sets off the statuses of the foes it hits.
-  pendulum('vida_rare_amber', Element.fire, PassiveKind.amount, Element.frost);
+  pendulum('vida_rare_amber', Element.fire, PassiveKind.amount, Element.frost),
+
+  // § 13.30: twenty-five weapons built from one table, each with a
+  // synergy (see [WeaponSpec]).
+  sabre('vida_gear_hundido_sable', Element.frost, PassiveKind.might, Element.shock,
+      spec: WeaponSpec(WeaponStyle.slash, WeaponSynergy.vs, synEl: Element.shock, cd0: 1.2, cdStep: 0.08, dmg0: 16.0, dmgStep: 6.0, nEvery: 4, size: 78.0)),
+  longbow('vida_gear_vivo_arco', Element.fire, PassiveKind.agility, Element.echo,
+      spec: WeaponSpec(WeaponStyle.missile, WeaponSynergy.execute, cd0: 1.5, cdStep: 0.09, dmg0: 15.0, dmgStep: 6.0, nEvery: 3, size: 8.0, speed: 520.0, life: 1.4, pierce: 3)),
+  kunai('vida_gear_forja_dagas', Element.shock, PassiveKind.agility, Element.frost,
+      spec: WeaponSpec(WeaponStyle.missile, WeaponSynergy.vs, synEl: Element.frost, cd0: 0.9, cdStep: 0.05, dmg0: 8.0, dmgStep: 3.5, n0: 2, nEvery: 2, size: 6.0, speed: 480.0, life: 0.9)),
+  greataxe('vida_gear_forja_hacha', Element.fire, PassiveKind.might, Element.frost,
+      spec: WeaponSpec(WeaponStyle.lob, WeaponSynergy.vs, synEl: Element.frost, cd0: 2.2, cdStep: 0.12, dmg0: 26.0, dmgStep: 10.0, nEvery: 3, size: 60.0, life: 1.0)),
+  musket('vida_gear_forja_rifle', Element.shock, PassiveKind.reach, Element.fire,
+      spec: WeaponSpec(WeaponStyle.missile, WeaponSynergy.execute, cd0: 2.6, cdStep: 0.15, dmg0: 40.0, dmgStep: 14.0, nEvery: 5, size: 7.0, speed: 760.0, life: 1.2, pierce: 1)),
+  repeater('vida_gear_hundido_ballesta', Element.frost, PassiveKind.amount, Element.echo,
+      spec: WeaponSpec(WeaponStyle.missile, WeaponSynergy.marked, cd0: 1.4, cdStep: 0.08, dmg0: 9.0, dmgStep: 4.0, n0: 3, nEvery: 3, size: 6.0, speed: 560.0, life: 1.0)),
+  grimoire('vida_gear_hundido_tomo', Element.echo, PassiveKind.spirit, Element.shock,
+      spec: WeaponSpec(WeaponStyle.zone, WeaponSynergy.spread, cd0: 3.2, cdStep: 0.15, dmg0: 7.0, dmgStep: 3.0, nEvery: 4, size: 70.0, life: 3.0)),
+  lifetome('vida_gear_vivo_tomo', Element.echo, PassiveKind.vitality, Element.frost,
+      spec: WeaponSpec(WeaponStyle.pulse, WeaponSynergy.heal, cd0: 2.4, cdStep: 0.12, dmg0: 10.0, dmgStep: 4.0, size: 85.0)),
+  thornstaff('vida_gear_vivo_baston', Element.frost, PassiveKind.growth, Element.echo,
+      spec: WeaponSpec(WeaponStyle.zone, WeaponSynergy.sand, cd0: 3.0, cdStep: 0.15, dmg0: 5.0, dmgStep: 2.5, nEvery: 4, size: 75.0, life: 3.5)),
+  lance('vida_gear_vivo_lanza', Element.echo, PassiveKind.reach, Element.fire,
+      spec: WeaponSpec(WeaponStyle.slash, WeaponSynergy.vs, synEl: Element.fire, cd0: 1.5, cdStep: 0.09, dmg0: 18.0, dmgStep: 7.0, size: 110.0)),
+  warhammer('vida_gear_vivo_martillo_escudo', Element.shock, PassiveKind.armor, Element.frost,
+      spec: WeaponSpec(WeaponStyle.pulse, WeaponSynergy.vs, synEl: Element.frost, cd0: 2.6, cdStep: 0.14, dmg0: 28.0, dmgStep: 11.0, size: 70.0)),
+  mace('vida_gear_vivo_maza_escudo', Element.fire, PassiveKind.armor, Element.shock,
+      spec: WeaponSpec(WeaponStyle.slash, WeaponSynergy.execute, cd0: 1.6, cdStep: 0.1, dmg0: 20.0, dmgStep: 8.0, n0: 2, size: 70.0)),
+  lamp('vida_decor_lamp', Element.fire, PassiveKind.spirit, Element.echo,
+      spec: WeaponSpec(WeaponStyle.zone, WeaponSynergy.spread, cd0: 3.4, cdStep: 0.15, dmg0: 6.0, dmgStep: 3.0, nEvery: 4, size: 65.0, life: 3.0)),
+  relic('vida_decor_relic_lamp', Element.echo, PassiveKind.magnet, Element.fire,
+      spec: WeaponSpec(WeaponStyle.missile, WeaponSynergy.marked, cd0: 1.3, cdStep: 0.07, dmg0: 11.0, dmgStep: 4.5, nEvery: 3, size: 7.0, speed: 300.0, life: 1.8, homing: true)),
+  lantern('vida_raft_lantern', Element.frost, PassiveKind.growth, Element.shock,
+      spec: WeaponSpec(WeaponStyle.pulse, WeaponSynergy.sand, cd0: 3.0, cdStep: 0.14, dmg0: 6.0, dmgStep: 3.0, size: 100.0)),
+  emberpick('vida_pick_ember', Element.fire, PassiveKind.might, Element.shock,
+      spec: WeaponSpec(WeaponStyle.lob, WeaponSynergy.spread, cd0: 2.0, cdStep: 0.1, dmg0: 18.0, dmgStep: 7.0, nEvery: 3, size: 52.0, life: 0.9)),
+  frostpick('vida_pick_frost', Element.frost, PassiveKind.vitality, Element.fire,
+      spec: WeaponSpec(WeaponStyle.lob, WeaponSynergy.spread, cd0: 2.0, cdStep: 0.1, dmg0: 16.0, dmgStep: 6.0, nEvery: 3, size: 52.0, life: 0.9)),
+  cog('vida_rare_cog', Element.shock, PassiveKind.reach, Element.echo,
+      spec: WeaponSpec(WeaponStyle.missile, WeaponSynergy.vs, synEl: Element.echo, cd0: 1.6, cdStep: 0.08, dmg0: 12.0, dmgStep: 5.0, nEvery: 3, size: 9.0, speed: 360.0, life: 2.2, pierce: 6)),
+  rime('vida_rare_rime', Element.frost, PassiveKind.spirit, Element.fire,
+      spec: WeaponSpec(WeaponStyle.missile, WeaponSynergy.vs, synEl: Element.fire, cd0: 1.1, cdStep: 0.06, dmg0: 9.0, dmgStep: 4.0, n0: 3, nEvery: 3, size: 6.0, speed: 440.0, life: 0.8)),
+  dawnsand('vida_rare_sand', Element.echo, PassiveKind.growth, Element.frost,
+      spec: WeaponSpec(WeaponStyle.zone, WeaponSynergy.sand, cd0: 3.6, cdStep: 0.15, dmg0: 6.0, dmgStep: 3.0, nEvery: 4, size: 80.0, life: 3.5)),
+  chili('vida_cosecha_chile_volcan', Element.fire, PassiveKind.amount, Element.shock,
+      spec: WeaponSpec(WeaponStyle.lob, WeaponSynergy.vs, synEl: Element.shock, cd0: 2.4, cdStep: 0.12, dmg0: 24.0, dmgStep: 9.0, nEvery: 3, size: 70.0, life: 1.0)),
+  echoflower('vida_cosecha_flor_eco', Element.echo, PassiveKind.magnet, Element.shock,
+      spec: WeaponSpec(WeaponStyle.pulse, WeaponSynergy.spread, cd0: 2.8, cdStep: 0.13, dmg0: 9.0, dmgStep: 4.0, size: 90.0)),
+  drill('vida_drill_echo', Element.echo, PassiveKind.might, Element.fire,
+      spec: WeaponSpec(WeaponStyle.missile, WeaponSynergy.execute, cd0: 2.2, cdStep: 0.11, dmg0: 14.0, dmgStep: 6.0, nEvery: 4, size: 10.0, speed: 220.0, life: 2.4, pierce: 99)),
+  oil('vida_vein_oil', Element.fire, PassiveKind.amount, Element.frost,
+      spec: WeaponSpec(WeaponStyle.zone, WeaponSynergy.vs, synEl: Element.fire, cd0: 3.4, cdStep: 0.15, dmg0: 8.0, dmgStep: 3.5, nEvery: 4, size: 72.0, life: 3.0)),
+  schematic('vida_schematic', Element.shock, PassiveKind.magnet, Element.echo,
+      spec: WeaponSpec(WeaponStyle.pulse, WeaponSynergy.spread, cd0: 2.6, cdStep: 0.12, dmg0: 10.0, dmgStep: 4.0, size: 85.0));
 
   /// Signature weapons (§ 13.23): only their hero has them, they are
   /// never offered to anyone else.
   bool get signature => this == minions || this == turret;
 
-  const WeaponKind(this.sprite, this.element, this.partner, this.evoElement);
+  const WeaponKind(this.sprite, this.element, this.partner, this.evoElement,
+      {this.spec});
   final String sprite;
+
+  /// How a table-built weapon fires (§ 13.30); null for the hand-made.
+  final WeaponSpec? spec;
 
   /// `none` = the prism, which cycles fire → frost → shock.
   final Element element;
@@ -303,7 +360,9 @@ enum WeaponKind {
         WeaponKind.bomb,
         WeaponKind.shard,
         WeaponKind.pendulum,
-      }.contains(this);
+      }.contains(this) ||
+      spec?.style == WeaponStyle.missile ||
+      spec?.style == WeaponStyle.lob;
 
   static WeaponKind? byName(String n) {
     for (final w in values) {
@@ -311,6 +370,83 @@ enum WeaponKind {
     }
     return null;
   }
+}
+
+/// How a table-built weapon fires (§ 13.30).
+enum WeaponStyle {
+  /// Shots at the nearest foes (or a fan ahead).
+  missile,
+
+  /// Thrown in an arc; bursts where it lands.
+  lob,
+
+  /// A patch on the ground that hurts whoever stands in it.
+  zone,
+
+  /// A ring around the hero.
+  pulse,
+
+  /// A cut ahead (and behind, with two or more).
+  slash,
+}
+
+/// What a table-built weapon does with the others (§ 13.30).
+enum WeaponSynergy {
+  /// +35% to foes carrying [WeaponSpec.synEl].
+  vs,
+
+  /// +50% to foes under 30% of their life.
+  execute,
+
+  /// +25% to foes carrying any status.
+  marked,
+
+  /// Its element spreads to the foes around the one it hits.
+  spread,
+
+  /// Leaves sand: the foe takes +20% from everything for 3 s.
+  sand,
+
+  /// Every hit heals its hero a little.
+  heal,
+}
+
+/// The numbers of a table-built weapon (§ 13.30), by level `l` (1..8).
+class WeaponSpec {
+  const WeaponSpec(this.style, this.synergy,
+      {this.synEl = Element.none,
+      required this.cd0,
+      required this.cdStep,
+      required this.dmg0,
+      required this.dmgStep,
+      this.n0 = 1,
+      this.nEvery = 9,
+      this.size = 8,
+      this.speed = 0,
+      this.life = 0,
+      this.pierce = 0,
+      this.homing = false});
+  final WeaponStyle style;
+  final WeaponSynergy synergy;
+  final Element synEl;
+  final double cd0, cdStep, dmg0, dmgStep;
+
+  /// Shots (or cuts, zones) at level 1, and one more every [nEvery].
+  final int n0, nEvery;
+
+  /// Shot radius, burst/zone/pulse radius or cut reach, in px.
+  final double size;
+  final double speed, life;
+  final int pierce;
+  final bool homing;
+
+  double cooldown(int l) {
+    final c = cd0 - cdStep * l;
+    return c < 0.25 ? 0.25 : c;
+  }
+
+  double damage(int l) => dmg0 + dmgStep * l;
+  int count(int l) => n0 + (l - 1) ~/ nEvery;
 }
 
 /// Permanent perks bought with essence between runs (§ 9). [sprite] is an

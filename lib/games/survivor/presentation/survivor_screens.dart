@@ -2108,10 +2108,27 @@ class TierRow extends StatelessWidget {
 }
 
 /// Every achievement in a grid: goal, progress and reward (§ 13.13).
-class _AchievementsDialog extends StatelessWidget {
+class _AchievementsDialog extends StatefulWidget {
   const _AchievementsDialog({required this.d, required this.save});
   final SurvivorDeps d;
   final SurvivorSave save;
+
+  @override
+  State<_AchievementsDialog> createState() => _AchievementsDialogState();
+}
+
+class _AchievementsDialogState extends State<_AchievementsDialog> {
+  SurvivorDeps get d => widget.d;
+  SurvivorSave get save => widget.save;
+
+  /// Subtab (§ 13.30): 0 weapons, 1 heroes, 2 the rest.
+  int _tab = 0;
+
+  static int _tabOf(Achievement a) => switch (a.reward) {
+        RewardKind.weapon => 0,
+        RewardKind.hero => 1,
+        _ => 2,
+      };
 
   @override
   Widget build(BuildContext context) => Center(
@@ -2128,15 +2145,27 @@ class _AchievementsDialog extends StatelessWidget {
                   'n': save.done.length,
                   'max': Achievements.all.length,
                 }), style: _muted()),
-                const SizedBox(height: 10),
-                GridView.count(
-                  crossAxisCount: 4,
-                  shrinkWrap: true,
-                  mainAxisSpacing: 6,
-                  crossAxisSpacing: 6,
-                  childAspectRatio: 1.5,
-                  physics: const NeverScrollableScrollPhysics(),
-                  children: [for (final a in Achievements.all) _card(a)],
+                const SizedBox(height: 8),
+                DsTabBar(
+                    tabs: [
+                      for (final k in const ['weapons', 'heroes', 'other'])
+                        DsTab(d.t('ach.tab.$k')),
+                    ],
+                    index: _tab,
+                    onChanged: (i) => setState(() => _tab = i)),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 420,
+                  child: GridView.count(
+                    crossAxisCount: 4,
+                    mainAxisSpacing: 6,
+                    crossAxisSpacing: 6,
+                    childAspectRatio: 1.5,
+                    children: [
+                      for (final a in Achievements.all)
+                        if (_tabOf(a) == _tab) _card(a),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 10),
                 DsButton(d.t('options.close'),

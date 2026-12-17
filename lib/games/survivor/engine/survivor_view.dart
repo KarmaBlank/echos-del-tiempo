@@ -95,7 +95,8 @@ class SurvivorView {
       final k = _n(r[0]).toInt();
       if (k < 0 || k >= ShotKind.values.length) continue;
       v.shots.add(ViewShot(ShotKind.values[k], _n(r[1]), _n(r[2]), _n(r[3]),
-          r[4] == 1, _el(r[5]), _el(r[6]), r.length > 7 ? _n(r[7]).toInt() : 0));
+          r[4] == 1, _el(r[5]), _el(r[6]), r.length > 7 ? _n(r[7]).toInt() : 0,
+          r.length > 8 ? _n(r[8]).toInt() : -1));
     }
     final g2 = j['g2'];
     v.hasGems = g2 is List || j['g'] is List;
@@ -401,8 +402,11 @@ class ViewBoss {
 
 class ViewShot {
   ViewShot(this.kind, this.x, this.y, this.angle, this.echo, this.el, this.el2,
-      [this.id = 0]);
+      [this.id = 0, this.weapon = -1]);
   final ShotKind kind;
+
+  /// The table-built weapon that fired it (§ 13.30), -1 for others.
+  final int weapon;
   double x, y, angle;
 
   /// Same shot across snapshots (0 = unknown), for client smoothing.

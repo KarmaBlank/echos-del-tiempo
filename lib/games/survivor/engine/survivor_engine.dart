@@ -392,6 +392,11 @@ enum ShotKind {
 
   /// The pendulum (§ 13.29): swings out from its hero and back.
   pendulum,
+
+  /// Table-built weapons (§ 13.30): drawn with their weapon's sprite.
+  missile,
+  lob,
+  zone,
 }
 
 /// A minion or a turret (§ 13.23).
@@ -414,6 +419,8 @@ class SShot {
       this.gravity = 0,
       this.el = Element.none,
       this.el2 = Element.none});
+  /// The table-built weapon that fired it (§ 13.30), -1 for others.
+  int wpn = -1;
   final ShotKind kind;
   final String owner;
   double x, y, vx, vy;
@@ -2148,6 +2155,7 @@ class SurvivorEngine {
 
   static double _cooldown(WeaponKind w, int lv) {
     final l = math.min(lv, SurvivorCatalog.maxWeaponLevel);
+    if (w.spec case final sp?) return sp.cooldown(l);
     return switch (w) {
       WeaponKind.blade => 1.1 - 0.1 * l,
       WeaponKind.staff => 1.05 - 0.08 * l,
@@ -2174,6 +2182,7 @@ class SurvivorEngine {
       WeaponKind.whip => 1.3 - 0.08 * l,
       WeaponKind.scythe => 1.9 - 0.1 * l,
       WeaponKind.pendulum => 1.7 - 0.08 * l,
+      _ => 1.0,
     };
   }
 
@@ -2384,6 +2393,11 @@ class SurvivorEngine {
     var el = _element(hero, w);
     final el2 = evo ? w.evoElement : Element.none;
     if (echo) echoVolleys++;
+    if (w.spec case final sp?) {
+      _fireSpec(w, sp, l, evo, owner, x, y, fx, fy, dm, area, extra, el, el2,
+          echo);
+      return;
+    }
     SShot shot(ShotKind k, double sx, double sy, double vx, double vy,
             {required double damage,
             required double life,
@@ -2692,9 +2706,155 @@ class SurvivorEngine {
             ..blast = (115 + 10 * l) * area
             ..tick = 1.1);
         }
-      case WeaponKind.riposte:
-      case WeaponKind.tome:
+      default:
+        // The riposte answers blows, the tome keeps orbs: nothing here.
         break;
+    }
+  }
+
+  /// Fires a table-built weapon (§ 13.30).
+  void _fireSpec(WeaponKind w, WeaponSpec sp, int l, bool evo, String owner,
+      double x, double y, double fx, double fy, double dm, double area,
+      int extra, Element el, Element el2, bool echo) {
+    SShot make(ShotKind k, double sx, double sy, double vx, double vy,
+            {required double life,
+            int pierce = 0,
+            double radius = 8,
+            double gravity = 0}) =>
+        SShot(k, owner, sx, sy, vx, vy,
+            damage: sp.damage(l) * dm,
+            life: life,
+            pierce: pierce,
+            radius: radius,
+            gravity: gravity,
+            el: el,
+            el2: el2)
+          ..fromEcho = echo
+          ..wpn = w.index;
+    final n = sp.count(l) + extra;
+    switch (sp.style) {
+      case WeaponStyle.missile:
+        final t = _nearestFoes(x, y, n);
+        final base = math.atan2(fy, fx);
+        for (var i = 0; i < n; i++) {
+          final (dx, dy) = t.isEmpty
+              ? (math.cos(base + 0.25 * (i - (n - 1) / 2)),
+                  math.sin(base + 0.25 * (i - (n - 1) / 2)))
+              : _dir(x, y, t[i % t.length].x, t[i % t.length].y);
+          shots.add(make(ShotKind.missile, x, y, dx * sp.speed, dy * sp.speed,
+              life: sp.life,
+              pierce: sp.pierce + (evo ? 2 : 0),
+              radius: sp.size * area));
+        }
+      case WeaponStyle.lob:
+        final t = _nearestFoes(x, y, 4);
+        const g = 900.0;
+        final tt = sp.life;
+        for (var i = 0; i < n; i++) {
+          final (tx, ty) = t.isEmpty
+              ? (x + fx * 150 + (i - (n - 1) / 2) * 40, y + fy * 150)
+              : (t[(i + _rng.nextInt(t.length)) % t.length].x,
+                  t[(i + _rng.nextInt(t.length)) % t.length].y);
+          shots.add(make(ShotKind.lob, x, y, (tx - x) / tt,
+              (ty - y) / tt - 0.5 * g * tt,
+              life: tt, gravity: g)
+            ..blast = sp.size * area);
+        }
+      case WeaponStyle.zone:
+        final t = _nearestFoes(x, y, n);
+        for (var i = 0; i < n; i++) {
+          final (zx, zy) = t.isEmpty
+              ? (x + fx * 120 + i * 50, y + fy * 120)
+              : (t[i % t.length].x, t[i % t.length].y);
+          shots.add(make(ShotKind.zone, zx, zy, 0, 0,
+              life: sp.life + (evo ? 1 : 0), radius: 0)
+            ..blast = sp.size * area);
+        }
+      case WeaponStyle.pulse:
+        final r = sp.size * area * (1 + 0.06 * l);
+        void ring() {
+          _mark(MarkKind.nova, x, y, r);
+          for (final f in [...foes]) {
+            final dx = f.x - x, dy = f.y - y;
+            if (dx * dx + dy * dy < (r + f.radius) * (r + f.radius)) {
+              _specHit(f, sp.damage(l) * dm, owner, dx, dy, w, el, el2,
+                  knock: 160);
+            }
+          }
+        }
+        ring();
+        if (evo) _later(0.35, ring);
+      case WeaponStyle.slash:
+        final range = sp.size * area * (1 + 0.05 * l);
+        final a0 = math.atan2(fy, fx);
+        final dirs = [
+          a0,
+          if (n >= 2 || l >= 4) a0 + math.pi,
+          if (evo) ...[a0 + math.pi / 2, a0 - math.pi / 2],
+        ];
+        for (final a in dirs) {
+          _mark(MarkKind.slash, x, y, a);
+          for (final f in [...foes]) {
+            final dx = f.x - x, dy = f.y - y;
+            final d = math.sqrt(dx * dx + dy * dy);
+            if (d > range + f.radius) continue;
+            if (d < 18 || _angleDiff(math.atan2(dy, dx), a).abs() < 0.9) {
+              _specHit(f, sp.damage(l) * dm, owner, dx, dy, w, el, el2);
+            }
+          }
+        }
+    }
+  }
+
+  /// A blow of a table-built weapon, with its synergy (§ 13.30).
+  void _specHit(SFoe f, double damage, String owner, double dx, double dy,
+      WeaponKind w, Element el, Element el2,
+      {double knock = 140, bool leech = false, int rank = 0}) {
+    final sp = w.spec!;
+    var d = damage;
+    switch (sp.synergy) {
+      case WeaponSynergy.vs:
+        if (f.has(sp.synEl)) d *= 1.35;
+      case WeaponSynergy.execute:
+        if (f.hp < f.maxHp * 0.3) d *= 1.5;
+      case WeaponSynergy.marked:
+        if (f.marked) d *= 1.25;
+      default:
+        break;
+    }
+    _hit(f, d, owner, dx, dy,
+        knock: knock, el: el, el2: el2, leech: leech, rank: rank);
+    switch (sp.synergy) {
+      case WeaponSynergy.spread:
+        if (el == Element.none) break;
+        for (final o in foes) {
+          if (o == f || o.hp <= 0) continue;
+          final ox = o.x - f.x, oy = o.y - f.y;
+          if (ox * ox + oy * oy < 60 * 60) {
+            o.status[el] = math.max(
+                o.status[el] ?? 0, SurvivorCatalog.statusSeconds * 0.6);
+          }
+        }
+      case WeaponSynergy.sand:
+        f.sand = 3;
+      case WeaponSynergy.heal:
+        if (_heroOf(owner) case final h? when !h.downed) {
+          h.hp = math.min(h.maxHp, h.hp + 0.4);
+        }
+      default:
+        break;
+    }
+  }
+
+  /// Everyone inside [r] of a table-built shot gets its blow.
+  void _specArea(SShot s, double r, {double knock = 200}) {
+    final w = WeaponKind.values[s.wpn];
+    for (final f in [...foes]) {
+      final dx = f.x - s.x, dy = f.y - s.y;
+      if (dx * dx + dy * dy < (r + f.radius) * (r + f.radius)) {
+        _specHit(f, s.damage, s.owner, dx, dy, w, s.el, s.el2,
+            knock: knock, leech: s.leech, rank: s.rank);
+      }
     }
   }
 
@@ -3248,6 +3408,26 @@ class SurvivorEngine {
           }
           s.x += s.vx * dt;
           s.y += s.vy * dt;
+        case ShotKind.lob:
+          s.vy += s.gravity * dt;
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+          s.spin += dt * 8;
+          s.life -= dt;
+          if (s.life <= 0) {
+            _mark(MarkKind.mineBlast, s.x, s.y, s.blast);
+            _specArea(s, s.blast, knock: 220);
+          }
+          continue;
+        case ShotKind.zone:
+          s.life -= dt;
+          s.tick -= dt;
+          s.spin += dt * 2;
+          if (s.tick <= 0) {
+            s.tick = 0.5;
+            _specArea(s, s.blast, knock: 0);
+          }
+          continue;
         case ShotKind.pendulum:
           s.life -= dt;
           final pos = _ownerPos(s.owner);
@@ -3270,7 +3450,11 @@ class SurvivorEngine {
           s.y += s.vy * dt;
           s.life -= dt;
           s.spin += dt * 10;
-          if (s.kind == ShotKind.bolt) _home(s, dt);
+          if (s.kind == ShotKind.bolt ||
+              (s.kind == ShotKind.missile &&
+                  (WeaponKind.values[s.wpn].spec?.homing ?? false))) {
+            _home(s, dt);
+          }
       }
       final cx = (s.x / 32).floor(), cy = (s.y / 32).floor();
       outer:
@@ -3289,6 +3473,11 @@ class SurvivorEngine {
               if (s.hit.contains(f.uid)) continue;
               s.hit.add(f.uid);
             }
+            if (s.wpn >= 0 && WeaponKind.values[s.wpn].spec != null) {
+              _specHit(f, s.damage, s.owner, s.vx == 0 ? dx : s.vx,
+                  s.vy == 0 ? dy : s.vy, WeaponKind.values[s.wpn], s.el, s.el2,
+                  leech: s.leech, rank: s.rank);
+            } else {
             _hit(f, s.damage, s.owner, s.vx == 0 ? dx : s.vx,
                 s.vy == 0 ? dy : s.vy,
                 el: s.el,
@@ -3301,6 +3490,7 @@ class SurvivorEngine {
                 rank: s.rank > 0 || s.kind != ShotKind.orb || s.fromEcho
                     ? s.rank
                     : players[s.owner]?.rank(WeaponKind.tome) ?? 0);
+            }
             if (s.kind == ShotKind.pendulum && f.marked) {
               // Sets off the status: a burst around the foe.
               _mark(MarkKind.shardPop, f.x, f.y, 40);
@@ -3545,6 +3735,9 @@ class SurvivorEngine {
       }
     }
     final cands = <(String, double)>[];
+    // New weapons share a fixed weight (§ 13.30), so fifty of them don't
+    // drown the upgrades of what the hero carries.
+    final unseen = <String>[];
     for (final w in WeaponKind.values) {
       final key = 'w:${w.name}';
       if (p.banished.contains(key)) continue;
@@ -3554,11 +3747,14 @@ class SurvivorEngine {
             p.weapons.length < p.maxWeapons &&
             !p.locked.contains(w.name) &&
             !p.tree(TreeNode.lone)) {
-          cands.add((key, 1));
+          unseen.add(key);
         }
       } else if (lv < SurvivorCatalog.maxWeaponLevel) {
         cands.add((key, 3));
       }
+    }
+    for (final k in unseen) {
+      cands.add((k, math.min(1.0, 6 / unseen.length)));
     }
     for (final k in PassiveKind.values) {
       final key = 'p:${k.name}';
@@ -3829,6 +4025,8 @@ class SurvivorEngine {
               s.x.round(),
               s.y.round(),
               (s.kind == ShotKind.axe ||
+                          s.kind == ShotKind.lob ||
+                          s.kind == ShotKind.zone ||
                           s.kind == ShotKind.orb ||
                           s.kind == ShotKind.anchor ||
                           s.kind == ShotKind.bomb ||
@@ -3840,6 +4038,7 @@ class SurvivorEngine {
               s.el.index,
               s.el2.index,
               s.id == 0 ? (s.id = ++_shotUid) : s.id,
+              if (s.wpn >= 0) s.wpn,
             ],
           for (final m in pets)
             if (near(m.x, m.y))
