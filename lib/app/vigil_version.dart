@@ -3,4 +3,4 @@
 // no sigue al `version:` del pubspec, que es la de Ecos del Tiempo.
 
 /// Versión instalada de Vigilia (`X.Y.Z`), la del tag `vigil-vX.Y.Z`.
-const String vigilVersion = '0.10.0';
+const String vigilVersion = '0.10.1';
