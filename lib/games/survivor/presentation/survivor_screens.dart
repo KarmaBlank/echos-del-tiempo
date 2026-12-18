@@ -463,6 +463,12 @@ class _GameState extends State<SurvivorGameScreen>
 
   /// Where the mouse is over the run, for the aim/place cursor (§ 13.36).
   final _mouse = ValueNotifier<Offset?>(null);
+
+  /// Ticks every frame: the world repaints on it alone. The HUD rebuilds
+  /// only when what it shows changes ([_hudPrint]), so a crowded screen
+  /// doesn't rebuild every panel sixty times a second.
+  final _frame = ValueNotifier<int>(0);
+  String? _hudSeen;
   bool _recorded = false;
   int _earned = 0;
 
@@ -489,6 +495,7 @@ class _GameState extends State<SurvivorGameScreen>
     _focus.dispose();
     _tiles.dispose();
     _mouse.dispose();
+    _frame.dispose();
     unawaited(s.leave());
     super.dispose();
   }
@@ -525,8 +532,58 @@ class _GameState extends State<SurvivorGameScreen>
     }
     // Effects freeze with the room.
     if (s.view?.pausedBy == null) _fx.tick(dt);
-    setState(() {});
+    _frame.value++;
+    final hud = _hudPrint(s.view);
+    if (hud == null || hud != _hudSeen) {
+      _hudSeen = hud;
+      setState(() {});
+    }
   }
+
+  /// What the HUD shows, as one string: the view without the world (foes,
+  /// shots, gems, marks, places of heroes), the clock in whole seconds.
+  /// What moves by itself lives in [_live]. Null with cards, pause or the
+  /// end screen up: those rebuild every frame, as before.
+  String? _hudPrint(SurvivorView? v) {
+    if (v == null ||
+        v.status != RunStatus.running ||
+        v.pausedBy != null ||
+        v.pickWait > 0) {
+      return null;
+    }
+    // The clock and the dawn countdown show whole seconds.
+    final b = StringBuffer()
+      ..write(s.phase.index)
+      ..write(s.seats.length)
+      ..write(formatClock(v.time))
+      ..write(formatClock(SurvivorCatalog.runSeconds - v.time));
+    for (final e in v.json.entries) {
+      if (_worldKeys.contains(e.key)) continue;
+      if (e.key == 'p' && e.value is List) {
+        for (final r in e.value as List) {
+          if (r is! List) continue;
+          for (var i = 0; i < r.length; i++) {
+            // Place, facing, hurt flash and dash: drawn by the world.
+            if (i == 2 || i == 3 || i == 13 || i == 14 || i == 23) continue;
+            b..write(r[i])..write('|');
+          }
+          b.write(';');
+        }
+        continue;
+      }
+      b..write(e.key)..write('=')..write(e.value)..write(';');
+    }
+    // The boss bar reads its foe's life.
+    for (final f in v.foes) {
+      if (f.def.boss) b..write('B')..write(f.uid)..write(':')..write(f.hp);
+    }
+    return b.toString();
+  }
+
+  static const _worldKeys = {
+    'e', 'e2', 'pr', 'g', 'g2', 'ec', 'm', 'm0', 'mc', 'q', 'hz', 'ln', 'pl',
+    'tm',
+  };
 
   /// "Next unlock" line of the end screen (§ 9): what the essence buys
   /// now, or how much is missing for the cheapest thing.
@@ -907,25 +964,30 @@ class _GameState extends State<SurvivorGameScreen>
                   (e.localPosition.dy - box.height / 2) / z);
               return;
             }
-            if (e.buttons & kMiddleMouseButton == 0 || me == null) return;
+            // Where the hero stands now: the HUD may not have rebuilt.
+            final now = s.view?.hero(s.localId);
+            if (e.buttons & kMiddleMouseButton == 0 || now == null) return;
             final box = context.size;
             if (box == null) return;
             final z = SurvivorPainter.baseZoom / survivorUiScale(MediaQuery.sizeOf(context));
-            s.ping(me.x + (e.localPosition.dx - box.width / 2) / z,
-                me.y + (e.localPosition.dy - box.height / 2) / z);
+            s.ping(now.x + (e.localPosition.dx - box.width / 2) / z,
+                now.y + (e.localPosition.dy - box.height / 2) / z);
           },
-          child: CustomPaint(
-          painter: SurvivorPainter(
-              view: v,
-              sprites: d.sprites,
-              fx: _fx,
-              localId: s.localId,
-              clock: _clock,
-              names: _names,
-              tiles: _tiles,
-              zoom: SurvivorPainter.baseZoom /
-                  survivorUiScale(MediaQuery.sizeOf(context))),
-        ),
+          child: ValueListenableBuilder<int>(
+            valueListenable: _frame,
+            builder: (context, _, __) => CustomPaint(
+              painter: SurvivorPainter(
+                  view: s.view ?? v,
+                  sprites: d.sprites,
+                  fx: _fx,
+                  localId: s.localId,
+                  clock: _clock,
+                  names: _names,
+                  tiles: _tiles,
+                  zoom: SurvivorPainter.baseZoom /
+                      survivorUiScale(MediaQuery.sizeOf(context))),
+            ),
+          ),
         ),
         ),
       ),
@@ -1006,17 +1068,19 @@ class _GameState extends State<SurvivorGameScreen>
             ),
           ),
         ),
-      ..._banners(),
+      _live(_banners),
       if (v.event >= 0 && v.status == RunStatus.running)
         Positioned(top: 120, right: 12, child: _eventHud(v)),
-      if (_fx.eventBanner > 0 && _fx.eventShown >= 0)
-        _banner(
-            _fx.eventResult == null
-                ? d.t('event.${_fx.eventShown}.name')
-                : d.t(_fx.eventResult! ? 'event.won' : 'event.lost'),
-            _fx.eventResult == false ? ProtoColors.red : ProtoColors.holy,
-            d.sprites.misc['icon_star'],
-            top: 170),
+      _live(() => [
+            if (_fx.eventBanner > 0 && _fx.eventShown >= 0)
+              _banner(
+                  _fx.eventResult == null
+                      ? d.t('event.${_fx.eventShown}.name')
+                      : d.t(_fx.eventResult! ? 'event.won' : 'event.lost'),
+                  _fx.eventResult == false ? ProtoColors.red : ProtoColors.holy,
+                  d.sprites.misc['icon_star'],
+                  top: 170),
+          ]),
       if (me != null && me.blessing > 0)
         Positioned(
           bottom: 112,
@@ -1027,19 +1091,21 @@ class _GameState extends State<SurvivorGameScreen>
                 style: _body(ProtoColors.holy)),
           ),
         ),
-      if (_fx.comboShow > 0 && _fx.lastCombo >= 0)
-        Positioned(
-          top: 200,
-          left: 0,
-          right: 0,
-          child: Center(
-            child: Opacity(
-              opacity: _fx.comboShow.clamp(0.0, 1.0),
-              child: Text(d.t('combo.${Combo.values[_fx.lastCombo].name}'),
-                  style: _title(RetroType.label, _comboColor(_fx.lastCombo))),
-            ),
-          ),
-        ),
+      _live(() => [
+            if (_fx.comboShow > 0 && _fx.lastCombo >= 0)
+              Positioned(
+                top: 200,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: Opacity(
+                    opacity: _fx.comboShow.clamp(0.0, 1.0),
+                    child: Text(d.t('combo.${Combo.values[_fx.lastCombo].name}'),
+                        style: _title(RetroType.label, _comboColor(_fx.lastCombo))),
+                  ),
+                ),
+              ),
+          ]),
       if (me != null && v.status == RunStatus.running)
         Positioned(
             bottom: 14,
@@ -1053,10 +1119,12 @@ class _GameState extends State<SurvivorGameScreen>
               _activeHud(me),
             ]))),
       // Only the Chronomancer has echoes (§ 13.33).
-      if (v.time < 8 &&
-          v.status == RunStatus.running &&
-          me?.def.trait == HeroTrait.chrono)
-        _banner(d.t('hud.echo'), ProtoColors.mint, d.sprites.misc['eco'], top: 140),
+      _live(() => [
+            if ((s.view ?? v).time < 8 &&
+                (s.view ?? v).status == RunStatus.running &&
+                me?.def.trait == HeroTrait.chrono)
+              _banner(d.t('hud.echo'), ProtoColors.mint, d.sprites.misc['eco'], top: 140),
+          ]),
       if (me != null && me.downed && v.status == RunStatus.running)
         Positioned(
           bottom: 130,
@@ -1078,6 +1146,15 @@ class _GameState extends State<SurvivorGameScreen>
       if (v.pausedBy != null && v.status == RunStatus.running) _pauseMenu(v),
       if (v.status != RunStatus.running) _end(v, me),
     ];
+
+  /// HUD pieces that move by themselves (banners, the combo's fade): they
+  /// redraw every frame on their own, in their place in the HUD, so the
+  /// rest of it needn't.
+  Widget _live(List<Widget> Function() parts) => ValueListenableBuilder<int>(
+        valueListenable: _frame,
+        builder: (_, __, ___) =>
+            Positioned.fill(child: Stack(children: parts())),
+      );
 
   /// Clock, level, kills and the dawn on one plate under the XP bar.
   Widget _clockPlate(SurvivorView v, ViewHero? me) => _Panel(

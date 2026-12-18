@@ -1577,18 +1577,36 @@ class SurvivorPainter extends CustomPainter {
   }
 
   void _text(Canvas canvas, String s, double x, double y, double size, Color c) {
-    final tp = TextPainter(
-        text: TextSpan(
-            text: s,
-            style: RetroType.style(size, color: c).copyWith(
-                fontFamily: RetroType.pixelFamily,
-                shadows: const [
-                  Shadow(color: Colors.black, offset: Offset(0.6, 0.6))
-                ])),
-        textDirection: TextDirection.ltr)
-      ..layout();
+    // Laid out once per text, size and color (to the 8-bit color the
+    // screen shows anyway): a crowd's damage numbers repeat a lot, and a
+    // layout per number per frame was a good part of the frame.
+    final argb = c.toARGB32();
+    final key = '$s|$size|$argb';
+    var tp = _texts[key];
+    if (tp == null) {
+      if (_texts.length >= 1200) {
+        for (final t in _texts.values) {
+          t.dispose();
+        }
+        _texts.clear();
+      }
+      tp = TextPainter(
+          text: TextSpan(
+              text: s,
+              style: RetroType.style(size, color: Color(argb)).copyWith(
+                  fontFamily: RetroType.pixelFamily,
+                  shadows: const [
+                    Shadow(color: Colors.black, offset: Offset(0.6, 0.6))
+                  ])),
+          textDirection: TextDirection.ltr)
+        ..layout();
+      _texts[key] = tp;
+    }
     tp.paint(canvas, Offset(x - tp.width / 2, y - tp.height / 2));
   }
+
+  /// Laid-out texts of the world, shared by every frame's painter.
+  static final _texts = <String, TextPainter>{};
 
   @override
   bool shouldRepaint(covariant SurvivorPainter old) => true;

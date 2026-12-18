@@ -51,12 +51,13 @@ class SurvivorParticles {
 
   double _rnd(double a, double b) => a + _r.nextDouble() * (b - a);
 
-  void add(Particle p) {
-    if (list.length >= cap) list.removeAt(0);
-    list.add(p);
-  }
+  /// Over the cap, the oldest go at the next [tick] in one cut: the same
+  /// ones a removal per add would drop, without shifting the whole list
+  /// for every new particle of a burst. Nothing draws in between.
+  void add(Particle p) => list.add(p);
 
   void tick(double dt) {
+    if (list.length > cap) list.removeRange(0, list.length - cap);
     for (final p in list) {
       p.age += dt;
       p.vy += p.gravity * dt;
@@ -235,6 +236,8 @@ class SurvivorParticles {
   final _p = Paint()..isAntiAlias = false;
 
   void draw(Canvas c) {
+    // Paused rooms skip [tick]: keep the cap all the same.
+    if (list.length > cap) list.removeRange(0, list.length - cap);
     for (final p in list) {
       final k = p.k;
       final col = Color.lerp(p.c0, p.c1, k)!;
