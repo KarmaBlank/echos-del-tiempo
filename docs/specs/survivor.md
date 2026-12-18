@@ -1120,3 +1120,25 @@ prisma, rifle, réplica y las insignia.
 
 **Red.** La forma viaja en `evoAxis` (`arma:forma`) y en cada disparo,
 como décimo valor de su fila `pr`, después del arma. Protocolo 16.
+
+### 13.38 Rendimiento del dibujo
+
+Ninguna de estas reglas cambia lo que se ve: con el mismo escenario, la
+pantalla queda igual píxel a píxel.
+
+- **El mundo se repinta solo en cada frame.** El HUD se reconstruye
+  cuando cambia lo que muestra, es decir la vista sin el mundo: sin
+  enemigos, disparos, gemas, marcas ni posiciones de héroes, y con el
+  reloj en segundos enteros. Con cartas, pausa o pantalla final se
+  reconstruye en cada frame, como antes.
+- **Lo que se anima solo va en su propia capa por frame.** Son los
+  carteles y el desvanecido del combo, cada uno en su lugar del HUD.
+- **El texto del mundo se arma una vez y se reusa.** Cada texto se
+  compone una sola vez por texto, tamaño y color (el color de 8 bits que
+  igual muestra la pantalla). Son los números de daño y los nombres.
+  Tope: 1200 textos guardados.
+- **Las partículas recortan su tope una vez por frame.** El recorte
+  saca las mismas partículas y en el mismo orden que antes.
+- **Medidores en `tool/bench`.** `vigil_perf.dart` (nativo) mide la
+  simulación y la red del anfitrión. `vigil_paint_test.dart` mide un
+  frame con 4 héroes en una horda densa.
