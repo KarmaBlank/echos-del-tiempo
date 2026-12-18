@@ -324,6 +324,9 @@ const Map<String, TuningDef> kTuningDefaults = {
     // NPCs, places and objects show only within this many tiles of the
     // local player (then fade over one tile). Players' names always show.
     'labelRevealTiles': 4.5,
+    // Zone portal signs (name and level) show from farther: they are what
+    // the player is looking for (playtest 17/12: seen only when next to it).
+    'portalLabelRevealTiles': 10,
     // Dar materiales de oficio (share_materials.md § 3): el botón del
     // medio del selector de cantidad (1 / giveStep / todo).
     'giveStep': 5,
