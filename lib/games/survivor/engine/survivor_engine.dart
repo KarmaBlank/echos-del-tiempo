@@ -34,6 +34,13 @@ abstract final class MarkKind {
 
   /// A weapon evolved (§ 13.27): value is its [WeaponKind] index.
   static const evolve = 37;
+
+  /// An evolved ring pulls back in; a shot jumps to another foe (§ 13.37).
+  static const implode = 38, hop = 39;
+
+  /// Spin's full circle and Combo's huge cut (§ 13.37): value is
+  /// element index × 1000 + reach.
+  static const spin = 40, bigCut = 41;
 }
 
 /// Who joins a run: the hero and the permanent perks of its player
@@ -184,6 +191,16 @@ class SHero {
   /// (`dmg`, `spd`, `area`), § 13.23.
   final affinity = <WeaponKind, Element>{};
   final evoAxis = <WeaponKind, String>{};
+
+  /// Cuts each Combo weapon swung (§ 13.37): every third one is huge.
+  final swings = <WeaponKind, int>{};
+
+  /// The evolution form a weapon took (§ 13.37), null before or with an
+  /// old axis.
+  EvoForm? formOf(WeaponKind w) =>
+      (weapons[w] ?? 0) >= SurvivorCatalog.evoLevel
+          ? EvoForm.byName(evoAxis[w])
+          : null;
 
   /// Weapons that picked life steal as their affinity (§ 13.25), and the
   /// life the hero can still steal this second.
@@ -469,6 +486,9 @@ enum ShotKind {
   missile,
   lob,
   zone,
+
+  /// The flying cut of the Wave form (§ 13.37).
+  wave,
 }
 
 /// A minion or a turret (§ 13.23).
@@ -527,6 +547,11 @@ class SShot {
 
   /// Rods and vortexes: seconds to the next tick.
   double tick = 0;
+
+  /// The evolution form of the weapon that fired it (§ 13.37), and how
+  /// many times a Bounce shot already jumped.
+  EvoForm? form;
+  int bounces = 0;
 }
 
 /// A replay of a hero's last minute that fires its first weapon (§ 5).
@@ -2413,6 +2438,9 @@ class SurvivorEngine {
         'dmg' => (1.9, 1.15, 0.85),
         'spd' => (1.3, 1.15, 0.55),
         'area' => (1.3, 1.6, 0.85),
+        // § 13.37: the forms are even in numbers; what they do differs.
+        // Beat trades reach for pace.
+        'beat' => (1.1, 0.95, 0.5),
         _ => (1.5, 1.25, 0.8),
       };
 
@@ -2670,6 +2698,7 @@ class SurvivorEngine {
             : 0);
     var el = _element(hero, w);
     final el2 = evo ? w.evoElement : Element.none;
+    final form = evo ? EvoForm.byName(hero?.evoAxis[w]) : null;
     if (echo) echoVolleys++;
     if (w.spec case final sp?) {
       _fireSpec(w, sp, l, evo, owner, x, y, fx, fy, dm, area, extra, el, el2,
@@ -2682,7 +2711,7 @@ class SurvivorEngine {
             int pierce = 0,
             double radius = 8,
             double gravity = 0}) =>
-        SShot(k, owner, sx, sy, vx, vy,
+        _shape(SShot(k, owner, sx, sy, vx, vy,
             damage: damage,
             life: life,
             pierce: pierce,
@@ -2690,7 +2719,9 @@ class SurvivorEngine {
             gravity: gravity,
             el: el,
             el2: el2)
-          ..fromEcho = echo;
+          ..fromEcho = echo
+          ..form = form
+          ..wpn = form == null ? -1 : w.index);
     switch (w) {
       case WeaponKind.blade:
         final range = (64 + 10 * l) * area;
@@ -2701,6 +2732,7 @@ class SurvivorEngine {
           _slash(owner, x, y, -fy, fx, range, dmg, el, el2);
           _slash(owner, x, y, fy, -fx, range, dmg, el, el2);
         }
+        _cutForm(hero, w, form, owner, x, y, fx, fy, range, dmg, el, el2, echo);
       case WeaponKind.staff:
         final n = 1 + (l + 1) ~/ 2 + extra;
         final targets = _nearestFoes(x, y, n);
@@ -2761,6 +2793,7 @@ class SurvivorEngine {
             _hit(f, (24 + 10 * l) * dm, owner, dx, dy, knock: 260, el: el, el2: el2);
           }
         }
+        _ringForm(w, form, owner, x, y, r, (24 + 10 * l) * dm, el, el2);
       case WeaponKind.wand:
         final first = _nearestFoes(x, y, 1);
         if (first.isEmpty) break;
@@ -2795,6 +2828,7 @@ class SurvivorEngine {
             _hit(f, (5 + 3 * l) * dm, owner, dx, dy, knock: 80, el: el, el2: el2, quiet: true);
           }
         }
+        _ringForm(w, form, owner, x, y, r, (5 + 3 * l) * dm, el, el2);
       case WeaponKind.anchor:
         final n = 1 + (l >= 3 ? 1 : 0) + (l >= 5 ? 1 : 0) + extra;
         final t = _nearestFoes(x, y, 1);
@@ -2943,6 +2977,7 @@ class SurvivorEngine {
             if (evo) f.frozen = math.max(f.frozen, 0.6);
           }
         }
+        _ringForm(w, form, owner, x, y, r, (5 + 2.5 * l) * dm, el, el2);
       case WeaponKind.whip:
         // A long lash to both sides that drags the foes in.
         final range = (105 + 14 * l) * area;
@@ -2959,6 +2994,7 @@ class SurvivorEngine {
             _hit(f, dmg, owner, -dx, -dy, knock: 150, el: el, el2: el2);
           }
         }
+        _cutForm(hero, w, form, owner, x, y, fx, fy, range, dmg, el, el2, echo);
       case WeaponKind.scythe:
         // A sweep all around; the run's kills sharpen it, and foes
         // already burning, frozen or shocked take more.
@@ -2974,6 +3010,7 @@ class SurvivorEngine {
                 dx, dy, knock: 120, el: el, el2: el2);
           }
         }
+        _ringForm(w, form, owner, x, y, r, (14 + 6 * l) * dm * charge, el, el2);
       case WeaponKind.pendulum:
         // Swings out and back; it sets off the statuses it meets.
         final n = 1 + (l >= 4 ? 1 : 0) + extra;
@@ -2997,12 +3034,14 @@ class SurvivorEngine {
   void _fireSpec(WeaponKind w, WeaponSpec sp, int l, bool evo, String owner,
       double x, double y, double fx, double fy, double dm, double area,
       int extra, Element el, Element el2, bool echo) {
+    final hero = _heroOf(owner);
+    final form = evo ? EvoForm.byName(hero?.evoAxis[w]) : null;
     SShot make(ShotKind k, double sx, double sy, double vx, double vy,
             {required double life,
             int pierce = 0,
             double radius = 8,
             double gravity = 0}) =>
-        SShot(k, owner, sx, sy, vx, vy,
+        _shape(SShot(k, owner, sx, sy, vx, vy,
             damage: sp.damage(l) * dm,
             life: life,
             pierce: pierce,
@@ -3011,7 +3050,8 @@ class SurvivorEngine {
             el: el,
             el2: el2)
           ..fromEcho = echo
-          ..wpn = w.index;
+          ..wpn = w.index
+          ..form = form);
     final n = sp.count(l) + extra;
     switch (sp.style) {
       case WeaponStyle.missile:
@@ -3065,6 +3105,7 @@ class SurvivorEngine {
         }
         ring();
         if (evo) _later(0.35, ring);
+        _ringForm(w, form, owner, x, y, r, sp.damage(l) * dm, el, el2);
       case WeaponStyle.slash:
         final range = sp.size * area * (1 + 0.05 * l);
         final a0 = math.atan2(fy, fx);
@@ -3084,6 +3125,293 @@ class SurvivorEngine {
             }
           }
         }
+        _cutForm(hero, w, form, owner, x, y, fx, fy, range, sp.damage(l) * dm,
+            el, el2, echo);
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Evolution forms (§ 13.37)
+  // ------------------------------------------------------------------
+
+  /// Lance: the shot goes through everything, faster and a little longer.
+  SShot _shape(SShot s) {
+    if (s.form == EvoForm.lance) {
+      s.pierce = math.max(s.pierce, 999);
+      s.vx *= 1.35;
+      s.vy *= 1.35;
+      s.life *= 1.15;
+    }
+    return s;
+  }
+
+  /// A blow of a form: with the weapon's synergy when it has a table.
+  void _formHit(SFoe f, double dmg, String owner, double dx, double dy,
+      WeaponKind? w, Element el, Element el2,
+      {double knock = 140, bool leech = false, int rank = 0}) {
+    if (w?.spec != null) {
+      _specHit(f, dmg, owner, dx, dy, w!, el, el2,
+          knock: knock, leech: leech, rank: rank);
+    } else {
+      _hit(f, dmg, owner, dx, dy,
+          knock: knock, el: el, el2: el2, leech: leech, rank: rank);
+    }
+  }
+
+  /// Push and Implode, after a ring of radius [r] around (x, y).
+  void _ringForm(WeaponKind w, EvoForm? form, String owner, double x,
+      double y, double r, double dmg, Element el, Element el2) {
+    switch (form) {
+      case EvoForm.push:
+        // Everyone in the ring is thrown out to its edge and past it.
+        final reach = r * 1.15;
+        _mark(MarkKind.nova, x, y, reach);
+        for (final f in foes) {
+          if (f.def.boss || f.hp <= 0) continue;
+          final dx = f.x - x, dy = f.y - y;
+          final d = math.sqrt(dx * dx + dy * dy);
+          if (d > reach + f.radius || d < 1) continue;
+          final out = math.min(80.0, reach + 24 - d);
+          f.x += dx / d * out;
+          f.y += dy / d * out;
+        }
+      case EvoForm.implode:
+        // A moment later a second ring drags them back in and hits again.
+        _later(0.4, () {
+          final reach = r * 1.3;
+          _mark(MarkKind.implode, x, y, reach);
+          for (final f in [...foes]) {
+            if (f.hp <= 0) continue;
+            final dx = f.x - x, dy = f.y - y;
+            if (dx * dx + dy * dy > (reach + f.radius) * (reach + f.radius)) {
+              continue;
+            }
+            if (!f.def.boss) {
+              f.x -= dx * 0.6;
+              f.y -= dy * 0.6;
+            }
+            _formHit(f, dmg * 0.6, owner, -dx, -dy, w, el, el2, knock: 0);
+          }
+        });
+      default:
+        break;
+    }
+  }
+
+  /// A cut of a form, at angle [a] (§ 13.37).
+  void _formCut(String owner, double x, double y, double a, double range,
+      double dmg, WeaponKind w, Element el, Element el2,
+      {double knock = 140, double width = 0.9, bool mark = true}) {
+    if (mark) _mark(MarkKind.slash, x, y, a);
+    for (final f in [...foes]) {
+      if (f.hp <= 0) continue;
+      final dx = f.x - x, dy = f.y - y;
+      final d = math.sqrt(dx * dx + dy * dy);
+      if (d > range + f.radius) continue;
+      if (d < 18 || _angleDiff(math.atan2(dy, dx), a).abs() < width) {
+        _formHit(f, dmg, owner, dx, dy, w, el, el2, knock: knock);
+      }
+    }
+  }
+
+  /// Spin, Wave and Combo, after a cut toward (fx, fy).
+  void _cutForm(SHero? hero, WeaponKind w, EvoForm? form, String owner,
+      double x, double y, double fx, double fy, double range, double dmg,
+      Element el, Element el2, bool echo) {
+    final a0 = math.atan2(fy, fx);
+    switch (form) {
+      case EvoForm.spin:
+        // The diagonals too: a full circle.
+        for (var i = 0; i < 4; i++) {
+          _formCut(owner, x, y, a0 + math.pi / 4 + i * math.pi / 2, range,
+              dmg, w, el, el2,
+              mark: false);
+        }
+        _mark(MarkKind.spin, x, y, el.index * 1000 + range);
+      case EvoForm.wave:
+        // The cut leaves the blade and flies on through the crowd.
+        shots.add(SShot(ShotKind.wave, owner, x + fx * 20, y + fy * 20,
+            fx * 430, fy * 430,
+            damage: dmg * 0.8,
+            life: 0.75,
+            pierce: 999,
+            radius: 28,
+            el: el,
+            el2: el2)
+          ..wpn = w.index
+          ..fromEcho = echo
+          ..spin = a0);
+      case EvoForm.combo:
+        if (echo || hero == null) break;
+        final n = (hero.swings[w] ?? 0) + 1;
+        hero.swings[w] = n;
+        if (n % 3 != 0) break;
+        // Every third swing: a huge cut all around.
+        final big = range * 1.7;
+        _mark(MarkKind.bigCut, x, y, el.index * 1000 + big);
+        for (var i = 0; i < 4; i++) {
+          _formCut(owner, x, y, a0 + i * math.pi / 2, big, dmg * 2.5, w, el,
+              el2,
+              knock: 320, width: 0.8, mark: false);
+        }
+      default:
+        break;
+    }
+  }
+
+  /// Cluster, Crater and Quake, where a burst of radius [r] went off.
+  void _blastForm(SShot s, double r) {
+    final w = s.wpn >= 0 ? WeaponKind.values[s.wpn] : null;
+    switch (s.form) {
+      case EvoForm.cluster:
+        // Four small bombs scatter and burst a moment later.
+        for (var i = 0; i < 4; i++) {
+          final a = i * math.pi / 2 + _rng.nextDouble() * 0.8;
+          final d = r * (0.8 + _rng.nextDouble() * 0.5);
+          const t = 0.4, g = 900.0;
+          shots.add(SShot(ShotKind.lob, s.owner, s.x, s.y,
+              math.cos(a) * d / t, math.sin(a) * d / t - 0.5 * g * t,
+              damage: s.damage * 0.45,
+              life: t,
+              gravity: g,
+              el: s.el,
+              el2: s.el2)
+            ..wpn = s.wpn
+            ..blast = r * 0.55
+            ..fromEcho = s.fromEcho
+            ..leech = s.leech
+            ..rank = s.rank);
+        }
+      case EvoForm.crater:
+        // The ground keeps burning (or freezing) where it fell; four
+        // pools at most per hero, the oldest goes.
+        final pools = shots
+            .where((o) => o.form == EvoForm.crater && o.kind == ShotKind.zone &&
+                o.owner == s.owner && o.life > 0)
+            .toList();
+        if (pools.length >= 4) pools.first.life = 0;
+        shots.add(SShot(ShotKind.zone, s.owner, s.x, s.y, 0, 0,
+            damage: s.damage * 0.3, life: 2.0, radius: 0, el: s.el, el2: s.el2)
+          ..wpn = s.wpn
+          ..form = EvoForm.crater
+          ..blast = r * 0.65
+          ..fromEcho = s.fromEcho);
+      case EvoForm.quake:
+        // A second, wider shake throws everyone out.
+        final x = s.x, y = s.y, owner = s.owner, dmg = s.damage * 0.5;
+        final el = s.el, el2 = s.el2;
+        _later(0.3, () {
+          final big = r * 1.6;
+          _mark(MarkKind.slam, x, y, big);
+          for (final f in [...foes]) {
+            if (f.hp <= 0) continue;
+            final dx = f.x - x, dy = f.y - y;
+            if (dx * dx + dy * dy < (big + f.radius) * (big + f.radius)) {
+              _formHit(f, dmg, owner, dx, dy, w, el, el2, knock: 420);
+            }
+          }
+        });
+      default:
+        break;
+    }
+  }
+
+  /// Follow and Whirl, every step of a patch; Detonate when it ends.
+  void _zoneForm(SShot s, double dt) {
+    switch (s.form) {
+      case EvoForm.follow:
+        // It keeps its place around the hero, as an escort: the first
+        // step notes where it stands (kept in vx, vy; patches don't fly).
+        if (_ownerPos(s.owner) case final pos?) {
+          if (!s.turned) {
+            s.turned = true;
+            var ox = s.x - pos.$1, oy = s.y - pos.$2;
+            final d = math.sqrt(ox * ox + oy * oy);
+            if (d > 110) {
+              ox *= 110 / d;
+              oy *= 110 / d;
+            }
+            s.vx = ox;
+            s.vy = oy;
+          }
+          final k = math.min(1.0, dt * 3);
+          s.x += (pos.$1 + s.vx - s.x) * k;
+          s.y += (pos.$2 + s.vy - s.y) * k;
+        }
+      case EvoForm.whirl:
+        for (final f in foes) {
+          if (f.def.boss || f.hp <= 0) continue;
+          final dx = s.x - f.x, dy = s.y - f.y;
+          final d2 = dx * dx + dy * dy;
+          final reach = s.blast * 1.3;
+          if (d2 > reach * reach || d2 < 64) continue;
+          final d = math.sqrt(d2);
+          f.x += dx / d * 140 * dt;
+          f.y += dy / d * 140 * dt;
+        }
+      case EvoForm.detonate:
+        if (s.life > 0) break;
+        final r = s.blast * 1.3;
+        _mark(MarkKind.mineBlast, s.x, s.y, r);
+        _specArea(s, r, knock: 260, mul: 3.5);
+      default:
+        break;
+    }
+  }
+
+  /// Split and Bounce, when a shot hits [f]. True if the shot goes on.
+  bool _hitForm(SShot s, SFoe f) {
+    switch (s.form) {
+      case EvoForm.split:
+        // Breaks in three behind the foe, once.
+        s.form = null;
+        final a = math.atan2(s.vy, s.vx);
+        final sp = math.max(260.0, math.sqrt(s.vx * s.vx + s.vy * s.vy));
+        for (final da in const [-0.7, 0.0, 0.7]) {
+          // Weapons that swing back become plain shots.
+          final k = const {ShotKind.pendulum, ShotKind.anchor, ShotKind.axe}
+                  .contains(s.kind)
+              ? ShotKind.missile
+              : s.kind;
+          shots.add(SShot(k, s.owner, f.x, f.y, math.cos(a + da) * sp,
+              math.sin(a + da) * sp,
+              damage: s.damage * 0.45,
+              life: 0.5,
+              radius: s.radius * 0.75,
+              el: s.el,
+              el2: s.el2)
+            ..wpn = s.wpn
+            ..fromEcho = s.fromEcho
+            ..leech = s.leech
+            ..rank = s.rank
+            ..hit.add(f.uid));
+        }
+        return false;
+      case EvoForm.bounce:
+        if (s.bounces >= 3) return false;
+        SFoe? next;
+        var best = 230.0 * 230;
+        for (final o in foes) {
+          if (o.hp <= 0 || s.hit.contains(o.uid)) continue;
+          final d2 = (o.x - f.x) * (o.x - f.x) + (o.y - f.y) * (o.y - f.y);
+          if (d2 < best) {
+            best = d2;
+            next = o;
+          }
+        }
+        if (next == null) return false;
+        s.bounces++;
+        final (ux, uy) = _dir(f.x, f.y, next.x, next.y);
+        final sp = math.max(300.0, math.sqrt(s.vx * s.vx + s.vy * s.vy));
+        s.x = f.x;
+        s.y = f.y;
+        s.vx = ux * sp;
+        s.vy = uy * sp;
+        s.life = math.max(s.life, 0.6);
+        _mark(MarkKind.hop, f.x, f.y, s.el2.index.toDouble());
+        return true;
+      default:
+        return false;
     }
   }
 
@@ -3128,12 +3456,14 @@ class SurvivorEngine {
   }
 
   /// Everyone inside [r] of a table-built shot gets its blow.
-  void _specArea(SShot s, double r, {double knock = 200}) {
-    final w = WeaponKind.values[s.wpn];
+  /// Forms (§ 13.37) use it for hand-made weapons too: without a table
+  /// it is a plain blow; [mul] scales the damage.
+  void _specArea(SShot s, double r, {double knock = 200, double mul = 1}) {
+    final w = s.wpn >= 0 ? WeaponKind.values[s.wpn] : null;
     for (final f in [...foes]) {
       final dx = f.x - s.x, dy = f.y - s.y;
       if (dx * dx + dy * dy < (r + f.radius) * (r + f.radius)) {
-        _specHit(f, s.damage, s.owner, dx, dy, w, s.el, s.el2,
+        _formHit(f, s.damage * mul, s.owner, dx, dy, w, s.el, s.el2,
             knock: knock, leech: s.leech, rank: s.rank);
       }
     }
@@ -3631,6 +3961,7 @@ class SurvivorEngine {
                     knock: 220, el: s.el, el2: s.el2, leech: s.leech, rank: s.rank);
               }
             }
+            _blastForm(s, s.blast);
           }
           continue;
         case ShotKind.bomb:
@@ -3649,10 +3980,12 @@ class SurvivorEngine {
                     knock: 240, el: s.el, el2: s.el2, leech: s.leech, rank: s.rank);
               }
             }
+            _blastForm(s, s.blast);
           }
           continue;
         case ShotKind.rod:
           s.life -= dt;
+          _zoneForm(s, dt);
           s.tick -= dt;
           if (s.tick <= 0) {
             s.tick = 0.5;
@@ -3672,6 +4005,7 @@ class SurvivorEngine {
           continue;
         case ShotKind.vortex:
           s.life -= dt;
+          _zoneForm(s, dt);
           s.spin += dt * 6;
           s.tick -= dt;
           final hitNow = s.tick <= 0;
@@ -3720,10 +4054,12 @@ class SurvivorEngine {
           if (s.life <= 0) {
             _mark(MarkKind.mineBlast, s.x, s.y, s.blast);
             _specArea(s, s.blast, knock: 220);
+            _blastForm(s, s.blast);
           }
           continue;
         case ShotKind.zone:
           s.life -= dt;
+          _zoneForm(s, dt);
           s.tick -= dt;
           s.spin += dt * 2;
           if (s.tick <= 0) {
@@ -3808,6 +4144,7 @@ class SurvivorEngine {
                 _burst(f.x, f.y, 34, dmg, owner);
               });
             }
+            if (s.form != null && _hitForm(s, f)) break outer;
             if (s.kind != ShotKind.orb) {
               if (s.pierce <= 0) {
                 s.life = 0;
@@ -4090,7 +4427,7 @@ class SurvivorEngine {
           (p.passive(e.key.partner) >= SurvivorCatalog.maxLevel ||
               (e.key == p.mainWeapon && p.tree(TreeNode.freeEvo)))) {
         return [
-          for (final axis in const ['dmg', 'spd', 'area']) 'e:${e.key.name}:$axis'
+          for (final c in e.key.evoChoices) 'e:${e.key.name}:$c'
         ];
       }
     }
@@ -4429,6 +4766,7 @@ class SurvivorEngine {
               s.x.round(),
               s.y.round(),
               (s.kind == ShotKind.axe ||
+                          s.kind == ShotKind.wave ||
                           s.kind == ShotKind.lob ||
                           s.kind == ShotKind.zone ||
                           s.kind == ShotKind.orb ||
@@ -4442,7 +4780,9 @@ class SurvivorEngine {
               s.el.index,
               s.el2.index,
               s.id == 0 ? (s.id = ++_shotUid) : s.id,
-              if (s.wpn >= 0) s.wpn,
+              if (s.wpn >= 0 || s.form != null) s.wpn,
+              // § 13.37: the form, so clients draw its shape.
+              if (s.form != null) s.form!.index,
             ],
           for (final m in pets)
             if (near(m.x, m.y))

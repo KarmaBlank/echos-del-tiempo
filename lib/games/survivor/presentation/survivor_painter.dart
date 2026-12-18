@@ -68,6 +68,31 @@ class SurvivorFx {
   final ghosts = <(String, double, double, bool, bool, double)>[];
   final _lastGhost = <String, (double, double)>{};
 
+  /// Last places of each flying shot, newest last (§ 13.37): a trail in
+  /// its element's color, so two weapons never fly alike.
+  final trails = <int, List<Offset>>{};
+
+  static const _flying = {
+    ShotKind.bolt, ShotKind.axe, ShotKind.spear, ShotKind.dagger,
+    ShotKind.anchor, ShotKind.quarrel, ShotKind.shard, ShotKind.missile,
+    ShotKind.wave, ShotKind.pendulum, ShotKind.bomb, ShotKind.lob,
+  };
+
+  void _trace(SurvivorView v) {
+    final seen = <int>{};
+    for (final s in v.shots) {
+      if (s.id == 0 || !_flying.contains(s.kind)) continue;
+      seen.add(s.id);
+      final t = trails.putIfAbsent(s.id, () => []);
+      final at = Offset(s.x, s.y);
+      if (t.isNotEmpty && (t.last - at).distance < 5) continue;
+      t.add(at);
+      final keep = s.form == EvoForm.lance ? 10 : 6;
+      if (t.length > keep) t.removeRange(0, t.length - keep);
+    }
+    trails.removeWhere((id, _) => !seen.contains(id));
+  }
+
   /// Element particles for a mark (§ 10): every hit of an element looks
   /// like that element.
   void _particlesFor(int k, double x, double y, double val) {
@@ -100,6 +125,24 @@ class SurvivorFx {
         pt.explosion(x, y, val * 0.8);
       case MarkKind.zap:
         pt.shockBurst(x, y, 4);
+      case MarkKind.spin:
+        final e = Element.values[(val ~/ 1000).clamp(0, Element.values.length - 1)];
+        final r = val % 1000;
+        for (var i = 0; i < 16; i++) {
+          final a = i * math.pi / 8;
+          pt.element(e, x + math.cos(a) * r * 0.8, y + math.sin(a) * r * 0.8, n: 1);
+        }
+      case MarkKind.bigCut:
+        final e = Element.values[(val ~/ 1000).clamp(0, Element.values.length - 1)];
+        pt.element(e, x, y, n: 26);
+        for (var i = 0; i < 14; i++) {
+          pt.spark(x, y, speed: 260);
+        }
+      case MarkKind.hop:
+        pt.element(Element.values[val.round().clamp(0, Element.values.length - 1)],
+            x, y, n: 6);
+      case MarkKind.implode:
+        pt.element(Element.echo, x, y, n: 14);
       case MarkKind.rail:
         for (var i = 0; i < 16; i++) {
           final d = i * 32.0;
@@ -141,6 +184,7 @@ class SurvivorFx {
   }
 
   void absorb(SurvivorView v, String localId) {
+    _trace(v);
     for (final m in v.marks) {
       final (k, x, y, val) = m;
       _particlesFor(k, x, y, val);
@@ -166,6 +210,9 @@ class SurvivorFx {
           final pts = _zaps.putIfAbsent(id, () => []);
           pts.add(Offset(x, y));
           if (pts.length == 1) _items.add(_Fx(k, x, y, val, 0.25));
+        case MarkKind.bigCut:
+          _items.add(_Fx(k, x, y, val, 0.5));
+          _shakeOnce(5);
         case MarkKind.evolve:
           _items.add(_Fx(k, x, y, val, 1.2));
           banners[k] = 3;
@@ -196,6 +243,10 @@ class SurvivorFx {
             MarkKind.rewind => 0.6,
             MarkKind.rail => 0.25,
             MarkKind.riposte => 0.35,
+            MarkKind.hop => 0.25,
+            MarkKind.implode => 0.4,
+            MarkKind.spin => 0.3,
+            MarkKind.bigCut => 0.5,
             _ => 0.5,
           }));
       }
@@ -887,26 +938,158 @@ class SurvivorPainter extends CustomPainter {
 
   void _shot(Canvas canvas, ViewShot s) {
     final op = s.echo ? 0.6 : 1.0;
+    _trail(canvas, s, op);
+    _formUnder(canvas, s, op);
     _glow(canvas, s.x, s.y, s.el, 7, op);
     // An evolved weapon (its second element) is bigger and wears a
     // pulsing halo of that element, so the evolution shows (§ 13.27).
     final evolved = s.el2 != Element.none &&
         s.kind != ShotKind.minion &&
         s.kind != ShotKind.turret;
+    // With a form (§ 13.37) the shape speaks: the halo steps back.
+    final formed = s.form != null;
     if (evolved) {
       final pulse = 0.5 + 0.5 * math.sin(clock * 8 + s.id);
-      _glow(canvas, s.x, s.y, s.el2, 13 + 3 * pulse, op);
-      canvas.drawCircle(Offset(s.x, s.y), 11 + 3 * pulse,
-          _ring(elementColor(s.el2), 0.7 * op, 1.5));
+      _glow(canvas, s.x, s.y, s.el2, (formed ? 8 : 13) + 3 * pulse, op);
+      if (!formed) {
+        canvas.drawCircle(Offset(s.x, s.y), 11 + 3 * pulse,
+            _ring(elementColor(s.el2), 0.7 * op, 1.5));
+      }
       canvas.save();
       canvas.translate(s.x, s.y);
-      canvas.scale(1.35);
+      canvas.scale(formed ? 1.2 : 1.35);
       canvas.translate(-s.x, -s.y);
     } else if (s.el2 != Element.none) {
       _glow(canvas, s.x, s.y, s.el2, 10, op * 0.6);
     }
     _shotBody(canvas, s, op);
     if (evolved) canvas.restore();
+    _formOver(canvas, s, op);
+  }
+
+  /// A fading line behind a flying shot (§ 13.37): its element's color,
+  /// the evolution's color at the tip; Lance leaves a long white streak.
+  void _trail(Canvas canvas, ViewShot s, double op) {
+    final t = fx.trails[s.id];
+    if (t == null || t.length < 2) return;
+    final col = elementColor(s.el == Element.none ? Element.echo : s.el);
+    final tip = s.el2 == Element.none ? col : elementColor(s.el2);
+    final lance = s.form == EvoForm.lance;
+    final pts = [...t, Offset(s.x, s.y)];
+    for (var i = 1; i < pts.length; i++) {
+      final k = i / (pts.length - 1);
+      final c = Color.lerp(col, tip, k)!;
+      canvas.drawLine(pts[i - 1], pts[i],
+          _ring(c, 0.55 * k * op, (lance ? 5 : 3) * k + 1)
+            ..strokeCap = StrokeCap.round);
+      if (lance) {
+        canvas.drawLine(pts[i - 1], pts[i],
+            _ring(Colors.white, 0.7 * k * op, 1.2));
+      }
+    }
+  }
+
+  /// What a form looks like under its shot (§ 13.37): patches show how
+  /// they behave before they do it.
+  void _formUnder(Canvas canvas, ViewShot s, double op) {
+    final f = s.form;
+    if (f == null) return;
+    final c = Offset(s.x, s.y);
+    final col = elementColor(s.el == Element.none ? Element.echo : s.el);
+    final col2 = s.el2 == Element.none ? col : elementColor(s.el2);
+    // The same radius the patch itself is drawn with.
+    final w = s.weapon >= 0 && s.weapon < WeaponKind.values.length
+        ? WeaponKind.values[s.weapon]
+        : null;
+    final r = switch (s.kind) {
+      ShotKind.zone => (w?.spec?.size ?? 60) * 1.1,
+      ShotKind.vortex => 110.0,
+      ShotKind.rod => 120.0,
+      _ => 0.0,
+    };
+    switch (f) {
+      case EvoForm.crater:
+        // A glowing pool with bubbles.
+        canvas.drawCircle(c, r * 0.8,
+            Paint()..color = col.withValues(alpha: 0.14 * op));
+        for (var i = 0; i < 5; i++) {
+          final a = i * 1.3 + s.id;
+          final b = (clock * 1.5 + i * 0.37) % 1;
+          canvas.drawCircle(
+              c + Offset(math.cos(a), math.sin(a)) * r * 0.5 * (0.3 + i / 6),
+              2 + 3 * b,
+              _ring(col2, (1 - b) * op, 1.5));
+        }
+      case EvoForm.follow when r > 0:
+        // Chevrons circling: it walks with its hero.
+        for (var i = 0; i < 4; i++) {
+          final a = clock * 1.6 + i * math.pi / 2;
+          final p = c + Offset(math.cos(a), math.sin(a)) * r;
+          final d = Offset(-math.sin(a), math.cos(a)) * 5;
+          final o = Offset(math.cos(a), math.sin(a)) * 4;
+          canvas.drawLine(p - d - o, p, _ring(col2, 0.6 * op, 2));
+          canvas.drawLine(p - d + o, p, _ring(col2, 0.6 * op, 2));
+        }
+      case EvoForm.whirl when r > 0:
+        // A spiral turning inward.
+        for (var i = 0; i < 3; i++) {
+          final a = -clock * 4 + i * 2.1;
+          canvas.drawArc(Rect.fromCircle(center: c, radius: r * (0.3 + i * 0.28)),
+              a, 1.6, false, _ring(col2, (0.55 - i * 0.15) * op, 2));
+        }
+      case EvoForm.detonate when r > 0:
+        // A ring that blinks faster and faster: it is going to blow.
+        final blink = 0.5 + 0.5 * math.sin(clock * 14 + s.id);
+        canvas.drawCircle(c, r * 0.5,
+            _ring(Color.lerp(col2, Colors.white, blink)!, (0.2 + 0.35 * blink) * op, 2));
+        canvas.drawCircle(c, 3 + 2 * blink,
+            Paint()..color = Colors.white.withValues(alpha: 0.5 * blink * op));
+      default:
+        break;
+    }
+  }
+
+  /// What a form looks like on its shot (§ 13.37).
+  void _formOver(Canvas canvas, ViewShot s, double op) {
+    final f = s.form;
+    if (f == null) return;
+    final c = Offset(s.x, s.y);
+    final col2 = elementColor(s.el2 == Element.none ? s.el : s.el2);
+    switch (f) {
+      case EvoForm.split:
+        // Three small points ahead: it is going to break in three.
+        for (final da in const [-0.6, 0.0, 0.6]) {
+          final a = s.angle + da;
+          canvas.drawCircle(c + Offset(math.cos(a), math.sin(a)) * 13, 2,
+              Paint()..color = col2.withValues(alpha: op));
+        }
+      case EvoForm.bounce:
+        // Two sparks circling it.
+        for (var i = 0; i < 2; i++) {
+          final a = clock * 12 + i * math.pi + s.id;
+          canvas.drawCircle(c + Offset(math.cos(a), math.sin(a)) * 11, 2,
+              Paint()..color = col2.withValues(alpha: op));
+        }
+      case EvoForm.cluster
+          when s.kind == ShotKind.lob ||
+              s.kind == ShotKind.bomb ||
+              s.kind == ShotKind.mine:
+        // Little bombs riding along.
+        for (var i = 0; i < 3; i++) {
+          final a = s.angle * 0.5 + i * math.pi * 2 / 3;
+          final p = c + Offset(math.cos(a), math.sin(a)) * 10;
+          canvas.drawCircle(p, 3, Paint()..color = const Color(0xFF2A2030));
+          canvas.drawCircle(p, 3, _ring(col2, op, 1));
+        }
+      case EvoForm.quake
+          when s.kind == ShotKind.lob ||
+              s.kind == ShotKind.bomb ||
+              s.kind == ShotKind.mine:
+        // A heavy rim: it will shake the ground.
+        canvas.drawCircle(c, 12, _ring(const Color(0xFFB08A5A), 0.9 * op, 3));
+      default:
+        break;
+    }
   }
 
   void _shotBody(Canvas canvas, ViewShot s, double op) {
@@ -986,18 +1169,33 @@ class SurvivorPainter extends CustomPainter {
             ? WeaponKind.values[s.weapon]
             : null;
         final img = w == null ? null : sprites.misc[w.sprite];
-        if (s.kind == ShotKind.zone) {
+        if (s.kind == ShotKind.zone && s.form == EvoForm.crater) {
+          // A Crater pool is drawn whole by its form.
+        } else if (s.kind == ShotKind.zone) {
           final r = (w?.spec?.size ?? 60) * 1.1;
+          // A patch with a form (§ 13.37) keeps to a faint base: its
+          // form's marks say what it does.
+          final formed = s.form != null;
           canvas.drawCircle(Offset(s.x, s.y), r,
-              Paint()..color = elementColor(s.el).withValues(alpha: 0.12 * op));
+              Paint()..color = elementColor(s.el).withValues(alpha: (formed ? 0.06 : 0.12) * op));
           canvas.drawCircle(Offset(s.x, s.y), r,
-              _ring(elementColor(s.el), 0.35 + 0.15 * math.sin(clock * 6), 1.5));
+              _ring(elementColor(s.el),
+                  (formed ? 0.18 : 0.35) + (formed ? 0.08 : 0.15) * math.sin(clock * 6), 1.5));
           _icon(canvas, img, s.x, s.y, 16, opacity: op);
         } else {
           _icon(canvas, img, s.x, s.y, s.kind == ShotKind.lob ? 16 : 13,
               angle: s.kind == ShotKind.lob ? s.angle : s.angle + math.pi / 4,
               opacity: op);
         }
+      case ShotKind.wave:
+        // The flying cut of the Wave form (§ 13.37): a crescent of its
+        // element, edged with the evolution's.
+        final col = elementColor(s.el == Element.none ? Element.echo : s.el);
+        final rect = Rect.fromCircle(center: Offset(s.x, s.y), radius: 30);
+        canvas.drawArc(rect, s.angle - 1.2, 2.4, false, _ring(col, 0.35 * op, 16));
+        canvas.drawArc(rect, s.angle - 1.1, 2.2, false, _ring(col, 0.8 * op, 7));
+        canvas.drawArc(rect.inflate(3), s.angle - 0.9, 1.8, false,
+            _ring(s.el2 == Element.none ? Colors.white : elementColor(s.el2), op, 2.5));
       case ShotKind.pendulum:
         // An amber weight that swings out from its hero and back.
         _icon(canvas, sprites.misc['vida_rare_amber'], s.x, s.y, 16,
@@ -1148,6 +1346,43 @@ class SurvivorPainter extends CustomPainter {
             final o = c + d * (i * 22.0);
             canvas.drawLine(
                 o, o + d * 16, _ring(kFire, (1 - k) * (1 - i / 7), 4));
+          }
+        case MarkKind.spin:
+          // Spin (§ 13.37): one blade of light sweeps the whole circle.
+          final col = elementColor(Element.values[
+              (f.v ~/ 1000).clamp(0, Element.values.length - 1)]);
+          final r = f.v % 1000;
+          final rect = Rect.fromCircle(center: c, radius: r * (0.75 + 0.2 * k));
+          final head = -math.pi / 2 + k * math.pi * 2.2;
+          canvas.drawArc(rect, head - 2.6, 2.6, false,
+              _ring(col, 0.45 * (1 - k * k), 14 * (1 - k) + 2));
+          canvas.drawArc(rect, head - 0.9, 0.9, false,
+              _ring(Colors.white, 0.95 * (1 - k), 3));
+        case MarkKind.bigCut:
+          // Combo's third swing (§ 13.37): a huge cross and a shock ring.
+          final col = elementColor(Element.values[
+              (f.v ~/ 1000).clamp(0, Element.values.length - 1)]);
+          final r = f.v % 1000;
+          final grow = math.min(1.0, k * 4);
+          for (final a in const [math.pi / 4, -math.pi / 4]) {
+            final d = Offset(math.cos(a), math.sin(a)) * r * grow;
+            canvas.drawLine(c - d, c + d, _ring(col, 0.6 * (1 - k), 16 * (1 - k) + 3));
+            canvas.drawLine(c - d, c + d, _ring(Colors.white, 1 - k, 3));
+          }
+          canvas.drawCircle(c, r * (0.5 + 0.6 * k), _ring(ProtoColors.gold, 1 - k, 4));
+        case MarkKind.implode:
+          // The second ring of Implode closes in (§ 13.37).
+          canvas.drawCircle(c, f.v * (1 - k), _ring(FxPalette.echo, 1 - k * 0.5, 5));
+          canvas.drawCircle(c, f.v * (1 - k) * 0.6,
+              _ring(Colors.white, 0.6 * (1 - k), 1.5));
+        case MarkKind.hop:
+          // A Bounce shot jumps: a small star of its element.
+          final col = elementColor(
+              Element.values[f.v.round().clamp(0, Element.values.length - 1)]);
+          for (var i = 0; i < 4; i++) {
+            final a = i * math.pi / 2 + k;
+            canvas.drawLine(c, c + Offset(math.cos(a), math.sin(a)) * (6 + 10 * k),
+                _ring(col, 1 - k, 2));
           }
         case MarkKind.nova:
           canvas.drawCircle(c, f.v * k, _ring(kFrost, 1 - k, 6));

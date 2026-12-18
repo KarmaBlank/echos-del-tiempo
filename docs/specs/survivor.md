@@ -548,7 +548,7 @@ y una quinta de robo de vida (§ 13.25).
 El arma pega con ese elemento desde ahí. Elegir su propio elemento
 suma +20 % de daño. El prisma no elige: ya los tiene todos.
 
-**Evolución con eje.** Con el arma al máximo y su pasiva compañera
+**Evolución con eje** (las armas con familia eligen formas, § 13.37). Con el arma al máximo y su pasiva compañera
 **al máximo** (§ 13.24), la subida ofrece tres ejes:
 - DAÑO: ×1,9 daño, ×1,15 área, ×0,85 recarga.
 - VELOCIDAD: ×1,3 daño, ×1,15 área, ×0,55 recarga.
@@ -1082,3 +1082,41 @@ sistema por uno propio en pixel art mientras dura la partida:
 El cursor se dibuja dentro de la pantalla de juego (arte de 16 px a 4x,
 por encima del HUD, sin tomar clics), así que también sale en capturas y
 grabaciones. Los demás héroes usan el cursor normal.
+
+### 13.37 Formas de evolución
+
+Los ejes DAÑO / VELOCIDAD / ÁREA (§ 13.23) cambiaban solo números, y
+VELOCIDAD les ganaba a los otros dos. Ahora la evolución ofrece tres
+**formas**, que cambian cómo pelea el arma. Cada arma tiene una
+**familia** según cómo ataca, y cada familia tiene sus tres formas.
+
+En números las formas valen lo mismo: ×1,5 daño, ×1,25 área y ×0,8
+recarga. La excepción es Latido: ×1,1 daño, ×0,95 área y ×0,5 recarga.
+
+| Familia | Armas a mano | Formas |
+|---|---|---|
+| Disparo | báculo, hacha, lanza, dagas, ancla, ballesta, fragmento, péndulo, y las de tabla `missile` | **División**: al primer golpe se parte en tres (45 % del daño cada uno). **Lanza**: atraviesa todo, ×1,35 velocidad, ×1,15 vida. **Rebote**: salta al enemigo más cercano a 230 px que no tocó, hasta 3 veces. |
+| Arco | bomba, cristal (mina), y las `lob` | **Racimo**: al estallar suelta 4 bombitas (45 % del daño, 55 % del radio). **Cráter**: deja una zona de 2,5 s (30 % del daño por tic) donde cayó. **Sismo**: 0,3 s después, una segunda onda de 1,6× el radio (50 % del daño) que empuja lejos. |
+| Zona | pararrayos, vórtice, y las `zone` | **Escolta**: la zona camina hacia su héroe. **Remolino**: arrastra a 140 px/s hacia el centro a los que están a 1,3× el radio; a los jefes no. **Detonación**: al terminar estalla con 1,3× el radio y 3,5× el daño. |
+| Onda | martillo, escudo, reloj de arena, guadaña, y las `pulse` | **Empuje**: tira a todos (menos jefes) hasta el borde de la onda. **Implosión**: 0,4 s después, una onda de 1,3× el radio los trae 60 % hacia el centro y les pega 60 % del daño. **Latido**: solo números (ver arriba). |
+| Corte | espada, látigo, y las `slash` | **Giro**: suma los cuatro cortes en diagonal (círculo completo). **Ola**: el corte sale volando (430 px/s, 0,75 s, atraviesa, 80 % del daño). **Combo**: cada tercer golpe, cuatro cortes de 1,7× alcance y 2,5× daño. |
+
+Las armas sin familia mantienen los ejes de antes: tomo, varita,
+prisma, rifle, réplica y las insignia.
+
+**Cómo se ven.**
+- Todo disparo en vuelo deja una **estela** del color de su elemento,
+  que termina en el color de la evolución. Lanza deja una estela larga
+  con un núcleo blanco.
+- División lleva tres puntitos adelante. Rebote lleva dos chispas
+  girando y, al saltar, una estrellita del elemento.
+- Racimo lleva tres bombitas alrededor. Sismo lleva un borde pesado de
+  tierra.
+- Cráter se ve como un charco brillante con burbujas. Escolta, con
+  flechas girando en el borde. Remolino, con una espiral que se cierra.
+  Detonación, con un anillo que parpadea.
+- Implosión es un anillo que se cierra (`MarkKind.implode`). Ola es una
+  medialuna (`ShotKind.wave`).
+
+**Red.** La forma viaja en `evoAxis` (`arma:forma`) y en cada disparo,
+como décimo valor de su fila `pr`, después del arma. Protocolo 16.

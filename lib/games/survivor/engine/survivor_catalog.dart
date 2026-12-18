@@ -378,6 +378,34 @@ enum WeaponKind {
   /// never offered to anyone else.
   bool get signature => this == minions || this == turret;
 
+  /// How it fights, for its evolution forms (§ 13.37).
+  WeaponFamily get family => switch (spec?.style) {
+        WeaponStyle.missile => WeaponFamily.missile,
+        WeaponStyle.lob => WeaponFamily.lob,
+        WeaponStyle.zone => WeaponFamily.zone,
+        WeaponStyle.pulse => WeaponFamily.pulse,
+        WeaponStyle.slash => WeaponFamily.slash,
+        null => switch (this) {
+            staff || axe || spear || daggers || anchor || crossbow || shard ||
+            pendulum =>
+              WeaponFamily.missile,
+            bomb || mine => WeaponFamily.lob,
+            rod || vortex => WeaponFamily.zone,
+            hammer || shield || hourglass || scythe => WeaponFamily.pulse,
+            blade || whip => WeaponFamily.slash,
+            _ => WeaponFamily.none,
+          },
+      };
+
+  /// The cards its evolution offers (§ 13.37): its family's three forms,
+  /// or the old axes for the weapons with no family.
+  List<String> get evoChoices => family == WeaponFamily.none
+      ? const ['dmg', 'spd', 'area']
+      : [
+          for (final f in EvoForm.values)
+            if (f.family == family) f.name
+        ];
+
   const WeaponKind(this.sprite, this.element, this.partner, this.evoElement,
       {this.spec});
   final String sprite;
@@ -488,6 +516,54 @@ class WeaponSpec {
 
   double damage(int l) => dmg0 + dmgStep * l;
   int count(int l) => n0 + (l - 1) ~/ nEvery;
+}
+
+/// The way a weapon fights, which decides the forms it can evolve into
+/// (§ 13.37). [none] = weapons too much their own (orbs, chains, beams,
+/// rails, the riposte and the signature ones): they keep the old axes.
+enum WeaponFamily { missile, lob, zone, pulse, slash, none }
+
+/// What an evolution turns a weapon into (§ 13.37): three per family,
+/// each one a way of fighting, not a bigger number.
+enum EvoForm {
+  /// Shots: break in three on the first hit / go through everything,
+  /// faster / jump from foe to foe.
+  split(WeaponFamily.missile),
+  lance(WeaponFamily.missile),
+  bounce(WeaponFamily.missile),
+
+  /// Bursts: scatter small bombs / leave a burning patch / shake the
+  /// ground twice and throw the foes away.
+  cluster(WeaponFamily.lob),
+  crater(WeaponFamily.lob),
+  quake(WeaponFamily.lob),
+
+  /// Patches: walk with the hero / drag the foes to the middle / blow up
+  /// when they end.
+  follow(WeaponFamily.zone),
+  whirl(WeaponFamily.zone),
+  detonate(WeaponFamily.zone),
+
+  /// Rings: shove everyone away / a second ring that pulls them back in /
+  /// smaller and twice as often.
+  push(WeaponFamily.pulse),
+  implode(WeaponFamily.pulse),
+  beat(WeaponFamily.pulse),
+
+  /// Cuts: all around / the cut flies ahead / every third one is huge.
+  spin(WeaponFamily.slash),
+  wave(WeaponFamily.slash),
+  combo(WeaponFamily.slash);
+
+  const EvoForm(this.family);
+  final WeaponFamily family;
+
+  static EvoForm? byName(String? n) {
+    for (final f in values) {
+      if (f.name == n) return f;
+    }
+    return null;
+  }
 }
 
 /// Permanent perks bought with essence between runs (§ 9). [sprite] is an
