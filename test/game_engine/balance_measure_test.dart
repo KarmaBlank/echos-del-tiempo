@@ -90,16 +90,18 @@ void main() {
         ];
         for (final (lootName, item) in items) {
           final w = catalog.weapons[item.baseId]!;
-          final l = SimLoadout(
-            classId: cls,
-            level: level,
-            weaponId: w.id,
-            skillId: w.skillIds.isEmpty ? null : w.skillIds.first,
-            item: item,
-            potions: PlayerProfile.defaultPotions,
-          );
           for (final n in const [1, 4]) {
             for (final (fight, enemies, elite) in fights) {
+              final l = SimLoadout(
+                classId: cls,
+                level: level,
+                weaponId: w.id,
+                skillId: _skillFor(catalog, w,
+                    single: enemies.length == 1 ||
+                        (n == 1 && catalog.enemies[enemies.first]!.boss)),
+                item: item,
+                potions: PlayerProfile.defaultPotions,
+              );
               final r = sim.simulate(l,
                   enemies: enemies,
                   enemyLevel: level,
@@ -156,7 +158,7 @@ void main() {
           classId: cls,
           level: level,
           weaponId: base.id,
-          skillId: base.skillIds.isEmpty ? null : base.skillIds.first,
+          skillId: _skillFor(catalog, base, single: false),
           item: item,
           potions: PlayerProfile.defaultPotions,
         ));
@@ -200,3 +202,19 @@ String _early(BattleSimResult r) => r.bossRuns == 0
     ? '—'
     : '${r.bossEarlyBreaks}/${r.bossRuns} '
         '(${(r.bossEarlyBreakRate * 100).toStringAsFixed(0)}%)';
+
+/// La habilidad que usaría una persona en esa pelea (antes, la primera
+/// del arma): contra un enemigo solo, una de daño a un blanco o atacar (las
+/// de área pegan `areaMult` por blanco, peor que atacar); contra un grupo,
+/// la de área si hay. Un arma sin habilidades de daño (báculo de apoyo)
+/// usa la suya: cura y sostiene la pelea.
+String? _skillFor(GameCatalog catalog, WeaponDef w, {required bool single}) {
+  final all = [
+    for (final id in w.skillIds)
+      if (catalog.skills[id] != null) catalog.skills[id]!,
+  ];
+  final dmg = all.where((s) => s.dealsDamage).toList();
+  if (dmg.isEmpty) return all.firstOrNull?.id;
+  if (single) return dmg.where((s) => !s.allTargets).firstOrNull?.id;
+  return (dmg.where((s) => s.allTargets).firstOrNull ?? dmg.first).id;
+}
