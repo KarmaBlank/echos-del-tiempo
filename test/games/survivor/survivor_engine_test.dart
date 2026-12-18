@@ -221,10 +221,12 @@ void main() {
       e.gems.add((p.x, p.y, 999));
       e.step(0.016);
     }
-    expect(p.offer, contains('e:blade:spd'));
-    e.pick('h', p.offer.indexOf('e:blade:spd'));
+    // § 13.37: a cutting weapon offers the three cutting forms.
+    expect(p.offer, ['e:blade:spin', 'e:blade:wave', 'e:blade:combo']);
+    e.pick('h', p.offer.indexOf('e:blade:wave'));
     expect(p.weapons[WeaponKind.blade], SurvivorCatalog.evoLevel);
-    expect(p.evoAxis[WeaponKind.blade], 'spd');
+    expect(p.evoAxis[WeaponKind.blade], 'wave');
+    expect(p.formOf(WeaponKind.blade), EvoForm.wave);
   });
 
   test('life steal is a fifth affinity that keeps the element and heals', () {

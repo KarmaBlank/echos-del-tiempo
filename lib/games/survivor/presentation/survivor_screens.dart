@@ -1762,12 +1762,15 @@ class _GameState extends State<SurvivorGameScreen>
       final w = WeaponKind.byName(id);
       evo = true;
       name = d.t('weapon.$id.evo');
-      tag = d.t('option.evo');
+      // § 13.37: the form's name leads, so three cards read apart.
+      tag = parts.length > 2 && EvoForm.byName(parts[2]) != null
+          ? '${d.t('option.evo')} · ${d.t('option.form.${parts[2]}.name')}'
+          : d.t('option.evo');
       if (parts.length > 2) {
         // Minions turn into a Legion (§ 13.30): say what that is.
         desc = id == 'minions'
-            ? '${d.t('option.axis.${parts[2]}')} ${d.t('weapon.minions.evo_desc')}'
-            : d.t('option.axis.${parts[2]}');
+            ? '${_evoChoice(parts[2])} ${d.t('weapon.minions.evo_desc')}'
+            : _evoChoice(parts[2]);
         if (w != null) {
           final a = me.affinity[id];
           final base = a == null || a <= 0 || a >= Element.values.length
@@ -2126,6 +2129,16 @@ class _GameState extends State<SurvivorGameScreen>
         d.t('option.evolves', {'name': d.t('weapon.${w.name}.evo')}));
   }
 
+  /// The text of an evolution choice: a form (§ 13.37) or an old axis.
+  String _evoChoice(String c) => d.t(EvoForm.byName(c) != null
+      ? 'option.form.$c'
+      : 'option.axis.$c');
+
+  /// The evolved weapon's tooltip names its form first (§ 13.37).
+  String _evoLine(String c) => EvoForm.byName(c) != null
+      ? '${d.t('option.form.$c.name')}: ${d.t('option.form.$c')}'
+      : d.t('option.axis.$c');
+
   /// What an evolved weapon carries (§ 13.24): the base boost, the axis
   /// it picked and the fusion of its two elements.
   List<Widget> _evoEffects(ViewHero me, String weapon) {
@@ -2137,7 +2150,7 @@ class _GameState extends State<SurvivorGameScreen>
     return [
       Text(d.t('hud.evo_effects', {'element': d.t('element.${w.evoElement.name}')}),
           style: _body(ProtoColors.holy)),
-      if (axis != null) Text(d.t('option.axis.$axis'), style: _body(ProtoColors.cream)),
+      if (axis != null) Text(_evoLine(axis), style: _body(ProtoColors.cream)),
       if (fusion != null)
         Text('${d.t('fusion.$fusion.name')}: ${d.t('fusion.$fusion.desc')}',
             style: _muted()),
