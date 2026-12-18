@@ -1081,13 +1081,19 @@ class MapGame extends Game {
 
   /// Opacidad de una etiqueta del mundo en ([x], [y]) según lo cerca que
   /// esté el jugador local ([worldLabelAlpha]).
-  double _placeAlpha(double x, double y) =>
-      worldLabelAlpha(x - controller.local.x, y - controller.local.y, ts);
+  double _placeAlpha(double x, double y,
+          {String rangeKey = 'labelRevealTiles'}) =>
+      worldLabelAlpha(x - controller.local.x, y - controller.local.y, ts,
+          rangeKey: rangeKey);
+
+  /// Reveal distance of the zone portal signs (tuning key).
+  static const _portalReveal = 'portalLabelRevealTiles';
 
   /// Cartel de un lugar: solo cerca del jugador, con fundido.
   void _placeText(Canvas c, String s, double x, double y, Color color,
-      double size, int priority) {
-    final a = _placeAlpha(x, y);
+      double size, int priority,
+      {String rangeKey = 'labelRevealTiles'}) {
+    final a = _placeAlpha(x, y, rangeKey: rangeKey);
     if (a <= 0) return;
     _rankedText(
         c, s, x, y, color.withValues(alpha: color.a * a), size, priority);
@@ -2471,10 +2477,12 @@ class MapGame extends Game {
       final col = z.open ? zoneColor(e.zone) : const Color(0xFF9AA0AC);
       if (!z.open) {
         _placeText(c, z.playable ? 'BLOQUEADA' : 'PRÓXIMAMENTE', cx, cy - 56,
-            const Color(0xFFFF6B81), 6, 950);
+            const Color(0xFFFF6B81), 6, 950, rangeKey: _portalReveal);
       }
-      _placeText(c, z.zone.name, cx, cy - 47, col, 7, 951);
-      _placeText(c, z.zone.levelText, cx, cy - 38, col, 6, 952);
+      _placeText(c, z.zone.name, cx, cy - 47, col, 7, 951,
+          rangeKey: _portalReveal);
+      _placeText(c, z.zone.levelText, cx, cy - 38, col, 6, 952,
+          rangeKey: _portalReveal);
     }
 
     // Haces de los Legendarios y etiquetas del loot, encima de todo.
