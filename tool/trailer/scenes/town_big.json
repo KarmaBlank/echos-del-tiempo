@@ -1,0 +1,45 @@
+{
+  "id": "town_big",
+  "season": "summer",
+  "hour": 0.3,
+  "weather": "clear",
+  "town": "big",
+  "place": "town",
+  "zoom": 0,
+  "start": [
+    -8,
+    2
+  ],
+  "script": [
+    {
+      "wait": 0.3
+    },
+    {
+      "walk": [
+        [
+          3,
+          2
+        ],
+        [
+          3,
+          -2
+        ],
+        [
+          -14,
+          -2
+        ],
+        [
+          -14,
+          -6
+        ],
+        [
+          6,
+          -6
+        ]
+      ]
+    },
+    {
+      "wait": 3
+    }
+  ]
+}

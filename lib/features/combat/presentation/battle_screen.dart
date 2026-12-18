@@ -50,6 +50,7 @@ import 'scene/battle_layout.dart';
 import 'scene/battle_painter.dart';
 import 'zone_boss_bar.dart';
 import 'scene/battle_scene.dart';
+import '../../../core/trailer/clean_frame.dart';
 
 /// Pantalla de batalla pixel art: arriba la escena del prototipo (grupo
 /// y enemigos sobre el mapa, efectos, franja de turnos y log) y abajo una
@@ -375,9 +376,22 @@ class BattleViewState extends State<BattleView>
     return foes.first.id;
   }
 
+  /// The battle on screen, for the scene director's menu pilot.
+  static BattleViewState? live;
+
+  /// It is the local player's turn and the menu takes keys.
+  bool get awaitingCommand {
+    final cur = widget.battle.current;
+    return mounted && widget.canAct && cur != null && cur.isPlayer;
+  }
+
+  /// The acting hero's ULT charge.
+  double get actingUlt => widget.battle.current?.ult ?? 0;
+
   @override
   void initState() {
     super.initState();
+    live = this;
     _ticker = createTicker((elapsed) {
       final dt = (elapsed - _last).inMicroseconds / 1000;
       _last = elapsed;
@@ -388,6 +402,7 @@ class BattleViewState extends State<BattleView>
 
   @override
   void dispose() {
+    if (live == this) live = null;
     _langSub?.close();
     _clearLogHistory();
     _ticker.dispose();
@@ -709,7 +724,7 @@ class BattleViewState extends State<BattleView>
       description: '<b>★ ${du.name}</b> <span class="k">'
           '${_s.t('ui.combat.duo.kind', {
             'kind': w == null ? 'class' : 'weapon',
-            'a': protoEsc(cur.name),
+            'a': protoEsc(combatantName(cur)),
             'b': protoEsc(q.name)
           })}</span><br>'
           '${_s.t('ui.combat.duo.pair', {
@@ -1458,10 +1473,20 @@ class BattleViewState extends State<BattleView>
     final b = widget.battle;
     return ColoredBox(
       color: ProtoColors.bg,
-      child: LayoutBuilder(builder: (context, cons) {
+      // A recording takes no mouse: no hover card or tooltip shows
+      // wherever the cursor rests (scene_director.md § 5).
+      child: IgnorePointer(
+        ignoring: CleanFrame.on.value,
+        child: LayoutBuilder(builder: (context, cons) {
         final size = cons.biggest;
-        final barH = barHeight(size.height, RetroType.factorOf(context),
-            compactParty ? 1 : b.party.length, compactParty);
+        // A clean recording frame: the scene over the whole window, no
+        // command bar (scene_director.md § 5).
+        final clean = CleanFrame.on.value;
+        final bar = !clean || CleanFrame.menu.value;
+        final barH = !bar
+            ? 0.0
+            : barHeight(size.height, RetroType.factorOf(context),
+                compactParty ? 1 : b.party.length, compactParty);
         final me = _me;
         return Stack(
           children: [
@@ -1470,6 +1495,7 @@ class BattleViewState extends State<BattleView>
                 // La escena usa solo el alto que deja la barra: nunca
                 // queda tapada.
                 Expanded(child: _scene(b)),
+                if (bar)
                 SizedBox(
                   height: barH,
                   child: Padding(
@@ -1483,7 +1509,8 @@ class BattleViewState extends State<BattleView>
             // Ficha del bestiario del enemigo bajo el mouse: sobre toda la
             // pantalla (la escena está arriba, mismas coordenadas), así una
             // ficha larga de jefe no se recorta.
-            if (_hoverCard() case final card?) card,
+            if (!clean)
+              if (_hoverCard() case final card?) card,
             // La parte de pantalla de la ULT, encima también de la barra.
             Positioned.fill(
               child: IgnorePointer(
@@ -1491,7 +1518,7 @@ class BattleViewState extends State<BattleView>
               ),
             ),
             // El cartel final espera a que termine la cinemática.
-            if (b.outcome != null && !b.isDuel)
+            if (b.outcome != null && !b.isDuel && !clean)
               ListenableBuilder(
                 listenable: scene,
                 builder: (context, _) => scene.ult != null || scene.holding
@@ -1500,7 +1527,7 @@ class BattleViewState extends State<BattleView>
               ),
           ],
         );
-      }),
+      })),
     );
   }
 
@@ -1521,9 +1548,12 @@ class BattleViewState extends State<BattleView>
       // Perillas de Editor → LAYOUT (battle_presentation.md § "Cámara y
       // encuadre", § "Textos flotantes").
       final doc = _layoutDoc;
+      // A clean recording frame comes one step closer (scene_director.md
+      // § 5): the fighters read big on a clip.
       final zoomOut = BattleBarLayout.spec
-          .param(doc, BattleBarLayout.cameraZoomOut)
-          .round();
+              .param(doc, BattleBarLayout.cameraZoomOut)
+              .round() -
+          (CleanFrame.on.value ? 2 : 0);
       final floatMargin =
           BattleBarLayout.spec.param(doc, BattleBarLayout.floatTopMargin);
       // Franja adaptable: la grande solo si no baja el zoom de la arena.
@@ -1563,6 +1593,7 @@ class BattleViewState extends State<BattleView>
       );
       final s = g.scale;
       final bossBar = zoneBossBar(_s, b, eco: widget.bossEco);
+      final clean = CleanFrame.on.value;
       return ClipRect(
         child: Stack(
           children: [
@@ -1577,6 +1608,7 @@ class BattleViewState extends State<BattleView>
                 ),
               ),
             ),
+            if (!clean)
             Positioned(
               left: 0,
               top: (g.logTop * s).roundToDouble(),
@@ -1591,6 +1623,7 @@ class BattleViewState extends State<BattleView>
             ),
             // REGISTRO EXTENDIDO: las líneas anteriores, debajo de la
             // banda y centradas (no tapan la barra del objetivo).
+            if (!clean)
             if (widget.sceneOptions.extendedLog && _logHistory.isNotEmpty)
               Positioned(
                 top: g.stripPx,
@@ -1600,6 +1633,7 @@ class BattleViewState extends State<BattleView>
                     IgnorePointer(child: BattleLogHistory(lines: _logHistory)),
               ),
             // Grupo compacto: los demás aliados, a la derecha.
+            if (!clean)
             if (compactParty && _others(b).isNotEmpty)
               Positioned(
                 right: 6,
@@ -1618,6 +1652,7 @@ class BattleViewState extends State<BattleView>
                 ),
               ),
             // Phased zone boss (bosses.md § v0.50): its bar, top center.
+            if (!clean)
             if (bossBar != null)
               Positioned(
                 left: 0,
@@ -1626,6 +1661,7 @@ class BattleViewState extends State<BattleView>
                 child: IgnorePointer(child: Center(child: bossBar)),
               ),
             // Action queue (turn_modes.md § 3.1): centered under the strip.
+            if (!clean)
             if (widget.queue.isNotEmpty)
               Positioned(
                 left: 0,
@@ -1646,6 +1682,7 @@ class BattleViewState extends State<BattleView>
                 ),
               ),
             // El objetivo: nombre, vida y quiebre (arriba a la izquierda).
+            if (!clean || CleanFrame.menu.value)
             if (_foes.where((e) => e.id == target).firstOrNull case final tg?)
               Positioned(
                 left: 8,
@@ -1737,14 +1774,14 @@ class BattleViewState extends State<BattleView>
     } else if (widget.companions.contains(cur.id)) {
       // Compañero con AUTO (sin AUTO se abre la ventana de comandos).
       who = _s.t('ui.combat.turn.companion', {
-        'name': protoEsc(cur.name),
+        'name': protoEsc(combatantName(cur)),
         'auto': '${widget.auto.contains(cur.id)}'
       });
     } else if (cur.isPlayer) {
-      who = '<b>${_s.t('ui.combat.turn.of', {'name': protoEsc(cur.name)})}</b>';
+      who = '<b>${_s.t('ui.combat.turn.of', {'name': protoEsc(combatantName(cur))})}</b>';
     } else {
       who = '<b style="color:#ff6b81">${_s.t('ui.combat.turn.of', {
-            'name': protoEsc(cur.name)
+            'name': protoEsc(combatantName(cur))
           })}</b>';
     }
     var mine = '';

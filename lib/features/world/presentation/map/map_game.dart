@@ -1,5 +1,6 @@
 import '../../../../app/input/gamepad_bridge.dart';
 import '../../../inventory/domain/item_names.dart';
+import '../../../../game_engine/rules/trailer_cheats.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -109,6 +110,8 @@ import '../../../inventory/domain/eco_text.dart';
 import '../../../../game_engine/rules/town_dressing_rules.dart';
 import 'town_dressing_layer.dart';
 import '../../../../app/design/ds_ui_icon.dart';
+import '../trailer/scene_pilot.dart';
+import '../../../../core/trailer/clean_frame.dart';
 
 /// Lee la entrada de movimiento (-1..1 en cada eje). Por defecto, el
 /// estado del teclado físico (WASD / flechas).
@@ -823,7 +826,9 @@ class MapGame extends Game {
     _watchLifeLevels();
     _frameDt = dt;
     reflections.frameTime(dt * 1000);
-    final (ix, iy) = _input();
+    // A recording scene drives the player (scene_director.md § 6).
+    final (ix, iy) =
+        ScenePilot.active?.tick(math.min(0.05, dt)) ?? _input();
     final editing = controller.editingTown;
     // Edición del pueblo: el personaje se queda quieto y WASD mueve la
     // cámara.
@@ -990,8 +995,12 @@ class MapGame extends Game {
     // el mundo").
     canvas.save();
     canvas.clipRect(frame.clip);
-    paintMapLabels(canvas, labels, dst, vw.toDouble(), labelPen,
-        backdrop: labelBackdrop, zoom: zoom);
+    // A clean recording frame shows the world only: no names, signs or
+    // marks (scene_director.md § 5).
+    if (!CleanFrame.on.value) {
+      paintMapLabels(canvas, labels, dst, vw.toDouble(), labelPen,
+          backdrop: labelBackdrop, zoom: zoom);
+    }
     canvas.translate(dst.left, dst.top);
     canvas.scale(dst.width / vw,
         frame.pixelScale == null ? dst.height / vh : dst.width / vw);
@@ -2306,7 +2315,11 @@ class MapGame extends Game {
       // Open-air dungeons stay readable at night (lighting.md § 5.1.1).
       final openDungeon = !darkMap && !map.lobby && s.mission != null;
       final ambient = darkMap
-          ? (inMine ? MapLightLayer.mineAmbient : MapLightLayer.dungeonAmbient)
+          ? (inMine
+              ? (TrailerCheats.mineLit
+                  ? (1.0, 1.0, 1.0)
+                  : MapLightLayer.mineAmbient)
+              : MapLightLayer.dungeonAmbient)
           : MapLightLayer.outdoorAmbient(dk,
               overcast: overcast,
               bolt: skyOpen ? sky.boltLight(t) * flashFactor : 0.0,

@@ -13,6 +13,7 @@ import '../../features/world/presentation/session_controller.dart'
 import '../../netcode/contracts/net_latency.dart';
 import '../theme/proto_colors.dart';
 import '../theme/retro_type.dart';
+import '../../core/trailer/clean_frame.dart';
 
 /// FPS medidos de la app (`null` = sin datos). Solo escucha los
 /// `FrameTiming` mientras alguien la escucha a ella (el indicador
@@ -182,7 +183,12 @@ class PerfOverlay extends ConsumerWidget {
             bottom: corner.top ? null : edge,
             left: corner.right ? null : side,
             right: corner.right ? side : null,
-            child: const IgnorePointer(child: PerfReadout()),
+            child: ValueListenableBuilder<bool>(
+              valueListenable: CleanFrame.on,
+              builder: (_, clean, readout) =>
+                  clean ? const SizedBox.shrink() : readout!,
+              child: const IgnorePointer(child: PerfReadout()),
+            ),
           ),
       ],
     );
