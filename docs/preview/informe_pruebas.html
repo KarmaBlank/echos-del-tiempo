@@ -44,11 +44,20 @@
 <tr><td>Grupo mixto de 4</td><td>Gana casi todo (21–32/32)</td><td class="ok">El cooperativo está más parejo que el solitario.</td></tr>
 </table></div>
 
+<h2>Investigación del 17/12: eran errores de la medición</h2>
+<div class="tbl"><table>
+<tr><th>Anomalía</th><th>Causa real</th><th>Después de corregir la medición</th></tr>
+<tr><td>Maga del Laberinto: 8 de daño por acción</td><td>Su báculo (Ámbar) es de apoyo: purificar y curar. La medición contaba sus curas como si atacara.</td><td class="ok">Sola: 16/16 con 78% de vida.</td></tr>
+<tr><td>Fortaleza Caída, Guerrero solo: 0/16</td><td>Usaba «Corte Giratorio» (área, pega 40% menos por blanco) contra un jefe solo. Atacar normal rinde más.</td><td class="ok">16/16 con 45% de vida.</td></tr>
+<tr><td>Laberinto, Leg. +8 peor que Raro +2</td><td>La legendaria de espada está sobre una base de nivel 14 (Espada Templada); el Raro es una Espada Rúnica de nivel 24. Hace 143 de daño por acción contra 206.</td><td class="warn">Sin cambio: no hay legendaria de espada para el tramo 3. Contenido nuevo queda fuera del congelamiento.</td></tr>
+<tr><td>Grupos de 4 que pierden (Bosque Hondo 0/16, Fortaleza 4/16)</td><td>Son 4 copias de la misma clase, sin sanador ni tanque.</td><td class="ok">Con un grupo mixto (una de cada clase) se ganan todos los jefes; el Laberinto da 21/32 sin combos y 30/32 con combos.</td></tr>
+</table></div>
+<p>La medición (<code>balance_measure_test.dart</code>) ahora elige la habilidad como una persona: contra un enemigo solo, una de un blanco o atacar; contra un grupo, la de área; un báculo de apoyo usa su cura. No cambió nada del juego.</p>
+
 <h2>Prioridades sugeridas</h2>
 <ol>
-  <li>Laberinto Temporal: por qué el equipo Leg. +8 en grupo pierde más que el Raro +2, y por qué la Maga hace 8 de daño ahí.</li>
-  <li>Fortaleza Caída en solitario sin legendario: muro de 0/16 para Tomás.</li>
-  <li>Quiebre de jefes: hoy no llega nunca antes de la ULT.</li>
+  <li>Quiebre de jefes: sigue sin llegar antes de la ULT del jefe (0% en todos los casos).</li>
+  <li>El Laberinto es el jefe más duro en grupo sin combos (21/32): enseñar los combos antes de llegar ahí.</li>
   <li>Cartel visible del portal de la primera mazmorra desde más lejos.</li>
 </ol>
 <p class="muted">Pendiente: co-op real con más de 2 personas y una partida manual completa hasta el final.</p>
