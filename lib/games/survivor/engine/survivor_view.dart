@@ -70,6 +70,8 @@ class SurvivorView {
         lonePct: r.length > 33 ? _n(r[33]).toInt() : 0,
         rule: r.length > 34 ? _n(r[34]).toInt() : 0,
         mainWeaponName: r.length > 35 ? '${r[35]}' : '',
+        fused: r.length > 36 ? _fusions(r[36]) : const {},
+        fusionState: r.length > 37 ? _n(r[37]).toInt() : 0,
       ));
     }
     final e2 = j['e2'];
@@ -269,6 +271,20 @@ class SurvivorView {
   static List<String> _csv(Object? o) =>
       o is String && o.isNotEmpty ? o.split(',') : const [];
 
+  static Map<WeaponKind, (WeaponKind, Element, Element)> _fusions(Object? o) {
+    Element el(String s) {
+      final i = int.tryParse(s) ?? 0;
+      return i >= 0 && i < Element.values.length ? Element.values[i] : Element.none;
+    }
+
+    return {
+      for (final part in _csv(o))
+        if (part.split(':') case [final b, final r, final e1, final e2]
+            when WeaponKind.byName(b) != null && WeaponKind.byName(r) != null)
+          WeaponKind.byName(b)!: (WeaponKind.byName(r)!, el(e1), el(e2)),
+    };
+  }
+
   static Map<String, int> _levels(Object? o) => {
         for (final part in _csv(o))
           if (part.contains(':'))
@@ -313,7 +329,25 @@ class ViewHero {
       this.weaponNodes = const [],
       this.lonePct = 0,
       this.rule = 0,
-      this.mainWeaponName = ''});
+      this.mainWeaponName = '',
+      this.fused = const {},
+      this.fusionState = 0});
+
+  /// Fusions (§ 13.40): base → (partner, its elements).
+  final Map<WeaponKind, (WeaponKind, Element, Element)> fused;
+  final int fusionState;
+
+  /// Fusions made this run, and whether one is waiting.
+  int get fusions => fusionState ~/ 2;
+  bool get fusionReady => fusionState.isOdd;
+
+  /// The elements a weapon hits with when fused, else null.
+  (Element, Element)? fusedElements(WeaponKind w) {
+    for (final e in fused.entries) {
+      if (e.key == w || e.value.$1 == w) return (e.value.$2, e.value.$3);
+    }
+    return null;
+  }
 
   /// The weapon it started with (§ 13.33): its own or the one it chose.
   final String mainWeaponName;

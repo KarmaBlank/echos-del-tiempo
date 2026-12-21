@@ -41,6 +41,9 @@ abstract final class MarkKind {
   /// Spin's full circle and Combo's huge cut (§ 13.37): value is
   /// element index × 1000 + reach.
   static const spin = 40, bigCut = 41;
+
+  /// § 13.40: a fusion; value = the base weapon's index.
+  static const fusion = 42;
 }
 
 /// Who joins a run: the hero and the permanent perks of its player
@@ -191,6 +194,21 @@ class SHero {
   /// (`dmg`, `spd`, `area`), § 13.23.
   final affinity = <WeaponKind, Element>{};
   final evoAxis = <WeaponKind, String>{};
+
+  /// Fusions (§ 13.40): base → the partner it carries, the elements both
+  /// hit with, the partner's own recharge, fusions made and whether one
+  /// waits (and was put off for later).
+  final fused = <WeaponKind, WeaponKind>{};
+  final fusedEl = <WeaponKind, (Element, Element)>{};
+  final riderCd = <WeaponKind, double>{};
+  int fusions = 0, fusionTick = 0;
+  bool fusionReady = false, fusionLater = false;
+
+  /// Holy (§ 13.39): seconds until this hero heals from a holy death again.
+  double holyCd = 0;
+
+  /// Whether [w] fires inside a fused weapon.
+  bool rides(WeaponKind w) => fused.containsValue(w);
 
   /// Cuts each Combo weapon swung (§ 13.37): every third one is huge.
   final swings = <WeaponKind, int>{};
@@ -422,6 +440,10 @@ class SFoe {
   /// Seconds until this foe can suffer another combo, or another fusion
   /// of an evolved weapon (§ 13.23).
   double comboCd = 0, fuseCd = 0;
+
+  /// § 13.39: poison stacks, and how much water slows it.
+  int poison = 0;
+  double soak = 0;
 
   /// Boss freezes in a row (each one shorter) and the time until one of
   /// them is forgotten.
@@ -820,7 +842,10 @@ class SurvivorEngine {
   static bool canPass(List<String> offer) =>
       offer.isNotEmpty &&
       !offer.any((o) =>
-          o.startsWith('a:') || o.startsWith('e:') || o.startsWith('d:'));
+          o.startsWith('a:') ||
+          o.startsWith('e:') ||
+          o.startsWith('d:') ||
+          o.startsWith('f:'));
 
   void pick(String id, int index) {
     final p = players[id];
@@ -832,6 +857,12 @@ class SurvivorEngine {
     }
     if (index < 0 || index >= p.offer.length) return;
     final o = p.offer[index];
+    if (o == fusionLater) {
+      // § 13.40: the fusion waits; this level-up gets its normal offer.
+      p.fusionLater = true;
+      p.offer = _rollOffer(p);
+      return;
+    }
     if (o.startsWith('x:')) {
       // Swapping (§ 13.27): first what goes out, or back.
       final inn = o.substring(2);
@@ -861,6 +892,58 @@ class SurvivorEngine {
     p.offer = p.pendingPicks > 0 ? _rollOffer(p) : const [];
   }
 
+  /// The option that puts a fusion off (§ 13.40).
+  static const fusionLater = 'f:later';
+
+  /// § 13.40: every two minutes a hero gets one fusion to make.
+  void _fusionClock(SHero p) {
+    final t = (time / SurvivorCatalog.fusionEvery).floor();
+    if (t <= p.fusionTick) return;
+    p.fusionTick = t;
+    if (p.fusions >= p.maxWeapons) return;
+    p.fusionReady = true;
+    p.fusionLater = false;
+  }
+
+  /// The pairs [p] can fuse now, base first, the most levels first.
+  static List<(WeaponKind, WeaponKind)> fusionPairs(SHero p) {
+    final ok = [
+      for (final e in p.weapons.entries)
+        if (e.value >= SurvivorCatalog.fusionLevel &&
+            e.value < SurvivorCatalog.evoLevel &&
+            !SurvivorCatalog.unfusable.contains(e.key) &&
+            !p.fusedEl.containsKey(e.key))
+          e.key,
+    ]..sort((a, b) => a.index - b.index);
+    final pairs = <(WeaponKind, WeaponKind)>[
+      for (var i = 0; i < ok.length; i++)
+        for (var j = i + 1; j < ok.length; j++) (ok[i], ok[j]),
+    ];
+    int lv((WeaponKind, WeaponKind) q) => p.weapons[q.$1]! + p.weapons[q.$2]!;
+    pairs.sort((x, y) => lv(y) - lv(x));
+    return pairs;
+  }
+
+  /// Fuses [a] and [b] of [p] (§ 13.40): the base keeps its slot, the
+  /// partner rides inside it, both hit with the fusion's elements.
+  void fuse(SHero p, WeaponKind a, WeaponKind b) {
+    if (!fusionPairs(p).contains(SurvivorCatalog.fusionPair(a, b))) return;
+    final (base, rider) = SurvivorCatalog.fusionPair(a, b);
+    final els = SurvivorCatalog.fusedElements(_element(p, base), _element(p, rider));
+    final lv = math.max(p.weapons[base]!, p.weapons.remove(rider)!);
+    p.weapons[base] = lv;
+    p.cooldowns.remove(rider);
+    p.leech.remove(rider);
+    p.affinity.remove(rider);
+    p.fused[base] = rider;
+    p.fusedEl[base] = els;
+    p.fusedEl[rider] = els;
+    p.fusions++;
+    p.fusionReady = false;
+    p.fusionLater = false;
+    _mark(MarkKind.fusion, p.x, p.y, base.index.toDouble());
+  }
+
   /// `d:<kind>:<out>:<kind>:<in>`: [out] leaves and [in] comes in with
   /// half its levels, at least one (§ 13.27).
   void _swap(SHero p, String o) {
@@ -874,6 +957,14 @@ class SurvivorEngine {
       p.leech.remove(out);
       p.evoAxis.remove(out);
       p.cooldowns.remove(out);
+      if (p.fused.remove(out) case final rider?) {
+        p.fusedEl.remove(rider);
+        p.riderCd.remove(rider);
+        if (rider == WeaponKind.tome) {
+          shots.removeWhere((s) => s.kind == ShotKind.orb && s.owner == p.id);
+        }
+      }
+      p.fusedEl.remove(out);
       if (out == WeaponKind.minions || out == WeaponKind.turret) {
         pets.removeWhere(
             (m) => m.owner == p.id && m.turret == (out == WeaponKind.turret));
@@ -950,6 +1041,8 @@ class SurvivorEngine {
     _stepHazards(dt);
     _revive(dt);
     for (final p in players.values) {
+      _fusionClock(p);
+      p.holyCd = math.max(0, p.holyCd - dt);
       if (!p.downed) _fireWeapons(p, dt);
     }
     _stepEchoes(dt);
@@ -1519,6 +1612,7 @@ class SurvivorEngine {
       var vx = 0.0, vy = 0.0;
       var speed = (f.runner ? 78 : f.def.speed) *
           (f.has(Element.frost) ? 1 - SurvivorCatalog.slowPct(0) - f.slow : 1) *
+          (f.has(Element.water) ? 1 - f.soak : 1) *
           (f.def.role == FoeRole.pack ? 1.15 : 1) *
           (f.hasTrait(EliteTrait.swift) ? 1.6 : 1);
       // Shooters keep their distance, summoners run away (§ 13.21).
@@ -1969,6 +2063,14 @@ class SurvivorEngine {
             _guard(f, Element.fire, Element.none);
         if (f.hp <= 0) _credit(f);
       }
+      if (f.poison > 0 && f.has(Element.poison) && f.hp > 0) {
+        f.hp -= (2 + time / 60) *
+            f.poison *
+            (f.def.boss ? 2 : 1) *
+            dt *
+            _guard(f, Element.poison, Element.none);
+        if (f.hp <= 0) _credit(f);
+      }
       if (f.bite > 0 && f.has(Element.frost) && f.hp > 0) {
         // Ranked frost bites, twice as hard while frozen (§ 13.26).
         f.hp -= f.bite *
@@ -2305,6 +2407,9 @@ class SurvivorEngine {
   // ------------------------------------------------------------------
 
   void _fireWeapons(SHero p, double dt) {
+    for (final e in p.fused.entries.toList()) {
+      _fireRider(p, e.value, p.weapons[e.key] ?? 1, dt);
+    }
     for (final e in p.weapons.entries.toList()) {
       final w = e.key;
       final rank = p.rank(w);
@@ -2365,6 +2470,24 @@ class SurvivorEngine {
       return;
     }
     _fire(w, lv, p.id, p.x, p.y, p.fx, p.fy, p.might, p.reach);
+  }
+
+  /// The partner inside a fused weapon (§ 13.40): its own shape at the
+  /// base's level (never evolved), slower, with the fusion's elements.
+  void _fireRider(SHero p, WeaponKind w, int lv, double dt) {
+    final l = math.min(lv, SurvivorCatalog.maxWeaponLevel);
+    if (w == WeaponKind.tome) {
+      _keepOrbs(p.id, l, p.reach, p.might, fromEcho: false);
+      return;
+    }
+    final cd = (p.riderCd[w] ?? 0) - dt;
+    if (cd > 0) {
+      p.riderCd[w] = cd;
+      return;
+    }
+    p.riderCd[w] = _cooldown(w, l) * p.haste * SurvivorCatalog.riderSlow +
+        cd.clamp(-0.05, 0).toDouble();
+    _fire(w, l, p.id, p.x, p.y, p.fx, p.fy, p.might, p.reach);
   }
 
   /// Trapper and Engineer (§ 13.34): a ready mine or turret goes where
@@ -2445,7 +2568,16 @@ class SurvivorEngine {
       };
 
   /// The element a hero's weapon hits with: its affinity or its own.
-  static Element _element(SHero? h, WeaponKind w) => h?.affinity[w] ?? w.element;
+  static Element _element(SHero? h, WeaponKind w) =>
+      h?.fusedEl[w]?.$1 ?? h?.affinity[w] ?? w.element;
+
+  /// The second element of a weapon's blows: its fusion's, or its
+  /// evolution's (a fused weapon of one element evolves into two).
+  static Element _element2(SHero? h, WeaponKind w, bool evo) {
+    final f = h?.fusedEl[w];
+    if (f != null && f.$2 != Element.none) return f.$2;
+    return evo ? w.evoElement : Element.none;
+  }
 
   /// Damage factor of a weapon for its hero: evolution axis, and +20%
   /// when the affinity doubled down on the weapon's own element.
@@ -2697,7 +2829,7 @@ class SurvivorEngine {
                 (hero?.amountBonus ?? 0)
             : 0);
     var el = _element(hero, w);
-    final el2 = evo ? w.evoElement : Element.none;
+    final el2 = _element2(hero, w, evo);
     final form = evo ? EvoForm.byName(hero?.evoAxis[w]) : null;
     if (echo) echoVolleys++;
     if (w.spec case final sp?) {
@@ -3732,9 +3864,20 @@ class SurvivorEngine {
         case Element.echo:
           show(Combo.resonance);
           again(0.5, 1);
+        // § 13.39: the new elements, pure.
+        case Element.poison:
+          f.poison = math.min(SurvivorCatalog.poisonCap, f.poison + 1);
+        case Element.water:
+          f.soak = SurvivorCatalog.wetSlowPure;
+        case Element.holy:
+          f.status[Element.holy] = SurvivorCatalog.statusSeconds * 2;
         case Element.none:
           break;
       }
+    } else if (!pair.contains(Element.echo) &&
+        pair.any((e) => !Element.base.contains(e))) {
+      // § 13.39: a fused element with its evolution's second one.
+      _newReaction(f, a, b, dmg, owner);
     } else if (pair.containsAll([Element.fire, Element.frost])) {
       // Steam: a cloud that slows and burns whoever is in it.
       show(Combo.steam);
@@ -3778,6 +3921,7 @@ class SurvivorEngine {
   }
 
   void _credit(SFoe f) {
+    if (f.has(Element.holy)) _holyDeath(f);
     final hero = _heroOf(f.lastHit);
     if (hero == null) return;
     hero.kills++;
@@ -3794,6 +3938,18 @@ class SurvivorEngine {
     }
     if (hero.trait == HeroTrait.bloodthirst && !hero.downed) {
       hero.hp = math.min(hero.maxHp, hero.hp + (hero.traitI ? 2.5 : 1.5));
+    }
+  }
+
+  /// Holy (§ 13.39): a consecrated foe heals the heroes around it.
+  void _holyDeath(SFoe f) {
+    f.status.remove(Element.holy);
+    const r = SurvivorCatalog.holyReach;
+    for (final p in _standing) {
+      final dx = p.x - f.x, dy = p.y - f.y;
+      if (dx * dx + dy * dy > r * r || p.holyCd > 0) continue;
+      p.holyCd = SurvivorCatalog.holyEvery;
+      p.hp = math.min(p.maxHp, p.hp + SurvivorCatalog.holyHeal);
     }
   }
 
@@ -3844,6 +4000,10 @@ class SurvivorEngine {
   /// Forgets what a ranked status added once that status wears off.
   static void _clearRank(SFoe f, Element e) {
     switch (e) {
+      case Element.poison:
+        f.poison = 0;
+      case Element.water:
+        f.soak = 0;
       case Element.fire:
         f.burn = 0;
       case Element.frost:
@@ -3861,6 +4021,9 @@ class SurvivorEngine {
       for (final other in f.status.keys.toList()) {
         if (other == e || !f.has(other)) continue;
         if (src != null && f.statusSrc[other] == src) continue;
+        // § 13.39: some pairs just live together.
+        if (!reacts(e, other)) continue;
+        _poisonNow = f.poison;
         f.status.remove(other);
         f.statusSrc.remove(other);
         _clearRank(f, other);
@@ -3870,6 +4033,10 @@ class SurvivorEngine {
       }
     }
     f.status[e] = SurvivorCatalog.statusSeconds * (hero?.statusMul ?? 1);
+    if (e == Element.poison) {
+      f.poison = math.min(SurvivorCatalog.poisonCap, f.poison + 1);
+    }
+    if (e == Element.water) f.soak = math.max(f.soak, SurvivorCatalog.wetSlow);
     if (src == null) {
       f.statusSrc.remove(e);
     } else {
@@ -3889,6 +4056,48 @@ class SurvivorEngine {
     f.frozen = math.max(f.frozen, secs);
   }
 
+  /// Poison stacks a reaction found before it cleared them.
+  int _poisonNow = 0;
+
+  /// Whether two statuses set each other off (§ 4.4, § 13.39).
+  static bool reacts(Element a, Element b) {
+    if (a == b || a == Element.none || b == Element.none) return false;
+    if (a == Element.echo || b == Element.echo) return true;
+    final pair = {a, b};
+    if (pair.containsAll([Element.water, Element.shock]) ||
+        pair.containsAll([Element.water, Element.frost]) ||
+        pair.containsAll([Element.poison, Element.fire])) {
+      return true;
+    }
+    // The four first elements all react with each other.
+    return Element.base.contains(a) && Element.base.contains(b);
+  }
+
+  /// The reactions of the elements a fusion brings (§ 13.39). [stacks]:
+  /// the poison the foe carried before the blow. True when it was one.
+  bool _newReaction(SFoe f, Element a, Element b, double base, String owner,
+      {int stacks = 0}) {
+    final pair = {a, b};
+    if (pair.containsAll([Element.water, Element.shock])) {
+      _mark(MarkKind.combo, f.x, f.y, Combo.electrocute.index.toDouble());
+      _freeze(f, 0.6);
+      _hit(f, base * 1.5, owner, 0, 0, knock: 0);
+      return true;
+    }
+    if (pair.containsAll([Element.water, Element.frost])) {
+      _mark(MarkKind.combo, f.x, f.y, Combo.flashFreeze.index.toDouble());
+      _freeze(f, 1.5);
+      return true;
+    }
+    if (pair.containsAll([Element.poison, Element.fire])) {
+      _mark(MarkKind.combo, f.x, f.y, Combo.toxic.index.toDouble());
+      final n = math.max(1, stacks);
+      _burst(f.x, f.y, 70, base * (1 + 0.25 * n), owner);
+      return true;
+    }
+    return false;
+  }
+
   void _combo(SFoe f, Element a, Element b, SHero? hero) {
     combos++;
     if (hero != null) hero.combos++;
@@ -3896,6 +4105,13 @@ class SurvivorEngine {
     final base = (24 + time / 5) * (hero?.comboMul ?? 1) * (hero?.might ?? 1);
     if (hero != null && hero.trait == HeroTrait.elemental) _reaction(f, hero, base);
     final pair = {a, b};
+    final stacks = math.max(f.poison, _poisonNow);
+    _poisonNow = 0;
+    if (!pair.contains(Element.echo) &&
+        _newReaction(f, a, b, base, owner, stacks: stacks)) {
+      if (pair.contains(Element.poison)) f.poison = 0;
+      return;
+    }
     if (pair.contains(Element.echo)) {
       // Resonance: the hit comes back half a second later.
       _mark(MarkKind.combo, f.x, f.y, Combo.resonance.index.toDouble());
@@ -4431,13 +4647,22 @@ class SurvivorEngine {
         ];
       }
     }
+    if (p.fusionReady && !p.fusionLater) {
+      final pairs = fusionPairs(p);
+      if (pairs.isNotEmpty) {
+        return [
+          for (final (a, b) in pairs.take(3)) 'f:${a.name}:${b.name}',
+          fusionLater,
+        ];
+      }
+    }
     final cands = <(String, double)>[];
     // New weapons share a fixed weight (§ 13.30), so fifty of them don't
     // drown the upgrades of what the hero carries.
     final unseen = <String>[];
     for (final w in WeaponKind.values) {
       final key = 'w:${w.name}';
-      if (p.banished.contains(key)) continue;
+      if (p.banished.contains(key) || p.rides(w)) continue;
       final lv = p.weapons[w];
       if (lv == null) {
         if (!SurvivorCatalog.othersSignature(w, p.mainWeapon, p.def.weapon) &&
@@ -4614,6 +4839,9 @@ class SurvivorEngine {
           if (parts.length > 2) p.evoAxis[w] = parts[2];
           _mark(MarkKind.evolve, p.x, p.y, w.index.toDouble());
         }
+      case 'f' when parts.length > 2:
+        final a = WeaponKind.byName(name), b = WeaponKind.byName(parts[2]);
+        if (a != null && b != null) fuse(p, a, b);
       case 'w':
         final w = WeaponKind.byName(name);
         if (w == null) return;
@@ -4647,7 +4875,11 @@ class SurvivorEngine {
       // Elite traits (4 bits) and a shooter's aim (§ 13.21).
       f.traits << 7 |
       (f.aim > 0 ? 1 << 11 : 0) |
-      (f.shield > 0 ? 1 << 12 : 0);
+      (f.shield > 0 ? 1 << 12 : 0) |
+      // § 13.39: the new statuses.
+      (f.has(Element.water) ? 1 << 13 : 0) |
+      (f.has(Element.poison) ? 1 << 14 : 0) |
+      (f.has(Element.holy) ? 1 << 15 : 0);
 
   /// [sinceMark]: the reader's cursor; only newer marks are sent.
   ///
@@ -4741,6 +4973,14 @@ class SurvivorEngine {
               // § 13.33: the hero's own rule.
               p.ruleValue,
               p.mainWeapon.name,
+              // § 13.40: fusions (base:partner:element:element) and
+              // fusions made × 2 + one waiting.
+              [
+                for (final f in p.fused.entries)
+                  '${f.key.name}:${f.value.name}:'
+                      '${p.fusedEl[f.key]!.$1.index}:${p.fusedEl[f.key]!.$2.index}',
+              ].join(','),
+              p.fusions * 2 + (p.fusionReady ? 1 : 0),
             ]
         ],
         // Flat rows of 6 (uid, kind, x, y, life %, flags): a third

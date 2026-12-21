@@ -17,12 +17,18 @@ const kFire = Color(0xFFFF7B29);
 const kFrost = Color(0xFF7FD4FF);
 const kShock = Color(0xFFFFE45C);
 const kEcho = Color(0xFF55EFC4);
+const kWater = FxPalette.water;
+const kPoison = FxPalette.poison;
+const kHoly = FxPalette.holy;
 
 Color elementColor(Element e) => switch (e) {
       Element.fire => kFire,
       Element.frost => kFrost,
       Element.shock => kShock,
       Element.echo => kEcho,
+      Element.water => kWater,
+      Element.poison => kPoison,
+      Element.holy => kHoly,
       Element.none => Colors.white,
     };
 
@@ -177,6 +183,15 @@ class SurvivorFx {
             pt.shockBurst(x, y, 6);
           case Combo.resonance:
             pt.element(Element.echo, x, y, n: 10);
+          case Combo.electrocute:
+            pt.element(Element.water, x, y, n: 8);
+            pt.shockBurst(x, y, 16);
+          case Combo.flashFreeze:
+            pt.element(Element.water, x, y, n: 6);
+            pt.iceBurst(x, y, 44);
+          case Combo.toxic:
+            pt.element(Element.poison, x, y, n: 14);
+            pt.explosion(x, y, 50);
         }
       case MarkKind.death:
         if (val >= 1) pt.explosion(x, y, 70);
@@ -719,6 +734,17 @@ class SurvivorPainter extends CustomPainter {
       } else if (f.status & 2 != 0) {
         paint.colorFilter =
             ColorFilter.mode(kFrost.withValues(alpha: 0.35), BlendMode.srcATop);
+      } else if (f.status & (1 << 14) != 0) {
+        // § 13.39: poisoned foes go sickly green, throbbing.
+        paint.colorFilter = ColorFilter.mode(
+            kPoison.withValues(alpha: 0.28 + 0.1 * math.sin(clock * 6 + f.uid)),
+            BlendMode.srcATop);
+      } else if (f.status & (1 << 13) != 0) {
+        paint.colorFilter =
+            ColorFilter.mode(kWater.withValues(alpha: 0.3), BlendMode.srcATop);
+      } else if (f.status & (1 << 15) != 0) {
+        paint.colorFilter =
+            ColorFilter.mode(kHoly.withValues(alpha: 0.3), BlendMode.srcATop);
       }
       // Turn toward where it walks (§ 13.20): the drawing's own side
       // comes from the manifest.
@@ -1471,6 +1497,22 @@ class SurvivorPainter extends CustomPainter {
       case Combo.resonance:
         canvas.drawCircle(c, 10 + 26 * k, _ring(kEcho, 1 - k, 3));
         canvas.drawCircle(c, 4 + 18 * k, _ring(Colors.white, 1 - k, 1.5));
+      // § 13.39.
+      case Combo.electrocute:
+        canvas.drawCircle(c, 18 + 22 * k, _ring(kWater, 1 - k, 3));
+        _burst(canvas, f.x, f.y, 8, 40, kShock, k, size: 3, spin: 0.6);
+        canvas.drawCircle(c, 6 + 6 * k,
+            Paint()..color = Colors.white.withValues(alpha: 0.7 * (1 - k)));
+      case Combo.flashFreeze:
+        canvas.drawCircle(
+            c, 34 * k, Paint()..color = kWater.withValues(alpha: 0.3 * (1 - k)));
+        _burst(canvas, f.x, f.y, 8, 34, kFrost, k, size: 4, spin: 0.3);
+        canvas.drawCircle(c, 34 * k, _ring(Colors.white, 1 - k, 2));
+      case Combo.toxic:
+        canvas.drawCircle(
+            c, 70 * k, Paint()..color = kPoison.withValues(alpha: 0.35 * (1 - k)));
+        canvas.drawCircle(c, 70 * k, _ring(FxPalette.poisonDeep, 1 - k, 4));
+        _burst(canvas, f.x, f.y, 12, 60, kPoison, k, size: 3);
     }
   }
 
