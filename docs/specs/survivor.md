@@ -1131,6 +1131,11 @@ pantalla queda igual píxel a píxel.
   enemigos, disparos, gemas, marcas ni posiciones de héroes, y con el
   reloj en segundos enteros. Con cartas, pausa o pantalla final se
   reconstruye en cada frame, como antes.
+- **Cada pieza del HUD tiene su clave.** Las piezas son la barra de
+  experiencia, el reloj, el grupo, las armas, la vida, la habilidad y el
+  jefe. La clave se arma con los datos que muestra esa pieza (la fila
+  del héroe sin los campos que no usa). Si la clave no cambió, la pieza
+  devuelve el mismo widget y no se reconstruye (`_Keep`).
 - **Lo que se anima solo va en su propia capa por frame.** Son los
   carteles y el desvanecido del combo, cada uno en su lugar del HUD.
 - **El texto del mundo se arma una vez y se reusa.** Cada texto se

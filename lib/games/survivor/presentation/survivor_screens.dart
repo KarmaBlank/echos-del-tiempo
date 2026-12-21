@@ -996,7 +996,8 @@ class _GameState extends State<SurvivorGameScreen>
         left: 0,
         right: 0,
         top: 0,
-        child: _bar(v.xp / v.xpToNext, ProtoColors.mint, height: 8),
+        child: _Keep('${v.xp}/${v.xpToNext}',
+            () => _bar(v.xp / v.xpToNext, ProtoColors.mint, height: 8)),
       ),
       // Everything else lives in a 16:9 safe zone (§ 13.22).
       Positioned.fill(
@@ -1043,18 +1044,31 @@ class _GameState extends State<SurvivorGameScreen>
         top: 14,
         left: 0,
         right: 0,
-        child: Center(child: _clockPlate(v, me)),
+        child: Center(
+            child: _Keep(
+                '${formatClock(v.time)}|${formatClock(SurvivorCatalog.runSeconds - v.time)}'
+                '|${v.level}|${me?.kills}|${v.tier}|${v.finalSpawned}|$_base',
+                () => _clockPlate(v, me))),
       ),
-      Positioned(top: 16, left: 12, child: _party(v)),
+      Positioned(
+          top: 16,
+          left: 12,
+          child: _Keep('${_rows(v, const {2, 3, 12, 13, 14, 15, 23})}'
+              '|${s.seats.map((e) => e.name).join(',')}|$_base', () => _party(v))),
       if (me != null && v.status == RunStatus.running)
-        Positioned(bottom: 14, left: 12, child: _kit(me)),
+        Positioned(
+            bottom: 14,
+            left: 12,
+            child: _Keep(
+                '${_rows(v, const {2, 3, 4, 7, 12, 13, 14, 15, 18, 19, 23}, only: s.localId)}|$_base',
+                () => _kit(me))),
       if (boss != null)
         Positioned(
           top: 128,
           left: 0,
           right: 0,
           child: Center(
-            child: SizedBox(
+            child: _Keep('${boss.uid}|${boss.hp}|${v.json['bs']}|$_base', () => SizedBox(
               width: 420,
               child: Column(children: [
                 Text(d.t('boss.${boss.def.id}'), style: _title(RetroType.label, ProtoColors.red)),
@@ -1065,7 +1079,7 @@ class _GameState extends State<SurvivorGameScreen>
                   _bossTraits(b),
                 ],
               ]),
-            ),
+            )),
           ),
         ),
       _live(_banners),
@@ -1113,10 +1127,16 @@ class _GameState extends State<SurvivorGameScreen>
             right: 0,
             child: Center(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-              if (_ruleTag(me) case final tag?) ...[tag, const SizedBox(height: 4)],
-              _life(me),
+              _Keep(
+                  '${_rows(v, const {2, 3, 7, 12, 13, 14, 15, 18, 19, 23}, only: s.localId)}|$_base',
+                  () => Column(mainAxisSize: MainAxisSize.min, children: [
+                        if (_ruleTag(me) case final tag?) ...[tag, const SizedBox(height: 4)],
+                        _life(me),
+                      ])),
               const SizedBox(height: 6),
-              _activeHud(me),
+              _Keep(
+                  '${_rows(v, const {2, 3, 4, 7, 12, 13, 14, 18, 19, 23}, only: s.localId)}|$_base',
+                  () => _activeHud(me)),
             ]))),
       // Only the Chronomancer has echoes (§ 13.33).
       _live(() => [
@@ -1146,6 +1166,28 @@ class _GameState extends State<SurvivorGameScreen>
       if (v.pausedBy != null && v.status == RunStatus.running) _pauseMenu(v),
       if (v.status != RunStatus.running) _end(v, me),
     ];
+
+  /// What every HUD piece's key starts with: the strings it is written in.
+  String get _base => '${identityHashCode(d.strings)}';
+
+  /// The heroes' rows of the snapshot without the fields in [skip] (or
+  /// only the row of [only]): a HUD piece's key, so it rebuilds when, and
+  /// only when, something it shows changed.
+  String _rows(SurvivorView v, Set<int> skip, {String? only}) {
+    final b = StringBuffer();
+    final p = v.json['p'];
+    if (p is! List) return '';
+    for (final r in p) {
+      if (r is! List || r.isEmpty) continue;
+      if (only != null && '${r[0]}' != only) continue;
+      for (var i = 0; i < r.length; i++) {
+        if (skip.contains(i)) continue;
+        b..write(r[i])..write('|');
+      }
+      b.write(';');
+    }
+    return b.toString();
+  }
 
   /// HUD pieces that move by themselves (banners, the combo's fade): they
   /// redraw every frame on their own, in their place in the HUD, so the
@@ -3284,4 +3326,30 @@ class _TreeLines extends CustomPainter {
 
   @override
   bool shouldRepaint(_TreeLines old) => true;
+}
+
+/// A HUD piece that builds again only when its [k] changes (§ 13.38):
+/// with the same key it hands back the very widget it built, so the
+/// whole piece is skipped.
+class _Keep extends StatefulWidget {
+  const _Keep(this.k, this.build);
+  final String k;
+  final Widget Function() build;
+
+  @override
+  State<_Keep> createState() => _KeepState();
+}
+
+class _KeepState extends State<_Keep> {
+  String? _k;
+  Widget? _w;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_w == null || _k != widget.k) {
+      _k = widget.k;
+      _w = widget.build();
+    }
+    return _w!;
+  }
 }
