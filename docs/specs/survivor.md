@@ -1168,7 +1168,7 @@ Reacciones nuevas, en cualquier orden, sin cambiar las de § 13.4:
 | Agua + escarcha | **Congelación súbita** | congela 1,5 s |
 | Veneno + fuego | **Explosión tóxica** | estallido de 70 px por base × (1 + 0,25 por pila); gasta las pilas |
 | Eco + cualquiera | Resonancia | la de siempre |
-| Agua + fuego, sagrado + cualquiera, veneno + escarcha/rayo/agua | ninguna | los dos estados conviven; no se gasta ninguno |
+| Agua + fuego, sagrado + cualquiera (salvo eco), veneno + escarcha/rayo/agua | ninguna | los dos estados conviven; no se gasta ninguno |
 
 Un arma con dos elementos (evolucionada o fusionada) que reúne un par
 con reacción la dispara al golpear, como las de § 13.23, con su espera
@@ -1217,6 +1217,12 @@ de 0,4 s. "Puro" de un elemento nuevo: veneno suma dos pilas, agua frena
   la oferta, un par conocido muestra nombre y elemento; uno nuevo
   muestra "?". El menú tiene **Recetario**: la cuadrícula de recetas
   descubiertas, con filtro por arma, y el detalle a la derecha.
-- **Red.** La fila del héroe suma `fu` (base → acompañante) y `fp`
-  (fusiones pendientes y hechas). Los clientes dibujan los disparos del
-  acompañante como los de su arma.
+- **Red.** La fila del héroe suma dos campos al final: las fusiones
+  (`base:acompañante:elemento:elemento`) y `fusiones hechas × 2 + 1 si
+  hay una esperando`. El estado de los enemigos suma tres bits (13
+  mojado, 14 veneno, 15 consagrado). Protocolo 17.
+- **Cómo se ve.** El agua deja charco con ondas y gotas, el veneno
+  tiñe de verde con charco violeta y burbujas, y lo sagrado pone una
+  aureola dorada sobre la cabeza. En el HUD, el arma fusionada muestra
+  al acompañante chico en la esquina, con el marco del color de su
+  elemento. Una fusión lista se avisa bajo las armas.

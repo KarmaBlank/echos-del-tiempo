@@ -403,6 +403,12 @@ class _TitleState extends State<SurvivorTitleScreen> {
                     context: context,
                     barrierColor: const Color(0xAA000000),
                     builder: (_) => _AchievementsDialog(d: d, save: save))),
+            const SizedBox(height: 8),
+            DsButton(d.t('book.title'),
+                onPressed: () => showDialog<void>(
+                    context: context,
+                    barrierColor: const Color(0xCC000000),
+                    builder: (_) => _RecipeBook(d: d, save: save))),
             if (d.audio case final au?) ...[
               const SizedBox(height: 8),
               DsButton(d.t('options.title'),
@@ -532,6 +538,7 @@ class _GameState extends State<SurvivorGameScreen>
     }
     // Effects freeze with the room.
     if (s.view?.pausedBy == null) _fx.tick(dt);
+    _learnRecipes(s.view?.hero(s.localId));
     _frame.value++;
     final hud = _hudPrint(s.view);
     if (hud == null || hud != _hudSeen) {
@@ -842,6 +849,32 @@ class _GameState extends State<SurvivorGameScreen>
   }
 
   late SurvivorSave _save = d.store.load();
+
+  /// Fusions this profile has made (§ 13.40): the cards show their result.
+  late final Set<String> _recipes = {..._save.recipes};
+
+  /// Writes down a fusion the local hero just made, the first time.
+  void _learnRecipes(ViewHero? me) {
+    if (me == null || me.fused.isEmpty) return;
+    final fresh = [
+      for (final f in me.fused.entries)
+        if (!_recipes.contains(SurvivorSave.recipeKey(f.key, f.value.$1)))
+          SurvivorSave.recipeKey(f.key, f.value.$1),
+    ];
+    if (fresh.isEmpty) return;
+    _recipes.addAll(fresh);
+    final save = d.store.load();
+    save.recipes.addAll(fresh);
+    d.store.save(save);
+    _save.recipes.addAll(fresh);
+  }
+
+  /// The partner and elements of a carried weapon, when it is fused.
+  (WeaponKind, (Element, Element))? _fusedOf(ViewHero me, String weapon) {
+    final w = WeaponKind.byName(weapon);
+    final f = w == null ? null : me.fused[w];
+    return f == null ? null : (f.$1, (f.$2, f.$3));
+  }
 
   Widget _mapChip(int i) {
     final m = SurvivorCatalog.maps[i];
@@ -1269,10 +1302,27 @@ class _GameState extends State<SurvivorGameScreen>
                       element: _weaponElement(me, w.key),
                       ready: w.value == SurvivorCatalog.maxWeaponLevel &&
                           _partnerMaxed(me, w.key),
+                      rider: switch (_fusedOf(me, w.key)) {
+                        (final r, _) => d.sprites.misc[r.sprite],
+                        null => null,
+                      },
                       tip: w.value >= SurvivorCatalog.evoLevel
                           ? d.t('weapon.${w.key}.evo')
-                          : d.t('weapon.${w.key}.name'),
-                      tipBody: d.t('weapon.${w.key}.desc'),
+                          : switch (_fusedOf(me, w.key)) {
+                              (_, final els) =>
+                                forgeName(d.t, WeaponKind.byName(w.key)!, els),
+                              null => d.t('weapon.${w.key}.name'),
+                            },
+                      tipBody: switch (_fusedOf(me, w.key)) {
+                        (final r, final els) =>
+                          '${d.t('book.fires', {
+                                'base': d.t('weapon.${w.key}.name'),
+                                'rider': d.t('weapon.${r.name}.name'),
+                              })} ${d.t('option.forge.element', {
+                                'element': elementsText(d.t, els)
+                              })}',
+                        null => d.t('weapon.${w.key}.desc'),
+                      },
                       marked: w.key == me.mainWeapon.name &&
                           me.weaponNodes.isNotEmpty,
                       extra: [
@@ -1286,6 +1336,10 @@ class _GameState extends State<SurvivorGameScreen>
                           line,
                       ]),
               ]),
+              if (me.fusionReady) ...[
+                const SizedBox(height: 4),
+                Text(d.t('hud.forge_ready'), style: _body(ProtoColors.holy)),
+              ],
               const SizedBox(height: 6),
               Row(mainAxisSize: MainAxisSize.min, children: [
                 for (final p in me.passives.entries)
@@ -1308,6 +1362,7 @@ class _GameState extends State<SurvivorGameScreen>
       bool marked = false,
       required String tip,
       String? tipBody,
+      ui.Image? rider,
       List<Widget> extra = const []}) {
     final evo = lv >= SurvivorCatalog.evoLevel;
     final frame = evo
@@ -1341,6 +1396,20 @@ class _GameState extends State<SurvivorGameScreen>
             ),
             child: Stack(clipBehavior: Clip.none, children: [
               _Pix(img, size: size),
+              // § 13.40: the partner it carries, small in the corner.
+              if (rider != null)
+                Positioned(
+                  left: -4,
+                  bottom: -4,
+                  child: Container(
+                    padding: const EdgeInsets.all(1),
+                    decoration: BoxDecoration(
+                      color: const Color(0xEE000000),
+                      border: Border.all(color: frame),
+                    ),
+                    child: _Pix(rider, size: size * 0.45),
+                  ),
+                ),
               // A tree node works on it (§ 13.31).
               if (marked)
                 Positioned(
@@ -1486,6 +1555,19 @@ class _GameState extends State<SurvivorGameScreen>
             ProtoColors.gold,
             d.sprites.misc[w.sprite])
       ];
+    }
+    if (b.containsKey(MarkKind.fusion) &&
+        _fx.lastFused >= 0 &&
+        _fx.lastFused < WeaponKind.values.length) {
+      final w = WeaponKind.values[_fx.lastFused];
+      final me = s.view?.hero(s.localId);
+      final els = me?.fusedElements(w);
+      if (els != null) {
+        return [
+          _banner(d.t('hud.forged', {'name': forgeName(d.t, w, els)}),
+              elementColor(els.$1), d.sprites.misc[w.sprite])
+        ];
+      }
     }
     final (key, color, icon) = b.containsKey(MarkKind.finalBoss)
         ? ('hud.final_boss', ProtoColors.red, null)
@@ -1875,6 +1957,43 @@ class _GameState extends State<SurvivorGameScreen>
         hintLine = _evolvesWith(w.name);
         hint = _fusionAt(el, w.evoElement);
       }
+    } else if (o == SurvivorEngine.fusionLater) {
+      name = d.t('option.forge.later.name');
+      desc = d.t('option.forge.later.desc');
+      tag = d.t('option.forge.tag');
+    } else if (o.startsWith('f:') && o.split(':').length > 2) {
+      // § 13.40: two weapons into one; the recipe book says what comes out.
+      final parts = o.split(':');
+      final a = WeaponKind.byName(parts[1])!, b = WeaponKind.byName(parts[2])!;
+      final els = SurvivorCatalog.fusedElements(
+          _weaponElement(me, a.name) ?? a.element,
+          _weaponElement(me, b.name) ?? b.element);
+      final known = _recipes.contains(SurvivorSave.recipeKey(a, b));
+      evo = true;
+      accentEl = known ? els.$1 : null;
+      name = d.t('option.forge.name', {
+        'a': d.t('weapon.${a.name}.name'),
+        'b': d.t('weapon.${b.name}.name'),
+      });
+      tag = d.t('option.forge.tag');
+      desc = d.t('option.forge.desc', {
+        'base': d.t('weapon.${a.name}.name'),
+        'rider': d.t('weapon.${b.name}.name'),
+      });
+      rankText = known
+          ? '${d.t('option.forge.result', {'name': forgeName(d.t, a, els)})}\n'
+              '${d.t('option.forge.element', {'element': elementsText(d.t, els)})}'
+          : '${d.t('option.forge.unknown')}\n${d.t('option.forge.element_unknown')}';
+      rankColor = known ? elementColor(els.$1) : ProtoColors.holy;
+      hintLine = Row(mainAxisSize: MainAxisSize.min, children: [
+        _Pix(d.sprites.misc[a.sprite], size: 20),
+        Text(' + ', style: _body(ProtoColors.gold)),
+        _Pix(d.sprites.misc[b.sprite], size: 20),
+      ]);
+      hint = d.t('option.forge.left', {
+        'n': me.fusions,
+        'max': SurvivorCatalog.maxWeapons,
+      });
     } else if (o.startsWith('e:')) {
       final parts = o.split(':');
       final id = parts[1];
@@ -2366,10 +2485,28 @@ String tierName(String Function(String, [Map<String, Object?>]) t, int tier) =>
 Color _elColor(Element e) => elementColor(e);
 
 Element? _weaponElement(ViewHero me, String weapon) {
+  if (WeaponKind.byName(weapon) case final w?) {
+    if (me.fusedElements(w) case final f?) return f.$1;
+  }
   final a = me.affinity[weapon];
   if (a != null && a > 0 && a < Element.values.length) return Element.values[a];
   return WeaponKind.byName(weapon)?.element;
 }
+
+/// A fused weapon's name (§ 13.40): its base and its mix.
+String forgeName(String Function(String, [Map<String, Object?>]) t, WeaponKind base,
+        (Element, Element) els) =>
+    t('forge.name', {
+      'weapon': t('weapon.${base.name}.name'),
+      'mix': t('forge.mix.${SurvivorCatalog.mixKey(els)}'),
+    });
+
+/// An element pair as words: "agua", "fuego + rayo".
+String elementsText(
+        String Function(String, [Map<String, Object?>]) t, (Element, Element) els) =>
+    els.$2 == Element.none || els.$2 == els.$1
+        ? t('element.${els.$1.name}')
+        : '${t('element.${els.$1.name}')} + ${t('element.${els.$2.name}')}';
 
 /// What an achievement gives, as one line.
 String rewardText(String Function(String, [Map<String, Object?>]) t, Achievement a) =>
@@ -2544,6 +2681,201 @@ class _AchievementsDialogState extends State<_AchievementsDialog> {
                 style: _body(done ? ProtoColors.mint : RetroPalette.muted)),
           ),
         ]),
+      ]),
+    );
+  }
+}
+
+// ======================================================================
+// Recipe book (§ 13.40)
+// ======================================================================
+
+/// The fusions this profile found: a grid filtered by weapon, the picked
+/// recipe's detail on the right.
+class _RecipeBook extends StatefulWidget {
+  const _RecipeBook({required this.d, required this.save});
+  final SurvivorDeps d;
+  final SurvivorSave save;
+
+  @override
+  State<_RecipeBook> createState() => _RecipeBookState();
+}
+
+class _RecipeBookState extends State<_RecipeBook> {
+  SurvivorDeps get d => widget.d;
+
+  /// The weapon the grid is filtered by; null = all of them.
+  WeaponKind? _filter;
+  String? _picked;
+
+  static final _weapons = [
+    for (final w in WeaponKind.values)
+      if (!SurvivorCatalog.unfusable.contains(w)) w,
+  ];
+
+  static int get _total => _weapons.length * (_weapons.length - 1) ~/ 2;
+
+  List<(WeaponKind, WeaponKind)> get _found => [
+        for (final r in widget.save.recipes.toList()..sort())
+          if (r.split('+') case [final a, final b]
+              when WeaponKind.byName(a) != null && WeaponKind.byName(b) != null)
+            (WeaponKind.byName(a)!, WeaponKind.byName(b)!),
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    final all = _found;
+    final shown = [
+      for (final r in all)
+        if (_filter == null || r.$1 == _filter || r.$2 == _filter) r,
+    ];
+    final pick = shown
+        .where((r) => SurvivorSave.recipeKey(r.$1, r.$2) == _picked)
+        .firstOrNull ??
+        shown.firstOrNull;
+    return Center(
+      child: SizedBox(
+        width: 980,
+        child: Material(
+          type: MaterialType.transparency,
+          child: _Panel(
+            highlight: ProtoColors.holy,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(d.t('book.title'), style: _title(RetroType.heading, ProtoColors.holy)),
+              const SizedBox(height: 4),
+              Text(d.t('book.count', {'n': all.length, 'total': _total}), style: _muted()),
+              const SizedBox(height: 8),
+              // The filter: every weapon that fuses, as a small icon.
+              Wrap(spacing: 4, runSpacing: 4, alignment: WrapAlignment.center, children: [
+                _chip(null),
+                for (final w in _weapons) _chip(w),
+              ]),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 400,
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(
+                    flex: 3,
+                    child: all.isEmpty || shown.isEmpty
+                        ? Center(
+                            child: Text(
+                                d.t(all.isEmpty ? 'book.empty' : 'book.none_for'),
+                                textAlign: TextAlign.center,
+                                style: _muted()))
+                        : GridView.count(
+                            crossAxisCount: 3,
+                            mainAxisSpacing: 6,
+                            crossAxisSpacing: 6,
+                            childAspectRatio: 2.4,
+                            children: [for (final r in shown) _card(r, r == pick)],
+                          ),
+                  ),
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: 300,
+                    child: pick == null
+                        ? Center(child: Text(d.t('book.pick'), style: _muted()))
+                        : _detail(pick),
+                  ),
+                ]),
+              ),
+              const SizedBox(height: 10),
+              DsButton(d.t('options.close'),
+                  kind: DsButtonKind.primary, onPressed: () => Navigator.pop(context)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _chip(WeaponKind? w) {
+    final on = _filter == w;
+    final body = w == null
+        ? Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+            child: Text(d.t('book.all'), style: _body(on ? ProtoColors.holy : ProtoColors.cream)),
+          )
+        : _Pix(d.sprites.misc[w.sprite], size: 22, opacity: on ? 1 : 0.7);
+    final chip = InkWell(
+      onTap: () => setState(() => _filter = w),
+      child: Container(
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          color: const Color(0xAA000000),
+          border: Border.all(color: on ? ProtoColors.holy : const Color(0xFF3A3550)),
+        ),
+        child: body,
+      ),
+    );
+    return w == null
+        ? chip
+        : DsTooltip(card: DsTooltipCard(title: d.t('weapon.${w.name}.name')), child: chip);
+  }
+
+  (Element, Element) _els((WeaponKind, WeaponKind) r) =>
+      SurvivorCatalog.fusedElements(r.$1.element, r.$2.element);
+
+  Widget _card((WeaponKind, WeaponKind) r, bool picked) {
+    final els = _els(r);
+    return InkWell(
+      onTap: () => setState(() => _picked = SurvivorSave.recipeKey(r.$1, r.$2)),
+      child: _Panel(
+        padding: 6,
+        highlight: picked ? elementColor(els.$1) : null,
+        child: Row(children: [
+          _Pix(d.sprites.misc[r.$1.sprite], size: 24),
+          _Pix(d.sprites.misc[r.$2.sprite], size: 16),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(forgeName(d.t, r.$1, els),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: _body(elementColor(els.$1))),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _detail((WeaponKind, WeaponKind) r) {
+    final els = _els(r);
+    final react = els.$2 == Element.none ? null : fusionId(els.$1, els.$2);
+    return _Panel(
+      padding: 10,
+      highlight: elementColor(els.$1),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          _Pix(d.sprites.misc[r.$1.sprite], size: 40),
+          Text(' + ', style: _title(RetroType.label, ProtoColors.gold)),
+          _Pix(d.sprites.misc[r.$2.sprite], size: 40),
+        ]),
+        const SizedBox(height: 8),
+        Text(forgeName(d.t, r.$1, els), style: _title(RetroType.label, elementColor(els.$1))),
+        const SizedBox(height: 4),
+        Text(d.t('book.made_of', {
+          'a': d.t('weapon.${r.$1.name}.name'),
+          'b': d.t('weapon.${r.$2.name}.name'),
+        }), style: _muted()),
+        const SizedBox(height: 8),
+        Text(d.t('option.forge.element', {'element': elementsText(d.t, els)}),
+            style: _body(elementColor(els.$1))),
+        if (els.$2 == Element.none && !Element.base.contains(els.$1)) ...[
+          const SizedBox(height: 4),
+          Text(d.t('status.${els.$1.name}'), style: _body()),
+        ],
+        if (react != null) ...[
+          const SizedBox(height: 4),
+          Text(d.t('book.on_hit', {
+            'name': d.t('fusion.$react.name'),
+            'desc': d.t('fusion.$react.desc'),
+          }), style: _body()),
+        ],
+        const SizedBox(height: 8),
+        Text(d.t('book.fires', {
+          'base': d.t('weapon.${r.$1.name}.name'),
+          'rider': d.t('weapon.${r.$2.name}.name'),
+        }), style: _muted()),
       ]),
     );
   }

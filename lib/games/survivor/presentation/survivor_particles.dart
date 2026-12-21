@@ -136,13 +136,13 @@ class SurvivorParticles {
 
   /// A bubble that rises, wobbling, and pops (poison).
   void bubble(double x, double y) => add(Particle(PKind.ring, x, y,
-      _rnd(-5, 5), _rnd(-22, -10), _rnd(0.45, 0.8), _rnd(1.5, 3),
-      FxPalette.poison, FxPalette.poisonDeep,
+      _rnd(-5, 5), _rnd(-22, -10), _rnd(0.45, 0.8), _rnd(2, 3.5),
+      FxPalette.poisonCore, FxPalette.poisonDeep,
       drag: 0.03));
 
   /// A mote of light that climbs straight up (holy).
   void halo(double x, double y) => add(Particle(PKind.spark, x, y,
-      _rnd(-3, 3), _rnd(-34, -20), _rnd(0.35, 0.6), _rnd(2, 4),
+      _rnd(-3, 3), _rnd(-34, -20), _rnd(0.35, 0.6), _rnd(3, 5),
       FxPalette.holyCore, FxPalette.holyDeep,
       angle: -math.pi / 2, drag: 0.02));
 

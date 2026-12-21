@@ -776,6 +776,13 @@ String fusionId(Element a, Element b) {
   if (a == b) return 'pure_${a.name}';
   final p = {a, b};
   bool has(Element x, Element y) => p.contains(x) && p.contains(y);
+  // § 13.39: the elements a fusion makes.
+  if (has(Element.water, Element.shock)) return 'electrocute';
+  if (has(Element.water, Element.frost)) return 'flash_freeze';
+  if (has(Element.poison, Element.fire)) return 'toxic';
+  if (!p.contains(Element.echo) && p.any((e) => !Element.base.contains(e))) {
+    return 'coexist';
+  }
   if (has(Element.fire, Element.frost)) return 'steam';
   if (has(Element.fire, Element.shock)) return 'plasma';
   if (has(Element.frost, Element.shock)) return 'crystal';

@@ -31,7 +31,9 @@ class SurvivorSave {
     Map<String, Map<String, int>>? ranks,
     Map<String, int>? mastery,
     Map<String, String>? startWeapon,
+    Set<String>? recipes,
   })  : perks = perks ?? {},
+        recipes = {...?recipes},
         startWeapon = startWeapon ?? {},
         mastery = mastery ?? {},
         ranks = ranks ?? {},
@@ -57,6 +59,15 @@ class SurvivorSave {
 
   /// The weapon a hero that may choose starts with (Marksman, § 13.33).
   final Map<String, String> startWeapon;
+
+  /// Weapon fusions made at least once (§ 13.40), `base+partner`.
+  final Set<String> recipes;
+
+  /// The key of a fusion in [recipes].
+  static String recipeKey(WeaponKind a, WeaponKind b) {
+    final (x, y) = SurvivorCatalog.fusionPair(a, b);
+    return '${x.name}+${y.name}';
+  }
 
   /// The weapon [hero] goes out with.
   WeaponKind weaponOf(String hero) {
@@ -330,6 +341,7 @@ class SurvivorSave {
         'ranks': ranks,
         'mastery': mastery,
         'startWeapon': startWeapon,
+        'recipes': recipes.toList()..sort(),
       };
 
   factory SurvivorSave.fromJson(Map<String, Object?> j) {
@@ -383,6 +395,13 @@ class SurvivorSave {
           for (final e in t.entries)
             if (heroes.contains('${e.key}') || e.key == 'guerrero')
               '${e.key}': ids(e.value, TreeNode.values.map((n) => n.name)),
+      },
+      recipes: {
+        if (j['recipes'] case final List l)
+          for (final r in l)
+            if ('$r'.split('+') case [final a, final b]
+                when WeaponKind.byName(a) != null && WeaponKind.byName(b) != null)
+              recipeKey(WeaponKind.byName(a)!, WeaponKind.byName(b)!),
       },
       startWeapon: {
         if (j['startWeapon'] case final Map m)

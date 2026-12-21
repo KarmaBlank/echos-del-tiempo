@@ -58,6 +58,9 @@ class SurvivorFx {
   /// The weapon that just evolved, for its banner (§ 13.27).
   int lastEvolved = -1;
 
+  /// § 13.40: the base weapon of the last fusion.
+  int lastFused = -1;
+
   /// Pings of the party: x, y, player slot, seconds left.
   final pings = <(double, double, int, double)>[];
 
@@ -232,6 +235,11 @@ class SurvivorFx {
           _items.add(_Fx(k, x, y, val, 1.2));
           banners[k] = 3;
           lastEvolved = val.round();
+        case MarkKind.fusion:
+          // The same burst of light as an evolution, its own banner.
+          _items.add(_Fx(MarkKind.evolve, x, y, val, 1.2));
+          banners[k] = 3;
+          lastFused = val.round();
         case MarkKind.death:
           _items.add(_Fx(k, x, y, val, val >= 1 ? 0.9 : 0.35));
           if (val >= 1) _shakeOnce(7);
@@ -780,6 +788,36 @@ class SurvivorPainter extends CustomPainter {
           Paint()
             ..color = FxPalette.fire
                 .withValues(alpha: 0.25 + 0.1 * math.sin(clock * 18 + f.uid)));
+    }
+    if (s & (1 << 14) != 0) {
+      // Poisoned (§ 13.39): a sickly puddle at the feet.
+      canvas.drawOval(
+          Rect.fromCenter(
+              center: Offset(f.x, f.y + r * 0.5), width: r * 2.3, height: r * 0.8),
+          Paint()
+            ..color = FxPalette.poisonDeep
+                .withValues(alpha: 0.35 + 0.1 * math.sin(clock * 5 + f.uid)));
+    }
+    if (s & (1 << 13) != 0) {
+      // Soaked: a pool of water that ripples.
+      final k = (clock * 1.5 + f.uid * 0.37) % 1;
+      final pool = Rect.fromCenter(
+          center: Offset(f.x, f.y + r * 0.5), width: r * 2.2, height: r * 0.75);
+      canvas.drawOval(pool, Paint()..color = FxPalette.water.withValues(alpha: 0.3));
+      canvas.drawOval(
+          Rect.fromCenter(
+              center: pool.center,
+              width: pool.width * (0.4 + 0.6 * k),
+              height: pool.height * (0.4 + 0.6 * k)),
+          _ring(FxPalette.waterCore, 0.6 * (1 - k), 1));
+    }
+    if (s & (1 << 15) != 0) {
+      // Consecrated: a gold halo over the head.
+      final bob = math.sin(clock * 4 + f.uid) * 1.5;
+      final halo = Rect.fromCenter(
+          center: Offset(f.x, top - 4 + bob), width: r * 1.3, height: r * 0.45);
+      canvas.drawOval(halo, _ring(FxPalette.holyDeep, 0.9, 2.5));
+      canvas.drawOval(halo, _ring(FxPalette.holyCore, 0.95, 1));
     }
     if (s & 16 != 0) {
       // Frozen solid: a block of ice with lit edges and a crack.
