@@ -4,10 +4,24 @@
 library;
 
 /// Elements and their combos (§ 4.4).
-enum Element { none, fire, frost, shock, echo }
+enum Element {
+  none,
+  fire,
+  frost,
+  shock,
+  echo,
+
+  // § 13.39: only a fusion makes them (§ 13.40).
+  water,
+  poison,
+  holy;
+
+  /// The four every weapon is born with.
+  static const base = [fire, frost, shock, echo];
+}
 
 /// Combos: two different elements on the same foe (§ 4.4).
-enum Combo { steam, overload, shatter, resonance }
+enum Combo { steam, overload, shatter, resonance, electrocute, flashFreeze, toxic }
 
 /// Hero passive that changes how it plays (§ 1.1).
 enum HeroTrait {
@@ -762,6 +776,13 @@ String fusionId(Element a, Element b) {
   if (a == b) return 'pure_${a.name}';
   final p = {a, b};
   bool has(Element x, Element y) => p.contains(x) && p.contains(y);
+  // § 13.39: the elements a fusion makes.
+  if (has(Element.water, Element.shock)) return 'electrocute';
+  if (has(Element.water, Element.frost)) return 'flash_freeze';
+  if (has(Element.poison, Element.fire)) return 'toxic';
+  if (!p.contains(Element.echo) && p.any((e) => !Element.base.contains(e))) {
+    return 'coexist';
+  }
   if (has(Element.fire, Element.frost)) return 'steam';
   if (has(Element.fire, Element.shock)) return 'plasma';
   if (has(Element.frost, Element.shock)) return 'crystal';
@@ -791,6 +812,54 @@ abstract final class SurvivorCatalog {
   /// Five weapons and four passives (§ 13.23): what is left out is what
   /// makes two builds different.
   static const maxWeapons = 5;
+
+  // § 13.40: weapon fusion.
+  /// Seconds between fusion offers.
+  static const fusionEvery = 120.0;
+
+  /// Lowest level a weapon must have to fuse.
+  static const fusionLevel = 2;
+
+  /// How much slower the partner fires inside a fused weapon.
+  static const riderSlow = 1.6;
+
+  /// Weapons that never fuse: they don't fire by themselves.
+  static const unfusable = {WeaponKind.minions, WeaponKind.turret, WeaponKind.riposte};
+
+  /// The element pair a fusion of [a] and [b] hits with (§ 13.40).
+  /// The second is [Element.none] for a single element.
+  static (Element, Element) fusedElements(Element a, Element b) {
+    if (a == b) return (a, a);
+    if (a == Element.none) return (b, Element.none);
+    if (b == Element.none) return (a, Element.none);
+    final pair = {a, b};
+    bool both(Element x, Element y) => pair.containsAll([x, y]);
+    if (both(Element.fire, Element.frost)) return (Element.water, Element.none);
+    if (both(Element.fire, Element.echo)) return (Element.poison, Element.none);
+    if (both(Element.shock, Element.echo)) return (Element.holy, Element.none);
+    return (a, b);
+  }
+
+  /// The name of a fusion's mix, by its elements (`fusion.mix.<key>`).
+  static String mixKey((Element, Element) e) => e.$2 == Element.none
+      ? e.$1.name
+      : e.$1 == e.$2
+          ? 'pure_${e.$1.name}'
+          : ([e.$1.name, e.$2.name]..sort()).join('_');
+
+  /// Pair key of a fusion, base first (the lower catalog index).
+  static (WeaponKind, WeaponKind) fusionPair(WeaponKind a, WeaponKind b) =>
+      a.index <= b.index ? (a, b) : (b, a);
+
+  /// Poison (§ 13.39): most stacks a foe carries.
+  static const poisonCap = 5;
+
+  /// Water (§ 13.39): how much soaked foes slow down (pure: more).
+  static const wetSlow = 0.2, wetSlowPure = 0.35;
+
+  /// Holy (§ 13.39): heal of a consecrated foe's death, its reach and how
+  /// often each hero takes it.
+  static const holyHeal = 1.0, holyReach = 140.0, holyEvery = 0.3;
   static const maxPassives = 4;
 
   /// Mirror and Guard (§ 13.27): shields per level, their orbits, how

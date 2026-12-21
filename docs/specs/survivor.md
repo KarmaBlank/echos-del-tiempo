@@ -1131,6 +1131,11 @@ pantalla queda igual píxel a píxel.
   enemigos, disparos, gemas, marcas ni posiciones de héroes, y con el
   reloj en segundos enteros. Con cartas, pausa o pantalla final se
   reconstruye en cada frame, como antes.
+- **Cada pieza del HUD tiene su clave.** Las piezas son la barra de
+  experiencia, el reloj, el grupo, las armas, la vida, la habilidad y el
+  jefe. La clave se arma con los datos que muestra esa pieza (la fila
+  del héroe sin los campos que no usa). Si la clave no cambió, la pieza
+  devuelve el mismo widget y no se reconstruye (`_Keep`).
 - **Lo que se anima solo va en su propia capa por frame.** Son los
   carteles y el desvanecido del combo, cada uno en su lugar del HUD.
 - **El texto del mundo se arma una vez y se reusa.** Cada texto se
@@ -1142,3 +1147,82 @@ pantalla queda igual píxel a píxel.
 - **Medidores en `tool/bench`.** `vigil_perf.dart` (nativo) mide la
   simulación y la red del anfitrión. `vigil_paint_test.dart` mide un
   frame con 4 héroes en una horda densa.
+
+### 13.39 Elementos nuevos: agua, veneno y sagrado
+
+Vigilia suma los tres elementos de Echoes of the Unwritten que le
+faltaban. Ninguna arma los trae de base: **salen solo de una fusión**
+(§ 13.40). La afinidad (§ 13.26) sigue ofreciendo los cuatro de siempre.
+
+| Elemento | Estado (3 s) |
+|---|---|
+| Agua | **Mojado**: frena 20 %, no hace daño |
+| Veneno | **Veneno**: se apila hasta 5; cada pila hace (2 + t/60) por segundo, x2 a jefes; cada golpe suma una y renueva los 3 s |
+| Sagrado | **Consagrado**: el enemigo que muere con el estado cura 1 de vida a los héroes a 140 px (cada héroe, una vez cada 0,3 s) |
+
+Reacciones nuevas, en cualquier orden, sin cambiar las de § 13.4:
+
+| Par | Reacción | Efecto |
+|---|---|---|
+| Agua + rayo | **Electrocución** | aturde 0,6 s (regla de jefes de la congelación) y pega base × 1,5 |
+| Agua + escarcha | **Congelación súbita** | congela 1,5 s |
+| Veneno + fuego | **Explosión tóxica** | estallido de 70 px por base × (1 + 0,25 por pila); gasta las pilas |
+| Eco + cualquiera | Resonancia | la de siempre |
+| Agua + fuego, sagrado + cualquiera (salvo eco), veneno + escarcha/rayo/agua | ninguna | los dos estados conviven; no se gasta ninguno |
+
+Un arma con dos elementos (evolucionada o fusionada) que reúne un par
+con reacción la dispara al golpear, como las de § 13.23, con su espera
+de 0,4 s. "Puro" de un elemento nuevo: veneno suma dos pilas, agua frena
+35 %, sagrado dura el doble.
+
+### 13.40 Fusión de armas
+
+- **Cuándo.** Cada 2 minutos de partida (2:00, 4:00…) el héroe gana una
+  fusión pendiente. Puede tener una sola guardada, y fusiona como mucho
+  tantas veces como ranuras de arma tiene (5, o 6 con el engranaje).
+- **Qué se fusiona.** Dos armas que lleva, de nivel 2 o más, que no
+  estén evolucionadas ni fusionadas. Las armas propias que no disparan
+  solas (esbirros y torreta) no se fusionan.
+- **La oferta.** Con una fusión pendiente y al menos un par posible, la
+  próxima subida de nivel ofrece hasta 3 pares (los de más nivel
+  sumado) y **Más tarde**. Más tarde guarda la fusión pendiente y saca
+  la oferta normal en su lugar; la próxima oferta de fusión llega con
+  el próximo tic de 2 minutos.
+- **Receta fija.** El arma de índice menor del catálogo es la **base** y
+  la otra el **acompañante**. La receta de un par es siempre la misma,
+  para todos los jugadores y todas las versiones.
+- **Resultado.** El arma fusionada ocupa la ranura de la base y libera
+  la del acompañante. Su nivel es el mayor de los dos y sube con la
+  base. La base dispara como siempre. El acompañante dispara a la vez,
+  con su propia forma, al nivel de la base y con su recarga x1,6. Los
+  dos llevan el elemento de la fusión.
+- **Elemento de la fusión** (con la afinidad de cada arma, si la tiene):
+
+  | Par | Resultado |
+  |---|---|
+  | igual + igual | ese elemento, puro (dos veces) |
+  | sin elemento + X | X |
+  | fuego + escarcha | **agua** (el hielo se derrite) |
+  | fuego + eco | **veneno** (el tiempo acelerado pudre lo que quema) |
+  | rayo + eco | **sagrado** (la luz del eco) |
+  | fuego + rayo, escarcha + rayo, escarcha + eco | los dos elementos (reaccionan al golpear) |
+
+- **Evolución.** Una fusionada evoluciona como su base (pasiva
+  compañera de la base, formas de la familia de la base). Si su
+  elemento es uno solo, la evolución le suma el segundo elemento de la
+  base. El acompañante no cambia de forma.
+- **Nombre.** "{base} {mezcla}": la mezcla sale del elemento de la
+  fusión (por ejemplo, Espada del deshielo).
+- **Recetario.** El perfil guarda los pares que fusionó alguna vez. En
+  la oferta, un par conocido muestra nombre y elemento; uno nuevo
+  muestra "?". El menú tiene **Recetario**: la cuadrícula de recetas
+  descubiertas, con filtro por arma, y el detalle a la derecha.
+- **Red.** La fila del héroe suma dos campos al final: las fusiones
+  (`base:acompañante:elemento:elemento`) y `fusiones hechas × 2 + 1 si
+  hay una esperando`. El estado de los enemigos suma tres bits (13
+  mojado, 14 veneno, 15 consagrado). Protocolo 17.
+- **Cómo se ve.** El agua deja charco con ondas y gotas, el veneno
+  tiñe de verde con charco violeta y burbujas, y lo sagrado pone una
+  aureola dorada sobre la cabeza. En el HUD, el arma fusionada muestra
+  al acompañante chico en la esquina, con el marco del color de su
+  elemento. Una fusión lista se avisa bajo las armas.

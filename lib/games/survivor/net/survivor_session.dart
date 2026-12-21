@@ -97,7 +97,7 @@ enum SessionPhase { lobby, playing, closed }
 /// Protocol constants (§ 8.2): a different game or version is rejected.
 abstract final class SurvivorWire {
   static const game = 'vigil';
-  static const version = 16;
+  static const version = 17;
   static const snapshotHz = 15.0;
 
   /// A link with this many bytes still queued skips snapshots until it

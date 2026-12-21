@@ -24,6 +24,19 @@ abstract final class FxPalette {
 
   static const echo = Color(0xFF55EFC4);
   static const echoDeep = Color(0xFF1FA2A0);
+
+  // § 13.39: the elements a fusion makes.
+  static const waterCore = Color(0xFFD8F6FF);
+  static const water = Color(0xFF4FB3FF);
+  static const waterDeep = Color(0xFF1C5FD4);
+
+  static const poisonCore = Color(0xFFD9FF8A);
+  static const poison = Color(0xFF8BD832);
+  static const poisonDeep = Color(0xFF6A3FA0);
+
+  static const holyCore = Color(0xFFFFFDF0);
+  static const holy = Color(0xFFFFE9A3);
+  static const holyDeep = Color(0xFFE0A93B);
 }
 
 /// How a particle looks.
@@ -115,6 +128,24 @@ class SurvivorParticles {
       _rnd(-6, 6), _rnd(-12, -4), _rnd(0.4, 0.7), _rnd(1.5, 3),
       FxPalette.echo, FxPalette.echoDeep));
 
+  /// A drop that flies off and falls (water).
+  void drop(double x, double y) => add(Particle(PKind.shard, x, y,
+      _rnd(-25, 25), _rnd(-45, -15), _rnd(0.3, 0.5), _rnd(2, 3),
+      FxPalette.waterCore, FxPalette.waterDeep,
+      angle: math.pi / 2, gravity: 220));
+
+  /// A bubble that rises, wobbling, and pops (poison).
+  void bubble(double x, double y) => add(Particle(PKind.ring, x, y,
+      _rnd(-5, 5), _rnd(-22, -10), _rnd(0.45, 0.8), _rnd(2, 3.5),
+      FxPalette.poisonCore, FxPalette.poisonDeep,
+      drag: 0.03));
+
+  /// A mote of light that climbs straight up (holy).
+  void halo(double x, double y) => add(Particle(PKind.spark, x, y,
+      _rnd(-3, 3), _rnd(-34, -20), _rnd(0.35, 0.6), _rnd(3, 5),
+      FxPalette.holyCore, FxPalette.holyDeep,
+      angle: -math.pi / 2, drag: 0.02));
+
   /// A small burst of the element's particles at a point.
   void element(Element e, double x, double y, {int n = 4}) {
     for (var i = 0; i < n; i++) {
@@ -129,6 +160,12 @@ class SurvivorParticles {
           spark(x, y);
         case Element.echo:
           echoMote(x, y);
+        case Element.water:
+          drop(x, y);
+        case Element.poison:
+          bubble(x, y);
+        case Element.holy:
+          halo(x, y);
         case Element.none:
           break;
       }
@@ -205,6 +242,12 @@ class SurvivorParticles {
           if (_r.nextDouble() < 0.6) spark(s.x, s.y, speed: 60);
         case Element.echo:
           echoMote(s.x, s.y);
+        case Element.water:
+          if (_r.nextDouble() < 0.6) drop(s.x, s.y);
+        case Element.poison:
+          bubble(s.x, s.y);
+        case Element.holy:
+          if (_r.nextDouble() < 0.6) halo(s.x, s.y);
         case Element.none:
           break;
       }
@@ -226,6 +269,15 @@ class SurvivorParticles {
       }
       if (f.status & 8 != 0 && _r.nextDouble() < 0.3) {
         echoMote(f.x, f.y - r);
+      }
+      if (f.status & (1 << 13) != 0 && _r.nextDouble() < 0.4) {
+        drop(f.x + _rnd(-r, r), f.y - r * 0.5);
+      }
+      if (f.status & (1 << 14) != 0 && _r.nextDouble() < 0.5) {
+        bubble(f.x + _rnd(-r * 0.7, r * 0.7), f.y - _rnd(0, r));
+      }
+      if (f.status & (1 << 15) != 0 && _r.nextDouble() < 0.35) {
+        halo(f.x + _rnd(-r * 0.6, r * 0.6), f.y - r);
       }
     }
     if (step > 0.2) _acc = 0;

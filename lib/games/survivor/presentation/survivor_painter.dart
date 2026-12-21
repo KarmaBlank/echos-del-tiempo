@@ -17,12 +17,18 @@ const kFire = Color(0xFFFF7B29);
 const kFrost = Color(0xFF7FD4FF);
 const kShock = Color(0xFFFFE45C);
 const kEcho = Color(0xFF55EFC4);
+const kWater = FxPalette.water;
+const kPoison = FxPalette.poison;
+const kHoly = FxPalette.holy;
 
 Color elementColor(Element e) => switch (e) {
       Element.fire => kFire,
       Element.frost => kFrost,
       Element.shock => kShock,
       Element.echo => kEcho,
+      Element.water => kWater,
+      Element.poison => kPoison,
+      Element.holy => kHoly,
       Element.none => Colors.white,
     };
 
@@ -51,6 +57,9 @@ class SurvivorFx {
 
   /// The weapon that just evolved, for its banner (§ 13.27).
   int lastEvolved = -1;
+
+  /// § 13.40: the base weapon of the last fusion.
+  int lastFused = -1;
 
   /// Pings of the party: x, y, player slot, seconds left.
   final pings = <(double, double, int, double)>[];
@@ -177,6 +186,15 @@ class SurvivorFx {
             pt.shockBurst(x, y, 6);
           case Combo.resonance:
             pt.element(Element.echo, x, y, n: 10);
+          case Combo.electrocute:
+            pt.element(Element.water, x, y, n: 8);
+            pt.shockBurst(x, y, 16);
+          case Combo.flashFreeze:
+            pt.element(Element.water, x, y, n: 6);
+            pt.iceBurst(x, y, 44);
+          case Combo.toxic:
+            pt.element(Element.poison, x, y, n: 14);
+            pt.explosion(x, y, 50);
         }
       case MarkKind.death:
         if (val >= 1) pt.explosion(x, y, 70);
@@ -217,6 +235,11 @@ class SurvivorFx {
           _items.add(_Fx(k, x, y, val, 1.2));
           banners[k] = 3;
           lastEvolved = val.round();
+        case MarkKind.fusion:
+          // The same burst of light as an evolution, its own banner.
+          _items.add(_Fx(MarkKind.evolve, x, y, val, 1.2));
+          banners[k] = 3;
+          lastFused = val.round();
         case MarkKind.death:
           _items.add(_Fx(k, x, y, val, val >= 1 ? 0.9 : 0.35));
           if (val >= 1) _shakeOnce(7);
@@ -719,6 +742,17 @@ class SurvivorPainter extends CustomPainter {
       } else if (f.status & 2 != 0) {
         paint.colorFilter =
             ColorFilter.mode(kFrost.withValues(alpha: 0.35), BlendMode.srcATop);
+      } else if (f.status & (1 << 14) != 0) {
+        // § 13.39: poisoned foes go sickly green, throbbing.
+        paint.colorFilter = ColorFilter.mode(
+            kPoison.withValues(alpha: 0.28 + 0.1 * math.sin(clock * 6 + f.uid)),
+            BlendMode.srcATop);
+      } else if (f.status & (1 << 13) != 0) {
+        paint.colorFilter =
+            ColorFilter.mode(kWater.withValues(alpha: 0.3), BlendMode.srcATop);
+      } else if (f.status & (1 << 15) != 0) {
+        paint.colorFilter =
+            ColorFilter.mode(kHoly.withValues(alpha: 0.3), BlendMode.srcATop);
       }
       // Turn toward where it walks (§ 13.20): the drawing's own side
       // comes from the manifest.
@@ -754,6 +788,36 @@ class SurvivorPainter extends CustomPainter {
           Paint()
             ..color = FxPalette.fire
                 .withValues(alpha: 0.25 + 0.1 * math.sin(clock * 18 + f.uid)));
+    }
+    if (s & (1 << 14) != 0) {
+      // Poisoned (§ 13.39): a sickly puddle at the feet.
+      canvas.drawOval(
+          Rect.fromCenter(
+              center: Offset(f.x, f.y + r * 0.5), width: r * 2.3, height: r * 0.8),
+          Paint()
+            ..color = FxPalette.poisonDeep
+                .withValues(alpha: 0.35 + 0.1 * math.sin(clock * 5 + f.uid)));
+    }
+    if (s & (1 << 13) != 0) {
+      // Soaked: a pool of water that ripples.
+      final k = (clock * 1.5 + f.uid * 0.37) % 1;
+      final pool = Rect.fromCenter(
+          center: Offset(f.x, f.y + r * 0.5), width: r * 2.2, height: r * 0.75);
+      canvas.drawOval(pool, Paint()..color = FxPalette.water.withValues(alpha: 0.3));
+      canvas.drawOval(
+          Rect.fromCenter(
+              center: pool.center,
+              width: pool.width * (0.4 + 0.6 * k),
+              height: pool.height * (0.4 + 0.6 * k)),
+          _ring(FxPalette.waterCore, 0.6 * (1 - k), 1));
+    }
+    if (s & (1 << 15) != 0) {
+      // Consecrated: a gold halo over the head.
+      final bob = math.sin(clock * 4 + f.uid) * 1.5;
+      final halo = Rect.fromCenter(
+          center: Offset(f.x, top - 4 + bob), width: r * 1.3, height: r * 0.45);
+      canvas.drawOval(halo, _ring(FxPalette.holyDeep, 0.9, 2.5));
+      canvas.drawOval(halo, _ring(FxPalette.holyCore, 0.95, 1));
     }
     if (s & 16 != 0) {
       // Frozen solid: a block of ice with lit edges and a crack.
@@ -1471,6 +1535,22 @@ class SurvivorPainter extends CustomPainter {
       case Combo.resonance:
         canvas.drawCircle(c, 10 + 26 * k, _ring(kEcho, 1 - k, 3));
         canvas.drawCircle(c, 4 + 18 * k, _ring(Colors.white, 1 - k, 1.5));
+      // § 13.39.
+      case Combo.electrocute:
+        canvas.drawCircle(c, 18 + 22 * k, _ring(kWater, 1 - k, 3));
+        _burst(canvas, f.x, f.y, 8, 40, kShock, k, size: 3, spin: 0.6);
+        canvas.drawCircle(c, 6 + 6 * k,
+            Paint()..color = Colors.white.withValues(alpha: 0.7 * (1 - k)));
+      case Combo.flashFreeze:
+        canvas.drawCircle(
+            c, 34 * k, Paint()..color = kWater.withValues(alpha: 0.3 * (1 - k)));
+        _burst(canvas, f.x, f.y, 8, 34, kFrost, k, size: 4, spin: 0.3);
+        canvas.drawCircle(c, 34 * k, _ring(Colors.white, 1 - k, 2));
+      case Combo.toxic:
+        canvas.drawCircle(
+            c, 70 * k, Paint()..color = kPoison.withValues(alpha: 0.35 * (1 - k)));
+        canvas.drawCircle(c, 70 * k, _ring(FxPalette.poisonDeep, 1 - k, 4));
+        _burst(canvas, f.x, f.y, 12, 60, kPoison, k, size: 3);
     }
   }
 
