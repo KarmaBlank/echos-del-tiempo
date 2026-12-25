@@ -1301,6 +1301,7 @@ class _GameState extends State<SurvivorGameScreen>
                       size: 32,
                       element: _weaponElement(me, w.key),
                       ready: w.value == SurvivorCatalog.maxWeaponLevel &&
+                          !me.evoLater.contains(w.key) &&
                           _partnerMaxed(me, w.key),
                       rider: switch (_fusedOf(me, w.key)) {
                         (final r, _) => d.sprites.misc[r.sprite],
@@ -1330,6 +1331,8 @@ class _GameState extends State<SurvivorGameScreen>
                             me.weaponNodes.isNotEmpty)
                           _treeLine(me),
                         if (_rankLine(me, w.key) case final line?) line,
+                        if (me.evoLater.contains(w.key))
+                          Text(d.t('hud.evo_later'), style: _muted()),
                         if (w.value >= SurvivorCatalog.evoLevel)
                           ..._evoEffects(me, w.key)
                         else if (_evolvesWith(w.key) case final line?)
@@ -1972,6 +1975,10 @@ class _GameState extends State<SurvivorGameScreen>
         hintLine = _evolvesWith(w.name);
         hint = _fusionAt(el, w.evoElement);
       }
+    } else if (o == SurvivorEngine.evolveLater) {
+      name = d.t('option.forge.later.name');
+      desc = d.t('option.evo_later.desc');
+      tag = d.t('option.evo');
     } else if (o == SurvivorEngine.fusionLater) {
       name = d.t('option.forge.later.name');
       desc = d.t('option.forge.later.desc');

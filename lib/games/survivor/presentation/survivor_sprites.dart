@@ -139,7 +139,7 @@ class SurvivorSprites {
       return optionIcon(option.substring(2));
     }
     final name = option.split(':').length > 1 ? option.split(':')[1] : '';
-    if (option == 'f:later') return misc['icon_back'];
+    if (option == 'f:later' || option == 'e:later') return misc['icon_back'];
     if (option.startsWith('w:') ||
         option.startsWith('e:') ||
         option.startsWith('f:') ||

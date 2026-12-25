@@ -1214,6 +1214,13 @@ de 0,4 s. "Puro" de un elemento nuevo: veneno suma dos pilas, agua frena
   compañera de la base, formas de la familia de la base). Si su
   elemento es uno solo, la evolución le suma el segundo elemento de la
   base. El acompañante no cambia de forma.
+- **Evolución, más tarde.** Toda oferta de evolución trae una cuarta
+  carta, **Más tarde**: esa arma no evoluciona todavía (así se puede
+  fusionar) y la subida da su oferta normal. Vuelve a ofrecerse desde el
+  próximo tic de 2 minutos, después de la fusión si la hay, aunque ya no
+  queden fusiones. Solo pospone esa arma. El tooltip del HUD lo dice y el
+  marco dorado se apaga mientras espera. Protocolo 19: las pospuestas
+  van al final de la fila del héroe.
 - **Nombre.** "{base} {mezcla}": la mezcla sale del elemento de la
   fusión (por ejemplo, Espada del deshielo).
 - **Recetario.** El perfil guarda los pares que fusionó alguna vez. En

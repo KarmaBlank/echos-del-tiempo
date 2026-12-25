@@ -222,7 +222,12 @@ void main() {
       e.step(0.016);
     }
     // § 13.37: a cutting weapon offers the three cutting forms.
-    expect(p.offer, ['e:blade:spin', 'e:blade:wave', 'e:blade:combo']);
+    expect(p.offer, [
+      'e:blade:spin',
+      'e:blade:wave',
+      'e:blade:combo',
+      SurvivorEngine.evolveLater,
+    ]);
     e.pick('h', p.offer.indexOf('e:blade:wave'));
     expect(p.weapons[WeaponKind.blade], SurvivorCatalog.evoLevel);
     expect(p.evoAxis[WeaponKind.blade], 'wave');
