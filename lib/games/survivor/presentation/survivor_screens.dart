@@ -1336,6 +1336,21 @@ class _GameState extends State<SurvivorGameScreen>
                           line,
                       ]),
               ]),
+              // § 13.41: what it takes without asking; a click asks again.
+              if (me.always case final o?) ...[
+                const SizedBox(height: 6),
+                DsTooltip(
+                  card: DsTooltipCard(title: d.t('hud.always_on', {
+                    'name': d.t('option.$o.name'),
+                  }), children: [
+                    Text(d.t('hud.always_off_tip'), style: _muted()),
+                  ]),
+                  child: DsButton(
+                      d.t('hud.always_on', {'name': d.t('option.$o.name')}),
+                      size: DsButtonSize.compact,
+                      onPressed: () => s.setAlways(null)),
+                ),
+              ],
               if (me.fusionReady) ...[
                 const SizedBox(height: 4),
                 Text(d.t('hud.forge_ready'), style: _body(ProtoColors.holy)),
@@ -2141,6 +2156,21 @@ class _GameState extends State<SurvivorGameScreen>
         ),
       ),
     );
+    // Everything maxed: this one from now on, without asking (§ 13.41).
+    if (SurvivorEngine.alwaysOptions.contains(o)) {
+      return Column(mainAxisSize: MainAxisSize.min, children: [
+        card,
+        const SizedBox(height: 4),
+        DsTooltip(
+          card: DsTooltipCard(title: d.t('hud.always'), children: [
+            Text(d.t(o == 'potion' ? 'hud.always_tip_potion' : 'hud.always_tip'),
+                style: _muted()),
+          ]),
+          child: DsButton(d.t('hud.always'),
+              size: DsButtonSize.compact, onPressed: () => s.setAlways(o)),
+        ),
+      ]);
+    }
     // Throw it out for the rest of the run (§ 13.23).
     if (!(o.startsWith('w:') || o.startsWith('p:')) || me.banishes <= 0) return card;
     return Column(mainAxisSize: MainAxisSize.min, children: [

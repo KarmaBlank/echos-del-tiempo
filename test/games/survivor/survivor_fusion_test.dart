@@ -110,6 +110,42 @@ void main() {
       expect(p.riderCd.containsKey(WeaponKind.crossbow), isTrue);
     });
 
+    test('comes before evolutions, which would use the weapons up', () {
+      final e = engine();
+      final p = armed(e, {
+        for (final w in [WeaponKind.blade, WeaponKind.axe, WeaponKind.hammer])
+          w: SurvivorCatalog.maxWeaponLevel,
+      });
+      for (final w in p.weapons.keys) {
+        p.passives[w.partner] = SurvivorCatalog.maxLevel;
+      }
+      p.fusionReady = true;
+      // The affinities first: they decide the mix.
+      expect(e.debugRollOffer(p).first, startsWith('a:'));
+      expect(SurvivorView.fromJson(e.toSnapshot()).hero('h')!.fusionReady, isFalse);
+      for (final w in p.weapons.keys) {
+        p.affinity[w] = w.element;
+      }
+      expect(SurvivorView.fromJson(e.toSnapshot()).hero('h')!.fusionReady, isTrue);
+      expect(e.debugRollOffer(p).first, startsWith('f:'));
+      // Put off, the evolution comes at once.
+      p.fusionLater = true;
+      expect(e.debugRollOffer(p).first, startsWith('e:'));
+    });
+
+    test('the HUD announces a fusion only when the next level-up offers it', () {
+      final e = engine();
+      final p = armed(e, {WeaponKind.blade: 3, WeaponKind.staff: 2});
+      bool ready() => SurvivorView.fromJson(e.toSnapshot()).hero('h')!.fusionReady;
+      p.fusionReady = true;
+      expect(ready(), isTrue);
+      p.fusionLater = true;
+      expect(ready(), isFalse);
+      p.fusionLater = false;
+      p.weapons.updateAll((_, __) => SurvivorCatalog.evoLevel);
+      expect(ready(), isFalse);
+    });
+
     test('the snapshot carries fusions to the clients', () {
       final e = engine();
       final p = armed(e, {WeaponKind.blade: 3, WeaponKind.spear: 2});

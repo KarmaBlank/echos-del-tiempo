@@ -193,6 +193,41 @@ void main() {
       await host.leave();
     }
 
+    if (only == null || only.contains('always')) {
+      // § 13.41: the maxed-out cards, and the HUD once one is always on.
+      final (host, p) = await warm();
+      final eng = host.engine!;
+      p.weapons.clear();
+      for (final w in [WeaponKind.blade, WeaponKind.staff, WeaponKind.axe, WeaponKind.spear, WeaponKind.shield]) {
+        p.weapons[w] = SurvivorCatalog.evoLevel;
+        p.affinity[w] = w.element;
+      }
+      for (final k in PassiveKind.values.take(p.maxPassives)) {
+        p.passives[k] = SurvivorCatalog.maxLevel;
+      }
+      p.pendingPicks = 1;
+      p.offer = eng.debugRollOffer(p);
+      host.update(1 / 60);
+      await tester.pumpWidget(frame(SurvivorGameScreen(deps: deps, session: host)));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await snap('always_cards');
+      await tester.tap(find.text(deps.t('hud.always')).at(1));
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(p.always, 'surge');
+      expect(p.surge, 1);
+      await snap('always_hud');
+      await tester.tap(find.text(deps
+          .t('hud.always_on', {'name': deps.t('option.surge.name')})));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(p.always, isNull);
+      await tester.pumpWidget(const SizedBox());
+      await host.leave();
+    }
+
     if (only == null || only.contains('book')) {
       await tester.pumpWidget(frame(SurvivorTitleScreen(deps: deps)));
       await tester.pump(const Duration(milliseconds: 50));
