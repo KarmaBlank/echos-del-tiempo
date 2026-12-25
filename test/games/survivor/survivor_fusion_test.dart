@@ -133,6 +133,41 @@ void main() {
       expect(e.debugRollOffer(p).first, startsWith('e:'));
     });
 
+    test('an evolution put off waits for the next fusion, then comes back', () {
+      final e = engine();
+      final p = armed(e, {WeaponKind.blade: SurvivorCatalog.maxWeaponLevel, WeaponKind.staff: 4});
+      p.passives[WeaponKind.blade.partner] = SurvivorCatalog.maxLevel;
+      p.affinity[WeaponKind.blade] = Element.fire;
+      p.pendingPicks = 1;
+      p.offer = e.debugRollOffer(p);
+      expect(p.offer.last, SurvivorEngine.evolveLater);
+      e.pick('h', p.offer.length - 1);
+      // The level-up isn't spent: it gives its normal offer.
+      expect(p.pendingPicks, 1);
+      expect(p.offer.any((o) => o.startsWith('e:')), isFalse);
+      expect(p.weapons[WeaponKind.blade], SurvivorCatalog.maxWeaponLevel);
+      expect(SurvivorView.fromJson(e.toSnapshot()).hero('h')!.evoLater, ['blade']);
+      p.pendingPicks = 0;
+      p.offer = const [];
+      e.time = SurvivorCatalog.fusionEvery + 1;
+      e.step(1 / 30);
+      expect(e.debugRollOffer(p).first, 'f:blade:staff');
+      p.fusionLater = true;
+      expect(e.debugRollOffer(p).first, startsWith('e:blade'));
+    });
+
+    test('a put off evolution comes back with no fusions left', () {
+      final e = engine();
+      final p = armed(e, {WeaponKind.blade: SurvivorCatalog.maxWeaponLevel});
+      p.passives[WeaponKind.blade.partner] = SurvivorCatalog.maxLevel;
+      p.affinity[WeaponKind.blade] = Element.fire;
+      p.fusions = p.maxWeapons;
+      p.evoLater.add(WeaponKind.blade);
+      e.time = SurvivorCatalog.fusionEvery + 1;
+      e.step(1 / 30);
+      expect(e.debugRollOffer(p).first, startsWith('e:blade'));
+    });
+
     test('the HUD announces a fusion only when the next level-up offers it', () {
       final e = engine();
       final p = armed(e, {WeaponKind.blade: 3, WeaponKind.staff: 2});

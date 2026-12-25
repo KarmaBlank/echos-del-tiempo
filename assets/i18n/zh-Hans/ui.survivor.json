@@ -902,5 +902,7 @@
   "ui.survivor.hud.always_tip": "全部满级后，每次升级自动选择。融合、进化和剩余强化仍会询问。",
   "ui.survivor.hud.always_tip_potion": "全部满级后，每次升级自动选择。药水已满时改为提升伤害。",
   "ui.survivor.hud.always_on": "总是：{name}",
-  "ui.survivor.hud.always_off_tip": "点击后每次升级重新询问。"
+  "ui.survivor.hud.always_off_tip": "点击后每次升级重新询问。",
+  "ui.survivor.option.evo_later.desc": "保留进化，让此武器仍可融合。下次融合到来时（每2分钟）会再次提供。",
+  "ui.survivor.hud.evo_later": "进化已保留：下次融合到来时恢复。"
 }

@@ -204,6 +204,9 @@ class SHero {
   int fusions = 0, fusionTick = 0;
   bool fusionReady = false, fusionLater = false;
 
+  /// Weapons whose evolution was put off until the next fusion tick.
+  final evoLater = <WeaponKind>{};
+
   /// Holy (§ 13.39): seconds until this hero heals from a holy death again.
   double holyCd = 0;
 
@@ -867,6 +870,13 @@ class SurvivorEngine {
       _nextOffer(p);
       return;
     }
+    if (o == evolveLater) {
+      // § 13.40: that weapon waits, so it can still fuse.
+      final w = WeaponKind.byName(p.offer.first.split(':')[1]);
+      if (w != null) p.evoLater.add(w);
+      _nextOffer(p);
+      return;
+    }
     if (o.startsWith('x:')) {
       // Swapping (§ 13.27): first what goes out, or back.
       final inn = o.substring(2);
@@ -899,11 +909,15 @@ class SurvivorEngine {
   /// The option that puts a fusion off (§ 13.40).
   static const fusionLater = 'f:later';
 
+  /// The option that puts an evolution off (§ 13.40).
+  static const evolveLater = 'e:later';
+
   /// § 13.40: every two minutes a hero gets one fusion to make.
   void _fusionClock(SHero p) {
     final t = (time / SurvivorCatalog.fusionEvery).floor();
     if (t <= p.fusionTick) return;
     p.fusionTick = t;
+    p.evoLater.clear();
     if (p.fusions >= p.maxWeapons) return;
     p.fusionReady = true;
     p.fusionLater = false;
@@ -945,6 +959,9 @@ class SurvivorEngine {
     p.fusions++;
     p.fusionReady = false;
     p.fusionLater = false;
+    p.evoLater
+      ..remove(base)
+      ..remove(rider);
     _mark(MarkKind.fusion, p.x, p.y, base.index.toDouble());
   }
 
@@ -960,6 +977,7 @@ class SurvivorEngine {
       p.affinity.remove(out);
       p.leech.remove(out);
       p.evoAxis.remove(out);
+      p.evoLater.remove(out);
       p.cooldowns.remove(out);
       if (p.fused.remove(out) case final rider?) {
         p.fusedEl.remove(rider);
@@ -4658,10 +4676,12 @@ class SurvivorEngine {
     }
     for (final e in p.weapons.entries) {
       if (e.value == SurvivorCatalog.maxWeaponLevel &&
+          !p.evoLater.contains(e.key) &&
           (p.passive(e.key.partner) >= SurvivorCatalog.maxLevel ||
               (e.key == p.mainWeapon && p.tree(TreeNode.freeEvo)))) {
         return [
-          for (final c in e.key.evoChoices) 'e:${e.key.name}:$c'
+          for (final c in e.key.evoChoices) 'e:${e.key.name}:$c',
+          evolveLater,
         ];
       }
     }
@@ -5032,6 +5052,8 @@ class SurvivorEngine {
                       : 0),
               // § 13.41: what it always picks, 0 = asks.
               p.always == null ? 0 : alwaysOptions.indexOf(p.always!) + 1,
+              // § 13.40: evolutions put off.
+              [for (final w in p.evoLater) w.name].join(','),
             ]
         ],
         // Flat rows of 6 (uid, kind, x, y, life %, flags): a third

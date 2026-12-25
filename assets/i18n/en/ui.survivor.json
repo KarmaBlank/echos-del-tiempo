@@ -902,5 +902,7 @@
   "ui.survivor.hud.always_tip": "With everything maxed, it is picked on every level-up. Fusions, evolutions and upgrades left still ask.",
   "ui.survivor.hud.always_tip_potion": "With everything maxed, it is picked on every level-up. With no room for potions, it takes damage.",
   "ui.survivor.hud.always_on": "Always: {name}",
-  "ui.survivor.hud.always_off_tip": "Click to choose on every level-up again."
+  "ui.survivor.hud.always_off_tip": "Click to choose on every level-up again.",
+  "ui.survivor.option.evo_later.desc": "Keep the evolution so this weapon can still fuse. It is offered again when the next fusion comes (every 2 minutes).",
+  "ui.survivor.hud.evo_later": "Evolution kept: it comes back with the next fusion."
 }

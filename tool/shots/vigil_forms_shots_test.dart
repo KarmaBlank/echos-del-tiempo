@@ -169,7 +169,10 @@ void main() {
         }
         if (f.key == EvoForm.spin) {
           p.pendingPicks = 1;
-          p.offer = [for (final c in f.value.evoChoices) 'e:${f.value.name}:$c'];
+          p.offer = [
+            for (final c in f.value.evoChoices) 'e:${f.value.name}:$c',
+            SurvivorEngine.evolveLater,
+          ];
           p.weapons[f.value] = SurvivorCatalog.maxWeaponLevel;
           host.update(1 / 60);
           for (var i = 0; i < 4; i++) {

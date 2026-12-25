@@ -73,6 +73,7 @@ class SurvivorView {
         fused: r.length > 36 ? _fusions(r[36]) : const {},
         fusionState: r.length > 37 ? _n(r[37]).toInt() : 0,
         alwaysIndex: r.length > 38 ? _n(r[38]).toInt() : 0,
+        evoLater: r.length > 39 ? _csv(r[39]) : const [],
       ));
     }
     final e2 = j['e2'];
@@ -333,7 +334,11 @@ class ViewHero {
       this.mainWeaponName = '',
       this.fused = const {},
       this.fusionState = 0,
-      this.alwaysIndex = 0});
+      this.alwaysIndex = 0,
+      this.evoLater = const []});
+
+  /// Weapons whose evolution was put off (§ 13.40).
+  final List<String> evoLater;
 
   /// The maxed-out upgrade it always picks (§ 13.41); null = asks.
   final int alwaysIndex;
