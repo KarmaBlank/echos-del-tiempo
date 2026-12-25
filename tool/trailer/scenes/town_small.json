@@ -1,0 +1,49 @@
+{
+  "id": "town_small",
+  "season": "summer",
+  "hour": 0.3,
+  "weather": "clear",
+  "town": "small",
+  "place": "town",
+  "zoom": 0,
+  "start": [
+    -6,
+    3
+  ],
+  "script": [
+    {
+      "wait": 0.3
+    },
+    {
+      "walk": [
+        [
+          4,
+          3
+        ],
+        [
+          12,
+          3
+        ],
+        [
+          12,
+          -2
+        ],
+        [
+          12,
+          -6
+        ],
+        [
+          -14,
+          -6
+        ],
+        [
+          -14,
+          -2
+        ]
+      ]
+    },
+    {
+      "wait": 3
+    }
+  ]
+}
