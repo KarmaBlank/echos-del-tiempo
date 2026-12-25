@@ -897,5 +897,10 @@
   "ui.survivor.book.made_of": "{a} + {b}",
   "ui.survivor.book.fires": "Fires: {base}, and with it {rider} (slower).",
   "ui.survivor.book.pick": "Pick a recipe to see what it does.",
-  "ui.survivor.book.on_hit": "On hit: {name}: {desc}"
+  "ui.survivor.book.on_hit": "On hit: {name}: {desc}",
+  "ui.survivor.hud.always": "ALWAYS PICK",
+  "ui.survivor.hud.always_tip": "With everything maxed, it is picked on every level-up. Fusions, evolutions and upgrades left still ask.",
+  "ui.survivor.hud.always_tip_potion": "With everything maxed, it is picked on every level-up. With no room for potions, it takes damage.",
+  "ui.survivor.hud.always_on": "Always: {name}",
+  "ui.survivor.hud.always_off_tip": "Click to choose on every level-up again."
 }

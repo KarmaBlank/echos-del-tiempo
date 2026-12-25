@@ -1188,6 +1188,9 @@ de 0,4 s. "Puro" de un elemento nuevo: veneno suma dos pilas, agua frena
   sumado) y **Más tarde**. Más tarde guarda la fusión pendiente y saca
   la oferta normal en su lugar; la próxima oferta de fusión llega con
   el próximo tic de 2 minutos.
+- **Orden.** Afinidad pendiente, fusión, evolución. La fusión va antes
+  de evolucionar porque un arma evolucionada ya no se fusiona; la
+  afinidad va primero porque decide el elemento de la mezcla.
 - **Receta fija.** El arma de índice menor del catálogo es la **base** y
   la otra el **acompañante**. La receta de un par es siempre la misma,
   para todos los jugadores y todas las versiones.
@@ -1225,4 +1228,22 @@ de 0,4 s. "Puro" de un elemento nuevo: veneno suma dos pilas, agua frena
   tiñe de verde con charco violeta y burbujas, y lo sagrado pone una
   aureola dorada sobre la cabeza. En el HUD, el arma fusionada muestra
   al acompañante chico en la esquina, con el marco del color de su
-  elemento. Una fusión lista se avisa bajo las armas.
+  elemento. Una fusión lista se avisa bajo las armas, solo si la
+  próxima subida la va a ofrecer (hay un par posible, no se dejó para
+  más tarde y no queda una afinidad por elegir).
+
+### 13.41 Elegir siempre
+
+Con todo al máximo (§ 13.24), cada carta de Poción guardada, Desborde y
+Poción lleva debajo **ELEGIR SIEMPRE**. Desde ahí, esa mejora se toma
+sola en cada subida o cofre y la partida no se detiene por ese héroe.
+
+- Vale por héroe y por partida; en cooperativo cada uno decide lo suyo.
+- Solo actúa sobre las ofertas con todo al máximo, también si traen una
+  carta de cambio. Niveles pendientes, afinidades, evoluciones y
+  fusiones se siguen preguntando.
+- Poción guardada sin lugar (3 guardadas): toma Desborde. Al gastar una
+  poción vuelve a guardar.
+- Bajo las armas, el HUD muestra "Siempre: {mejora}"; un clic lo quita.
+- **Protocolo 18.** Mensaje `al` (`o`: mejora o nulo) y un campo más al
+  final de la fila del héroe (0 = pregunta).

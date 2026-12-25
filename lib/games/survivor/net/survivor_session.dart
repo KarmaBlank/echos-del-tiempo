@@ -97,7 +97,7 @@ enum SessionPhase { lobby, playing, closed }
 /// Protocol constants (§ 8.2): a different game or version is rejected.
 abstract final class SurvivorWire {
   static const game = 'vigil';
-  static const version = 17;
+  static const version = 18;
   static const snapshotHz = 15.0;
 
   /// A link with this many bytes still queued skips snapshots until it
@@ -133,6 +133,9 @@ abstract class SurvivorSession {
   void pick(int index);
   void useActive();
   void reroll();
+
+  /// Always takes [option] when everything is maxed (§ 13.41); null asks.
+  void setAlways(String? option);
 
   /// Drinks one of the hero's kept potions (§ 13.24).
   void drinkPotion();
@@ -328,6 +331,9 @@ class SurvivorHost implements SurvivorSession {
       case 'pg':
         final x = m['x'], y = m['y'];
         if (x is num && y is num) engine?.ping(id, x.toDouble(), y.toDouble());
+      case 'al':
+        final o = m['o'];
+        engine?.setAlways(id, o is String ? o : null);
       case 'rr':
         engine?.reroll(id);
       case 'bn':
@@ -412,6 +418,9 @@ class SurvivorHost implements SurvivorSession {
 
   @override
   void reroll() => engine?.reroll(hostId);
+
+  @override
+  void setAlways(String? option) => engine?.setAlways(hostId, option);
 
   @override
   void banish(int index) => engine?.banish(hostId, index);
@@ -739,6 +748,9 @@ class SurvivorClient implements SurvivorSession {
 
   @override
   void reroll() => _send({'t': 'rr'});
+
+  @override
+  void setAlways(String? option) => _send({'t': 'al', 'o': option});
 
   @override
   void chooseMap(int index) {}

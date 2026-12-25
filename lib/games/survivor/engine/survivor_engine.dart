@@ -266,6 +266,10 @@ class SHero {
   double riposteCd = 0;
   int kills = 0;
   int pendingPicks = 0;
+
+  /// The maxed-out upgrade this hero always takes (§ 13.41), one of
+  /// [SurvivorEngine.alwaysOptions]; null = ask every time.
+  String? always;
   int rerolls = 0;
   int revives = 0;
   int prismCycle = 0;
@@ -696,7 +700,7 @@ class SurvivorEngine {
             .toList();
         p.weapons[spare[_rng.nextInt(spare.length)]] = 1;
       }
-      if (p.pendingPicks > 0) p.offer = _rollOffer(p);
+      if (p.pendingPicks > 0) _nextOffer(p);
       i++;
     }
   }
@@ -852,7 +856,7 @@ class SurvivorEngine {
     if (p == null || p.pendingPicks <= 0) return;
     if (index == passIndex && canPass(p.offer)) {
       p.pendingPicks--;
-      p.offer = p.pendingPicks > 0 ? _rollOffer(p) : const [];
+      _nextOffer(p);
       return;
     }
     if (index < 0 || index >= p.offer.length) return;
@@ -860,7 +864,7 @@ class SurvivorEngine {
     if (o == fusionLater) {
       // § 13.40: the fusion waits; this level-up gets its normal offer.
       p.fusionLater = true;
-      p.offer = _rollOffer(p);
+      _nextOffer(p);
       return;
     }
     if (o.startsWith('x:')) {
@@ -889,7 +893,7 @@ class SurvivorEngine {
       _apply(p, o);
     }
     p.pendingPicks--;
-    p.offer = p.pendingPicks > 0 ? _rollOffer(p) : const [];
+    _nextOffer(p);
   }
 
   /// The option that puts a fusion off (§ 13.40).
@@ -988,7 +992,7 @@ class SurvivorEngine {
     final p = players[id];
     if (p == null || p.pendingPicks <= 0 || p.rerolls <= 0) return;
     p.rerolls--;
-    p.offer = _rollOffer(p);
+    _nextOffer(p);
   }
 
   /// [id] pauses ([on]) or resumes the whole room.
@@ -1544,7 +1548,7 @@ class SurvivorEngine {
     for (final p in players.values) {
       p.pendingPicks += picks;
       if (!p.downed) p.hp = math.min(p.maxHp, p.hp + p.maxHp * 0.25);
-      if (p.offer.isEmpty) p.offer = _rollOffer(p);
+      if (p.offer.isEmpty) _nextOffer(p);
     }
   }
 
@@ -4508,7 +4512,7 @@ class SurvivorEngine {
       level++;
       for (final p in players.values) {
         p.pendingPicks++;
-        if (p.offer.isEmpty) p.offer = _rollOffer(p);
+        if (p.offer.isEmpty) _nextOffer(p);
       }
     }
   }
@@ -4618,13 +4622,17 @@ class SurvivorEngine {
   /// - else three draws by weight: what the hero has comes three times as
   ///   often as something new; rare and epic passives less; never what it
   ///   threw out, what is locked, or another hero's signature weapon.
+  /// Whether [w], at level [lv], still has its affinity to pick (§ 13.23).
+  static bool _affinityDue(SHero p, WeaponKind w, int lv) =>
+      lv >= SurvivorCatalog.affinityLevel &&
+      lv < SurvivorCatalog.evoLevel &&
+      w != WeaponKind.prism &&
+      !p.affinity.containsKey(w) &&
+      !p.leech.contains(w);
+
   List<String> _rollOffer(SHero p) {
     for (final e in p.weapons.entries) {
-      if (e.value >= SurvivorCatalog.affinityLevel &&
-          e.value < SurvivorCatalog.evoLevel &&
-          e.key != WeaponKind.prism &&
-          !p.affinity.containsKey(e.key) &&
-          !p.leech.contains(e.key)) {
+      if (_affinityDue(p, e.key, e.value)) {
         return [
           for (final el in const [
             Element.fire,
@@ -4638,21 +4646,22 @@ class SurvivorEngine {
         ];
       }
     }
-    for (final e in p.weapons.entries) {
-      if (e.value == SurvivorCatalog.maxWeaponLevel &&
-          (p.passive(e.key.partner) >= SurvivorCatalog.maxLevel ||
-              (e.key == p.mainWeapon && p.tree(TreeNode.freeEvo)))) {
-        return [
-          for (final c in e.key.evoChoices) 'e:${e.key.name}:$c'
-        ];
-      }
-    }
+    // Before evolutions (§ 13.40): an evolved weapon can't fuse any more.
     if (p.fusionReady && !p.fusionLater) {
       final pairs = fusionPairs(p);
       if (pairs.isNotEmpty) {
         return [
           for (final (a, b) in pairs.take(3)) 'f:${a.name}:${b.name}',
           fusionLater,
+        ];
+      }
+    }
+    for (final e in p.weapons.entries) {
+      if (e.value == SurvivorCatalog.maxWeaponLevel &&
+          (p.passive(e.key.partner) >= SurvivorCatalog.maxLevel ||
+              (e.key == p.mainWeapon && p.tree(TreeNode.freeEvo)))) {
+        return [
+          for (final c in e.key.evoChoices) 'e:${e.key.name}:$c'
         ];
       }
     }
@@ -4776,6 +4785,37 @@ class SurvivorEngine {
         'heal',
       ];
 
+  /// What "always pick this" can hold (§ 13.41); sent by index + 1.
+  static const alwaysOptions = ['potion', 'surge', 'heal'];
+
+  /// Makes [option] the pick of every maxed-out offer of [id] from now
+  /// on, the one on screen included; null asks again.
+  void setAlways(String id, String? option) {
+    final p = players[id];
+    if (p == null || (option != null && !alwaysOptions.contains(option))) return;
+    p.always = option;
+    _autoPick(p);
+  }
+
+  /// The next offer of [p], if it still has upgrades to pick.
+  void _nextOffer(SHero p) {
+    p.offer = p.pendingPicks > 0 ? _rollOffer(p) : const [];
+    _autoPick(p);
+  }
+
+  /// Takes [SHero.always] while the offer is a maxed-out one. Fusions,
+  /// evolutions and levels left still ask. With no room for another
+  /// potion it takes the damage.
+  void _autoPick(SHero p) {
+    final always = p.always;
+    if (always == null) return;
+    while (p.pendingPicks > 0 && p.offer.contains('surge')) {
+      _apply(p, p.offer.contains(always) ? always : 'surge');
+      p.pendingPicks--;
+      p.offer = p.pendingPicks > 0 ? _rollOffer(p) : const [];
+    }
+  }
+
   /// Drinks a kept potion (§ 13.24): heals [SurvivorCatalog.potionHeal]
   /// of the hero's life. Not when downed or already full.
   void drinkPotion(String id) {
@@ -4804,6 +4844,7 @@ class SurvivorEngine {
       next.insert(index, fresh.first);
     }
     p.offer = next.isEmpty ? _overflow(p) : next;
+    _autoPick(p);
   }
 
   void _apply(SHero p, String id) {
@@ -4980,7 +5021,17 @@ class SurvivorEngine {
                   '${f.key.name}:${f.value.name}:'
                       '${p.fusedEl[f.key]!.$1.index}:${p.fusedEl[f.key]!.$2.index}',
               ].join(','),
-              p.fusions * 2 + (p.fusionReady ? 1 : 0),
+              // Waiting only counts when the next level-up will offer it.
+              p.fusions * 2 +
+                  (p.fusionReady &&
+                          !p.fusionLater &&
+                          !p.weapons.entries
+                              .any((w) => _affinityDue(p, w.key, w.value)) &&
+                          fusionPairs(p).isNotEmpty
+                      ? 1
+                      : 0),
+              // § 13.41: what it always picks, 0 = asks.
+              p.always == null ? 0 : alwaysOptions.indexOf(p.always!) + 1,
             ]
         ],
         // Flat rows of 6 (uid, kind, x, y, life %, flags): a third

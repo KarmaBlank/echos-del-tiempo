@@ -897,5 +897,10 @@
   "ui.survivor.book.made_of": "{a} + {b}",
   "ui.survivor.book.fires": "攻击：{base}，并附带{rider}（较慢）。",
   "ui.survivor.book.pick": "选择一个配方查看效果。",
-  "ui.survivor.book.on_hit": "命中时：{name}：{desc}"
+  "ui.survivor.book.on_hit": "命中时：{name}：{desc}",
+  "ui.survivor.hud.always": "总是选择",
+  "ui.survivor.hud.always_tip": "全部满级后，每次升级自动选择。融合、进化和剩余强化仍会询问。",
+  "ui.survivor.hud.always_tip_potion": "全部满级后，每次升级自动选择。药水已满时改为提升伤害。",
+  "ui.survivor.hud.always_on": "总是：{name}",
+  "ui.survivor.hud.always_off_tip": "点击后每次升级重新询问。"
 }

@@ -72,6 +72,7 @@ class SurvivorView {
         mainWeaponName: r.length > 35 ? '${r[35]}' : '',
         fused: r.length > 36 ? _fusions(r[36]) : const {},
         fusionState: r.length > 37 ? _n(r[37]).toInt() : 0,
+        alwaysIndex: r.length > 38 ? _n(r[38]).toInt() : 0,
       ));
     }
     final e2 = j['e2'];
@@ -331,7 +332,15 @@ class ViewHero {
       this.rule = 0,
       this.mainWeaponName = '',
       this.fused = const {},
-      this.fusionState = 0});
+      this.fusionState = 0,
+      this.alwaysIndex = 0});
+
+  /// The maxed-out upgrade it always picks (§ 13.41); null = asks.
+  final int alwaysIndex;
+  String? get always =>
+      alwaysIndex > 0 && alwaysIndex <= SurvivorEngine.alwaysOptions.length
+          ? SurvivorEngine.alwaysOptions[alwaysIndex - 1]
+          : null;
 
   /// Fusions (§ 13.40): base → (partner, its elements).
   final Map<WeaponKind, (WeaponKind, Element, Element)> fused;

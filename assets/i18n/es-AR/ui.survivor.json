@@ -897,5 +897,10 @@
   "ui.survivor.book.made_of": "{a} + {b}",
   "ui.survivor.book.fires": "Dispara: {base}, y con ella {rider} (más lenta).",
   "ui.survivor.book.pick": "Elegí una receta para ver qué hace.",
-  "ui.survivor.book.on_hit": "Al golpear: {name}: {desc}"
+  "ui.survivor.book.on_hit": "Al golpear: {name}: {desc}",
+  "ui.survivor.hud.always": "ELEGIR SIEMPRE",
+  "ui.survivor.hud.always_tip": "Con todo al máximo, se elige sola en cada subida. Las fusiones, evoluciones y mejoras pendientes se siguen preguntando.",
+  "ui.survivor.hud.always_tip_potion": "Con todo al máximo, se elige sola en cada subida. Si no caben más pociones, suma daño.",
+  "ui.survivor.hud.always_on": "Siempre: {name}",
+  "ui.survivor.hud.always_off_tip": "Clic para volver a elegir en cada subida."
 }
