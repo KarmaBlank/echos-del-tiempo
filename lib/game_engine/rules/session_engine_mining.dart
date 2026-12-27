@@ -211,7 +211,8 @@ extension _MiningOp on _Op {
     _mh.lastSwing[swingKey] = s.time;
     final key = '$place|${lvl.idx(x, y)}';
     final dealt = (_mh.cracks[key] ?? 0) + tool.power;
-    if (dealt < MiningRules.hits(code, lvl.level)) {
+    if (!TrailerCheats.instantDig &&
+        dealt < MiningRules.hits(code, lvl.level)) {
       _mh.cracks[key] = dealt;
       return true;
     }

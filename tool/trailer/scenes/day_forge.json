@@ -1,0 +1,60 @@
+{
+  "id": "day_forge",
+  "season": "summer",
+  "weather": "clear",
+  "town": "day",
+  "place": "town",
+  "scale": [
+    5,
+    6
+  ],
+  "hour": 0.4,
+  "start": [
+    4,
+    -4
+  ],
+  "script": [
+    {
+      "open": "forge"
+    },
+    {
+      "wait": 0.5
+    },
+    {
+      "press": "text:SMITHING"
+    },
+    {
+      "press": "smith-tab-forge"
+    },
+    {
+      "press": "smith-cell-type-espada"
+    },
+    {
+      "press": "smith-parts-pick-type-espada"
+    },
+    {
+      "press": "smith-cell-base-ingot_ember"
+    },
+    {
+      "press": "smith-parts-pick-base-ingot_ember"
+    },
+    {
+      "press": "smith-cell-head-ingot_ember"
+    },
+    {
+      "press": "smith-parts-pick-head-ingot_ember"
+    },
+    {
+      "press": "smith-cell-grip-ingot_bronze"
+    },
+    {
+      "press": "smith-parts-pick-grip-ingot_bronze"
+    },
+    {
+      "press": "smith-parts-go"
+    },
+    {
+      "wait": 5
+    }
+  ]
+}

@@ -87,6 +87,26 @@ class WorldFrame {
         pixelScale: p);
   }
 
+  /// A recording scene (scene_director.md § 5): the virtual view grows
+  /// until it covers [view] at exactly [p] screen px per world px, and
+  /// its middle (the player) stays in the middle of the window, whatever
+  /// its shape (1920 x 1080 or 1080 x 1920).
+  factory WorldFrame.scene(Rect view, Size virtual, int p) {
+    final k = math.max(
+        view.width / p / virtual.width, view.height / p / virtual.height);
+    final iw = (virtual.width * k).ceil(), ih = (virtual.height * k).ceil();
+    final w = (iw * p).toDouble(), h = (ih * p).toDouble();
+    return WorldFrame(
+        dst: Rect.fromLTWH(view.left + ((view.width - w) / 2).floorToDouble(),
+            view.top + ((view.height - h) / 2).floorToDouble(), w, h),
+        clip: view,
+        zoom: k,
+        imageScale: k,
+        imageW: iw,
+        imageH: ih,
+        pixelScale: p);
+  }
+
   /// Where the image goes on screen (may overhang [clip] by < 1 world px).
   final Rect dst;
 

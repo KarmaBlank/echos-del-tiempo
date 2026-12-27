@@ -1,0 +1,14 @@
+{
+  "id": "town_big_still",
+  "season": "summer",
+  "hour": 0.3,
+  "weather": "clear",
+  "town": "big",
+  "place": "town",
+  "zoom": 1,
+  "start": [0, 2],
+  "script": [
+    {"face": "up"},
+    {"wait": 30}
+  ]
+}

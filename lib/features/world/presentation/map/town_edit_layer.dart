@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart' show HardwareKeyboard;
 import 'package:material_ui/material_ui.dart';
 import '../../../../app/design/design.dart' show DsColors;
+import '../../../../core/trailer/clean_frame.dart';
 import '../../../../game_engine/data/cozy_catalog.dart' show kFarmDecos;
 
 import '../../../../game_engine/data/construction_catalog.dart';
@@ -185,6 +186,10 @@ abstract final class TownEditLayer {
     final line = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
+    // A recording scene shows only the brush (scene_director.md § 5).
+    if (CleanFrame.on.value) {
+      return _drawTool(c, ctl, e, ox, oy, fill, line);
+    }
     final w = map.width * ts, h = map.height * ts;
     // Elegir dónde contratar (farming.md § 8): solo las huertas o los
     // lagos, dorados si se puede contratar, grises si no.

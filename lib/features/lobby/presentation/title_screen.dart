@@ -50,6 +50,7 @@ import '../domain/patch_notes.dart';
 import 'patch_notes_panel.dart';
 import 'world_picker.dart';
 import 'worlds_providers.dart';
+import '../../world/presentation/trailer/scene_runner.dart';
 
 /// Pantalla de título (prototipo, HTML líneas 70-83 y `title()` desde la
 /// línea 1471) con la **selección de personaje** de la cuenta: lista de
@@ -160,6 +161,11 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
   void initState() {
     super.initState();
     _loading = _load();
+    // A recording scene goes straight to the last world and character
+    // (scene_director.md § 5): no clicks on the menu.
+    if (SceneRunner.takeAutoStart()) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_start()));
+    }
     // Ajustes de audio (cargan del disco) y la música del título; en
     // segundo plano se preparan las piezas que suenan enseguida al jugar
     // (docs/specs/music.md § 6).

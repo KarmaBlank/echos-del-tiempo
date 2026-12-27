@@ -99,6 +99,7 @@ import '../../../game_engine/models/game_map.dart';
 import '../../../game_engine/models/game_session.dart';
 import '../../../game_engine/models/inventory_sort.dart';
 import '../../../game_engine/models/party_store.dart';
+import '../../../game_engine/models/ascension.dart' show AscensionProgress;
 import '../../../game_engine/models/player_profile.dart';
 import '../../../game_engine/models/profile_store.dart';
 import '../../../game_engine/models/loot.dart';
@@ -148,6 +149,8 @@ import 'world_text.dart';
 import 'town_edit_text.dart';
 import 'world_strings.dart';
 import '../../../game_engine/rules/trailer_cheats.dart';
+import '../../../game_engine/trailer/scene_spec.dart';
+import '../../../game_engine/trailer/town_presets.dart';
 
 /// Ritmo del host local. El prototipo corre `hostTick` cada 50 ms; los
 /// tests suben [timeScale] (más segundos de juego por tick) o apagan el
@@ -1349,7 +1352,7 @@ class SessionController extends StateNotifier<SessionView?> {
 
   /// Guarda el perfil ya (antes de cerrar la aplicación).
   Future<void> saveNow() async {
-    if (!_persist) return;
+    if (!_persist || TrailerCheats.scene) return;
     for (final id in [..._companions.keys]) {
       await _saveCompanionNow(id);
     }
@@ -1448,6 +1451,265 @@ class SessionController extends StateNotifier<SessionView?> {
   }
 
   /// Da [n] semillas de cada cultivo de la estación actual (§ 3.5).
+  void trailerGiveMineSupplies({int n = 10}) {
+    if (!_trailer) return;
+    _trailerProfile((pr) =>
+        MiningRules.give(pr, {for (final k in kMineSupplies) k: n}));
+  }
+
+  /// Stages [spec] (scene_director.md § 2–4): sky, town preset, cheats
+  /// and supplies. Nothing is saved while a scene is loaded (§ 1).
+  void trailerStageScene(SceneSpec spec) {
+    if (!_trailer) return;
+    TrailerCheats.scene = true;
+    TrailerCheats.noclip = spec.noclip;
+    TrailerCheats.weather = spec.weather;
+    TrailerCheats.mineLit = spec.mineLit;
+    TrailerCheats.instantDig = spec.instantDig;
+    if (spec.season case final season?) trailerSeason(season);
+    trailerHoldClock(spec.hour);
+    final season = WeatherRules.season(town.sky.day);
+    debugTown((t) => TownPresets.apply(t, spec.town, season));
+    if (spec.place == ScenePlace.mine && spec.mineFresh) {
+      final place = _s?.place ?? '';
+      debugTown((t) => t.withMine(
+          place,
+          t.mine(place).copyWith(
+              dug: const {}, torches: const {}, miners: const [])));
+    }
+    if (spec.bombs > 0) trailerGiveMineSupplies(n: spec.bombs);
+    if (spec.helpers > 0) trailerGiveGold(20000);
+    // A framed scene shows the plain hero: no ascension aura over it.
+    if (spec.scale != null) {
+      _trailerProfile(
+          (pr) => pr.copyWith(ascension: AscensionProgress.empty));
+    }
+    final kinds = {for (final st in spec.script) st.kind};
+    TrailerCheats.instantBite = kinds.contains(StepKind.fish);
+    if (kinds.contains(StepKind.paint) || kinds.contains(StepKind.press)) {
+      // What the player pays with (paths, the forge). Not saved.
+      trailerGiveGold(20000);
+      _trailerProfile((pr) => MiningRules.give(pr, const {
+            'ore_copper': 60,
+            'ore_bronze': 60,
+            'ingot_copper': 9,
+            'ingot_bronze': 7,
+            'ingot_frost': 5,
+            'ingot_ember': 8,
+            'rare_magma': 3,
+          }));
+      // The whole FORGE branch and room in the bag: the player's own
+      // bench works and the weapon lands in the inventory.
+      _trailerProfile((pr) => pr.copyWith(
+              items: [
+                for (final i in pr.items)
+                  if (i.uid == pr.equippedUid) i,
+              ],
+              life: pr.life.copyWith(smithTree: [
+            for (final n in kLifeTrees[LifeSkillKind.herreria]!)
+              if (n.branch == 'a') n.id,
+          ])));
+    }
+    closePanel();
+  }
+
+  /// The tile the scene starts on: town scenes count from the fountain
+  /// (§ 3), the rest are map tiles.
+  (int, int)? trailerSceneStart(SceneSpec spec) {
+    if (spec.atDoor) {
+      final p = HomeInteriorRules.townFront(town);
+      return ((p.x / 16).floor(), (p.y / 16).floor());
+    }
+    final st = spec.start;
+    if (st == null) return null;
+    if (spec.place != ScenePlace.town) return st;
+    final (fx, fy) = TownPresets.fountain(town);
+    return (fx + st.$1, fy + st.$2);
+  }
+
+  /// Travels toward the first mine of the first biome that has one, one
+  /// leg per call, the player's way (§ 4): town → biome → mine.
+  bool trailerGoMine() {
+    if (!_trailer) return false;
+    final s = _s;
+    if (s == null || s.mode != SessionMode.lobby) return false;
+    if (MiningRules.parse(s.place) != null) return true;
+    for (final b in kBiomes) {
+      final lay = biomeLayout(b.id);
+      if (lay == null || lay.mines.isEmpty) continue;
+      closePanel();
+      if (s.place == b.id) return travelMine(0);
+      return _apply(TravelAction(b.id));
+    }
+    return false;
+  }
+
+  /// Mine scenes (§ 4): the cart station of this level is up and [n]
+  /// helpers are hired the player's way (the scene pays gold and ingots).
+  int trailerHireMiners(int n) {
+    if (!_trailer || n <= 0) return 0;
+    final place = _s?.place;
+    final level = mineLevel?.level;
+    if (place == null || level == null) return 0;
+    // The scene's crew only: miners of this mine on other levels count
+    // toward the cap, so they step out while the scene runs (not saved).
+    debugTown((t) => t.copyWith(mines: {
+          for (final e in t.mines.entries)
+            e.key: MineWorkRules.sameMine(e.key, place) && e.key != place
+                ? e.value.copyWith(miners: const [])
+                : e.value,
+        }).withMine(place, t.mine(place).copyWith(station: true)));
+    var hired = 0;
+    for (var i = 0; i < n; i++) {
+      final cost = MineWorkRules.hireCost(level);
+      trailerGiveGold(cost.gold);
+      _trailerProfile((pr) => MiningRules.give(pr, cost.ingots));
+      if (hireMiner()) {
+        hired++;
+      } else {
+        final p = _s?.players[localId]?.profile;
+        EcosLog.info('trailer hire refused: station ${mineState.station}, '
+            'owned $myMiners, gold ${p?.credits}/${cost.gold}, '
+            'ingots ${cost.ingots.map((k, v) => MapEntry(k, '${p?.life.ore(k)}/$v'))}');
+      }
+    }
+    return hired;
+  }
+
+  /// The local player's position in map pixels.
+  (double, double) get trailerPos => (local.x, local.y);
+
+  /// Boss scenes (§ 4): proposes the zone mission whose boss is [boss]
+  /// (or the first one the world can play) and readies up.
+  bool trailerStartBossMission(String boss) {
+    if (!_trailer) return false;
+    final s = _s;
+    if (s == null) return false;
+    if (s.mode == SessionMode.prep) return setReady(true);
+    if (s.mode != SessionMode.lobby || s.vote != null) return false;
+    final ms = engine.catalog.missions;
+    // The zone counts as open while the scene runs (not saved).
+    TrailerCheats.scene = true;
+    debugTown((t) => t.copyWith(openZone: math.max(t.openZone, 10)));
+    final m = ms.where((m) => m.boss.contains(boss)).firstOrNull ?? ms.first;
+    return proposeMission(m.id);
+  }
+
+  /// The closest farm animal to the local player and where it stands now
+  /// (map px), for the pilot's `pet` (§ 6).
+  (String, int, double, double)? trailerAnimal({Set<int> skip = const {}}) {
+    (String, int, double, double)? best;
+    var bd = double.infinity;
+    final (ox, oy) = town.origin;
+    for (final b in town.builds) {
+      for (final a in b.animals) {
+        final key = Object.hash(b.id, a.uid);
+        if (skip.contains(key)) continue;
+        final p = AnimalRules.animalPos(b, a, sessionTime);
+        final x = (p.x + ox) * 16, y = (p.y + oy) * 16;
+        final d = WorldRules.distance(local.x, local.y, x, y);
+        if (d < bd) (bd, best) = (d, (b.id, a.uid, x, y));
+      }
+    }
+    return best;
+  }
+
+  /// Dungeon scenes (§ 4): the common groups of the current floor.
+  List<FieldEnemy> get trailerFoes {
+    final m = _s?.mission;
+    return [
+      for (final e in m?.enemies ?? const <FieldEnemy>[])
+        if (e.alive && !e.boss && e.floor == m!.floor) e,
+    ];
+  }
+
+  /// Drops the shrine blessing got on the way: with one the fighter loses
+  /// its colours in battle, and a scene keeps the same look throughout.
+  void trailerNoBlessing() {
+    if (_trailer) _s?.mission?.blessing = null;
+  }
+
+  /// Clears the common groups [drop] says, so the walk of a dungeon scene
+  /// meets only its target (§ 4).
+  void trailerClearFoes(bool Function(FieldEnemy) drop) {
+    if (!_trailer) return;
+    for (final e in trailerFoes) {
+      if (drop(e)) e.alive = false;
+    }
+  }
+
+  /// Puts [boss] alone two tiles in front of the local player on the
+  /// current floor of the mission (§ 4).
+  bool trailerSpawnBoss(String boss) {
+    if (!_trailer) return false;
+    final m = _s?.mission;
+    if (m == null) return false;
+    const t = WorldRules.tileSize;
+    final x = local.x + local.fx * t * 2.2, y = local.y + local.fy * t * 2.2;
+    final id = m.enemies.fold(0, (a, e) => e.id > a ? e.id : a) + 1;
+    m.enemies.add(FieldEnemy(
+        id: id,
+        x: x,
+        y: y,
+        homeX: x,
+        homeY: y,
+        group: [boss],
+        boss: true,
+        floor: m.floor));
+    _emit();
+    return true;
+  }
+
+  /// The local player fights on AUTO (the companion AI, § 4).
+  void trailerAutoBattle(bool on) {
+    if (!_trailer) return;
+    on ? _auto.add(localId) : _auto.remove(localId);
+  }
+
+  /// HP fraction of the boss in the current battle (1 with none).
+  /// The battle has an outcome (the final blow landed).
+  bool get trailerBattleWon => _s?.battle?.state.outcome != null;
+
+  /// Scene party (scene_director.md § 4): [classes] join as AI allies at
+  /// the player's level, with their class' starting kit. Never saved:
+  /// they are not account slots.
+  int trailerSceneCompanions(List<String> classes) {
+    final s = _s, me = _homeMe;
+    if (!_trailer || s == null || me == null) return 0;
+    var n = 0;
+    for (final (i, entry) in classes.indexed) {
+      final id = '$localId-scene$i';
+      if (s.players.containsKey(id)) continue;
+      // `class` or `class:weaponId`, so a scene picks the ULT it shows.
+      final [cls, ...w] = entry.split(':');
+      final step = engine.addCompanion(
+          s,
+          id,
+          PlayerProfile(
+              // Names that read the same in every language.
+              name: const ['Rowan', 'Lyra', 'Kael'][i % 3],
+              classId: cls,
+              level: me.level + 20,
+              inventory: w,
+              equipped: w.firstOrNull),
+          leaderId: localId);
+      if (step == null) continue;
+      _auto.add(id);
+      _commit(step);
+      n++;
+    }
+    return n;
+  }
+
+  double get trailerBossHp {
+    final b = _s?.battle;
+    if (b == null) return 1;
+    final bosses = b.state.enemies.where((e) => e.maxHp > 0).toList();
+    if (bosses.isEmpty) return 1;
+    final e = bosses.reduce((a, c) => a.maxHp >= c.maxHp ? a : c);
+    return e.hp / e.maxHp;
+  }
+
   void trailerGiveSeeds({int n = 10}) {
     if (!_trailer) return;
     final season = WeatherRules.season(town.sky.day);
@@ -1485,17 +1747,56 @@ class SessionController extends StateNotifier<SessionView?> {
   }
 
   /// ULT al 100 % de toda la party en la pelea actual (§ 3.6).
-  void trailerFullUlt() {
+  /// Scene pacing (scene_director.md § 4): the boss never has more than
+  /// [f] of its life, so every phase reads in a few blows.
+  void trailerCapBossHp(double f, {bool all = false}) {
     if (!_trailer) return;
     _setAll((x) {
       final b = x.battle;
       if (b == null) return x;
+      final foes = b.state.enemies.where((e) => e.maxHp > 0).toList();
+      if (foes.isEmpty) return x;
+      // `all`: the escorts too, so one area ULT ends the fight.
+      for (final e in all
+          ? foes
+          : [foes.reduce((a, c) => a.maxHp >= c.maxHp ? a : c)]) {
+        final cap = math.max(1, (e.maxHp * f).round());
+        if (e.hp > cap) e.hp = cap;
+      }
+      return x;
+    });
+  }
+
+  /// The current mine level as text rows (scene planning, § 3).
+  List<String> get trailerMineRows {
+    final lvl = mineLevel, p = place;
+    if (lvl == null) return const [];
+    return MiningRules.rowsOf(lvl, town.mine(p));
+  }
+
+  /// Fills the ULT of the party, or only of scene [companion]; returns
+  /// the ids filled.
+  List<String> trailerFullUlt({int? companion}) {
+    if (!_trailer) return const [];
+    final filled = <String>{};
+    _setAll((x) {
+      final b = x.battle;
+      if (b == null) return x;
       for (final c in b.state.party) {
+        if (companion != null &&
+            (companion < 0
+                ? c.id != localId
+                : !c.id.contains('scene$companion'))) {
+          filled.add('skip ${c.id}');
+          continue;
+        }
         c.ult = 100;
+        filled.add(c.id);
       }
       return x;
     });
     _emit();
+    return filled.toList();
   }
 
   /// Teletransporta al tile ([tx], [ty]) del mapa actual (§ 3.3).
@@ -8446,7 +8747,7 @@ class SessionController extends StateNotifier<SessionView?> {
   /// menú no se guarda nada) y forzado al terminar misión / salir. Si un
   /// guardado falló se reintenta cada [saveEvery] s.
   void _save({bool force = false}) {
-    if (!_persist) return;
+    if (!_persist || TrailerCheats.scene) return;
     final day = _s?.town.sky.day;
     // Día 0 = cielo sin arrancar: pasar a 1 no es un día nuevo.
     final newDay = day != null && (_savedDay ?? 0) > 0 && day != _savedDay;

@@ -41,12 +41,22 @@ final systemLocaleProvider = Provider<String?>((ref) {
 /// binding exists (docs/specs/i18n.md § 5; tech_debt.md).
 final steamLanguageProvider = Provider<String?>((ref) => null);
 
+final String? _sceneLocale = () {
+  if (!sl.isRegistered<StringTables>()) return null;
+  try {
+    return Platform.environment['ECHOES_LANG'];
+  } catch (_) {
+    return null;
+  }
+}();
+
 /// The language in use: OPCIONES → IDIOMA, else Steam / the OS (§ 3.1).
 final activeLocaleProvider = Provider<LocaleId>((ref) {
   final tables = ref.watch(stringTablesProvider);
   final chosen = ref.watch(gameSettingsProvider.select((s) => s.locale));
   return tables.registry.resolve(
-    chosen: chosen,
+    // The scene director records in one language (scene_director.md).
+    chosen: _sceneLocale ?? chosen,
     steamLanguage: ref.watch(steamLanguageProvider),
     systemLocale: ref.watch(systemLocaleProvider),
     showHidden: FeatureFlags.instance.showHiddenLocales,

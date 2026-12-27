@@ -1,5 +1,6 @@
 import '../../../../app/input/gamepad_bridge.dart';
 import '../../../inventory/domain/item_names.dart';
+import '../../../../game_engine/rules/trailer_cheats.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -109,6 +110,8 @@ import '../../../inventory/domain/eco_text.dart';
 import '../../../../game_engine/rules/town_dressing_rules.dart';
 import 'town_dressing_layer.dart';
 import '../../../../app/design/ds_ui_icon.dart';
+import '../trailer/scene_pilot.dart';
+import '../../../../core/trailer/clean_frame.dart';
 
 /// Lee la entrada de movimiento (-1..1 en cada eje). Por defecto, el
 /// estado del teclado físico (WASD / flechas).
@@ -422,6 +425,11 @@ class MapGame extends Game {
   /// How the world is rasterized for [screen] (see [WorldFrame]).
   WorldFrame worldFrame(Size screen) {
     final view = viewRect(screen);
+    if (CleanFrame.scale case final p? when CleanFrame.on.value) {
+      return WorldFrame.scene(Offset.zero & screen,
+          Size(vw.toDouble(), vh.toDouble()),
+          p);
+    }
     if (controller.editingTown) {
       return WorldFrame(dst: view, clip: view, zoom: editZoom, imageScale: 1);
     }
@@ -433,6 +441,10 @@ class MapGame extends Game {
 
   /// Size (world px) of the map or floor the camera is limited to.
   Size? _worldPx;
+
+  /// The editor's flat look (no wind, light or sky); a recording scene
+  /// keeps the world as played.
+  bool get _editLook => controller.editingTown && !CleanFrame.on.value;
 
   double _lastZoom = 1;
 
@@ -823,7 +835,9 @@ class MapGame extends Game {
     _watchLifeLevels();
     _frameDt = dt;
     reflections.frameTime(dt * 1000);
-    final (ix, iy) = _input();
+    // A recording scene drives the player (scene_director.md § 6).
+    final (ix, iy) =
+        ScenePilot.active?.tick(math.min(0.05, dt)) ?? _input();
     final editing = controller.editingTown;
     // Edición del pueblo: el personaje se queda quieto y WASD mueve la
     // cámara.
@@ -833,7 +847,7 @@ class MapGame extends Game {
     if (!editing && _pickEdge.poll(_pickKey())) tryPickUp();
     final view = controller.view;
     if (view != null) {
-      editing
+      editing && !CleanFrame.on.value
           ? _updateEditCamera(view, math.min(0.05, dt), ix, iy)
           : _updateCamera(view, dt);
     }
@@ -891,6 +905,22 @@ class MapGame extends Game {
       camY = zoomRecenter(camY, MapGame.vh.toDouble(), z0, z);
     }
     final vw = MapGame.vw * z, vh = MapGame.vh * z;
+    if (CleanFrame.scale != null && CleanFrame.on.value) {
+      // The window shows the middle of the virtual view (`.scene`).
+      final p = worldFrame(Size(size.x, size.y)).pixelScale!;
+      final mx = (vw - size.x / p) / 2, my = (vh - size.y / p) / 2;
+      double at(double f, double v, double b, double m, double over) =>
+          m < v - over * 2
+              ? b + (m - v) / 2
+              : (f - v / 2).clamp(b - over, b + m - v + over);
+      final sx = at(fx, vw, bx.toDouble(), mw.toDouble(), mx);
+      final sy = at(fy, vh, by.toDouble(), mh.toDouble(), my);
+      final k = CleanFrame.snapCamera ? 1.0 : smoothing(0.25, dt);
+      CleanFrame.snapCamera = false;
+      camX += (sx - camX) * k;
+      camY += (sy - camY) * k;
+      return;
+    }
     final tx =
         mw < vw ? bx + (mw - vw) / 2 : (fx - vw / 2).clamp(bx, bx + mw - vw);
     final ty =
@@ -990,8 +1020,12 @@ class MapGame extends Game {
     // el mundo").
     canvas.save();
     canvas.clipRect(frame.clip);
-    paintMapLabels(canvas, labels, dst, vw.toDouble(), labelPen,
-        backdrop: labelBackdrop, zoom: zoom);
+    // A clean recording frame shows the world only: no names, signs or
+    // marks (scene_director.md § 5).
+    if (!CleanFrame.on.value) {
+      paintMapLabels(canvas, labels, dst, vw.toDouble(), labelPen,
+          backdrop: labelBackdrop, zoom: zoom);
+    }
     canvas.translate(dst.left, dst.top);
     canvas.scale(dst.width / vw,
         frame.pixelScale == null ? dst.height / vh : dst.width / vw);
@@ -1237,7 +1271,7 @@ class MapGame extends Game {
         density: particleDensity,
         pulse: pulse);
     // Wind in the vegetation (biome_regions.md § 7.2.2).
-    if (map.lobby && !underRoof && !controller.editingTown) {
+    if (map.lobby && !underRoof && !_editLook) {
       sway.draw(c, map, x0, y0, x1, y1, t / 1000,
           motion: !reduceMotion, themeId: map.theme);
       // Searchable trees rustle and drop leaves (cozy_life.md § 3).
@@ -1254,7 +1288,7 @@ class MapGame extends Game {
     if (map.lobby &&
         !underRoof &&
         s.town.sky.started &&
-        !controller.editingTown) {
+        !_editLook) {
       ground.draw(c, map, worldView, MapGroundLayer.seasonMark(season));
       puddles.draw(
           c,
@@ -1267,7 +1301,7 @@ class MapGame extends Game {
     }
     _mark('marcas');
     // Region waystones the local player activated (biome_regions.md § 4).
-    if (map.lobby && !controller.editingTown) {
+    if (map.lobby && !_editLook) {
       if (biomeLayout(map.place) case final lay?) {
         final who = s.players[view.localId]?.profile.name;
         for (var i = 0; i < lay.waystones.length && who != null; i++) {
@@ -1426,7 +1460,7 @@ class MapGame extends Game {
               reduceMotion ? 0.0 : t);
         }
       }
-      if (map.place == null && !controller.editingTown) {
+      if (map.place == null && !_editLook) {
         // Tier and event dressing (renown_town_growth.md § 5.2, § 6.4).
         _dressing = TownDressingRules.select(s.town, s.town.sky.day);
         dressing.drawGround(
@@ -1436,7 +1470,7 @@ class MapGame extends Game {
       }
       // Fair day: a fair stall beside the trader (trade_events.md § 10).
       if (map.place == null &&
-          !controller.editingTown &&
+          !_editLook &&
           s.town.trade.of(TradeEventKind.fair) != null) {
         final at = TradeEventRules.fairStallTile(controller.town, map);
         if (at != null) {
@@ -2029,7 +2063,7 @@ class MapGame extends Game {
     // Water reflections, under everything standing (water_reflections.md
     // § 4).
     final reflOn =
-        !controller.editingTown && reflections.level != ReflectionLevel.off;
+        !_editLook && reflections.level != ReflectionLevel.off;
     if (reflOn) {
       final rlay = map.lobby ? biomeLayout(map.place) : null;
       final rdark = outdoor ? SkyRules.darkness(s.town.sky) : 1.0;
@@ -2253,7 +2287,7 @@ class MapGame extends Game {
     final region = map.lobby ? biomeLayout(map.place) : null;
     final secs = reduceMotion ? 0.0 : t / 1000;
     final dayDark = outdoor ? SkyRules.darkness(s.town.sky) : 1.0;
-    if (!controller.editingTown) {
+    if (!_editLook) {
       if (region != null) {
         life.draw(c, worldView, secs, region.base.style.critter,
             density: particleDensity, night: dayDark > 0.5);
@@ -2290,7 +2324,7 @@ class MapGame extends Game {
 
     _mark('regiones');
     // El cielo encima de todo el mapa (no en la edición del pueblo).
-    if ((outdoor || darkMap) && !controller.editingTown) {
+    if ((outdoor || darkMap) && !_editLook) {
       // Luz por tile multiplicada sobre el mapa (lighting.md § 4).
       final dk = outdoor ? SkyRules.darkness(s.town.sky) : 1.0;
       final w = SkyRules.nowIn(s.town.sky, s.place);
@@ -2306,7 +2340,11 @@ class MapGame extends Game {
       // Open-air dungeons stay readable at night (lighting.md § 5.1.1).
       final openDungeon = !darkMap && !map.lobby && s.mission != null;
       final ambient = darkMap
-          ? (inMine ? MapLightLayer.mineAmbient : MapLightLayer.dungeonAmbient)
+          ? (inMine
+              ? (TrailerCheats.mineLit
+                  ? (1.0, 1.0, 1.0)
+                  : MapLightLayer.mineAmbient)
+              : MapLightLayer.dungeonAmbient)
           : MapLightLayer.outdoorAmbient(dk,
               overcast: overcast,
               bolt: skyOpen ? sky.boltLight(t) * flashFactor : 0.0,
@@ -2443,7 +2481,7 @@ class MapGame extends Game {
 
     // Light shafts from openings above (biome_regions.md § 7): indoor
     // places flagged with openings; caves without them stay dark.
-    if (!controller.editingTown && LightShaftRules.hasOpenings(map)) {
+    if (!_editLook && LightShaftRules.hasOpenings(map)) {
       final strength =
           darkMap ? 1.0 : (1 - dayDark * 0.7).clamp(0.3, 1.0).toDouble();
       // Biome regions: soft light pools, no beam (§ 7.2.1).
@@ -2515,7 +2553,7 @@ class MapGame extends Game {
     }
     if (hit != null) _drawContactFlash(c, s, hit);
     c.restore();
-    if (skyOpen && !controller.editingTown) {
+    if (skyOpen && !_editLook) {
       _drawSkyNotice(c, s.town.sky, SkyRules.nowIn(s.town.sky, s.place));
     }
     if (showingFallToast) {
@@ -2773,6 +2811,7 @@ class MapGame extends Game {
   }
 
   void _drawObjectOutline(Canvas c, GameMap map, double t) {
+    if (CleanFrame.on.value) return;
     final g = controller.actionTarget;
     if (g == null || !g.outline) return;
     if (_spriteKeys.any(g.key.startsWith)) return;

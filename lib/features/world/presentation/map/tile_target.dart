@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/design/ds_tokens.dart';
+import '../../../../core/trailer/clean_frame.dart';
 import 'map_themes.dart';
 
 const _ts = 16.0;
@@ -14,6 +15,8 @@ const _ts = 16.0;
 /// toward the moment the work is done (a rock breaking).
 void drawTileTarget(Canvas c, Iterable<(int, int)> tiles, bool ok,
     {double? progress}) {
+  // A clean recording frame has no UI markers (scene_director.md § 5).
+  if (CleanFrame.on.value) return;
   final col = ok ? FarmPalette.targetOk : FarmPalette.targetBad;
   final line = Paint()
     ..color = col
@@ -42,6 +45,7 @@ final _outlinePaint = Paint()
 /// drawn white 1 px off in the 4 directions, behind the sprite drawn
 /// right after at [dst]. NPCs get this instead of the tile cursor.
 void drawSpriteOutline(Canvas c, ui.Image im, Rect dst) {
+  if (CleanFrame.on.value) return;
   final src = Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble());
   for (final o in const [
     Offset(1, 0),

@@ -494,7 +494,10 @@ class BattleLayout {
     }
     final fit = math.min(
         area.width / fb.width, math.max(1.0, area.height - room) / fb.height);
-    final zoom = (fit.floor() - zoomOut).clamp(1, maxZoom).toDouble();
+    // A negative step (clean recording frame) may pass the usual top.
+    final zoom = (fit.floor() - zoomOut)
+        .clamp(1, maxZoom + math.max(0, -zoomOut))
+        .toDouble();
     final vw = area.width / zoom, vh = area.height / zoom;
     final roomW = room / zoom;
     var cx = fb.center.dx;

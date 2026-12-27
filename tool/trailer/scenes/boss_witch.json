@@ -1,0 +1,15 @@
+{
+  "id": "boss_witch",
+  "boss": "hechicera",
+  "place": "boss",
+  "party": ["maga", "guerrero:hacha_bronce"],
+  "ult": 1,
+  "hour": 0.3,
+  "weather": "clear",
+  "zoom": 1,
+  "script": [
+    {"wait": 0.8},
+    {"slash": true},
+    {"wait": 60}
+  ]
+}
