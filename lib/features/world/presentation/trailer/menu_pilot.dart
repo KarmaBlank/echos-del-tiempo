@@ -11,9 +11,12 @@ import '../../../combat/presentation/battle_screen.dart';
 /// options, a target change now and then, a skill, and the ULT once it
 /// is charged. Keys go to [BattleViewState.handleKey], as a keyboard's.
 class MenuPilot {
-  MenuPilot(this.log, {this.ult = false});
+  MenuPilot(this.log, {this.ult = false, this.strike = false});
 
   final void Function(String) log;
+
+  /// Goes straight for the first skill (one strong blow).
+  final bool strike;
 
   /// The player's own ULT is the scene's final blow.
   final bool ult;
@@ -62,6 +65,19 @@ class MenuPilot {
 
   Future<void> _play(BattleViewState v) async {
     final t = _turn++;
+    if (strike) {
+      await _wait(0.35);
+      log('menu: strike');
+      await _toCategory(v, BattleCategory.skills);
+      // Up twice, past the taunt: the light spear, the big one.
+      _key(v, LogicalKeyboardKey.arrowUp);
+      await _wait(0.25);
+      _key(v, LogicalKeyboardKey.arrowUp);
+      await _wait(0.3);
+      _key(v, LogicalKeyboardKey.enter);
+      await _wait(0.5);
+      return;
+    }
     // A breath on the new turn: the menu just came up.
     await _wait(0.9);
     if (ult && v.actingUlt >= 100) {

@@ -1,4 +1,5 @@
 import 'package:echos_del_tiempo/game_engine/models/world_save.dart';
+import 'package:echos_del_tiempo/game_engine/rules/farming_rules.dart';
 import 'package:echos_del_tiempo/game_engine/trailer/scene_spec.dart';
 import 'package:echos_del_tiempo/game_engine/trailer/town_presets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +30,18 @@ void main() {
     // The first two houses are the same as in the small town.
     expect(big.houses.take(2).map((b) => b.parts.first.x),
         small.houses.map((b) => b.parts.first.x));
+  });
+
+  test('day town: own house, lamps and a front row to water and pick', () {
+    final s = TownPresets.apply(base, SceneTown.day, Season.summer);
+    expect(s.builds.where((b) => b.kind == BuildKind.home).length, 1);
+    expect(s.decor.where((d) => d.$1 == 'lamp').length, greaterThan(4));
+    expect(s.paths, isNotEmpty);
+    for (final f in s.farms) {
+      final ripe = f.plots.values.where(FarmingRules.ripe).length;
+      expect(ripe, f.plots.length ~/ 2);
+      expect(f.plots.values.every((p) => p.wet == 0), isTrue);
+    }
   });
 
   test('keep leaves the town untouched', () {

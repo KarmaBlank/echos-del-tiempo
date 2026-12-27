@@ -35,4 +35,16 @@ void main() {
       });
     }
   });
+
+  test('recording scene: covers any window at a whole scale, centred', () {
+    for (final (size, p) in const [(Size(1920, 1080), 4), (Size(1080, 1920), 6)]) {
+      final view = Offset.zero & size;
+      final f = WorldFrame.scene(view, virtual, p);
+      expect(f.pixelScale, p);
+      expect(f.dst.width, f.imageW * p);
+      expect(f.dst.left <= 0 && f.dst.right >= size.width, isTrue);
+      expect(f.dst.top <= 0 && f.dst.bottom >= size.height, isTrue);
+      expect((f.dst.center - view.center).distance, lessThan(p * 1.5));
+    }
+  });
 }

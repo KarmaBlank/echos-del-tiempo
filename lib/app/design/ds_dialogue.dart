@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/trailer/clean_frame.dart';
 import 'ds_tokens.dart';
 
 // Diálogo de personaje y ventanas de menú (ui_minimal.md § 10). Todo es
@@ -594,7 +595,10 @@ class DsOwnedLabel extends StatelessWidget {
   final int owned;
 
   @override
-  Widget build(BuildContext context) => Text('Tenés $owned',
+  Widget build(BuildContext context) => CleanFrame.on.value
+      // Not translated yet: a recording leaves it out.
+      ? const SizedBox.shrink()
+      : Text('Tenés $owned',
       key: const ValueKey('ds-owned'),
       style: DsText.detail(DsColors.textSecondary));
 }

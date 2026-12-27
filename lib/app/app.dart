@@ -6,6 +6,7 @@ import '../core/i18n/i18n_providers.dart';
 import '../core/settings/crt_filter.dart';
 import '../core/settings/game_settings.dart';
 import '../core/settings/settings_providers.dart';
+import '../core/trailer/clean_frame.dart';
 import '../features/lobby/presentation/title_screen.dart';
 import 'input/gamepad_scope.dart';
 import 'theme/retro_theme.dart';
@@ -47,7 +48,9 @@ class EcosApp extends StatelessWidget {
             // Text of the pure-Dart builders (skills, statuses, combat
             // log) in the active language (docs/specs/i18n.md § 3.4).
             GameText.current = ref.watch(stringsProvider);
-            return RetroTextScale(
+            return CleanFrame.turn(
+                context,
+                RetroTextScale(
               factor: ref
                   .watch(gameSettingsProvider.select((s) => s.textSize.factor)),
               // Fuente de lectura (settings.md § 3.7).
@@ -78,8 +81,11 @@ class EcosApp extends StatelessWidget {
                         .watch(gameSettingsProvider.select((s) => s.spacing)),
                     child: PerfOverlay(
                       child: CrtFilter(
-                        level: ref
-                            .watch(gameSettingsProvider.select((s) => s.crt)),
+                        // Recording frames keep the pixels crisp.
+                        level: CleanFrame.crisp
+                            ? CrtLevel.off
+                            : ref.watch(
+                                gameSettingsProvider.select((s) => s.crt)),
                         child: GamepadScope(
                             child: child ?? const SizedBox.shrink()),
                       ),
@@ -87,7 +93,7 @@ class EcosApp extends StatelessWidget {
                   ),
                 ),
               ),
-            );
+            ));
           },
         ),
       ),

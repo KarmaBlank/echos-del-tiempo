@@ -99,6 +99,7 @@ import '../../../game_engine/models/game_map.dart';
 import '../../../game_engine/models/game_session.dart';
 import '../../../game_engine/models/inventory_sort.dart';
 import '../../../game_engine/models/party_store.dart';
+import '../../../game_engine/models/ascension.dart' show AscensionProgress;
 import '../../../game_engine/models/player_profile.dart';
 import '../../../game_engine/models/profile_store.dart';
 import '../../../game_engine/models/loot.dart';
@@ -1351,7 +1352,7 @@ class SessionController extends StateNotifier<SessionView?> {
 
   /// Guarda el perfil ya (antes de cerrar la aplicación).
   Future<void> saveNow() async {
-    if (!_persist) return;
+    if (!_persist || TrailerCheats.scene) return;
     for (final id in [..._companions.keys]) {
       await _saveCompanionNow(id);
     }
@@ -1478,12 +1479,47 @@ class SessionController extends StateNotifier<SessionView?> {
     }
     if (spec.bombs > 0) trailerGiveMineSupplies(n: spec.bombs);
     if (spec.helpers > 0) trailerGiveGold(20000);
+    // A framed scene shows the plain hero: no ascension aura over it.
+    if (spec.scale != null) {
+      _trailerProfile(
+          (pr) => pr.copyWith(ascension: AscensionProgress.empty));
+    }
+    final kinds = {for (final st in spec.script) st.kind};
+    TrailerCheats.instantBite = kinds.contains(StepKind.fish);
+    if (kinds.contains(StepKind.paint) || kinds.contains(StepKind.press)) {
+      // What the player pays with (paths, the forge). Not saved.
+      trailerGiveGold(20000);
+      _trailerProfile((pr) => MiningRules.give(pr, const {
+            'ore_copper': 60,
+            'ore_bronze': 60,
+            'ingot_copper': 9,
+            'ingot_bronze': 7,
+            'ingot_frost': 5,
+            'ingot_ember': 8,
+            'rare_magma': 3,
+          }));
+      // The whole FORGE branch and room in the bag: the player's own
+      // bench works and the weapon lands in the inventory.
+      _trailerProfile((pr) => pr.copyWith(
+              items: [
+                for (final i in pr.items)
+                  if (i.uid == pr.equippedUid) i,
+              ],
+              life: pr.life.copyWith(smithTree: [
+            for (final n in kLifeTrees[LifeSkillKind.herreria]!)
+              if (n.branch == 'a') n.id,
+          ])));
+    }
     closePanel();
   }
 
   /// The tile the scene starts on: town scenes count from the fountain
   /// (§ 3), the rest are map tiles.
   (int, int)? trailerSceneStart(SceneSpec spec) {
+    if (spec.atDoor) {
+      final p = HomeInteriorRules.townFront(town);
+      return ((p.x / 16).floor(), (p.y / 16).floor());
+    }
     final st = spec.start;
     if (st == null) return null;
     if (spec.place != ScenePlace.town) return st;
@@ -1552,8 +1588,54 @@ class SessionController extends StateNotifier<SessionView?> {
     if (s.mode == SessionMode.prep) return setReady(true);
     if (s.mode != SessionMode.lobby || s.vote != null) return false;
     final ms = engine.catalog.missions;
+    // The zone counts as open while the scene runs (not saved).
+    TrailerCheats.scene = true;
+    debugTown((t) => t.copyWith(openZone: math.max(t.openZone, 10)));
     final m = ms.where((m) => m.boss.contains(boss)).firstOrNull ?? ms.first;
     return proposeMission(m.id);
+  }
+
+  /// The closest farm animal to the local player and where it stands now
+  /// (map px), for the pilot's `pet` (§ 6).
+  (String, int, double, double)? trailerAnimal({Set<int> skip = const {}}) {
+    (String, int, double, double)? best;
+    var bd = double.infinity;
+    final (ox, oy) = town.origin;
+    for (final b in town.builds) {
+      for (final a in b.animals) {
+        final key = Object.hash(b.id, a.uid);
+        if (skip.contains(key)) continue;
+        final p = AnimalRules.animalPos(b, a, sessionTime);
+        final x = (p.x + ox) * 16, y = (p.y + oy) * 16;
+        final d = WorldRules.distance(local.x, local.y, x, y);
+        if (d < bd) (bd, best) = (d, (b.id, a.uid, x, y));
+      }
+    }
+    return best;
+  }
+
+  /// Dungeon scenes (§ 4): the common groups of the current floor.
+  List<FieldEnemy> get trailerFoes {
+    final m = _s?.mission;
+    return [
+      for (final e in m?.enemies ?? const <FieldEnemy>[])
+        if (e.alive && !e.boss && e.floor == m!.floor) e,
+    ];
+  }
+
+  /// Drops the shrine blessing got on the way: with one the fighter loses
+  /// its colours in battle, and a scene keeps the same look throughout.
+  void trailerNoBlessing() {
+    if (_trailer) _s?.mission?.blessing = null;
+  }
+
+  /// Clears the common groups [drop] says, so the walk of a dungeon scene
+  /// meets only its target (§ 4).
+  void trailerClearFoes(bool Function(FieldEnemy) drop) {
+    if (!_trailer) return;
+    for (final e in trailerFoes) {
+      if (drop(e)) e.alive = false;
+    }
   }
 
   /// Puts [boss] alone two tiles in front of the local player on the

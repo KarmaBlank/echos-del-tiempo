@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/design/design.dart';
 import '../../../core/procedural/item_icons.dart' show procKeyForType;
 import '../../../core/procedural/weapon_look.dart';
+import '../../../core/trailer/clean_frame.dart';
 import '../../../core/procedural/weapon_parts.dart' show materialColor;
 import '../../../game_engine/data/animals_catalog.dart' show parseAnimalPart;
 import '../../../game_engine/data/mine_catalog.dart';
@@ -493,7 +494,10 @@ class _SmithBenchState extends State<SmithBench> {
               key: const ValueKey('smith-forged'),
               _forged != null
                   ? s.t('ui.inventory.smith.forged', {
-                      'name': _forged!.name ?? '',
+                      // A recording shows no untranslated name (§ 5).
+                      'name': CleanFrame.on.value
+                          ? shop.itemName(_forged!)
+                          : _forged!.name ?? '',
                       'r': _forged!.rarity.text,
                       'il': _forged!.itemLevel,
                     })

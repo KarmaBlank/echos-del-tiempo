@@ -4,6 +4,7 @@ import '../../../app/theme/panel_frame.dart';
 import '../../../app/theme/panel_widgets.dart';
 import '../../../app/theme/proto_markup.dart';
 import '../../../app/widgets/menu_focus.dart';
+import '../../../core/trailer/clean_frame.dart';
 import '../../world/presentation/session_controller.dart';
 import '../../world/presentation/panels/party_member_bar.dart';
 import '../../world/presentation/session_view.dart';
@@ -108,7 +109,8 @@ class _ShopTabsPanelState extends State<ShopTabsPanel> {
           fill: true,
           help: widget.help,
           onClose: close,
-          titleTrailing: ProtoText(s.t('ui.inventory.armory.credits_class', {
+          // A recording hides the class name, not translated yet.
+          titleTrailing: CleanFrame.on.value ? null : ProtoText(s.t('ui.inventory.armory.credits_class', {
             'credits': '₵${p.credits}',
             'class': protoEsc(shop.className()),
           })),

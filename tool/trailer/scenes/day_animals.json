@@ -1,0 +1,36 @@
+{
+  "id": "day_animals",
+  "season": "summer",
+  "weather": "clear",
+  "town": "day",
+  "place": "town",
+  "scale": [
+    5,
+    6
+  ],
+  "hour": 0.42,
+  "start": [
+    20,
+    1
+  ],
+  "script": [
+    {
+      "go": [
+        [
+          24,
+          9
+        ],
+        [
+          24,
+          7
+        ]
+      ]
+    },
+    {
+      "pet": 3
+    },
+    {
+      "wait": 5
+    }
+  ]
+}

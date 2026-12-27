@@ -4,6 +4,8 @@ import '../data/town_layout.dart';
 import '../models/farm_animal.dart';
 import '../models/world_save.dart';
 import '../rules/biome_regions.dart';
+import '../rules/cozy_rules.dart';
+import '../rules/path_rules.dart';
 import '../rules/town_plan.dart';
 import '../rules/town_rules.dart';
 import 'scene_spec.dart';
@@ -19,6 +21,7 @@ abstract final class TownPresets {
         SceneTown.keep => base,
         SceneTown.small => _small(base, season),
         SceneTown.big => _big(base, season),
+        SceneTown.day => _day(base, season),
       };
 
   /// The fountain of [s] in map tiles.
@@ -69,6 +72,51 @@ abstract final class TownPresets {
           (fx + dx - s.origin.$1, fy + dy - s.origin.$2),
     ]);
     return _sow(s, season, grown: true);
+  }
+
+  /// The big town plus the player's own house, dirt streets, small
+  /// lamps with dark between them (so the night reads as night) and a garden with its front row to work on: dry sprouts on
+  /// the left, ripe crops on the right ("a day in town").
+  static TownState _day(TownState base, Season season) {
+    var s = _big(base, season);
+    final (fx, fy) = fountain(s);
+    s = _put(s, kPlayerHouseId, fx + 1, fy + 12);
+    s = s.copyWith(lights: const []);
+    for (var i = -8; i <= 13; i++) {
+      for (final (dx, dy) in [(i, 3), (i, 4), (0, i), (1, i)]) {
+        if (dy > 13 || dy < -4) continue;
+        final at = (fx + dx - s.origin.$1, fy + dy - s.origin.$2);
+        if (PathRules.tileError(s, at.$1, at.$2) != null) continue;
+        s = s.copyWith(paths: {...s.paths, at: 'dirt'});
+      }
+    }
+    for (final (dx, dy) in const [
+      (-2, 2), (3, 6), (-1, 10), (7, 2), (-6, 2), (12, 1), (2, 11), (3, -4), (-9, -2), //
+    ]) {
+      final x = fx + dx - s.origin.$1, y = fy + dy - s.origin.$2;
+      if (CozyRules.decorError(s, x, y, id: 'lamp') == null) {
+        s = s.copyWith(decor: [...s.decor, ('lamp', x, y)]);
+      }
+    }
+    return s.copyWith(builds: [
+      for (final b in s.builds)
+        b.kind != BuildKind.huerta
+            ? b
+            : b.copyWith(plots: {
+                for (final e in b.plots.entries)
+                  e.key: _dayPlot(b, e.key, e.value),
+              }),
+    ]);
+  }
+
+  static FarmPlot _dayPlot(TownBuild b, String key, FarmPlot p) {
+    final tiles = TownRules.farmTiles(b);
+    final x = int.parse(key.split(',').first);
+    final w = tiles.map((t) => t.$1).reduce((a, c) => a > c ? a : c) + 1;
+    final g = kCrops[p.seed]!.growSec;
+    return x < w / 2
+        ? p.copyWith(grow: g * 0.5, wet: 0, wetGrow: 0)
+        : p.copyWith(grow: g * 1.01, wet: 0, wetGrow: g);
   }
 
   /// Places [defId] at the free spot nearest to map tile ([mx], [my]).

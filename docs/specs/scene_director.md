@@ -18,7 +18,10 @@ hace el personaje, y un **piloto** la juega con movimiento continuo.
 - **No guarda.** Mientras hay una escena cargada el controlador no
   escribe el mundo ni el perfil (`TrailerCheats.scene`): el pueblo
   grande, el oro o los animales de una escena nunca quedan en la
-  partida real.
+  partida real. Además, el grabador abre el juego sobre una **copia** de
+  la partida (`APPDATA` apunta a una carpeta temporal por toma, que se
+  borra al terminar salvo con `--keep-open`): `saveNow()` solo no
+  alcanzaba, porque forjar con el bolso lleno guardaba por otra vía.
 - Solo partida solitaria (anfitrión), como el resto del modo tráiler.
 
 ## 2. Archivo de escena
@@ -91,7 +94,10 @@ así el antes/después se corta de la misma toma.
 `tool/trailer/record_scene.py <id> <segundos> [--vertical]`:
 
 1. Toma `pantalla.lock` (regla de un solo juego abierto) o espera.
-2. Abre `EchoesOfTheUnwritten.exe` del build de tráiler con
+2. Copia la carpeta de datos del jugador a una temporal y abre el juego
+   sobre esa copia (`APPDATA`), que borra al terminar: las escenas
+   regalan oro, lingotes y nodos, y la partida real no se toca.
+   Abre `EchoesOfTheUnwritten.exe` del build de tráiler con
    `ECHOES_SCENE` (entra solo al mundo).
 3. Espera `.ready` y graba el área de la ventana a 60 fps con ffmpeg,
    sin el puntero, hasta los segundos pedidos o hasta `.done`.
@@ -127,6 +133,36 @@ Antes/después del pueblo con el mismo encuadre exacto:
 zoom 1; con zoom alejado la cámara se ajusta al borde del pueblo chico
 y el encuadre cambia).
 
+### 5.1 Tomas con encuadre propio (`"scale"`)
+
+Una escena con `"scale": [ancho, alto]` fija cuántos píxeles de pantalla
+mide un píxel del mundo en horizontal y en vertical (siempre entero). El
+grabador deja la ventana sin borde en 1920×1080 y la captura es el juego
+tal cual: sin reescalar ni recortar.
+
+- `--portrait`: 1080×1920 real, con su propio encuadre. Windows no
+  dibuja lo que queda fuera del monitor, así que el juego se dibuja
+  acostado (`ECHOES_PORTRAIT=1`) y ffmpeg lo endereza.
+- `--name`: nombre del archivo. `--skip s`: descarta los primeros `s`
+  segundos (por ejemplo, abrir un panel).
+- El juego va sin filtro CRT (`ECHOES_CRISP=1`), con la cámara en
+  píxeles enteros. El piloto espera `.go`, que escribe el grabador
+  cuando ya está capturando.
+- La pelea no reserva lugar para la franja de turnos.
+- `ECHOES_LANG` elige el idioma y `ECHOES_SFX_LOG` anota los efectos
+  que suenan: el grabador los suma al clip, sin música.
+- En los paneles no se ven los textos que el juego todavía no traduce
+  («Tenés N», la clase del jugador); el arma forjada usa el nombre
+  traducido.
+- El personaje va sin aura de ascensión y, en `hunt`, sin bendición de
+  santuario (con ella el juego pierde los colores elegidos al pelear).
+- `hunt` deja un solo enemigo común, con vida para caer de un golpe.
+
+Escenas `day_*`: un día en el pueblo `day` (amanecer, pesca, huerta,
+corral, camino, forja, mazmorra y noche), siempre con el mismo personaje.
+`"start": "door"` empieza en la puerta de la casa del jugador.
+`"place": "dungeon"` entra a la misión del jefe indicado, sin el jefe.
+
 ## 6. Piloto
 
 `features/world/presentation/trailer/scene_pilot.dart`. Reemplaza la
@@ -139,7 +175,14 @@ entrada del teclado en `MapGame._input()` mientras corre. Pasos:
 | `{"face": "up"}` | Gira hacia un lado con un toque corto. |
 | `{"farm": n, "hand": "can"}` | `n` usos de la herramienta de huerta en el tile de enfrente (con `"hand"`: hoe, seed, can). |
 | `{"harvest": [[x,y], ...]}` | Camina hasta cada cultivo maduro y lo cosecha. |
-| `{"pet": true}` | Acaricia al animal más cercano. |
+| `{"go": [[x,y], ...]}` | Va a cada tile por un camino libre (rodea casas y árboles). |
+| `{"water": [[x,y], ...]}` | Camina hasta cada cultivo y lo riega. |
+| `{"fish": true}` | Tira la caña enfrente, espera el pique y pelea el pez hasta sacarlo. |
+| `{"paint": [[x,y], ...], "hand": "stone"}` | Pinta un camino con el pincel por esos tiles. |
+| `{"open": "panel"}` | Abre un panel del juego. |
+| `{"press": "clave"}` | Toca un botón por su clave, o por su rótulo con `text:`. |
+| `{"hunt": n}` | Camina hasta un grupo común a unos `n` tiles y empieza la pelea. |
+| `{"pet": n}` | Va hasta los `n` animales más cercanos y los acaricia. |
 | `{"dig": n}` | `n` golpes de pico al ritmo del pico (no más rápido); si el juego no deja picar por 2 s, sigue. |
 | `{"bomb": true}` | Pone una bomba enfrente y se aleja dos tiles. |
 | `{"slash": true}` | Golpe de campo (empieza la pelea con el jefe). |

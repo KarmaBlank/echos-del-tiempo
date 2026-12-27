@@ -1560,7 +1560,10 @@ class BattleViewState extends State<BattleView>
       // The log band's own row: its text line (never below Cuerpo, R1)
       // plus the timer box margins; the strip grows for it (v0.49.89).
       final logLine = _LogBand.lineMin(context);
-      final g = SceneGeometry.adaptive(cons.biggest,
+      // A framed scene has no turn strip: the arena takes its room.
+      final g = CleanFrame.scale != null
+          ? SceneGeometry.fit(cons.biggest, strip: 0)
+          : SceneGeometry.adaptive(cons.biggest,
           textFactor: RetroType.factorOf(context),
           logMin: (s) => _LogBand.bandFor(logLine, s),
           zoomOf: (g) =>

@@ -162,6 +162,7 @@ class BattleScenePainter extends CustomPainter {
     // 1. Franja de turnos en el lienzo virtual.
     final vw = g.virtualWidth;
     final sh = g.top;
+    if (g.top > 0) {
     final rs = ui.PictureRecorder();
     final cs = Canvas(rs, Rect.fromLTWH(0, 0, vw.toDouble(), sh.toDouble()));
     // A clean recording frame has no turn strip (scene_director.md § 5).
@@ -172,6 +173,7 @@ class BattleScenePainter extends CustomPainter {
     _blit(canvas, strip,
         Rect.fromLTWH(0, 0, (vw * g.scale).roundToDouble(), g.stripPx));
     strip.dispose();
+    }
 
     // 2. El mundo en px del mundo, escalado ×zoom.
     final vp = SceneViewport(g.worldRect, scene.viewFor(f));

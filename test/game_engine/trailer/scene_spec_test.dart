@@ -12,10 +12,13 @@ void main() {
       "noclip": true,
       "mine": {"lit": false, "instantDig": true, "helpers": 2, "bombs": 5},
       "boss": "golemReloj",
+      "scale": [4, 6],
       "script": [
-        {"walk": [[1, 2], [3, 4]]}, {"wait": 1.5}, {"face": "up"},
-        {"farm": 3, "hand": "can"}, {"harvest": [[0, 0]]}, {"pet": true},
-        {"dig": 4}, {"bomb": true}, {"slash": true}, {"loop": true}
+        {"walk": [[1, 2], [3, 4]]}, {"go": [[5, 6]]}, {"wait": 1.5}, {"face": "up"},
+        {"farm": 3, "hand": "can"}, {"water": [[1, 1]]}, {"harvest": [[0, 0]]}, {"pet": true},
+        {"dig": 4}, {"bomb": true}, {"slash": true}, {"fish": true},
+        {"paint": [[0, 0], [4, 0]], "hand": "stone"}, {"open": "forge"},
+        {"press": "smith-tab-forge"}, {"hunt": 20}, {"loop": true}
       ]}''');
     expect(s.season, Season.autumn);
     expect(s.weather, Weather.lluvia);
@@ -27,8 +30,11 @@ void main() {
     expect((s.helpers, s.bombs), (2, 5));
     expect(s.script.map((e) => e.kind), StepKind.values);
     expect(s.script[0].tiles, [(1, 2), (3, 4)]);
-    expect(s.script[3].arg, 'can');
-    expect(s.script[3].n, 3);
+    expect(s.script[4].arg, 'can');
+    expect(s.script[4].n, 3);
+    expect(s.scale, (4, 6));
+    expect(s.atDoor, isFalse);
+    expect(SceneSpec.parse('{"id": "d", "start": "door"}').atDoor, isTrue);
   });
 
   test('missing fields keep the world as it is', () {

@@ -810,7 +810,7 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
                 ),
               ),
             ),
-          if (controller.editingTown)
+          if (controller.editingTown && !TrailerUi.hideHud.value)
             Positioned.fill(
               child: LayoutBuilder(
                 builder: (context, box) => TownStripCards(
@@ -826,7 +826,7 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
                 ),
               ),
             ),
-          if (controller.editingTown)
+          if (controller.editingTown && !TrailerUi.hideHud.value)
             Positioned.fill(child: TownEditOverlay(controller: controller)),
           // EDITAR CASA (player_house.md § 8.3).
           if (controller.editingHome)

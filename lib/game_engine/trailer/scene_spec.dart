@@ -24,6 +24,8 @@ class SceneSpec {
     this.party = const [],
     this.ult,
     this.menu = false,
+    this.scale,
+    this.atDoor = false,
     this.script = const [],
   });
 
@@ -58,6 +60,13 @@ class SceneSpec {
   /// Boss scenes: the player picks actions in the command menu on
   /// camera instead of fighting on auto (scene_director.md § 4).
   final bool menu;
+
+  /// Whole screen px per world px: (landscape, portrait) windows (§ 5).
+  final (int, int)? scale;
+
+  /// Town scenes: starts in front of the player house's door
+  /// (`"start": "door"`), as just stepped out.
+  final bool atDoor;
   final List<SceneStep> script;
 
   static SceneSpec parse(String source) {
@@ -84,7 +93,9 @@ class SceneSpec {
       place: _enum(j['place'], ScenePlace.values.asNameMap(), 'place') ??
           ScenePlace.town,
       zoom: (j['zoom'] as num?)?.toDouble(),
-      start: _tile(j['start']),
+      start: j['start'] == 'door' ? null : _tile(j['start']),
+      atDoor: j['start'] == 'door',
+      scale: _tile(j['scale']),
       noclip: j['noclip'] == true,
       mineLit: mine['lit'] != false,
       instantDig: mine['instantDig'] == true,
@@ -136,11 +147,29 @@ class SceneSpec {
   throw FormatException('scene: a tile is [x, y], not $v');
 }
 
-enum SceneTown { keep, small, big }
+enum SceneTown { keep, small, big, day }
 
-enum ScenePlace { town, mine, boss }
+enum ScenePlace { town, mine, boss, dungeon }
 
-enum StepKind { walk, wait, face, farm, harvest, pet, dig, bomb, slash, loop }
+enum StepKind {
+  walk,
+  go,
+  wait,
+  face,
+  farm,
+  water,
+  harvest,
+  pet,
+  dig,
+  bomb,
+  slash,
+  fish,
+  paint,
+  open,
+  press,
+  hunt,
+  loop
+}
 
 /// One pilot step (§ 6).
 class SceneStep {
@@ -152,7 +181,8 @@ class SceneStep {
   final double seconds;
   final int n;
 
-  /// `face`: up/down/left/right; `farm`: hoe/seed/can.
+  /// `face`: up/down/left/right; `farm`: hoe/seed/can; `paint`: path
+  /// material; `open`: panel; `press`: widget key or `text:` label.
   final String? arg;
 
   static SceneStep fromJson(Map<String, dynamic> j) {
@@ -164,10 +194,21 @@ class SceneStep {
     if (kind == null) throw FormatException('scene: unknown step "$key"');
     final v = j[key];
     return switch (kind) {
-      StepKind.walk || StepKind.harvest => SceneStep(kind,
-          tiles: [for (final t in v as List) _tile(t)!]),
+      StepKind.walk ||
+      StepKind.go ||
+      StepKind.water ||
+      StepKind.paint ||
+      StepKind.harvest =>
+        SceneStep(kind,
+            tiles: [for (final t in v as List) _tile(t)!],
+            arg: j['hand'] as String?),
       StepKind.wait => SceneStep(kind, seconds: (v as num).toDouble()),
-      StepKind.face => SceneStep(kind, arg: v as String),
+      StepKind.face ||
+      StepKind.open ||
+      StepKind.press =>
+        SceneStep(kind, arg: v as String),
+      StepKind.hunt => SceneStep(kind, n: (v as num).toInt()),
+      StepKind.pet => SceneStep(kind, n: v is num ? v.toInt() : 1),
       StepKind.farm || StepKind.dig => SceneStep(kind,
           n: (v as num).toInt(), arg: j['hand'] as String?),
       _ => SceneStep(kind),

@@ -45,6 +45,7 @@ final _outlinePaint = Paint()
 /// drawn white 1 px off in the 4 directions, behind the sprite drawn
 /// right after at [dst]. NPCs get this instead of the tile cursor.
 void drawSpriteOutline(Canvas c, ui.Image im, Rect dst) {
+  if (CleanFrame.on.value) return;
   final src = Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble());
   for (final o in const [
     Offset(1, 0),
