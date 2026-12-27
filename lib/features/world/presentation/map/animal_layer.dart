@@ -10,6 +10,7 @@ import '../../../../game_engine/rules/town_access.dart';
 import '../../../combat/presentation/sprite_catalog.dart';
 import 'season_roofs.dart';
 import 'tile_target.dart';
+import 'view_cull.dart';
 
 /// Coops and barns on the town map (docs/specs/animals.md § 3–4): the
 /// fence of the yard (the town's autotile fence pieces), the house, the
@@ -30,7 +31,8 @@ class AnimalLayer {
           text,
       ({String build, int uid})? hover,
       String? selectedHouse,
-      ({String build, int uid})? selectedAnimal}) {
+      ({String build, int uid})? selectedAnimal,
+      Rect? view}) {
     final (ox, oy) = town.origin;
     final paint = SpriteCatalog.pixelPaint();
     void img(ui.Image im, double left, double top,
@@ -51,6 +53,12 @@ class AnimalLayer {
 
     for (final b in town.builds) {
       if (!b.kind.ranch) continue;
+      // Off camera: nothing to draw (animal positions are pure functions
+      // of the room clock, so skipping costs no state).
+      final bb = b.bounds;
+      if (!ViewCull.tiles(view, bb.x + ox, bb.y + oy, bb.w, bb.h, margin: 4)) {
+        continue;
+      }
       final home = AnimalRules.homeOf(b)!;
       // Fence around the yard, with its gate.
       final fence = TownAccess.fenceTiles(town, b);

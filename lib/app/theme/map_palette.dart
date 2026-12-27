@@ -146,7 +146,7 @@ abstract final class MapPalette {
       0xFFFFB142, // chest (ámbar: distinto de la escalera)
       0xFFBE6EFF, // secret
       0xFF5AE6D2, // shrine
-      0xFFB0B6C8, // waystone
+      0xFF00F0FF, // waystone (cian: el blanco es "Tú")
       0xFFFFD166, // waystoneUsed
       0xFFFF4757, // enemy
       0xFFFFD166, // elite

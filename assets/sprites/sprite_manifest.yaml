@@ -31,6 +31,9 @@ characters:
     idle: characters/maga/cronomante.png
   maga_elementalista:
     idle: characters/maga/elementalista.png
+  # Vigilia's necromancer: the mage in a dark robe (survivor.md § 13.23).
+  maga_nigromante:
+    idle: characters/maga/nigromante.png
   paladin_templario:
     idle: characters/paladin/templario.png
   paladin_guardian:
@@ -60,6 +63,8 @@ characters:
     idle: characters/tirador/aura_trampero.png
 
 # `scale`: multiplicador de dibujo (`sc` del prototipo). Por defecto 1.
+# `faces: left`: el dibujo mira a la izquierda (por defecto, a la
+# derecha); quien lo dibuja lo espeja según hacia dónde camina.
 # `float`: flota en el aire (murciélagos y espectros del prototipo, que
 # reusan sus formas base). Por defecto false.
 enemies:
@@ -93,8 +98,10 @@ enemies:
   # v0.2 — arte propio (tool/export_sprites.dart, misma tubería).
   arana:
     idle: enemies/arana/idle.png
+    faces: left
   lobo:
     idle: enemies/lobo/idle.png
+    faces: left
   murcielagoHielo:
     idle: enemies/murcielagoHielo/idle.png
     float: true
@@ -104,13 +111,16 @@ enemies:
     idle: enemies/esqueleto/idle.png
   caballeroCaido:
     idle: enemies/caballeroCaido/idle.png
+    faces: left
   cristalHielo:
     idle: enemies/cristalHielo/idle.png
   matriarca:
     idle: enemies/matriarca/idle.png
+    faces: left
     scale: 1.8
   sierpe:
     idle: enemies/sierpe/idle.png
+    faces: left
     scale: 1.8
   caballeroHueco:
     idle: enemies/caballeroHueco/idle.png
@@ -118,24 +128,29 @@ enemies:
   # v0.3 — zonas 6–10 (tool/export_sprites.dart, misma tubería).
   ecoSombra:
     idle: enemies/ecoSombra/idle.png
+    faces: left
     float: true
   guardianReloj:
     idle: enemies/guardianReloj/idle.png
   hechicera:
     idle: enemies/hechicera/idle.png
+    faces: left
     scale: 1.7
   ecoHechicera:
     idle: enemies/ecoHechicera/idle.png
     scale: 1.4
   salamandra:
     idle: enemies/salamandra/idle.png
+    faces: left
   golemMagma:
     idle: enemies/golemMagma/idle.png
   bestiaMagma:
     idle: enemies/bestiaMagma/idle.png
+    faces: left
     scale: 1.9
   necrofago:
     idle: enemies/necrofago/idle.png
+    faces: left
   almaErrante:
     idle: enemies/almaErrante/idle.png
     float: true
@@ -969,6 +984,9 @@ ui:
   icon_diamond: { idle: ui/icon_diamond.png, size: [16, 16] }
   icon_instant: { idle: ui/icon_instant.png, size: [16, 16] }
   icon_ready_dot: { idle: ui/icon_ready_dot.png, size: [16, 16] }
+  # Vigilia: the mouse cursor of heroes that aim or place (survivor.md § 13.36).
+  icon_crosshair: { idle: ui/icon_crosshair.png, size: [16, 16] }
+  icon_place: { idle: ui/icon_place.png, size: [16, 16] }
   # Atributos (pestaña ATRIBUTOS, v0.49.88).
   icon_attr_vit: { idle: ui/icon_attr_vit.png, size: [16, 16] }
   icon_attr_esp: { idle: ui/icon_attr_esp.png, size: [16, 16] }

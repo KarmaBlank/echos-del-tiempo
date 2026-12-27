@@ -59,6 +59,13 @@ sprites:
     '#f07a1a': shirt
     '#2b2440': pants
     '#3b2a55': shoes
+  maga_nigromante:
+    '#5cc88c': hair
+    '#1b1b1b': eyes
+    '#c4ceba': skin
+    '#3a2c48': shirt
+    '#261c32': pants
+    '#1e6046': shoes
   paladin:
     '#d4af37': hair
     '#1b1b1b': eyes

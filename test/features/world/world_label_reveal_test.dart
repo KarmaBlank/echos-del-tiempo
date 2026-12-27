@@ -20,4 +20,14 @@ void main() {
     final mid = worldLabelAlpha((range + 0.5) * ts, 0, ts);
     expect(mid, closeTo(0.5, 1e-9));
   });
+
+  test('zone portal sign: seen from farther than other labels', () {
+    const key = 'portalLabelRevealTiles';
+    final far = tuning(TuningId.town).d(key);
+    expect(far, greaterThan(range));
+    final d = (range + 3) * ts;
+    expect(worldLabelAlpha(d, 0, ts), 0, reason: 'a common label is hidden');
+    expect(worldLabelAlpha(d, 0, ts, rangeKey: key), 1,
+        reason: 'the portal sign still shows');
+  });
 }

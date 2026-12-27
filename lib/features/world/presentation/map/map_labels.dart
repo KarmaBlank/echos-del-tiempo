@@ -15,10 +15,13 @@ export '../../../../core/settings/game_settings.dart' show MapLabelBackdrop;
 /// is ([dx], [dy]) px from the local player, with [tile] px per tile: 1
 /// within `labelRevealTiles` (Balance › Pueblo), fading to 0 over one more
 /// tile (ui_style.md § "Etiquetas en el mundo"). Players' names do not use
-/// it: they always show.
-double worldLabelAlpha(double dx, double dy, double tile) {
+/// it: they always show. [rangeKey]: another reveal distance of the same
+/// tuning (zone portals use `portalLabelRevealTiles`: you look for them
+/// from afar).
+double worldLabelAlpha(double dx, double dy, double tile,
+    {String rangeKey = 'labelRevealTiles'}) {
   final d = math.sqrt(dx * dx + dy * dy) / tile;
-  final range = tuning(TuningId.town).d('labelRevealTiles');
+  final range = tuning(TuningId.town).d(rangeKey);
   return (1 - (d - range)).clamp(0.0, 1.0);
 }
 

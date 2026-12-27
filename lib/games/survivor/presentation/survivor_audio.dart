@@ -1,3 +1,5 @@
+import 'dart:async';
+import '../../../core/audio/music/tracks/vigil_zones.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -12,14 +14,12 @@ import '../../../core/audio/sfx_service.dart';
 import '../engine/survivor_engine.dart';
 import '../engine/survivor_view.dart';
 
-/// Music and sound of a run (survivor.md § 13.11), with the main game's
-/// synthesized pieces and effects.
+/// Music and sound of a run (survivor.md § 13.11, § 13.22).
 ///
-/// Music never loops one piece for long: each map has a rotation of the
-/// world's pieces (its biome theme, its dungeon variant, the battle
-/// themes, the overworld) that changes every [rotateSeconds] and at
-/// every run event. A boss alive plays the biome's boss arrangement; the
-/// final boss, the final theme.
+/// One piece of its own, Vigil's ocarina theme, in three layers that
+/// grow with the night: calm at the start, the horde from minute 3 or
+/// while a run event or siege is on, the boss layer while a boss is
+/// alive. The final boss keeps the boss layer; winning plays the dawn.
 class SurvivorAudio {
   SurvivorAudio({required this.music, required this.sfx, Directory? dir})
       : _dir = dir {
@@ -71,35 +71,31 @@ class SurvivorAudio {
     } catch (_) {}
   }
 
-  static const rotateSeconds = 75.0;
-
-  /// Biome zone of each map (forest, ruins, caverns, rift, abyss).
-  static const _zones = [2, 3, 4, 7, 9];
-
   final _rng = math.Random();
   final _last = <String, double>{};
-  double _clock = 0, _sinceSwap = 0;
-  int _slot = 0, _lastEvent = -1, _lastLevel = 0;
+  double _clock = 0;
+  int _lastLevel = 0;
   String? _bed;
   bool _ended = false;
 
-  List<String> _rotation(int map) {
-    final z = _zones[map.clamp(0, _zones.length - 1)];
-    final next = _zones[(map + 1) % _zones.length];
-    return [
-      Music.zone(z),
-      Music.battles[1],
-      Music.dungeon(z),
-      Music.overworld,
-      Music.battles[2],
-      Music.zone(next),
-      Music.battles[0],
-    ];
+  /// The layer for this moment of the run.
+  /// The map's synthwave (music.md § 9): its theme, tighter while a
+  /// boss is out, and tightest for the last one.
+  int? _preloaded;
+
+  static String layerFor(SurvivorView v) {
+    final map = v.mapDef;
+    final layer = v.foes.any((f) => f.def.id == map.finalBoss)
+        ? VigilLayer.last
+        : v.foes.any((f) => f.def.boss)
+            ? VigilLayer.boss
+            : VigilLayer.run;
+    return vigilSongId(map.id, layer);
   }
 
   void title() {
     _ended = false;
-    music.playTrack(Music.title);
+    music.playTrack(Music.vigilMenu);
   }
 
   void stop() => music.playTrack(null);
@@ -107,31 +103,25 @@ class SurvivorAudio {
   /// Called every frame of a run with the newest view.
   void update(SurvivorView v, String localId, double dt) {
     _clock += dt;
-    _sinceSwap += dt;
     music.bedHeld = v.pausedBy != null || v.pickWait > 0;
     if (v.status != RunStatus.running) {
       if (!_ended) {
         _ended = true;
         music.playTrack(null, fade: 0.6);
         music.playJingle(
-            v.status == RunStatus.victory ? Music.victory : Music.defeat);
+            v.status == RunStatus.victory ? Music.vigilDawn : Music.defeat);
       }
       return;
     }
     _ended = false;
-    final rot = _rotation(v.map);
-    if (v.event != _lastEvent) {
-      if (v.event >= 0) _swap(rot);
-      _lastEvent = v.event;
+    if (_preloaded != v.map) {
+      // The boss layers are ready before the first boss (music.md § 9).
+      _preloaded = v.map;
+      unawaited(music.preload([
+        for (final l in VigilLayer.values) vigilSongId(v.mapDef.id, l)
+      ]));
     }
-    if (_sinceSwap > rotateSeconds) _swap(rot);
-    final boss = v.foes.where((f) => f.def.boss).firstOrNull;
-    final z = _zones[v.map.clamp(0, _zones.length - 1)];
-    final want = boss == null
-        ? rot[_slot % rot.length]
-        : v.finalSpawned
-            ? Music.bossFinal
-            : Music.zoneBoss(z);
+    final want = layerFor(v);
     if (want != _bed) {
       _bed = want;
       music.playTrack(want);
@@ -146,11 +136,6 @@ class SurvivorAudio {
       final id = _markSound(k);
       if (id != null) _play(id.$1, gap: id.$2, vol: id.$3);
     }
-  }
-
-  void _swap(List<String> rot) {
-    _sinceSwap = 0;
-    _slot = (_slot + 1 + _rng.nextInt(2)) % rot.length;
   }
 
   /// Sound, minimum gap between two of the same (s) and volume.
@@ -181,6 +166,12 @@ class SurvivorAudio {
         MarkKind.eventWon => (Sfx.achUnlock, 1, 1),
         MarkKind.eventLost => (Sfx.weaken, 1, 0.8),
         MarkKind.ping => (Sfx.mark, 0.25, 0.9),
+        MarkKind.horde => (Sfx.echoSummon, 0.3, 0.9),
+        MarkKind.bossPhase => (Sfx.immune, 0.5, 0.8),
+        MarkKind.altarBreak => (Sfx.clang, 0.5, 1),
+        MarkKind.overclock => (Sfx.phaseShift, 0.3, 0.9),
+        MarkKind.potion => (Sfx.potion, 0.2, 1),
+        MarkKind.evolve => (Sfx.achUnlock, 0.5, 1),
         _ => null,
       };
 

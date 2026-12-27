@@ -227,9 +227,10 @@ class _TrackedQuestsHudState extends State<TrackedQuestsHud> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    // The side band is narrow: wrap instead of cutting
+                    // the dungeon's name (playtest 17/12).
                     Text(context.t('ui.world.guide.who'),
-                        maxLines: 1,
-                        softWrap: false,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: DsText.detail(DsColors.textTitle)),
                     // The current step and the next one.
@@ -240,7 +241,7 @@ class _TrackedQuestsHudState extends State<TrackedQuestsHud> {
                         padding: EdgeInsets.only(left: DsSpace.sm),
                         child: Text(guideStepText(context, st),
                             key: ValueKey('hud-guide-${st.name}'),
-                            maxLines: 2,
+                            maxLines: 3,
                             overflow: TextOverflow.ellipsis,
                             style: DsText.detail(st == g
                                 ? DsColors.textPrimary

@@ -51,6 +51,10 @@ const kSongMoods = <String, (String key, String mood)>{
   'jingle.levelUp': ('D major', 'Level up.'),
   'jingle.zoneUnlocked': ('E-flat lydian', 'A new place opens.'),
   'jingle.ascension': ('D minor to D major', 'Ascension.'),
+  'vigil.calm': ('D dorian', 'Vigil, first night: one ocarina keeping watch.'),
+  'vigil.horde': ('D dorian', 'Vigil, the horde: the same song with a pulse.'),
+  'vigil.boss': ('D dorian', 'Vigil, the boss: the song at full strength.'),
+  'jingle.vigilDawn': ('D major', 'Vigil, dawn: the night breaks.'),
 };
 
 /// 12-hole alto C ocarina note names, from the lowest note up.
@@ -140,7 +144,9 @@ String buildSongbook() {
   for (final e in kFingering.entries) {
     out.writeln('| ${e.key} | ${e.value} |');
   }
-  for (final song in kMusicCatalog.values) {
+  // Only the ocarina-led pieces (Vigil's synthwave has none).
+  for (final song in kMusicCatalog.values
+      .where((s) => s.tracks.first.instrument.voice == Voice.ocarina)) {
     final (key, mood) = kSongMoods[song.id] ?? ('', '');
     final lead = song.tracks.first;
     final used = <int>{

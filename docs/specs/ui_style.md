@@ -437,7 +437,9 @@ Test: `test/app/label_scale_test.dart`.
   bioma hacia adentro de la vista). Excepciones: el nombre propio y los
   de los otros jugadores (grupo) se ven siempre; las marcas de misión
   (`!` / `?`) sobre PNJ siguen visibles; los textos de mazmorra
-  (ÉLITE, JEFE, OFRENDA) no cambian.
+  (ÉLITE, JEFE, OFRENDA) no cambian. Los carteles de los portales de
+  zona (nombre, nivel y BLOQUEADA) usan `portalLabelRevealTiles` (10):
+  son lo que el jugador busca y se ven desde más lejos.
 
 Nombres sobre los personajes, carteles del pueblo (`MOSTRADOR DE
 MISIONES`, `ARMERÍA`, `PORTAL`, `ESTATUA DEL TIEMPO`, `TIENDA`), puertas

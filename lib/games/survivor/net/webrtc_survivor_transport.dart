@@ -9,7 +9,7 @@ import 'survivor_session.dart';
 /// a room of another game rejects us and we reject its players.
 class WebRtcSurvivorTransport implements SurvivorTransport {
   WebRtcSurvivorTransport(SignalingService signaling)
-      : _rtc = WebRTCNetSession(signaling: signaling);
+      : _rtc = WebRTCNetSession(signaling: signaling, lossyLane: true);
 
   final WebRTCNetSession _rtc;
 

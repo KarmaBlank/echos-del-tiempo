@@ -407,6 +407,13 @@ class SpriteCatalog {
     return scale is num ? scale.toDouble() : 1.0;
   }
 
+  /// The enemy's drawing faces left (`faces: left` in the manifest);
+  /// by default it faces right.
+  bool enemyFacesLeft(String enemyId) {
+    final entry = _section('enemies')[enemyId];
+    return entry is YamlMap && entry['faces'] == 'left';
+  }
+
   /// El enemigo flota en el aire (`float:` del manifest; en el prototipo,
   /// los que usan la forma base `bat` o `ghost`). Por defecto `false`.
   bool enemyFloats(String enemyId) {
